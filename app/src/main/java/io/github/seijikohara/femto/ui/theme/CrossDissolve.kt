@@ -45,7 +45,9 @@ import androidx.compose.ui.graphics.graphicsLayer
  * the state itself by default, so a new state under the key already showing
  * starts no dissolve: that layer recomposes with the new state in place, as
  * `Crossfade`'s `contentKey` replaces it, while a leaving layer keeps the last
- * state its key had.
+ * state its key had. A new key composes a new layer, so state remembered
+ * inside the old one (a scroll position) does not carry over; which keys a
+ * scrolling region tolerates is [Motion.ContentCrossfade]'s contract.
  *
  * While states mix, the layers may differ in height; [contentAlignment] places
  * each in the container as its content aligns itself, so content a layer

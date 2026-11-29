@@ -154,8 +154,9 @@ internal fun WeatherCard(
                 // Head and Metrics each dissolve independently on a data refresh
                 // (keyed on the whole snapshot, so a genuinely new fetch — not a
                 // per-frame value — drives the fade); kept as two separate Crossfade
-                // nodes rather than one wrapping both. They are the fixed hero, so the
-                // refresh dissolve stays here while the forecast below scrolls instead.
+                // nodes rather than one wrapping both. Keyed on the data, they stop
+                // above the scrolling forecast, which they would otherwise recreate on
+                // every refresh (see Motion.ContentCrossfade).
                 Motion.ContentCrossfade(targetState = shown, tier = motionTier, label = "weatherHead") { current ->
                     Head(current, temperatureUnit, asOf)
                 }

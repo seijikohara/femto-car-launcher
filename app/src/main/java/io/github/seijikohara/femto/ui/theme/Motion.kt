@@ -172,6 +172,11 @@ internal object Motion {
      * playing state's own track changes left to its inner dissolves): the layer showing receives every new state of its
      * key, and a leaving layer draws the last state its key had. The key, not the state, must then be the discrete
      * identity the [contentFadeSpec] contract asks for.
+     *
+     * A dissolve must not be keyed so that a scrolling region it wraps is recreated when the region's data refreshes:
+     * every new key composes a new layer, and the region's scroll position does not carry over to it. A region may sit
+     * inside a dissolve whose key holds still through a refresh (a card's kind of state); a dissolve keyed on the data
+     * itself (a head that fades on a refresh) stops above the region instead.
      */
     @Composable
     fun <T> ContentCrossfade(

@@ -221,8 +221,11 @@ private fun CalendarContent(
                 .padding(FemtoDimens.CardPaddingCompact),
         verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
     ) {
-        // The scrollable agenda below is deliberately NOT wrapped in the head's fade —
-        // a Crossfade there would reset the user's scroll on every refresh.
+        // The head's fade is keyed on the head's data, so it stops above the
+        // scrollable agenda: wrapping the agenda in it would recreate the agenda,
+        // and reset the user's scroll, on every refresh (see
+        // Motion.ContentCrossfade). The card's dissolve around this content may
+        // wrap it, because its key, the kind, holds still through a refresh.
         FadingHead(snapshot, motionTier)
         // Free days are dropped rather than rendered as placeholder rows: the glance
         // question is "what is coming up". Today is the one exception — it stays
