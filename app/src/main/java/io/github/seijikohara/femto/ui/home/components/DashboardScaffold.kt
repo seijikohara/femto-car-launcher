@@ -491,11 +491,12 @@ private fun DashboardContent(
     val markerMiddle = maxHeight / 2 - (if (dockPosition == DockPosition.TOP) dockExtent else 0.dp)
 
     // The route overview (RouteOverview.kt): while the choice card is open, the OSM
-    // map shows the whole route in the part of the map no overlay covers. The
-    // overlays report where they are only then (routeOverviewPart), so an ordinary
-    // drive measures and recomposes nothing more. The zoom buttons step the
-    // overview instead of the persisted zoom while the page reports it shown,
-    // counting from 0 for each choice.
+    // map shows the whole route in the part of the map no overlay covers, and the
+    // info cards step aside where there is no such part with them. The overlays
+    // report where they are only then (routeOverviewPart), so an ordinary drive
+    // measures and recomposes nothing more. The zoom buttons step the overview
+    // instead of the persisted zoom while the page reports it shown, counting
+    // from 0 for each choice.
     val choiceSession = uiState.activeRoute?.choice?.session
     val overviewBounds = remember { RouteOverviewBounds() }
     val measuringOverview = choiceSession != null && mapConfig.backend == MapBackend.OSM && uiState.location != null
@@ -506,15 +507,28 @@ private fun DashboardContent(
     val overviewMinSidePx = remember(context) { ROUTE_OVERVIEW_MIN_SIDE_CSS_PX * platformDensity(context).density }
     // Derived, so a part that moves without moving the rectangle (the clock's
     // seconds, say) recomposes nothing.
-    val overviewShares by remember(overviewBounds, overviewMinSidePx) {
-        derivedStateOf { routeOverviewRequestOrNull(overviewBounds.bounds, overviewMinSidePx) }
+    val measuredOverviewPlan by remember(overviewBounds, overviewMinSidePx) {
+        derivedStateOf { routeOverviewPlanOrNull(overviewBounds.bounds, overviewMinSidePx) }
     }
-    var overviewShown by remember { mutableStateOf(false) }
+    // The page left the overview it was showing for this choice while the host
+    // still asked for it: the driver pressed locate to follow again. Nothing
+    // more is asked for this choice, so the request goes, the cards come back,
+    // and no later change of the layout takes the map out of the follow again.
+    var overviewDismissed by remember(choiceSession) { mutableStateOf(false) }
+    val overviewPlan = measuredOverviewPlan.takeIf { measuringOverview && !overviewDismissed }
+    // Aside as soon as the plan says so, not once the page shows the overview:
+    // the page can only fit the routes into room that is already free.
+    val infoCardsAside = rememberInfoCardsAside(choiceSession, overviewPlan)
     var overviewZoomSteps by remember(choiceSession) { mutableIntStateOf(0) }
     val routeOverview =
-        choiceSession?.takeIf { measuringOverview }?.let { session ->
-            overviewShares?.copy(zoomSteps = overviewZoomSteps, session = session)
+        choiceSession?.let { session ->
+            overviewPlan?.request?.copy(zoomSteps = overviewZoomSteps, session = session)
         }
+    // What the page reports for the request it holds now. A request withdrawn
+    // or replaced by a new choice's starts unshown: the page's later word that
+    // the old overview is gone is then the echo of the host's own clear, and
+    // must not read as the driver dismissing the new one.
+    var overviewShown by remember(routeOverview?.session) { mutableStateOf(false) }
     val steppingOverview = overviewShown && routeOverview != null
     val onZoom: (Int) -> Unit = { delta ->
         if (steppingOverview) {
@@ -565,7 +579,10 @@ private fun DashboardContent(
                 null
             },
         routeOverview = routeOverview,
-        onOverviewChange = { overviewShown = it },
+        onOverviewChange = { shown ->
+            if (overviewShown && !shown) overviewDismissed = true
+            overviewShown = shown
+        },
     )
 
     // While a panel is open, the sliver of viewport outside the overlay box —
@@ -618,6 +635,7 @@ private fun DashboardContent(
         onRecenter = { recenterNonce++ },
         onZoom = onZoom,
         overviewBounds = overviewPartBounds,
+        infoCardsAside = infoCardsAside,
         onOverlayHeightChange = { overlayHeightPx = it },
         onAction = overlayAction,
         nowPlayingExpanded = nowPlayingExpanded,
@@ -739,6 +757,9 @@ private fun DashboardOverlays(
     // Where each overlay reports its bounds while a route choice is open; null
     // otherwise (see DashboardContent).
     overviewBounds: RouteOverviewBounds?,
+    // Whether the info cards are aside for the route overview (see
+    // DashboardContent).
+    infoCardsAside: Boolean,
     onOverlayHeightChange: (Int) -> Unit,
     onAction: (HomeAction) -> Unit,
     // Every panel's expanded state is owned by the parent (see DashboardContent:
@@ -937,28 +958,18 @@ private fun DashboardOverlays(
             )
         }
 
+        // The info cards step aside for the route overview (infoCardsAside)
+        // through Presence, which takes away their drawing and, once they have
+        // faded, their nodes, so they take no touch while they are away. Nothing
+        // placed relative to them moves: the clock, the speed readout, the route
+        // cards and the map's safe area all read hasCards and the sizes computed
+        // above, never whether the cards are composed. The one size the cards
+        // report back, the wrapping portrait band's height, keeps its last
+        // value, because the node that reports it leaves with them instead of
+        // measuring empty.
         if (hasCards) {
-            FloatingCardColumn(
-                uiState = uiState,
-                temperatureUnit = temperatureUnit,
-                speedUnit = speedUnit,
-                panels = panels,
-                cardGap = cardGap,
-                // Landscape only: portrait's bottom band has no clock adjacency
-                // to preserve, so it keeps the calendar-first reading order.
-                calendarTrailing = mirror && landscapeCards,
-                is24Hour = is24Hour,
-                hazeState = hazeState,
-                glassConfig = glassConfig,
-                onAction = onAction,
-                onExpandNowPlaying = onExpandNowPlaying,
-                onExpandCalendar = onExpandCalendar,
-                onExpandWeather = onExpandWeather,
-                spectrum = spectrum,
-                calendarDateOnly = calendarDateOnly,
-                musicShowAlbum = musicShowAlbum,
-                musicShowArt = musicShowArt,
-                motionTier = motionTier,
+            Motion.Presence(
+                visible = !infoCardsAside,
                 modifier =
                     if (bottomCards) {
                         Modifier
@@ -976,7 +987,7 @@ private fun DashboardOverlays(
                                     Modifier.height(bottomCardBand)
                                 },
                             ).padding(horizontal = outerPad, vertical = outerPad)
-                            .routeOverviewPart(overviewBounds, RouteOverviewPart.INFO_CARDS)
+                            .infoCardsOverviewPart(overviewBounds, infoCardsAside)
                     } else {
                         // Cards in a column on the driver's side, top-anchored and
                         // height-capped so they pair with the clock and never stretch;
@@ -995,9 +1006,32 @@ private fun DashboardOverlays(
                                     top = outerPad,
                                     bottom = outerPad,
                                 ),
-                            ).routeOverviewPart(overviewBounds, RouteOverviewPart.INFO_CARDS)
+                            ).infoCardsOverviewPart(overviewBounds, infoCardsAside)
                     },
-            )
+            ) {
+                FloatingCardColumn(
+                    uiState = uiState,
+                    temperatureUnit = temperatureUnit,
+                    speedUnit = speedUnit,
+                    panels = panels,
+                    cardGap = cardGap,
+                    // Landscape only: portrait's bottom band has no clock adjacency
+                    // to preserve, so it keeps the calendar-first reading order.
+                    calendarTrailing = mirror && landscapeCards,
+                    is24Hour = is24Hour,
+                    hazeState = hazeState,
+                    glassConfig = glassConfig,
+                    onAction = onAction,
+                    onExpandNowPlaying = onExpandNowPlaying,
+                    onExpandCalendar = onExpandCalendar,
+                    onExpandWeather = onExpandWeather,
+                    spectrum = spectrum,
+                    calendarDateOnly = calendarDateOnly,
+                    musicShowAlbum = musicShowAlbum,
+                    musicShowArt = musicShowArt,
+                    motionTier = motionTier,
+                )
+            }
         }
 
         // Where a route card goes between [cardMinWidth] and [cardMaxWidth]
@@ -1390,6 +1424,15 @@ private fun sideSafeFraction(
     reserve: Dp,
     width: Dp,
 ): Float = if (width > 0.dp) (reserve / width).coerceIn(0f, 1f) else 0f
+
+// The info cards' report to the route overview, on the node Presence fades: its
+// settled place, outside the fade's scale. Not while the cards are aside: cards
+// that leave cover nothing, from the frame their exit starts, so nothing a
+// fading node measures reaches the rectangle.
+private fun Modifier.infoCardsOverviewPart(
+    overviewBounds: RouteOverviewBounds?,
+    infoCardsAside: Boolean,
+): Modifier = routeOverviewPart(overviewBounds.takeIf { !infoCardsAside }, RouteOverviewPart.INFO_CARDS)
 
 // How far above the overlay box's bottom edge the speed readout ends. In landscape one
 // card gap, above the edge or the dock. In portrait the card band's extent and no more:

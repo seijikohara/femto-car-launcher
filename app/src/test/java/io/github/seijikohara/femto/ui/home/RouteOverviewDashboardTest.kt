@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.toSize
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
@@ -26,6 +28,7 @@ import io.github.seijikohara.femto.testfixtures.evaluatedScripts
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.webViews
+import io.github.seijikohara.femto.ui.home.components.CLEAR_ROUTE_OVERVIEW_SCRIPT
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
@@ -43,15 +46,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
  * The dashboard's side of the route overview, at the 853 × 512 head unit unless a test names another display: what it
- * asks the OSM page to show the route in while the choice card is open, and how the zoom buttons step the overview.
- * The map is the real WebMapView over a Robolectric WebView (the page played as in WebMapViewReloadTest), so the
- * request is read as the page receives it.
+ * asks the OSM page to show the route in while the choice card is open, when the info cards step aside for it and
+ * when they return, and how the zoom buttons step the overview. The map is the real WebMapView over a Robolectric
+ * WebView (the page played as in WebMapViewReloadTest), so the request is read as the page receives it.
  *
  * Every length here is in the page's CSS px, one dp of the window's own density: the unit the page judges the
  * rectangle in, and the same at every Display size, which scales the dashboard's dp but not the page's pixels.
@@ -65,6 +67,7 @@ class RouteOverviewDashboardTest {
 
     private var uiState by mutableStateOf(DashboardFixtures.routeChoiceState)
     private var panels by mutableStateOf(PanelVisibility())
+    private var calendarDateOnly by mutableStateOf(false)
     private val actions = mutableListOf<HomeAction>()
 
     @Test fun `no overview is asked for without a choice`() {
@@ -81,16 +84,125 @@ class RouteOverviewDashboardTest {
         assertTrue(minOf(rect.width, rect.height) >= ROUTE_OVERVIEW_MIN_SIDE_CSS_PX - TOLERANCE, "$rect")
     }
 
-    @Test fun `with the info cards shown the route runs under the floating cards, bounded by the docked overlays`() {
+    // At the head unit the clock, the speed readout and the choice card leave no room for the routes beside the info
+    // cards, so the cards step aside and the routes take the column they stood in.
+    @Test fun `a choice on a crowded dashboard sends the info cards away and asks for the room they leave`() {
+        uiState = DashboardFixtures.routeState
         showDashboard()
-        val compass = bounds(DashboardTags.COMPASS)
-        val controls = bounds(DashboardTags.MAP_CONTROLS)
-        // The cards' tag carries the column's outer margins; on the default right-hand side none is on its left.
-        val cards = bounds(DashboardTags.CARDS)
-        val dock = bounds(DashboardTags.DOCK)
-        assertRectEquals(
-            Rect(left = maxOf(compass.right, controls.right), top = 0f, right = cards.left, bottom = dock.top),
-            requestedRect(),
+        openChoice()
+        val rect = requestedRect()
+        assertEquals(
+            Triple(0, emptyList<String>(), true),
+            Triple(count(DashboardTags.CARDS), overlaysUnder(rect), pageAcceptsRequest()),
+            "the overview $rect of the map ${mapSize()}",
+        )
+    }
+
+    // One request for the whole leave: the rectangle is the same with the cards fading, gone, or not yet measured.
+    @Test fun `the request does not change while the info cards leave`() {
+        uiState = DashboardFixtures.routeState
+        showDashboard()
+        openChoice()
+        assertEquals(1, overviewScripts().size, "${overviewScripts()}")
+    }
+
+    // Only the cards go: what is placed beside them keeps the place it had with them, to the pixel. The clock is held
+    // so the places are read once with the choice card laid out and the cards still fading, and again without them.
+    // At the reduced tier, which fades without the scale that draws an entering choice card off its place.
+    @Test fun `the info cards leaving moves neither the clock, the speed readout nor the choice card`() {
+        uiState = DashboardFixtures.routeState
+        showDashboard(motionTier = MotionTier.REDUCED)
+        val before = placesOf(DashboardTags.CLOCK, DashboardTags.SPEED)
+        rule.mainClock.autoAdvance = false
+        uiState = DashboardFixtures.routeChoiceState
+        advanceFrames(LEAVE_STARTED_FRAMES)
+        val leaving = count(DashboardTags.CARDS) to placesOf(*BESIDE_THE_CARDS)
+        rule.mainClock.autoAdvance = true
+        settle()
+        val gone = count(DashboardTags.CARDS) to placesOf(*BESIDE_THE_CARDS)
+        // The choice card has no place before the choice: the one it takes with the cards still there stands in.
+        val unmoved = before + leaving.second.last()
+        assertEquals(listOf(1 to unmoved, 0 to unmoved), listOf(leaving, gone))
+    }
+
+    // The band wraps a date-only calendar and tells the dashboard its height, which places the speed readout above
+    // it. The cards' leave must not read as a band of no height.
+    @Test
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
+    fun `a portrait band that wraps its cards leaves the speed readout in place when it steps aside`() {
+        uiState = DashboardFixtures.routeState
+        panels = PanelVisibility(weather = false)
+        calendarDateOnly = true
+        showDashboard(UiScale.LARGE)
+        val before = placesOf(DashboardTags.SPEED)
+        openChoice()
+        assertEquals(0 to before, count(DashboardTags.CARDS) to placesOf(DashboardTags.SPEED))
+    }
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.MAINSTREAM_1280X720)
+    fun `where the routes fit beside the info cards the cards stay`() {
+        uiState = DashboardFixtures.routeState
+        showDashboard()
+        openChoice()
+        val rect = requestedRect()
+        assertEquals(
+            Triple(1, emptyList<String>(), true),
+            Triple(
+                count(DashboardTags.CARDS),
+                overlaysUnder(rect, OVERLAYS + DashboardTags.CARDS),
+                pageAcceptsRequest(),
+            ),
+            "the overview $rect of the map ${mapSize()}",
+        )
+    }
+
+    @Test fun `the choice ending brings the info cards back`() {
+        showDashboard()
+        val aside = count(DashboardTags.CARDS)
+        uiState = DashboardFixtures.routeState
+        settle()
+        assertEquals(0 to 1, aside to count(DashboardTags.CARDS))
+    }
+
+    // The driver pressed locate while the choice is still open: the page follows again and says the overview is gone.
+    // The cards return, the host clears its request and sends no other, although the cards are measured again.
+    @Test fun `the page leaving the overview brings the info cards back and ends the requests for that choice`() {
+        showDashboard()
+        val asked = overviewScripts()
+        reportOverview(shown = true)
+        reportOverview(shown = false)
+        assertEquals(
+            1 to asked + CLEAR_ROUTE_OVERVIEW_SCRIPT,
+            count(DashboardTags.CARDS) to overviewScripts(),
+        )
+    }
+
+    @Test fun `a new choice after an overview the driver left sends the info cards away again`() {
+        showDashboard()
+        reportOverview(shown = true)
+        reportOverview(shown = false)
+        val back = count(DashboardTags.CARDS)
+        openChoice(session = 2L)
+        assertEquals(
+            Triple(1, 0, true),
+            Triple(back, count(DashboardTags.CARDS), REQUEST.matches(overviewScripts().last())),
+            "${overviewScripts()}",
+        )
+    }
+
+    // The page's word that an overview is gone, arriving after the host itself replaced it for a new choice, is the
+    // echo of the host's clear and no dismissal: the new choice keeps its request and the cards stay away.
+    @Test fun `the old overview's end reported after a new choice began does not end the new one`() {
+        showDashboard()
+        reportOverview(shown = true)
+        openChoice(session = 2L)
+        reportOverview(shown = false)
+        reportOverview(shown = true)
+        assertEquals(
+            0 to true,
+            count(DashboardTags.CARDS) to REQUEST.matches(overviewScripts().last()),
+            "${overviewScripts()}",
         )
     }
 
@@ -104,7 +216,7 @@ class RouteOverviewDashboardTest {
     }
 
     // The dashboard's dp grow to four thirds at the Large size, and the head unit's clear rectangle is 184 CSS px
-    // wide: over the page's floor, under one counted in the dashboard's dp, which sends the host to the fallback.
+    // wide: over the page's floor, under one counted in the dashboard's dp, which would ask for nothing.
     @Test fun `at the Large display size the page accepts the clear rectangle, and the host asks for it`() {
         panels = NO_INFO_CARDS
         showDashboard(UiScale.LARGE)
@@ -132,7 +244,7 @@ class RouteOverviewDashboardTest {
         showDashboard()
         tap(R.string.map_zoom_in_desc)
         assertEquals(listOf<HomeAction>(HomeAction.AdjustMapZoom(1)), zoomActions(), "before the overview shows")
-        reportOverviewShown()
+        reportOverview(shown = true)
         tap(R.string.map_zoom_in_desc)
         tap(R.string.map_zoom_in_desc)
         tap(R.string.map_zoom_out_desc)
@@ -142,7 +254,7 @@ class RouteOverviewDashboardTest {
 
     @Test fun `the zoom steps start from 0 for a new choice`() {
         showDashboard()
-        reportOverviewShown()
+        reportOverview(shown = true)
         tap(R.string.map_zoom_in_desc)
         tap(R.string.map_zoom_in_desc)
         assertEquals(2, requestedZoomSteps())
@@ -155,9 +267,12 @@ class RouteOverviewDashboardTest {
     }
 
     // The dashboard over the whole window, which the test's qualifiers size.
-    private fun showDashboard(uiScale: UiScale = UiScale.MEDIUM) {
+    private fun showDashboard(
+        uiScale: UiScale = UiScale.MEDIUM,
+        motionTier: MotionTier = MotionTier.STANDARD,
+    ) {
         rule.setContent {
-            FemtoTheme(uiScale = uiScale) {
+            FemtoTheme(uiScale = uiScale, motionTier = motionTier) {
                 DashboardScaffold(
                     uiState = uiState,
                     is24Hour = true,
@@ -169,6 +284,8 @@ class RouteOverviewDashboardTest {
                     glassConfig = GlassConfig(),
                     onAction = { actions += it },
                     modifier = Modifier.fillMaxSize(),
+                    calendarDateOnly = calendarDateOnly,
+                    motionTier = motionTier,
                     clock = DashboardFixtures.fixedClock,
                 )
             }
@@ -178,13 +295,25 @@ class RouteOverviewDashboardTest {
         settle()
     }
 
+    // The fixture's choice, as the choice [session], on the dashboard shown.
+    private fun openChoice(session: Long = 1L) {
+        uiState =
+            DashboardFixtures.routeChoiceState.let { state ->
+                state.copy(
+                    activeRoute = state.activeRoute?.copy(choice = state.activeRoute?.choice?.copy(session = session)),
+                )
+            }
+        settle()
+    }
+
     private fun page(): WebView =
         rule.activity.window.decorView
             .webViews()
             .single()
 
-    private fun reportOverviewShown() {
-        page().sendMapEvent(OVERVIEW_EVENT_KIND, "true")
+    // The page's `overview` event: the overview came on screen, or left it.
+    private fun reportOverview(shown: Boolean) {
+        page().sendMapEvent(OVERVIEW_EVENT_KIND, shown.toString())
         settle()
     }
 
@@ -195,9 +324,12 @@ class RouteOverviewDashboardTest {
 
     private fun zoomActions(): List<HomeAction> = actions.filterIsInstance<HomeAction.AdjustMapZoom>()
 
+    // The overview calls among everything the host evaluated on the page: requests and clears, in order.
+    private fun overviewScripts(): List<String> = page().evaluatedScripts.filter { "RouteOverview" in it }
+
     // The latest overview request's five arguments, as the page's numbers: top, right, bottom, left, zoom steps.
     private fun requestedArguments(): List<Double> =
-        page().evaluatedScripts.let { scripts ->
+        overviewScripts().let { scripts ->
             checkNotNull(scripts.mapNotNull { REQUEST.find(it) }.lastOrNull()) { "no overview request among $scripts" }
                 .groupValues[1]
                 .split(',')
@@ -246,8 +378,32 @@ class RouteOverviewDashboardTest {
             Rect(node.positionInRoot / cssPx(), node.size.toSize() / cssPx())
         }
 
-    private fun overlaysUnder(rect: Rect): List<String> =
-        OVERLAYS.filter { rect.overlapsBeyondTolerance(bounds(it)) }.map { "$it ${bounds(it)}" }
+    private fun overlaysUnder(
+        rect: Rect,
+        overlays: List<String> = OVERLAYS,
+    ): List<String> = overlays.filter { rect.overlapsBeyondTolerance(bounds(it)) }.map { "$it ${bounds(it)}" }
+
+    // How many nodes carry [tag]: 0 once the element has left the composition.
+    private fun count(tag: String): Int =
+        rule
+            .onAllNodes(hasTestTag(tag), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .size
+
+    // Where each tagged node is, in device pixels, for comparing a place with itself to the pixel.
+    private fun placesOf(vararg tags: String): List<Rect> =
+        tags.map { tag ->
+            rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().let { node ->
+                Rect(node.positionInRoot, node.size.toSize())
+            }
+        }
+
+    // Runs [frames] frames of a held clock, and the bridge's main-thread posts before each.
+    private fun advanceFrames(frames: Int) =
+        repeat(frames) {
+            shadowOf(Looper.getMainLooper()).idle()
+            rule.mainClock.advanceTimeByFrame()
+        }
 
     // The shares go out to the thousandth: under a pixel of slack at these sizes.
     private fun Rect.overlapsBeyondTolerance(other: Rect): Boolean =
@@ -255,19 +411,6 @@ class RouteOverviewDashboardTest {
             other.left < right - TOLERANCE &&
             top < other.bottom - TOLERANCE &&
             other.top < bottom - TOLERANCE
-
-    private fun assertRectEquals(
-        expected: Rect,
-        actual: Rect,
-    ) = assertTrue(
-        listOf(
-            expected.left - actual.left,
-            expected.top - actual.top,
-            expected.right - actual.right,
-            expected.bottom - actual.bottom,
-        ).all { abs(it) <= TOLERANCE },
-        "expected $expected, got $actual",
-    )
 
     // Runs the bridge's main-thread posts, then lets the composition settle.
     private fun settle() {
@@ -280,9 +423,13 @@ class RouteOverviewDashboardTest {
     private companion object {
         const val TOLERANCE = 1f
 
+        // The frames in which a new choice is laid out and the plan made from it starts the cards' exit: far fewer
+        // than the exit takes.
+        const val LEAVE_STARTED_FRAMES = 2
+
         val NO_INFO_CARDS = PanelVisibility(calendar = false, weather = false, music = false)
 
-        // Every overlay a clear rectangle keeps off, at the head unit without the info cards or a video.
+        // Every overlay a clear rectangle keeps off, on a dashboard without the info cards or a video.
         val OVERLAYS =
             listOf(
                 DashboardTags.COMPASS,
@@ -292,6 +439,9 @@ class RouteOverviewDashboardTest {
                 DashboardTags.ROUTE_CHOICE,
                 DashboardTags.DOCK,
             )
+
+        // What is placed beside the info cards, or over the map they share.
+        val BESIDE_THE_CARDS = arrayOf(DashboardTags.CLOCK, DashboardTags.SPEED, DashboardTags.ROUTE_CHOICE)
         val REQUEST = Regex("""^window\.setRouteOverview && window\.setRouteOverview\(([^)]*)\)$""")
     }
 }

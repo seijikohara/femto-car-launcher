@@ -5,7 +5,10 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The route overview's policy (RouteOverview.kt): the free rectangle, its fallback, the request and the zoom steps. */
+/**
+ * The route overview's policy (RouteOverview.kt): the free rectangle, the plan with the info cards' leave, the request
+ * and the zoom steps.
+ */
 class RouteOverviewTest {
     @Test fun `with nothing over the map the whole map is free`() {
         assertEquals(MAP, largestFreeRect(MAP, emptyList()))
@@ -58,39 +61,43 @@ class RouteOverviewTest {
         assertEquals(Rect.Zero, largestFreeRect(MAP, listOf(MAP)))
     }
 
-    @Test fun `the overview takes the largest rectangle clear of every overlay where it is large enough`() {
-        val bounds = mapOf(RouteOverviewPart.MAP to MAP, RouteOverviewPart.CLOCK to Rect(800f, 0f, 1000f, 100f))
-        assertEquals(Rect(0f, 100f, 1000f, 600f), routeOverviewRectOrNull(bounds, MIN_SIDE))
-    }
-
-    @Test fun `a map too crowded for a clear rectangle falls back to the one only the docked overlays bound`() {
-        // The floating cards leave nothing 160 wide; the dock, the info cards and the controls leave 600 × 500.
+    @Test fun `with room clear of every overlay the routes go there and the info cards stay`() {
         val bounds =
             mapOf(
                 RouteOverviewPart.MAP to MAP,
-                RouteOverviewPart.DOCK to Rect(0f, 500f, 1000f, 600f),
-                RouteOverviewPart.INFO_CARDS to Rect(700f, 0f, 1000f, 500f),
-                RouteOverviewPart.MAP_CONTROLS to Rect(0f, 150f, 100f, 350f),
-                RouteOverviewPart.COMPASS to Rect(0f, 0f, 100f, 100f),
-                RouteOverviewPart.ROUTE_CHOICE to Rect(100f, 0f, 400f, 450f),
-                RouteOverviewPart.CLOCK to Rect(400f, 0f, 700f, 120f),
-                RouteOverviewPart.SPEED to Rect(400f, 380f, 700f, 500f),
-                RouteOverviewPart.VIDEO_WINDOW to Rect(400f, 120f, 700f, 300f),
+                RouteOverviewPart.CLOCK to Rect(500f, 0f, 700f, 100f),
+                RouteOverviewPart.INFO_CARDS to Rect(700f, 0f, 1000f, 600f),
             )
-        assertEquals(Rect(100f, 0f, 700f, 500f), routeOverviewRectOrNull(bounds, MIN_SIDE))
+        assertEquals(
+            RouteOverviewPlan(MAP, Rect(0f, 100f, 700f, 600f), cardsStepAside = false),
+            routeOverviewPlanOrNull(bounds, MIN_SIDE),
+        )
     }
 
-    @Test fun `no rectangle when even the fallback is too small`() {
-        val bounds =
-            mapOf(
-                RouteOverviewPart.MAP to MAP,
-                RouteOverviewPart.INFO_CARDS to Rect(100f, 0f, 1000f, 600f),
-            )
-        assertNull(routeOverviewRectOrNull(bounds, MIN_SIDE))
+    @Test fun `a map too crowded with the info cards on it takes the room they leave, and they step aside`() {
+        // With the cards nothing clear is 160 on both sides; without them the column they stood in is free, 300 × 500.
+        assertEquals(
+            RouteOverviewPlan(MAP, Rect(700f, 0f, 1000f, 500f), cardsStepAside = true),
+            routeOverviewPlanOrNull(CROWDED, MIN_SIDE),
+        )
     }
 
-    @Test fun `no rectangle before the map is measured`() {
-        assertNull(routeOverviewRectOrNull(mapOf(RouteOverviewPart.CLOCK to Rect(0f, 0f, 10f, 10f)), MIN_SIDE))
+    @Test fun `the rectangle the cards leave keeps clear of every other overlay`() {
+        // The clock reaches into the cards' column: the room is what lies under it.
+        val bounds = CROWDED + (RouteOverviewPart.CLOCK to Rect(400f, 0f, 800f, 120f))
+        assertEquals(
+            RouteOverviewPlan(MAP, Rect(700f, 120f, 1000f, 500f), cardsStepAside = true),
+            routeOverviewPlanOrNull(bounds, MIN_SIDE),
+        )
+    }
+
+    @Test fun `no plan where the room is too small even without the info cards`() {
+        val bounds = CROWDED + (RouteOverviewPart.VIDEO_WINDOW to Rect(400f, 120f, 900f, 380f))
+        assertNull(routeOverviewPlanOrNull(bounds, MIN_SIDE))
+    }
+
+    @Test fun `no plan before the map is measured`() {
+        assertNull(routeOverviewPlanOrNull(mapOf(RouteOverviewPart.CLOCK to Rect(0f, 0f, 10f, 10f)), MIN_SIDE))
     }
 
     @Test fun `the request gives each side's share of the map, wherever the map sits in the root`() {
@@ -98,7 +105,29 @@ class RouteOverviewTest {
         val bounds = mapOf(RouteOverviewPart.MAP to map, RouteOverviewPart.CLOCK to Rect(0f, 24f, 1000f, 84f))
         assertEquals(
             RouteOverviewRequest(top = 0.1f, right = 0f, bottom = 0f, left = 0f),
-            routeOverviewRequestOrNull(bounds, MIN_SIDE),
+            routeOverviewPlanOrNull(bounds, MIN_SIDE)?.request,
+        )
+    }
+
+    // Cards that are aside are no longer measured, and the plan made without them asks nothing of them.
+    @Test fun `the cards step aside with the plan, stay aside while one lasts, and return with none`() {
+        val aside = routeOverviewPlanOrNull(CROWDED, MIN_SIDE)
+        val withoutCards = routeOverviewPlanOrNull(CROWDED - RouteOverviewPart.INFO_CARDS, MIN_SIDE)
+        assertEquals(
+            listOf(true, true, false, false),
+            listOf(
+                infoCardsAside(wereAside = false, plan = aside),
+                infoCardsAside(wereAside = true, plan = withoutCards),
+                infoCardsAside(wereAside = false, plan = withoutCards),
+                infoCardsAside(wereAside = true, plan = null),
+            ),
+        )
+    }
+
+    @Test fun `the cards leaving does not move the rectangle`() {
+        assertEquals(
+            routeOverviewPlanOrNull(CROWDED, MIN_SIDE)?.request,
+            routeOverviewPlanOrNull(CROWDED - RouteOverviewPart.INFO_CARDS, MIN_SIDE)?.request,
         )
     }
 
@@ -112,5 +141,21 @@ class RouteOverviewTest {
     private companion object {
         val MAP = Rect(0f, 0f, 1000f, 600f)
         const val MIN_SIDE = 160f
+
+        // A landscape dashboard with every overlay on it: the dock along the bottom, the info cards' column on the
+        // right, and the compass, the controls, the choice card, the clock, the speed readout and the video window
+        // over the rest, with nothing 160 on both sides left between them.
+        val CROWDED =
+            mapOf(
+                RouteOverviewPart.MAP to MAP,
+                RouteOverviewPart.DOCK to Rect(0f, 500f, 1000f, 600f),
+                RouteOverviewPart.INFO_CARDS to Rect(700f, 0f, 1000f, 500f),
+                RouteOverviewPart.MAP_CONTROLS to Rect(0f, 150f, 100f, 350f),
+                RouteOverviewPart.COMPASS to Rect(0f, 0f, 100f, 100f),
+                RouteOverviewPart.ROUTE_CHOICE to Rect(100f, 0f, 400f, 450f),
+                RouteOverviewPart.CLOCK to Rect(400f, 0f, 700f, 120f),
+                RouteOverviewPart.SPEED to Rect(400f, 380f, 700f, 500f),
+                RouteOverviewPart.VIDEO_WINDOW to Rect(400f, 120f, 700f, 300f),
+            )
     }
 }

@@ -1,6 +1,8 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -32,6 +34,27 @@ internal class RouteOverviewBounds {
     fun forget(part: RouteOverviewPart) {
         parts.remove(part)
     }
+}
+
+/**
+ * Whether the info cards are aside for the overview of the choice [session], from the [plan] the dashboard holds for
+ * that choice now, null where it asks the page for nothing ([infoCardsAside] is the rule). Kept for as long as the
+ * choice lasts and started afresh for the next one. Like `Motion.rememberLastNonNull` it is kept during composition
+ * rather than in an effect, so the frame that brings the plan already sends the cards away.
+ */
+@Composable
+internal fun rememberInfoCardsAside(
+    session: Long?,
+    plan: RouteOverviewPlan?,
+): Boolean =
+    remember(session) { InfoCardsLeave() }.let { leave ->
+        infoCardsAside(leave.aside, plan).also { leave.aside = it }
+    }
+
+// The holder behind rememberInfoCardsAside. Not snapshot state: it is written while composing, and only the
+// composition that writes it reads it.
+private class InfoCardsLeave {
+    var aside = false
 }
 
 /**

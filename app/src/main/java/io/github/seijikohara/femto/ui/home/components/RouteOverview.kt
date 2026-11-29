@@ -4,10 +4,11 @@ import androidx.compose.ui.geometry.Rect
 
 // The route overview's policy: while the route choice card is open, the OSM map
 // shows the whole route from above in the part of the map no overlay covers
-// (webmap/src/follow-camera.ts). The dashboard measures what lies over the map
-// (RouteOverviewPart, RouteOverviewBounds); the functions below turn those
-// bounds into the page's request. They are pure, so the policy is tested
-// without composing anything.
+// (webmap/src/follow-camera.ts), and where the overlays leave no such part the
+// info cards step aside to make one. The dashboard measures what lies over the
+// map (RouteOverviewPart, RouteOverviewBounds); the functions below turn those
+// bounds into the page's request and the cards' leave. They are pure, so the
+// policy is tested without composing anything.
 
 /** What the dashboard measures for the overview: the map itself, and every overlay that can lie over it. */
 internal enum class RouteOverviewPart {
@@ -66,41 +67,64 @@ internal fun steppedOverviewZoom(
 ): Int = (steps + delta).coerceIn(RouteOverviewZoomSteps)
 
 /**
- * The rectangle the overview shows the routes in, from the bounds the dashboard measured ([RouteOverviewPart.MAP]
- * among them), or null while the map is not measured or no rectangle is large enough. The largest rectangle clear of
- * every overlay with no side under [minSide], else, where there is none, [fallbackOverviewRectOrNull].
+ * What the dashboard does for the overview: it shows the routes in [rect], a rectangle of [map] (both as the dashboard
+ * measured them, in one frame of reference), and where [cardsStepAside] the info cards leave for it, because [rect]
+ * lies where they are.
  */
-internal fun routeOverviewRectOrNull(
+internal data class RouteOverviewPlan(
+    val map: Rect,
+    val rect: Rect,
+    val cardsStepAside: Boolean,
+) {
+    /** The request that shows the routes in [rect], as shares of [map]; at no zoom steps and in no session. */
+    val request: RouteOverviewRequest
+        get() =
+            RouteOverviewRequest(
+                top = ((rect.top - map.top) / map.height).coerceIn(0f, 1f),
+                right = ((map.right - rect.right) / map.width).coerceIn(0f, 1f),
+                bottom = ((map.bottom - rect.bottom) / map.height).coerceIn(0f, 1f),
+                left = ((rect.left - map.left) / map.width).coerceIn(0f, 1f),
+            )
+}
+
+/**
+ * The overview's plan from the bounds the dashboard measured ([RouteOverviewPart.MAP] among them), or null while the
+ * map is not measured or the overlays leave no room for the routes.
+ *
+ * The largest rectangle clear of every overlay with no side under [minSide], and the info cards stay: a display with
+ * room to spare. Else the largest such rectangle clear of every overlay but the info cards, which step aside for it:
+ * the routes are then seen whole in the room the cards leave, where a rectangle reaching under the clock, the speed
+ * readout and the choice card showed only their middle. Else nothing, and the cards stay.
+ */
+internal fun routeOverviewPlanOrNull(
     bounds: Map<RouteOverviewPart, Rect>,
     minSide: Float,
-): Rect? =
+): RouteOverviewPlan? =
     bounds[RouteOverviewPart.MAP]?.let { map ->
-        largestFreeRect(map, bounds.filterKeys { it != RouteOverviewPart.MAP }.values, minSide).orNullIfEmpty()
-            ?: fallbackOverviewRectOrNull(map, bounds, minSide)
+        (bounds - RouteOverviewPart.MAP).let { overlays ->
+            largestFreeRect(map, overlays.values, minSide)
+                .orNullIfEmpty()
+                ?.let { RouteOverviewPlan(map, it, cardsStepAside = false) }
+                ?: (overlays - RouteOverviewPart.INFO_CARDS)
+                    // Without the cards among them this is the search that has just failed.
+                    .takeIf { it.size < overlays.size }
+                    ?.let { largestFreeRect(map, it.values, minSide).orNullIfEmpty() }
+                    ?.let { RouteOverviewPlan(map, it, cardsStepAside = true) }
+        }
     }
 
 /**
- * The overlays the fallback keeps clear of: those docked to the map's edges. The glass cards that float over the map
- * (the clock, the route choice card, the speed readout, the video window) are left out, and the route runs under them.
+ * Whether the info cards are aside for the overview, from whether they [wereAside] and the [plan] the dashboard holds
+ * for the open choice, null where it asks the page for nothing.
+ *
+ * Cards that are aside are not measured, so the plan made without them reads as one that leaves them alone, for the
+ * same rectangle: it cannot tell cards that are out of the way from cards that are not there. They therefore stay
+ * aside for as long as there is a plan, and come back when there is none.
  */
-private val FallbackObstacles =
-    setOf(
-        RouteOverviewPart.DOCK,
-        RouteOverviewPart.INFO_CARDS,
-        RouteOverviewPart.MAP_CONTROLS,
-        RouteOverviewPart.COMPASS,
-    )
-
-/**
- * The rectangle the overview falls back to where no rectangle clear of every overlay is large enough, or null where
- * this one is not either. A deliberate product choice under review: a map too crowded for a clear rectangle still
- * shows the whole route, under the floating cards, rather than none. Changing or dropping the fallback happens here.
- */
-private fun fallbackOverviewRectOrNull(
-    map: Rect,
-    bounds: Map<RouteOverviewPart, Rect>,
-    minSide: Float,
-): Rect? = largestFreeRect(map, bounds.filterKeys { it in FallbackObstacles }.values, minSide).orNullIfEmpty()
+internal fun infoCardsAside(
+    wereAside: Boolean,
+    plan: RouteOverviewPlan?,
+): Boolean = plan != null && (wereAside || plan.cardsStepAside)
 
 /**
  * The largest rectangle inside [container] that overlaps none of [obstacles] (sharing an edge with one is not an
@@ -149,22 +173,3 @@ private fun Rect.intersectOrNull(other: Rect): Rect? = intersect(other).takeIf {
 private fun Rect.orNullIfEmpty(): Rect? = takeIf { it.width > 0f && it.height > 0f }
 
 private val Rect.area: Float get() = width * height
-
-/**
- * The request that shows the routes in [routeOverviewRectOrNull]'s rectangle, as shares of the map, or null where
- * there is none; at no zoom steps and in no session, which the caller sets.
- */
-internal fun routeOverviewRequestOrNull(
-    bounds: Map<RouteOverviewPart, Rect>,
-    minSide: Float,
-): RouteOverviewRequest? =
-    bounds[RouteOverviewPart.MAP]?.let { map ->
-        routeOverviewRectOrNull(bounds, minSide)?.let { rect ->
-            RouteOverviewRequest(
-                top = ((rect.top - map.top) / map.height).coerceIn(0f, 1f),
-                right = ((map.right - rect.right) / map.width).coerceIn(0f, 1f),
-                bottom = ((map.bottom - rect.bottom) / map.height).coerceIn(0f, 1f),
-                left = ((rect.left - map.left) / map.width).coerceIn(0f, 1f),
-            )
-        }
-    }

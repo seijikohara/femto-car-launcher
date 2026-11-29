@@ -52,6 +52,10 @@ import kotlin.test.assertEquals
  * the speed readout, the cards or the vehicle's chevron at the default marker position and both ends of its range,
  * inside the screen, with every tile whole inside the card and a full tap target, and no line of a tile cut short. Each
  * geometry is laid out at its own size inside one window larger than all of them, as in VideoWindowLayoutTest.
+ *
+ * The info cards step aside for the route overview on the smaller displays once the choice opens
+ * (RouteOverviewDashboardTest), so their place is read before it does. The card keeps clear of that place all the same:
+ * the cards fade out beside it, and return beside it when the driver leaves the overview with the choice still open.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -60,6 +64,7 @@ class RouteChoiceLayoutTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private var uiState by mutableStateOf(DashboardFixtures.routeState)
     private var geometry by mutableStateOf(DashboardGeometries.all.first())
     private var driverSide by mutableStateOf(DriverSide.RIGHT)
     private var markerPos by mutableIntStateOf(MapConfig().markerPos)
@@ -73,7 +78,7 @@ class RouteChoiceLayoutTest {
             FemtoTheme {
                 Box(modifier = Modifier.size(geometry.widthDp.dp, geometry.heightDp.dp)) {
                     DashboardScaffold(
-                        uiState = DashboardFixtures.routeChoiceState,
+                        uiState = uiState,
                         is24Hour = true,
                         showClockSeconds = true,
                         speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
@@ -100,8 +105,12 @@ class RouteChoiceLayoutTest {
                     DriverSide.entries.flatMap { side ->
                         geometry = candidate
                         driverSide = side
+                        uiState = DashboardFixtures.routeState
                         rule.waitForIdle()
-                        layoutFailures(candidate, side)
+                        val infoCards = bounds(DashboardTags.CARDS)
+                        uiState = DashboardFixtures.routeChoiceState
+                        rule.waitForIdle()
+                        layoutFailures(candidate, side, infoCards)
                     }
                 }
             }
@@ -113,6 +122,7 @@ class RouteChoiceLayoutTest {
     private fun layoutFailures(
         geometry: DashboardGeometry,
         side: DriverSide,
+        infoCards: DpRect,
     ): List<String> {
         val case = "${geometry.id} ${side.name} markerPos $markerPos"
         val card = bounds(DashboardTags.ROUTE_CHOICE)
@@ -124,9 +134,10 @@ class RouteChoiceLayoutTest {
                 DashboardTags.MAP_CONTROLS,
                 DashboardTags.CLOCK,
                 DashboardTags.SPEED,
-                DashboardTags.CARDS,
-            ).filter { card.overlaps(bounds(it)) }
-                .map { "$case: card $card covers $it ${bounds(it)}" }
+            ).map { it to bounds(it) }
+                .plus(DashboardTags.CARDS to infoCards)
+                .filter { (_, overlay) -> card.overlaps(overlay) }
+                .map { (tag, overlay) -> "$case: card $card covers $tag $overlay" }
         val tileFailures =
             tiles.flatMapIndexed { index, tile ->
                 listOfNotNull(
