@@ -3,7 +3,6 @@ package io.github.seijikohara.femto.ui.home.components
 import android.location.Location
 import android.os.Looper
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,7 +20,10 @@ import io.github.seijikohara.femto.data.map.MapRuntimeSignals
 import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
 import io.github.seijikohara.femto.testfixtures.FakeLifecycleOwner
 import io.github.seijikohara.femto.testfixtures.NetworkFailureDetails
+import io.github.seijikohara.femto.testfixtures.reportPageLoaded
+import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.styleLoadRejectedDetail
+import io.github.seijikohara.femto.testfixtures.webViews
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -593,12 +595,7 @@ class WebMapViewReloadTest {
         kind: String,
         detail: String,
         page: WebView = page(),
-    ) {
-        val bridge = bridgeOf(page)
-        bridge.javaClass
-            .getMethod("onMapEvent", String::class.java, String::class.java)
-            .invoke(bridge, kind, detail)
-    }
+    ) = page.sendMapEvent(kind, detail)
 
     private fun reportFatal(
         detail: String,
@@ -678,7 +675,7 @@ class WebMapViewReloadTest {
     // The page script has run (onPageFinished), which Robolectric's WebView
     // never reports by itself.
     private fun markLoaded(page: WebView) {
-        (shadowOf(page).webViewClient as LiveMapWebViewClient).onPageFinished(page, shadowOf(page).lastLoadedUrl)
+        page.reportPageLoaded()
         settle()
     }
 
@@ -703,13 +700,6 @@ class WebMapViewReloadTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 }
-
-private fun View.webViews(): List<WebView> =
-    when (this) {
-        is WebView -> listOf(this)
-        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).webViews() }
-        else -> emptyList()
-    }
 
 private val NetworkFailure = NetworkFailureDetails.first()
 

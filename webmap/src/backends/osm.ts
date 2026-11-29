@@ -427,14 +427,24 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
                 );
             }
         }
+        // The lines a route overview fits are the ones the state holds, drawn
+        // or still waiting for the style: the camera does not need the style.
+        function syncOverviewLines(): void {
+            engine.setOverviewLines([
+                ...(state.route ? [state.route.coordinates] : []),
+                ...(state.routeAlternatives?.lines ?? []),
+            ]);
+        }
         window.setRoute = (latLons, lineColor, casingColor) => {
             state.route = decodeRoute(latLons, lineColor, casingColor);
             if (!state.route) log("route payload rejected; route cleared");
             syncRoute();
+            syncOverviewLines();
         };
         window.clearRoute = () => {
             state.route = null;
             syncRoute();
+            syncOverviewLines();
         };
         // Android -> JS: show or clear the other routes on the choice card,
         // edited in place like the route and re-injected on a style swap.
@@ -453,11 +463,15 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
             state.routeAlternatives = decodeRouteAlternatives(latLonsList, color);
             if (!state.routeAlternatives) log("route alternatives payload rejected; cleared");
             syncRouteAlternatives();
+            syncOverviewLines();
         };
         window.clearRouteAlternatives = () => {
             state.routeAlternatives = null;
             syncRouteAlternatives();
+            syncOverviewLines();
         };
+        window.setRouteOverview = engine.setRouteOverview;
+        window.clearRouteOverview = engine.clearRouteOverview;
 
         // Replay any bridge calls the boot stubs recorded before this module
         // loaded. Order mirrors the host's push sequence.
@@ -469,6 +483,8 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
         if (pending.setNorthUp != null) window.setNorthUp(pending.setNorthUp);
         if (pending.setFollow != null) window.setFollow(pending.setFollow);
         if (pending.updateCamera) window.updateCamera(...pending.updateCamera);
+        // After the camera push, so the first fit already counts the fix.
+        if (pending.setRouteOverview) window.setRouteOverview(...pending.setRouteOverview);
         if (pending.onHostResume) window.onHostResume();
     } catch (e) {
         log(`exception:${e instanceof Error ? e.message : String(e)}`);

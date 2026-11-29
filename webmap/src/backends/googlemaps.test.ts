@@ -340,6 +340,7 @@ function noPendingCalls(): PendingBridgeCalls {
         setFeatures: null,
         setRoute: null,
         setRouteAlternatives: null,
+        setRouteOverview: null,
         setGoogleMapsOptions: null,
         setFollow: null,
         setNorthUp: null,

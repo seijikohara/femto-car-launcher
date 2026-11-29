@@ -60,6 +60,22 @@ declare global {
         // (route.ts decodeRouteAlternatives). OSM page only, like the route.
         setRouteAlternatives: (latLonsList: number[][], color: string) => void;
         clearRouteAlternatives: () => void;
+        // Show the route and its alternatives from above while the host
+        // offers the choice: the camera fits them into the map minus what
+        // the overlays cover on each side, given as fractions (0..1) of the
+        // map's height (top, bottom) or width (right, left). [zoomSteps] is
+        // the host's zoom-button offset for the overview: 0 at the start of a
+        // choice, +1 / −1 per press. The clear returns the camera to where
+        // the overview found it (follow-camera.ts). OSM page only, like the
+        // route.
+        setRouteOverview: (
+            top: number,
+            right: number,
+            bottom: number,
+            left: number,
+            zoomSteps: number,
+        ) => void;
+        clearRouteOverview: () => void;
         // Google Maps only.
         setGoogleMapsOptions: (mapType: string, traffic: boolean) => void;
         // Callback the Google Maps JS API invokes when authentication fails;
@@ -89,7 +105,11 @@ declare global {
 // tilted map's perspective (lens.ts), for the MAP diagnostics section only —
 // never a success signal: "measured,source=<webgl|canvas>,fovy=<deg>",
 // "unmeasured,source=<…>", or "unused" (a raster or flat map needs none).
-// "longpress" = a touch held still on the OSM map picked a point,
+// "overview" = whether the OSM page shows the route overview the host
+// requested (follow-camera.ts), a boolean like "follow": true when the camera
+// first shows it, false when it stops being shown for any reason (the host's
+// clear, or the user's locate dismissing it); the host's zoom buttons step
+// the overview only while it is shown. "longpress" = a touch held still on the OSM map picked a point,
 // "<lat>,<lon>" (long-press.ts); the Google page never sends it. No
 // kind triggers a backend switch — the host keeps the chosen backend (no
 // auto-fallback).
@@ -102,6 +122,7 @@ export type MapEventKind =
     | "frames"
     | "tile"
     | "lens"
+    | "overview"
     | "longpress";
 
 // Function-typed properties rather than methods: the backends destructure
@@ -111,7 +132,7 @@ export interface PageReporter {
     // Diagnostic logging only (visible via chrome://inspect or the debug
     // build's WebChromeClient); prefixed per backend for logcat greppability.
     log: (msg: string) => void;
-    // The detail is a string, or the follow state as a boolean; the host
+    // The detail is a string, or the follow or overview state as a boolean; the host
     // receives it stringified either way.
     report: (kind: MapEventKind, detail: string | boolean) => void;
     // Tile / style fetch failures (and uncaught page errors) can fire per
@@ -275,6 +296,8 @@ export interface PendingBridgeCalls {
     setRoute: Parameters<Window["setRoute"]> | null;
     // Likewise reset by clearRouteAlternatives.
     setRouteAlternatives: Parameters<Window["setRouteAlternatives"]> | null;
+    // Likewise reset by clearRouteOverview.
+    setRouteOverview: Parameters<Window["setRouteOverview"]> | null;
     setGoogleMapsOptions: Parameters<Window["setGoogleMapsOptions"]> | null;
     setFollow: boolean | null;
     setNorthUp: boolean | null;
@@ -288,6 +311,7 @@ export function installPendingStubs(): PendingBridgeCalls {
         setFeatures: null,
         setRoute: null,
         setRouteAlternatives: null,
+        setRouteOverview: null,
         setGoogleMapsOptions: null,
         setFollow: null,
         setNorthUp: null,
@@ -313,6 +337,12 @@ export function installPendingStubs(): PendingBridgeCalls {
     };
     window.clearRouteAlternatives = () => {
         pending.setRouteAlternatives = null;
+    };
+    window.setRouteOverview = (...a) => {
+        pending.setRouteOverview = a;
+    };
+    window.clearRouteOverview = () => {
+        pending.setRouteOverview = null;
     };
     window.setGoogleMapsOptions = (...a) => {
         pending.setGoogleMapsOptions = a;

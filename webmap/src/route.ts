@@ -3,7 +3,8 @@
 // update of a loaded style. Kept free of the MapLibre runtime and the DOM, like
 // style.ts, so it is unit-testable (route.test.ts). A style swap re-adds the
 // line through injectFeatures (style.ts); this module only describes it.
-// The route never moves the camera: the follow camera owns it (follow-camera.ts).
+// The route never moves the camera: the follow camera owns it (follow-camera.ts),
+// including the route overview the host requests while it offers a choice.
 import type {
     ExpressionSpecification,
     GeoJSONSourceSpecification,

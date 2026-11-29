@@ -48,6 +48,22 @@ describe("installPendingStubs: route", () => {
         window.clearRouteAlternatives();
         expect([kept, pending.setRouteAlternatives]).toEqual([alternatives, null]);
     });
+
+    it("keeps the latest overview request pending, and none after a clear", () => {
+        const pending = installPendingStubs();
+        window.setRouteOverview(0.5, 0, 0, 0, 0);
+        window.setRouteOverview(0.1, 0.428, 0.2, 0, -1);
+        const kept = pending.setRouteOverview;
+        window.clearRouteOverview();
+        expect([kept, pending.setRouteOverview]).toEqual([[0.1, 0.428, 0.2, 0, -1], null]);
+    });
+
+    it("keeps an overview request that follows a clear", () => {
+        const pending = installPendingStubs();
+        window.clearRouteOverview();
+        window.setRouteOverview(0.1, 0.428, 0.2, 0, 0);
+        expect(pending.setRouteOverview).toEqual([0.1, 0.428, 0.2, 0, 0]);
+    });
 });
 
 describe("redactSecrets", () => {
