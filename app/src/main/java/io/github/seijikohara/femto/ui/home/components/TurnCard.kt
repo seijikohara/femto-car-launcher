@@ -406,7 +406,15 @@ private fun TurnCardBody(
     voiceSlot: Boolean,
     tier: MotionTier,
     modifier: Modifier = Modifier,
-) = Motion.ContentCrossfade(targetState = content, tier = tier, label = "turnCardBody", modifier = modifier) { shown ->
+) = Motion.ContentCrossfade(
+    targetState = content,
+    tier = tier,
+    label = "turnCardBody",
+    modifier = modifier,
+    // The row centres its content vertically, and the turn after next coming or going in a compact form changes the
+    // height mid-dissolve: centred, the arrow and the distance stay at one height in both layers.
+    contentAlignment = Alignment.CenterStart,
+) { shown ->
     TurnCardRow(shown, form, voiceSlot)
 }
 

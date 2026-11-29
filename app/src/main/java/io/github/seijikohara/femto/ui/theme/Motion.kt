@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.seijikohara.femto.data.display.MotionTier
 
@@ -172,12 +173,14 @@ internal object Motion {
         tier: MotionTier,
         label: String,
         modifier: Modifier = Modifier,
+        contentAlignment: Alignment = Alignment.TopStart,
         content: @Composable (T) -> Unit,
     ) = CrossDissolve(
         targetState = targetState,
         animationSpec = contentFadeSpec(tier),
         label = label,
         modifier = modifier,
+        contentAlignment = contentAlignment,
         content = content,
     )
 }

@@ -22,7 +22,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * What the route cards dissolve on, which no settled frame shows: the turn card's content on what it reads (the
@@ -112,6 +114,28 @@ class RouteCardDissolveTest {
         commit { form = TurnCardForm.COMPACT_THEN }
 
         assertEquals(1 to 0, texts("300") to texts("Turn left"))
+    }
+
+    // The turn after next arriving in a compact placement changes the key and the form together: the outgoing layer,
+    // without it, is shorter than the incoming one. Centred, both draw the distance at one height; top-aligned, the
+    // two copies sat 4 dp apart for the whole dissolve.
+    @Test
+    fun `mid-dissolve the layers of a compact card gaining the turn after next draw the distance at one height`() {
+        form = TurnCardForm.COMPACT
+        setTurnCard()
+
+        commit {
+            turn = TurnCardFixtures.turnThen
+            form = TurnCardForm.COMPACT_THEN
+        }
+        val centres =
+            rule
+                .onAllNodesWithText("300", useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .map { it.positionInRoot.y + it.size.height / 2f }
+
+        assertEquals(2, centres.size)
+        assertTrue(abs(centres[0] - centres[1]) < 1f, "the distance's vertical centres differ: $centres")
     }
 
     @Test
