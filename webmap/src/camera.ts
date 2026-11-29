@@ -369,27 +369,52 @@ export interface OverviewInsets {
     left: number;
 }
 
+// One setRouteOverview call: the insets as fractions, and the host's
+// zoom-button offset for the overview (0 at the start of a choice, +1 / −1
+// per press).
+export interface OverviewRequest {
+    insets: OverviewInsets;
+    zoomSteps: number;
+}
+
+// The largest zoom-button offset setRouteOverview accepts either way. Far
+// past the zoom range's 19 levels, so a host that keeps counting presses
+// beyond the limit is still answered (each press moves the camera by its
+// difference, clamped); an offset beyond it is a broken payload.
+export const MAX_OVERVIEW_ZOOM_STEPS = 100;
+
 function isInsetFraction(value: unknown): value is number {
     return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
-// setRouteOverview's four fractions, or null when any is not a finite number
-// in [0, 1].
-export function decodeOverviewInsets(
+function isZoomSteps(value: unknown): value is number {
+    return (
+        typeof value === "number" &&
+        Number.isInteger(value) &&
+        Math.abs(value) <= MAX_OVERVIEW_ZOOM_STEPS
+    );
+}
+
+// setRouteOverview's arguments, or null when an inset is not a finite number
+// in [0, 1] or the zoom steps are not an integer within
+// MAX_OVERVIEW_ZOOM_STEPS.
+export function decodeOverviewRequest(
     top: unknown,
     right: unknown,
     bottom: unknown,
     left: unknown,
-): OverviewInsets | null {
+    zoomSteps: unknown,
+): OverviewRequest | null {
     if (
         !isInsetFraction(top) ||
         !isInsetFraction(right) ||
         !isInsetFraction(bottom) ||
-        !isInsetFraction(left)
+        !isInsetFraction(left) ||
+        !isZoomSteps(zoomSteps)
     ) {
         return null;
     }
-    return { top, right, bottom, left };
+    return { insets: { top, right, bottom, left }, zoomSteps };
 }
 
 // MapLibre's world is this wide, in CSS px, at zoom 0: its 512 px tile.
@@ -416,6 +441,17 @@ export const OVERVIEW_MARGIN_PX = 32;
 // for.
 export const OVERVIEW_MIN_ZOOM = 0;
 export const OVERVIEW_MAX_ZOOM = 17;
+
+// The deepest zoom the follow camera shows: mirrors MAX_MAP_ZOOM in
+// DisplaySettings.kt, the bound of the host's zoom setting and buttons. The
+// overview's zoom steps may take it past OVERVIEW_MAX_ZOOM up to here.
+export const FOLLOW_MAX_ZOOM = 19;
+
+// The overview's zoom moved [steps] levels from [base] (a fit's zoom, or
+// the camera's), within the zoom the follow camera allows.
+export function overviewStepZoom(base: number, steps: number): number {
+    return Math.max(OVERVIEW_MIN_ZOOM, Math.min(FOLLOW_MAX_ZOOM, base + steps));
+}
 
 // Entering and leaving the overview, and refitting it. As long as the
 // re-follow that ends an overview entered from following, so going in and

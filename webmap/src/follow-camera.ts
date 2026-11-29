@@ -14,7 +14,7 @@
 import {
     AUTO_REFOLLOW_MS,
     type CameraMotion,
-    decodeOverviewInsets,
+    decodeOverviewRequest,
     DETACHED_ZOOM_STEP_MOTION,
     type FollowOrientation,
     followMotion,
@@ -30,6 +30,7 @@ import {
     OVERVIEW_MIN_ZOOM,
     type OverviewInsets,
     overviewFit,
+    overviewStepZoom,
     REFOLLOW_MOTION,
     ROUTE_OVERVIEW_MOTION,
     smoothedBearing,
@@ -120,16 +121,14 @@ export interface FollowEngine {
 // once the user re-attached the follow during it, until the clear.
 type OverviewPhase = "idle" | "requested" | "shown" | "dismissed";
 
+// A whole camera, as a detached map is remembered and restored.
+type CameraView = Required<
+    Pick<FollowCameraOpts, "center" | "zoom" | "bearing" | "pitch" | "padding">
+>;
+
 // The camera a shown overview returns to on its clear: the follow, or the
 // detached camera as the overview found it.
-type OverviewOrigin =
-    | { kind: "following" }
-    | {
-          kind: "detached";
-          camera: Required<
-              Pick<FollowCameraOpts, "center" | "zoom" | "bearing" | "pitch" | "padding">
-          >;
-      };
+type OverviewOrigin = { kind: "following" } | { kind: "detached"; camera: CameraView };
 
 export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     const { reporter, chevron, map } = deps;
@@ -191,12 +190,19 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             phase: "idle" as OverviewPhase,
             // The latest request's insets, as fractions; null when idle.
             insets: null as OverviewInsets | null,
+            // The latest request's zoom-button offset; every fit adds it.
+            zoomSteps: 0,
             // Set when the overview is first shown.
             origin: null as OverviewOrigin | null,
             // The user moved the camera while the overview was shown: a
-            // gesture, or a zoom step pushed by the host. A refit would then
+            // gesture, or the overview's zoom buttons. A refit would then
             // take the map out of the user's hands.
             userMoved: false,
+            // The detached camera a clear is easing back to, until that ease
+            // ends: an overview requested meanwhile remembers this, not the
+            // camera halfway home. Dropped when the user moves the map, which
+            // ends the ease where the user leaves it.
+            returning: null as { camera: CameraView; untilMs: number } | null,
         },
     };
 
@@ -273,6 +279,8 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // is suspended while it is shown): later route or inset pushes
             // must not pull the camera back.
             if (state.overview.phase === "shown") state.overview.phase = "dismissed";
+            // The ease home replaces any return ease in flight.
+            state.overview.returning = null;
             if (state.refollowTimer) clearTimeout(state.refollowTimer);
             state.refollowTimer = 0;
             state.geoMarker?.remove();
@@ -299,8 +307,11 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         state.refollowTimer = setTimeout(() => setFollowing(true), AUTO_REFOLLOW_MS);
     }
 
+    // The user moved the map: a shown overview stays where the user puts it,
+    // and a return ease ends where the user stops it.
     function noteUserMove(): void {
         if (state.overview.phase === "shown") state.overview.userMoved = true;
+        state.overview.returning = null;
     }
 
     // dragstart fires only for user drags; zoom/rotate/pitch start also fire
@@ -329,6 +340,24 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     // map orientation in either mode (throttled — see createBearingReporter).
     const reportBearing = createBearingReporter(reporter.report);
     map.on("move", () => reportBearing(map.getBearing()));
+
+    // The camera the map shows now.
+    function shownCamera(): CameraView {
+        const center = map.getCenter();
+        const padding = map.getPadding();
+        return {
+            center: [center.lng, center.lat],
+            zoom: map.getZoom(),
+            bearing: map.getBearing(),
+            pitch: map.getPitch(),
+            padding: {
+                top: padding.top ?? 0,
+                bottom: padding.bottom ?? 0,
+                left: padding.left ?? 0,
+                right: padding.right ?? 0,
+            },
+        };
+    }
 
     // Show the overview, or fit it again to new routes or insets: the first
     // fit that succeeds after the request enters the mode, and a shown
@@ -362,24 +391,16 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         });
         if (!fit) return;
         if (overview.phase === "requested") {
-            const center = map.getCenter();
-            const shownPadding = map.getPadding();
+            const returning = overview.returning;
+            overview.returning = null;
             overview.origin = state.following
                 ? { kind: "following" }
                 : {
                       kind: "detached",
-                      camera: {
-                          center: [center.lng, center.lat],
-                          zoom: map.getZoom(),
-                          bearing: map.getBearing(),
-                          pitch: map.getPitch(),
-                          padding: {
-                              top: shownPadding.top ?? 0,
-                              bottom: shownPadding.bottom ?? 0,
-                              left: shownPadding.left ?? 0,
-                              right: shownPadding.right ?? 0,
-                          },
-                      },
+                      camera:
+                          returning && Date.now() < returning.untilMs
+                              ? returning.camera
+                              : shownCamera(),
                   };
             // Shown before anything moves: the ease below interrupts any
             // camera move in flight, whose end events arrive inside the
@@ -395,7 +416,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         }
         map.easeTo({
             center: fit.center,
-            zoom: fit.zoom,
+            zoom: overviewStepZoom(fit.zoom, overview.zoomSteps),
             bearing: 0,
             pitch: 0,
             padding,
@@ -471,6 +492,10 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 // about its padded centre: easeTo keeps the padding the follow
                 // eases set, so the zoom pivots where the chevron was.
                 syncGeoMarker();
+                // Not in a shown overview: the pushed zoom belongs to the
+                // follow view and takes effect on its return, while the
+                // overview's own buttons arrive as setRouteOverview's steps.
+                if (state.overview.phase === "shown") return;
                 if (previousZoom > 0 && state.lastPushedZoom !== previousZoom) {
                     noteUserMove();
                     map.easeTo({
@@ -561,16 +586,44 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 syncChevron(fix.tilt, orientation.chevronTurn);
             }
         },
-        setRouteOverview(top, right, bottom, left): void {
-            const insets = decodeOverviewInsets(top, right, bottom, left);
-            if (!insets) {
-                reporter.log(`route overview insets rejected: ${top},${right},${bottom},${left}`);
+        setRouteOverview(top, right, bottom, left, zoomSteps): void {
+            const request = decodeOverviewRequest(top, right, bottom, left, zoomSteps);
+            if (!request) {
+                reporter.log(
+                    `route overview request rejected: ${top},${right},${bottom},${left},${zoomSteps}`,
+                );
                 return;
             }
             const overview = state.overview;
-            overview.insets = insets;
+            const previous = overview.insets;
+            const insetsChanged =
+                previous === null ||
+                previous.top !== request.insets.top ||
+                previous.right !== request.insets.right ||
+                previous.bottom !== request.insets.bottom ||
+                previous.left !== request.insets.left;
+            const stepDelta = request.zoomSteps - overview.zoomSteps;
+            overview.insets = request.insets;
+            overview.zoomSteps = request.zoomSteps;
             if (overview.phase === "idle") overview.phase = "requested";
-            syncOverview();
+            // Entering, or a refit to new insets the user has left alone:
+            // the fit carries the steps.
+            if (overview.phase !== "shown" || (insetsChanged && !overview.userMoved)) {
+                syncOverview();
+                return;
+            }
+            if (stepDelta === 0) return;
+            // The overview's zoom buttons: an explicit zoom whatever the user
+            // did before, about the padded centre (easeTo keeps the insets'
+            // padding) and without recentring, as the detached zoom step.
+            // The map is the user's from here: no refit pulls it back.
+            overview.userMoved = true;
+            map.easeTo({
+                zoom: overviewStepZoom(map.getZoom(), stepDelta),
+                duration: DETACHED_ZOOM_STEP_MOTION.durationMs,
+                easing: DETACHED_ZOOM_STEP_MOTION.easing,
+                essential: true,
+            });
         },
         clearRouteOverview(): void {
             const overview = state.overview;
@@ -579,6 +632,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // no longer suspended.
             overview.phase = "idle";
             overview.insets = null;
+            overview.zoomSteps = 0;
             overview.origin = null;
             overview.userMoved = false;
             if (!origin) return;
@@ -588,6 +642,10 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 setFollowing(true);
                 return;
             }
+            overview.returning = {
+                camera: origin.camera,
+                untilMs: Date.now() + ROUTE_OVERVIEW_MOTION.durationMs,
+            };
             map.easeTo({
                 ...origin.camera,
                 duration: ROUTE_OVERVIEW_MOTION.durationMs,

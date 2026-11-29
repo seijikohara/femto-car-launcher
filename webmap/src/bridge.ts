@@ -63,10 +63,18 @@ declare global {
         // Show the route and its alternatives from above while the host
         // offers the choice: the camera fits them into the map minus what
         // the overlays cover on each side, given as fractions (0..1) of the
-        // map's height (top, bottom) or width (right, left). The clear
-        // returns the camera to where the overview found it
-        // (follow-camera.ts). OSM page only, like the route.
-        setRouteOverview: (top: number, right: number, bottom: number, left: number) => void;
+        // map's height (top, bottom) or width (right, left). [zoomSteps] is
+        // the host's zoom-button offset for the overview: 0 at the start of a
+        // choice, +1 / −1 per press. The clear returns the camera to where
+        // the overview found it (follow-camera.ts). OSM page only, like the
+        // route.
+        setRouteOverview: (
+            top: number,
+            right: number,
+            bottom: number,
+            left: number,
+            zoomSteps: number,
+        ) => void;
         clearRouteOverview: () => void;
         // Google Maps only.
         setGoogleMapsOptions: (mapType: string, traffic: boolean) => void;

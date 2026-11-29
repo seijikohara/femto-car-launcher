@@ -3,10 +3,11 @@ import {
     appliedBearing,
     BEARING_SNAP_DELTA_DEG,
     cubicBezier,
-    decodeOverviewInsets,
+    decodeOverviewRequest,
     DETACHED_ZOOM_STEP_MOTION,
     defaultEase,
     easeDurationMs,
+    FOLLOW_MAX_ZOOM,
     followMotion,
     followOrientation,
     isPaddingOnlyReflow,
@@ -16,12 +17,14 @@ import {
     MAX_EASE_MS,
     MAX_LATITUDE_DEG,
     MAX_LONGITUDE_DEG,
+    MAX_OVERVIEW_ZOOM_STEPS,
     MIN_EASE_MS,
     ORIENTATION_FLIP_MOTION,
     OVERVIEW_MAX_ZOOM,
     OVERVIEW_MIN_FREE_PX,
     OVERVIEW_MIN_ZOOM,
     overviewFit,
+    overviewStepZoom,
     REFLOW_MOTION,
     REFOLLOW_MOTION,
     type ReflowFix,
@@ -355,21 +358,44 @@ describe("isRealPosition", () => {
     });
 });
 
-describe("decodeOverviewInsets", () => {
-    it("keeps four fractions, the bounds included", () => {
-        expect(decodeOverviewInsets(0, 0.428, 1, 0.1)).toEqual({
-            top: 0,
-            right: 0.428,
-            bottom: 1,
-            left: 0.1,
+describe("decodeOverviewRequest", () => {
+    it("keeps four fractions, the bounds included, and the zoom steps", () => {
+        expect(decodeOverviewRequest(0, 0.428, 1, 0.1, -2)).toEqual({
+            insets: { top: 0, right: 0.428, bottom: 1, left: 0.1 },
+            zoomSteps: -2,
         });
+        expect(decodeOverviewRequest(0, 0, 0, 0, MAX_OVERVIEW_ZOOM_STEPS)?.zoomSteps).toBe(
+            MAX_OVERVIEW_ZOOM_STEPS,
+        );
     });
 
-    it("rejects a value that is not a finite fraction", () => {
+    it("rejects an inset that is not a finite fraction", () => {
         for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.01, "0.2", null]) {
-            expect(decodeOverviewInsets(0, 0, 0, bad)).toBeNull();
-            expect(decodeOverviewInsets(bad, 0, 0, 0)).toBeNull();
+            expect(decodeOverviewRequest(0, 0, 0, bad, 0)).toBeNull();
+            expect(decodeOverviewRequest(bad, 0, 0, 0, 0)).toBeNull();
         }
+    });
+
+    it("rejects zoom steps that are not a whole number of presses in range", () => {
+        for (const bad of [
+            Number.NaN,
+            0.5,
+            MAX_OVERVIEW_ZOOM_STEPS + 1,
+            -MAX_OVERVIEW_ZOOM_STEPS - 1,
+            "1",
+            undefined,
+        ]) {
+            expect(decodeOverviewRequest(0, 0, 0, 0, bad)).toBeNull();
+        }
+    });
+});
+
+describe("overviewStepZoom", () => {
+    it("moves the zoom by the steps, past the overview's maximum up to the follow's", () => {
+        expect(overviewStepZoom(11, -1)).toBe(10);
+        expect(overviewStepZoom(OVERVIEW_MAX_ZOOM, 1)).toBe(OVERVIEW_MAX_ZOOM + 1);
+        expect(overviewStepZoom(OVERVIEW_MAX_ZOOM, 10)).toBe(FOLLOW_MAX_ZOOM);
+        expect(overviewStepZoom(1.5, -3)).toBe(OVERVIEW_MIN_ZOOM);
     });
 });
 

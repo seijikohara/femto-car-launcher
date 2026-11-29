@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
     AUTO_REFOLLOW_MS,
     DETACHED_ZOOM_STEP_MOTION,
+    FOLLOW_MAX_ZOOM,
     LAYOUT_REFLOW_MS,
     OVERVIEW_MARGIN_PX,
     OVERVIEW_MAX_ZOOM,
@@ -36,7 +37,10 @@ function asElement<T extends object>(stub: T): T & HTMLElement {
     return stub;
 }
 
-function setup() {
+// [interruptEvents]: every easeTo first fires the end events of the move it
+// interrupts, inside the call, as MapLibre does when one ease cuts another
+// short (camera_movement_scheduler.ts).
+function setup({ interruptEvents = false } = {}) {
     // The chevron's inline style, recording every property written.
     const styleWrites: string[] = [];
     const style = {
@@ -64,8 +68,8 @@ function setup() {
     const map = {
         eases: [] as FollowCameraOpts[],
         jumps: [] as FollowCameraOpts[],
-        // What the camera getters read; a test sets it to where the user
-        // left the map.
+        // What the camera getters read: where the last ease lands, or where
+        // a test says the user left the map.
         camera: {
             center: { lng: 0, lat: 0 },
             zoom: 1,
@@ -74,7 +78,21 @@ function setup() {
             padding: { top: 0, bottom: 0, left: 0, right: 0 },
         },
         easeTo(opts: FollowCameraOpts) {
+            if (interruptEvents) {
+                for (const type of ["zoomend", "rotateend", "pitchend", "moveend"]) {
+                    listeners.get(type)?.({});
+                }
+            }
             this.eases.push(opts);
+            this.camera = {
+                center: opts.center
+                    ? { lng: opts.center[0], lat: opts.center[1] }
+                    : this.camera.center,
+                zoom: opts.zoom ?? this.camera.zoom,
+                bearing: opts.bearing ?? this.camera.bearing,
+                pitch: opts.pitch ?? this.camera.pitch,
+                padding: opts.padding ?? this.camera.padding,
+            };
         },
         jumpTo(opts: FollowCameraOpts) {
             this.jumps.push(opts);
@@ -244,12 +262,19 @@ describe("the route overview", () => {
         [FIX.lon, FIX.lat],
         [139.8, 35.72],
     ];
-    // setRouteOverview's fractions, and the same in px of the 853 × 512 map.
-    const INSETS = [0.1, 0.428, 0.2, 0] as const;
+    // setRouteOverview's fractions, then with no zoom steps, and the same in
+    // px of the 853 × 512 map.
+    const SIDES = [0.1, 0.428, 0.2, 0] as const;
+    const INSETS = [...SIDES, 0] as const;
     const PADDING = { top: 0.1 * 512, bottom: 0.2 * 512, left: 0, right: 0.428 * 853 };
-    // The ease that shows [points]. overviewFit's own arithmetic is pinned in
-    // camera.test.ts; this pins what the engine hands it and how it moves.
-    const overviewEase = (points: [number, number][], padding = PADDING): FollowCameraOpts => {
+    // The ease that shows [points], [steps] zoom levels off the fit.
+    // overviewFit's own arithmetic is pinned in camera.test.ts; this pins
+    // what the engine hands it and how it moves.
+    const overviewEase = (
+        points: [number, number][],
+        padding = PADDING,
+        steps = 0,
+    ): FollowCameraOpts => {
         const fit = overviewFit({
             widthPx: 853,
             heightPx: 512,
@@ -262,7 +287,7 @@ describe("the route overview", () => {
         if (!fit) throw new Error("the test's routes must fit");
         return {
             center: fit.center,
-            zoom: fit.zoom,
+            zoom: Math.min(FOLLOW_MAX_ZOOM, fit.zoom + steps),
             bearing: 0,
             pitch: 0,
             padding,
@@ -360,7 +385,7 @@ describe("the route overview", () => {
 
     it("fits again when the insets change", () => {
         const page = shownFromFollowing();
-        page.engine.setRouteOverview(0, 0, 0.5, 0);
+        page.engine.setRouteOverview(0, 0, 0.5, 0, 0);
         expect(page.map.eases.at(-1)).toEqual(
             overviewEase([...ROUTE, [FIX.lon, FIX.lat]], {
                 top: 0,
@@ -376,17 +401,160 @@ describe("the route overview", () => {
         page.gesture("dragstart");
         const eases = page.map.eases.length;
         page.engine.setOverviewLines([ROUTE, ALTERNATIVE]);
-        page.engine.setRouteOverview(0, 0, 0.5, 0);
+        page.engine.setRouteOverview(0, 0, 0.5, 0, 0);
         expect(page.map.eases.length).toBe(eases);
     });
 
-    it("counts the host's zoom step as the user's move", () => {
+    it("zooms out a level on the overview's −, whatever the follow zoom", () => {
+        // The follow zoom is 16 and the overview landed at 11: "−" goes to
+        // 10, not to the follow view's 15.
         const page = shownFromFollowing();
-        page.push(FIX, 0.428, 17);
-        expect(page.map.eases.at(-1)?.zoom).toBe(17);
+        page.map.camera = { ...page.map.camera, zoom: 11 };
+        page.engine.setRouteOverview(...SIDES, -1);
+        expect(page.map.eases.at(-1)).toEqual({
+            zoom: 10,
+            duration: DETACHED_ZOOM_STEP_MOTION.durationMs,
+            easing: DETACHED_ZOOM_STEP_MOTION.easing,
+            essential: true,
+        });
+        // The map is the user's now: no refit pulls it back.
         const eases = page.map.eases.length;
         page.engine.setOverviewLines([ROUTE, ALTERNATIVE]);
         expect(page.map.eases.length).toBe(eases);
+    });
+
+    it("zooms on the overview's buttons after a gesture, without recentring", () => {
+        const page = shownFromFollowing();
+        page.gesture("dragstart");
+        page.map.camera = { ...page.map.camera, zoom: 12.4 };
+        page.engine.setRouteOverview(...SIDES, 1);
+        const zoomEase = page.map.eases.at(-1);
+        expect([zoomEase?.zoom, zoomEase?.center, zoomEase?.padding]).toEqual([
+            13.4,
+            undefined,
+            undefined,
+        ]);
+    });
+
+    it("fits at the fit's zoom plus the steps, up to the follow camera's limit", () => {
+        const page = setup();
+        page.push(FIX);
+        page.engine.setOverviewLines([ROUTE]);
+        page.engine.setRouteOverview(...SIDES, 2);
+        expect(page.map.eases.at(-1)).toEqual(
+            overviewEase([...ROUTE, [FIX.lon, FIX.lat]], PADDING, 2),
+        );
+        // A refit to new insets keeps the steps.
+        page.engine.setRouteOverview(0, 0, 0.5, 0, 2);
+        const padding = { top: 0, bottom: 0.5 * 512, left: 0, right: 0 };
+        expect(page.map.eases.at(-1)).toEqual(
+            overviewEase([...ROUTE, [FIX.lon, FIX.lat]], padding, 2),
+        );
+        // A single point fits at the overview's maximum; the steps pass it
+        // only up to the follow camera's.
+        const point = setup();
+        point.engine.setOverviewLines([[ROUTE[0]]]);
+        point.engine.setRouteOverview(...SIDES, 5);
+        expect(point.map.eases.at(-1)?.zoom).toBe(FOLLOW_MAX_ZOOM);
+    });
+
+    it("moves nothing on a pushed follow-zoom change while shown", () => {
+        const page = shownFromFollowing();
+        const eases = page.map.eases.length;
+        page.push(FIX, 0.428, 15);
+        expect(page.map.eases.length).toBe(eases);
+        // Nor does it count as the user's move: new routes still refit.
+        page.engine.setOverviewLines([ROUTE, ALTERNATIVE]);
+        expect(page.map.eases.at(-1)).toEqual(
+            overviewEase([...ROUTE, ...ALTERNATIVE, [FIX.lon, FIX.lat]]),
+        );
+    });
+
+    it("eases home at the pushed follow zoom on a clear after following", () => {
+        const page = shownFromFollowing();
+        page.push(FIX, 0.428, 15);
+        page.engine.clearRouteOverview();
+        expect(page.map.eases.at(-1)?.zoom).toBe(15);
+        expect(page.map.eases.at(-1)?.duration).toBe(REFOLLOW_MOTION.durationMs);
+    });
+
+    it("keeps the detached zoom step outside the overview after a clear", () => {
+        const page = shownFromDetached();
+        page.engine.clearRouteOverview();
+        page.push(FIX, 0.428, 17);
+        expect(page.map.eases.at(-1)).toEqual({
+            zoom: 17,
+            duration: DETACHED_ZOOM_STEP_MOTION.durationMs,
+            easing: DETACHED_ZOOM_STEP_MOTION.easing,
+            essential: true,
+        });
+    });
+
+    it("remembers the return's target when re-entered during the return ease", () => {
+        const page = shownFromDetached();
+        page.engine.clearRouteOverview();
+        // Halfway home when the next choice opens.
+        vi.advanceTimersByTime(ROUTE_OVERVIEW_MOTION.durationMs / 2);
+        page.map.camera = {
+            center: { lng: 139.76, lat: 35.685 },
+            zoom: 13,
+            bearing: 15,
+            pitch: 20,
+            padding: { top: 10, bottom: 50, left: 0, right: 365 },
+        };
+        page.engine.setRouteOverview(...INSETS);
+        page.engine.clearRouteOverview();
+        expect(page.map.eases.at(-1)).toEqual(restoreEase);
+    });
+
+    it("remembers the map once the return ease is over, or the user stopped it", () => {
+        const halfway = {
+            center: { lng: 139.76, lat: 35.685 },
+            zoom: 13,
+            bearing: 15,
+            pitch: 20,
+            padding: { top: 10, bottom: 50, left: 0, right: 365 },
+        };
+        const halfwayEase = {
+            ...restoreEase,
+            center: [139.76, 35.685],
+            zoom: 13,
+            bearing: 15,
+            pitch: 20,
+            padding: { top: 10, bottom: 50, left: 0, right: 365 },
+        };
+        const late = shownFromDetached();
+        late.engine.clearRouteOverview();
+        vi.advanceTimersByTime(ROUTE_OVERVIEW_MOTION.durationMs);
+        late.map.camera = halfway;
+        late.engine.setRouteOverview(...INSETS);
+        late.engine.clearRouteOverview();
+        expect(late.map.eases.at(-1)).toEqual(halfwayEase);
+        const stopped = shownFromDetached();
+        stopped.engine.clearRouteOverview();
+        stopped.gesture("dragstart");
+        stopped.map.camera = halfway;
+        stopped.engine.setRouteOverview(...INSETS);
+        stopped.engine.clearRouteOverview();
+        expect(stopped.map.eases.at(-1)).toEqual(halfwayEase);
+    });
+
+    it("enters cleanly when its ease interrupts one in flight", () => {
+        // The follow ease in flight ends inside the overview's easeTo, its
+        // end events arming the auto re-follow unless the overview is
+        // already shown.
+        const page = setup({ interruptEvents: true });
+        page.push(FIX);
+        vi.advanceTimersByTime(250);
+        page.push({ lat: FIX.lat + 1e-4, lon: FIX.lon });
+        page.engine.setOverviewLines([ROUTE]);
+        page.engine.setRouteOverview(...INSETS);
+        vi.advanceTimersByTime(AUTO_REFOLLOW_MS);
+        expect(followReports(page)).toEqual([false]);
+        // The user-moved flag is clear: new routes refit.
+        const fix: [number, number] = [FIX.lon, FIX.lat + 1e-4];
+        page.engine.setOverviewLines([ROUTE, ALTERNATIVE]);
+        expect(page.map.eases.at(-1)).toEqual(overviewEase([...ROUTE, ...ALTERNATIVE, fix]));
     });
 
     it("stays dismissed after locate until a new request", () => {
@@ -396,7 +564,8 @@ describe("the route overview", () => {
         expect(page.map.eases.at(-1)?.center).toEqual([FIX.lon, FIX.lat]);
         const eases = page.map.eases.length;
         page.engine.setOverviewLines([ROUTE, ALTERNATIVE]);
-        page.engine.setRouteOverview(0, 0, 0.5, 0);
+        page.engine.setRouteOverview(0, 0, 0.5, 0, 0);
+        page.engine.setRouteOverview(0, 0, 0.5, 0, 1);
         page.engine.clearRouteOverview();
         expect(page.map.eases.length).toBe(eases);
         expect(followReports(page)).toEqual([false, true]);
@@ -446,7 +615,7 @@ describe("the route overview", () => {
         page.engine.clearRouteOverview();
         // Never shown: the free rectangle is too small.
         page.engine.setOverviewLines([ROUTE]);
-        page.engine.setRouteOverview(0.5, 0, 0.5, 0);
+        page.engine.setRouteOverview(0.5, 0, 0.5, 0, 0);
         page.engine.clearRouteOverview();
         expect([page.map.eases, followReports(page)]).toEqual([[], []]);
         // The shown overview's second clear finds nothing to undo.
@@ -458,19 +627,21 @@ describe("the route overview", () => {
         expect(followReports(page)).toEqual([false, true]);
     });
 
-    it("ignores bad insets with a log", () => {
+    it("ignores bad arguments with a log", () => {
         const page = setup();
         page.push(FIX);
         page.engine.setOverviewLines([ROUTE]);
-        page.engine.setRouteOverview(Number.NaN, 0, 0, 0);
-        page.engine.setRouteOverview(0, 1.5, 0, 0);
-        page.engine.setRouteOverview(0, 0, -0.1, 0);
+        page.engine.setRouteOverview(Number.NaN, 0, 0, 0, 0);
+        page.engine.setRouteOverview(0, 1.5, 0, 0, 0);
+        page.engine.setRouteOverview(0, 0, -0.1, 0, 0);
+        page.engine.setRouteOverview(0, 0, 0, 0, 0.5);
         expect(page.map.eases).toEqual([]);
-        expect(page.reporter.log).toHaveBeenCalledTimes(3);
+        expect(page.reporter.log).toHaveBeenCalledTimes(4);
         // A bad push while shown leaves the overview as it is.
         page.engine.setRouteOverview(...INSETS);
         const eases = page.map.eases.length;
-        page.engine.setRouteOverview(0, 0, 0, Number.POSITIVE_INFINITY);
+        page.engine.setRouteOverview(0, 0, 0, Number.POSITIVE_INFINITY, 0);
+        page.engine.setRouteOverview(...SIDES, Number.NaN);
         expect(page.map.eases.length).toBe(eases);
     });
 });
