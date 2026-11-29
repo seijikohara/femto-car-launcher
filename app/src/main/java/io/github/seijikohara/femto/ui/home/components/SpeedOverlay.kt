@@ -67,6 +67,7 @@ import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.TabularFigures
+import io.github.seijikohara.femto.ui.theme.consumePointerInput
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.glanceMetric
 import io.github.seijikohara.femto.ui.theme.heroNumeral
@@ -259,25 +260,48 @@ internal fun SpeedOverlay(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha))
         Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
         ZeroIntrinsicWidth {
-            AddressRow(text = shortAddress.ifBlank { NO_ADDRESS_PLACEHOLDER }, altitudeM = altitudeM)
+            AddressRow(
+                text = shortAddress.ifBlank { NO_ADDRESS_PLACEHOLDER },
+                altitudeM = altitudeM,
+                tier = motionTier,
+            )
         }
         // The route row (issue #389 phase 3) follows the address row's divider
         // and spacing; like the address it stays out of the width vote, so a
-        // route never widens the card.
-        if (route != null) {
-            Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha))
-            Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-            ZeroIntrinsicWidth {
-                RouteRow(
-                    progress = route,
-                    reroute = reroute,
-                    speedUnit = speedUnit,
-                    is24Hour = is24Hour,
-                    clock = clock,
-                    time = routeTime,
-                    onClear = onClearRoute,
-                )
+        // route never widens the card. The row, its divider and its spacing
+        // come and go as one group that only fades: the readout's height places
+        // the vehicle marker and fits the turn card, so the group takes its room
+        // at once and gives it back only once it has faded, and a height that
+        // animated would move both on every frame. A leaving group draws the
+        // last [RouteRowContent] it had and takes no taps, so its clear button
+        // cannot clear again.
+        val shownRoute = Motion.rememberLastNonNull(route?.let { RouteRowContent(it, reroute, routeTime) })
+        Motion.Presence(
+            visible = route != null,
+            modifier = if (route == null) Modifier.consumePointerInput() else Modifier,
+            tier = motionTier,
+            fadeOnly = true,
+        ) {
+            shownRoute?.let { shown ->
+                Column {
+                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha),
+                    )
+                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                    ZeroIntrinsicWidth {
+                        RouteRow(
+                            progress = shown.progress,
+                            reroute = shown.reroute,
+                            speedUnit = speedUnit,
+                            is24Hour = is24Hour,
+                            clock = clock,
+                            time = shown.time,
+                            tier = motionTier,
+                            onClear = onClearRoute,
+                        )
+                    }
+                }
             }
         }
     }
@@ -317,8 +341,12 @@ private fun MetricRow(
         tier = tier,
     )
     Separator()
-    if (sinceTimestamp != null) {
-        SinceCell(timestamp = sinceTimestamp)
+    // The cell takes part in the readout's width vote, so it comes and goes by
+    // fading only: its room comes at once and goes only once it has faded, and
+    // the readout's width never moves during the fade.
+    val shownSince = Motion.rememberLastNonNull(sinceTimestamp)
+    Motion.Presence(visible = sinceTimestamp != null, tier = tier, fadeOnly = true) {
+        shownSince?.let { SinceCell(timestamp = it) }
     }
     RowEndButton(
         icon = Lucide.RotateCcw,
@@ -503,6 +531,7 @@ private fun SinceCell(timestamp: String) =
 private fun AddressRow(
     text: String,
     altitudeM: Int?,
+    tier: MotionTier,
 ) = Row(
     // Fill the width the metric row won (the [ZeroIntrinsicWidth] wrapper keeps
     // this row's long strings out of the overlay's intrinsic vote), so a long
@@ -517,28 +546,44 @@ private fun AddressRow(
         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
         modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
     )
-    Text(
-        text = text,
-        style = rowCaptionStyle(tabularFigures = false),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    // The address dissolves on the string displayed, the placeholder included, so it fades once per new place; the
+    // layers centre in one height as the row centres its cells, so the line box holds.
+    Motion.ContentCrossfade(
+        targetState = text,
+        tier = tier,
+        label = "speedAddress",
         modifier = Modifier.weight(1f),
-    )
+        contentAlignment = Alignment.CenterStart,
+    ) { address ->
+        Text(
+            text = address,
+            style = rowCaptionStyle(tabularFigures = false),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // Fill the cell the weight gives, as the text did before it dissolved, so it ellipsizes at the same edge.
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     // Altitude readout, trailing the address (the address ellipsizes to make
-    // room). Hidden when the fix carries no altitude.
-    if (altitudeM != null) {
-        // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
-        // always metres), matching the shared dashboard value/unit treatment.
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(R.string.speed_altitude, altitudeM),
-                style = MaterialTheme.typography.sectionLabel(12),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline(),
-            )
-            UnitSuffix("m", modifier = Modifier.alignByBaseline())
+    // room). Hidden when the fix carries no altitude; it comes and goes by
+    // fading only, taking its room at once and keeping it until it has faded,
+    // and a leaving readout shows the last altitude it had.
+    val shownAltitudeM = Motion.rememberLastNonNull(altitudeM)
+    Motion.Presence(visible = altitudeM != null, tier = tier, fadeOnly = true) {
+        shownAltitudeM?.let { metres ->
+            // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
+            // always metres), matching the shared dashboard value/unit treatment.
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.speed_altitude, metres),
+                    style = MaterialTheme.typography.sectionLabel(12),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                UnitSuffix("m", modifier = Modifier.alignByBaseline())
+            }
         }
     }
 }
@@ -629,6 +674,17 @@ private fun RowEndButton(
     )
 }
 
+// What the route rows draw of a route: what is left of it, where a reroute of
+// it stands and which time the row shows. The three are held as one value
+// because the dashboard hands the readout the defaults of the last two in the
+// frame the route ends: a leaving group that read them live would dissolve to
+// an arrival time on its way out.
+private data class RouteRowContent(
+    val progress: RouteProgress,
+    val reroute: RerouteStatus,
+    val time: RouteRowTime,
+)
+
 /**
  * The route row under the address: the remaining distance in the speed
  * unit's family, the arrival time on the user's clock format or the travel
@@ -655,6 +711,7 @@ private fun RouteRow(
     is24Hour: Boolean,
     clock: Clock,
     time: RouteRowTime,
+    tier: MotionTier,
     onClear: () -> Unit,
 ) = Row(
     modifier = Modifier.fillMaxWidth(),
@@ -683,30 +740,50 @@ private fun RouteRow(
         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
         modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = remainingDistanceText(progress.remainingMeters, speedUnit),
-            style = style,
-            color = color,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
-        )
-        UnitSuffix(speedUnit.distanceLabel(), modifier = Modifier.alignByBaseline())
+    // The texts dissolve on the strings displayed, so each fades once per change the driver can see. A dissolve's
+    // layers share one height and centre in it as the row centres its cells, so a line box and its baseline hold
+    // through a change. The unit travels inside the distance's layers: each layer is a whole "12 km", and a unit
+    // that stood outside would wait at the wider layer's end until a shorter value's dissolve ended.
+    Motion.ContentCrossfade(
+        targetState = remainingDistanceText(progress.remainingMeters, speedUnit) to speedUnit.distanceLabel(),
+        tier = tier,
+        label = "routeDistance",
+        contentAlignment = Alignment.CenterStart,
+    ) { (distance, unit) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = distance,
+                style = style,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+            UnitSuffix(unit, modifier = Modifier.alignByBaseline())
+        }
     }
-    Text(
-        text =
+    Motion.ContentCrossfade(
+        targetState =
             when (reroute) {
                 RerouteStatus.NONE -> routeRowTimeText(time, timeText)
                 RerouteStatus.REROUTING -> stringResource(R.string.speed_route_rerouting)
                 RerouteStatus.NO_DATA -> stringResource(R.string.speed_route_reroute_no_data)
                 RerouteStatus.FAILED -> stringResource(R.string.speed_route_reroute_failed)
             },
-        style = style,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        tier = tier,
+        label = "routeTime",
         modifier = Modifier.weight(1f),
-    )
+        contentAlignment = Alignment.CenterStart,
+    ) { shown ->
+        Text(
+            text = shown,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // Fill the cell the weight gives, as the text did before it dissolved, so it ellipsizes at the same edge.
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     RowEndButton(
         icon = Lucide.X,
         description = stringResource(R.string.speed_route_clear),
