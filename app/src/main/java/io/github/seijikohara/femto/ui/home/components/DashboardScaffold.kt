@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
@@ -55,6 +56,7 @@ import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteRowTime
+import io.github.seijikohara.femto.ui.common.platformDensity
 import io.github.seijikohara.femto.ui.destination.DestinationPanelHost
 import io.github.seijikohara.femto.ui.destination.LastFix
 import io.github.seijikohara.femto.ui.drawer.AppDrawerPanelHost
@@ -498,7 +500,10 @@ private fun DashboardContent(
     val overviewBounds = remember { RouteOverviewBounds() }
     val measuringOverview = choiceSession != null && mapConfig.backend == MapBackend.OSM && uiState.location != null
     val overviewPartBounds = overviewBounds.takeIf { measuringOverview }
-    val overviewMinSidePx = with(density) { RouteOverviewMinSide.toPx() }
+    // The floor in the pixels the page judges by: its CSS px are dp of the
+    // platform's density, not of LocalDensity, which the Display size scales.
+    val context = LocalContext.current
+    val overviewMinSidePx = remember(context) { ROUTE_OVERVIEW_MIN_SIDE_CSS_PX * platformDensity(context).density }
     // Derived, so a part that moves without moving the rectangle (the clock's
     // seconds, say) recomposes nothing.
     val overviewShares by remember(overviewBounds, overviewMinSidePx) {

@@ -71,8 +71,8 @@ import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import kotlinx.coroutines.delay
+import java.math.RoundingMode
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -1308,10 +1308,8 @@ internal fun setRouteAlternativesScript(
 internal const val CLEAR_ROUTE_ALTERNATIVES_SCRIPT = "window.clearRouteAlternatives && clearRouteAlternatives()"
 
 // The setRouteOverview bridge call for [request]: the four side shares to the
-// thousandth (under a pixel on any map this launcher draws), built from the
-// rounded integer like appendDegrees so the device locale never reaches the
-// numbers, and the zoom steps. The page validates them again (camera.ts
-// decodeOverviewRequest).
+// thousandth (under a pixel on any map this launcher draws) and the zoom
+// steps. The page validates them again (camera.ts decodeOverviewRequest).
 internal fun setRouteOverviewScript(request: RouteOverviewRequest): String =
     listOf(request.top, request.right, request.bottom, request.left)
         .joinToString(separator = ",", postfix = ",${request.zoomSteps})") { it.toShareLiteral() }
@@ -1323,17 +1321,28 @@ internal const val CLEAR_ROUTE_OVERVIEW_SCRIPT = "window.clearRouteOverview && w
 // for RouteOverviewContractTest, which finds it in webmap/src/bridge.ts.
 internal const val OVERVIEW_EVENT_KIND = "overview"
 
-// [this] share in 0..1 as the shortest decimal of its thousandths: 0, 0.1, 0.428, 1.
-// A share that is not a number (a map measured at no size) goes out as 0 rather
-// than throwing in roundToInt; such a map has no rectangle to ask for anyway.
+// [this] share in 0..1 cut off at the thousandth, as the shortest decimal: 0,
+// 0.1, 0.428, 1. Cut, never rounded: a share is what an overlay covers, and one
+// rounded up takes up to a thousandth of the map off the free rectangle, which
+// puts a rectangle of exactly the page's minimum under it (overviewFit refuses
+// that one, and the overview never shows). Cut the other way the routes may
+// reach under an overlay's edge by less than a pixel, inside the page's margin.
+//
+// The cut is made on the float's own decimal (toBigDecimal reads toString, the
+// shortest decimal that names it), so 0.06f goes out as 0.06 although its
+// binary value lies just under. Neither BigDecimal nor toPlainString consults
+// the device locale, and toPlainString writes no exponent.
+//
+// A share that is not a number (a map measured at no size) goes out as 0; such
+// a map has no rectangle to ask for anyway.
 private fun Float.toShareLiteral(): String =
-    ((if (isNaN()) 0f else coerceIn(0f, 1f)) * SHARE_THOUSANDTHS).roundToInt().let { thousandths ->
-        val whole = thousandths / SHARE_THOUSANDTHS
-        val fraction = (thousandths % SHARE_THOUSANDTHS).toString().padStart(3, '0').trimEnd('0')
-        if (fraction.isEmpty()) "$whole" else "$whole.$fraction"
-    }
+    (if (isNaN()) 0f else coerceIn(0f, 1f))
+        .toBigDecimal()
+        .setScale(SHARE_DECIMALS, RoundingMode.DOWN)
+        .stripTrailingZeros()
+        .toPlainString()
 
-private const val SHARE_THOUSANDTHS = 1_000
+private const val SHARE_DECIMALS = 3
 
 // The position updateCamera centres the map and the vehicle on: the point of the
 // route line the vehicle drives along ([vehiclePosition], which the dashboard

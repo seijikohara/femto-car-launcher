@@ -119,13 +119,37 @@ class RouteScriptTest {
         )
     }
 
-    @Test fun `the overview's shares round to the thousandth and stay within the map`() {
+    @Test fun `the overview's shares are cut at the thousandth, not rounded, and stay within the map`() {
         assertEquals(
-            "window.setRouteOverview && window.setRouteOverview(0.333,1,0.667,0.05,-3)",
+            "window.setRouteOverview && window.setRouteOverview(0.333,1,0.666,0.05,-3)",
             setRouteOverviewScript(
                 RouteOverviewRequest(top = 1f / 3f, right = 1.2f, bottom = 2f / 3f, left = 0.0504f, zoomSteps = -3),
             ),
         )
+    }
+
+    @Test fun `a share just under a thousandth goes out as the one below, a tiny one as 0 with no exponent`() {
+        assertEquals(
+            "window.setRouteOverview && window.setRouteOverview(0.428,0.999,0,0,0)",
+            setRouteOverviewScript(
+                RouteOverviewRequest(top = 0.4289f, right = 0.9999f, bottom = 0.0009f, left = 0.00001f),
+            ),
+        )
+    }
+
+    // An inset sent larger than measured shrinks the free rectangle, and the page
+    // refuses one that falls under its minimum (camera.ts overviewFit).
+    @Test fun `no share goes out above itself or a thousandth or more under`() {
+        val shares = (0..SHARE_SAMPLES).map { it / SHARE_SAMPLES.toFloat() }
+        val off = shares.filter { share -> sentShare(share).let { it > share || share - it >= 0.001f } }
+        assertEquals(emptyList(), off)
+    }
+
+    // The float nearest a thousandth may lie just under it (0.06f does); the cut
+    // must not take that for 0.059.
+    @Test fun `every thousandth goes out as itself`() {
+        val off = (0..1000).filter { sentShare(it / 1000f) != it / 1000f }
+        assertEquals(emptyList(), off)
     }
 
     @Test fun `the device locale never changes the overview's numbers`() {
@@ -148,7 +172,17 @@ class RouteScriptTest {
     @Test fun `the overview clears with the page's own call`() {
         assertEquals("window.clearRouteOverview && window.clearRouteOverview()", CLEAR_ROUTE_OVERVIEW_SCRIPT)
     }
+
+    // The top share of the call for [share], as the float the host would have had to hold to send it.
+    private fun sentShare(share: Float): Float =
+        setRouteOverviewScript(RouteOverviewRequest(top = share, right = 0f, bottom = 0f, left = 0f))
+            .substringAfter("setRouteOverview(")
+            .substringBefore(',')
+            .toFloat()
 }
+
+// A prime, so the samples fall on no thousandth but 0 and 1.
+private const val SHARE_SAMPLES = 7919
 
 private const val LINE = "#3367D6"
 private const val CASING = "#FFFFFF"

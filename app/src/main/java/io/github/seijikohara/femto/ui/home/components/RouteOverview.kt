@@ -1,8 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 // The route overview's policy: while the route choice card is open, the OSM map
 // shows the whole route from above in the part of the map no overlay covers
@@ -43,11 +41,16 @@ internal data class RouteOverviewRequest(
 )
 
 /**
- * The shortest side a free rectangle may have for the overview to use it: the page's own floor (OVERVIEW_MIN_FREE_PX
- * plus OVERVIEW_MARGIN_PX on both sides in webmap/src/camera.ts, in CSS px, which are dp in the WebView). The page
- * would refuse anything smaller and leave the request waiting, the routes drawn nowhere.
+ * The shortest side a free rectangle may have for the overview to use it, in the map page's CSS pixels: the page's own
+ * floor, OVERVIEW_MIN_FREE_PX plus OVERVIEW_MARGIN_PX on both sides (webmap/src/camera.ts), which
+ * RouteOverviewContractTest holds this value to. The page would refuse anything smaller and leave the request waiting,
+ * the routes drawn nowhere.
+ *
+ * Not a Dp: a CSS pixel in the WebView is one dp of the platform's density, while a Dp resolves through LocalDensity,
+ * which carries the Display size setting on top (FemtoTheme). Converted with LocalDensity, the host's floor would be
+ * two thirds of the page's at the Small size and four thirds of it at Large. platformDensity gives the pixels.
  */
-internal val RouteOverviewMinSide: Dp = 160.dp
+internal const val ROUTE_OVERVIEW_MIN_SIDE_CSS_PX = 160
 
 /**
  * How far the zoom buttons may step the overview from its fit, either way: eight levels go from a whole country to a

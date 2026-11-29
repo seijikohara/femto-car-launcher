@@ -41,7 +41,12 @@ internal fun ModalSheetHost(content: @Composable () -> Unit) {
     )
 }
 
-private fun platformDensity(context: Context): Density =
+/**
+ * The density the platform gives [context], without the Display-size and Font-size factors `FemtoTheme` lays over
+ * `LocalDensity`: the one way to reach it, for whatever lives outside the theme's scale. A dialog window's content does
+ * ([ModalSheetHost]), and so does a WebView's page, whose CSS pixel is one dp of this density.
+ */
+internal fun platformDensity(context: Context): Density =
     Density(
         context.resources.displayMetrics.density,
         context.resources.configuration.fontScale,

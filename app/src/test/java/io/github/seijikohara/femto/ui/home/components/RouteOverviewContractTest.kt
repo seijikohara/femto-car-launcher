@@ -1,17 +1,21 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import io.github.seijikohara.femto.testfixtures.MapPageOverviewRule
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * Drift guard for the route overview's names, which span Kotlin and the TypeScript page: the two functions the host
- * calls and the event the page sends back.
+ * Drift guard for what the route overview shares between Kotlin and the TypeScript page: the two functions the host
+ * calls, the event the page sends back, and the shortest rectangle the two sides take.
  *
  * Every host call is feature-detected (`window.setRouteOverview && …`), so a function renamed on one side only makes
  * the call a silent no-op: the map never shows the overview, and nothing reports why. An event kind renamed on one
- * side lands in the host's unknown-event log, and the zoom buttons never step the overview. Each side's own tests pin
- * only their own literals, so these assertions are the only place that drift becomes visible.
+ * side lands in the host's unknown-event log, and the zoom buttons never step the overview. A floor changed on one side
+ * only either has the host ask for rectangles the page refuses, again showing nothing, or has it fall back where the
+ * page would have fitted the routes. Each side's own tests pin only their own literals, so these assertions are the
+ * only place that drift becomes visible.
  */
 class RouteOverviewContractTest {
     private val bridge = File("../webmap/src/bridge.ts").readText()
@@ -33,6 +37,14 @@ class RouteOverviewContractTest {
             ?.get(1)
             .orEmpty()
         assertTrue("MapEventKind lacks \"$OVERVIEW_EVENT_KIND\": $kinds", "\"$OVERVIEW_EVENT_KIND\"" in kinds)
+    }
+
+    @Test fun `the host's shortest side is the page's minimum with its margin on both sides`() {
+        assertEquals(
+            "webmap/src/camera.ts: OVERVIEW_MIN_FREE_PX + 2 × OVERVIEW_MARGIN_PX, against ROUTE_OVERVIEW_MIN_SIDE_CSS_PX",
+            MapPageOverviewRule.minFreePx + 2 * MapPageOverviewRule.marginPx,
+            ROUTE_OVERVIEW_MIN_SIDE_CSS_PX,
+        )
     }
 
     // The function a host script feature-detects and calls: `window.<name> && window.<name>(`.
