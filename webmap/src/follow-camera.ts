@@ -1,5 +1,6 @@
 // The camera-follow state machine of the MapLibre (OSM) backend: the whole
-// follow/detach/refollow machine, the smooth per-fix camera easing, and the
+// follow/detach/refollow machine, the route overview the host requests while
+// it offers a choice of routes, the smooth per-fix camera easing, and the
 // screen-pinned chevron choreography, parameterised over a minimal structural
 // map interface rather than the maplibre-gl types directly. The Google Maps
 // backend keeps its own machine (its camera-change events carry no
@@ -13,6 +14,7 @@
 import {
     AUTO_REFOLLOW_MS,
     type CameraMotion,
+    decodeOverviewInsets,
     DETACHED_ZOOM_STEP_MOTION,
     type FollowOrientation,
     followMotion,
@@ -23,7 +25,13 @@ import {
     LOCATION_STALE_THRESHOLD_MS,
     markerTransitionStep,
     ORIENTATION_FLIP_MOTION,
+    OVERVIEW_MARGIN_PX,
+    OVERVIEW_MAX_ZOOM,
+    OVERVIEW_MIN_ZOOM,
+    type OverviewInsets,
+    overviewFit,
     REFOLLOW_MOTION,
+    ROUTE_OVERVIEW_MOTION,
     smoothedBearing,
 } from "./camera";
 import { createBearingReporter, type PageReporter } from "./bridge";
@@ -57,6 +65,13 @@ export interface GlFollowMap {
     jumpTo(opts: FollowCameraOpts): unknown;
     on(type: string, listener: (ev: { originalEvent?: unknown }) => void): unknown;
     getBearing(): number;
+    // The rest of the camera, read only to remember a detached camera the
+    // route overview will return to.
+    getCenter(): { lng: number; lat: number };
+    getZoom(): number;
+    getPitch(): number;
+    // maplibre-gl types each side optional, though it returns all four.
+    getPadding(): { top?: number; bottom?: number; left?: number; right?: number };
     // Only the container's size is read (for the camera padding).
     getContainer(): Pick<HTMLElement, "clientWidth" | "clientHeight">;
     resize(): unknown;
@@ -87,12 +102,34 @@ export interface FollowEngine {
     updateCamera: Window["updateCamera"];
     setFollow: Window["setFollow"];
     setNorthUp: Window["setNorthUp"];
+    setRouteOverview: Window["setRouteOverview"];
+    clearRouteOverview: Window["clearRouteOverview"];
+    // The lines the route overview fits, as GeoJSON [lon, lat] vertices: the
+    // followed route and every alternative the map draws. The backend hands
+    // them over whenever they change, whether an overview is requested or not.
+    setOverviewLines: (lines: readonly (readonly [number, number])[][]) => void;
     // Host lifecycle resume: re-measure and repaint so the map recovers after
     // a pause/resume cycle (guards a stale GL surface on Android). A
     // function-typed property like the bridge functions above: the backend
     // installs it on window unbound, so it must not read `this`.
     onHostResume: () => void;
 }
+
+// The route overview's life: "idle" without a request; "requested" until a
+// fit first succeeds; "shown" while the camera shows the routes; "dismissed"
+// once the user re-attached the follow during it, until the clear.
+type OverviewPhase = "idle" | "requested" | "shown" | "dismissed";
+
+// The camera a shown overview returns to on its clear: the follow, or the
+// detached camera as the overview found it.
+type OverviewOrigin =
+    | { kind: "following" }
+    | {
+          kind: "detached";
+          camera: Required<
+              Pick<FollowCameraOpts, "center" | "zoom" | "bearing" | "pitch" | "padding">
+          >;
+      };
 
 export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     const { reporter, chevron, map } = deps;
@@ -146,6 +183,21 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // user's +/- button, applied to the free camera about its padded
         // centre (where the chevron was).
         lastPushedZoom: 0,
+        // The lines a route overview fits (setOverviewLines).
+        overviewLines: [] as readonly (readonly [number, number])[][],
+        // The route overview (setRouteOverview). While shown, the engine is
+        // detached (following is false) with the auto re-follow suspended.
+        overview: {
+            phase: "idle" as OverviewPhase,
+            // The latest request's insets, as fractions; null when idle.
+            insets: null as OverviewInsets | null,
+            // Set when the overview is first shown.
+            origin: null as OverviewOrigin | null,
+            // The user moved the camera while the overview was shown: a
+            // gesture, or a zoom step pushed by the host. A refit would then
+            // take the map out of the user's hands.
+            userMoved: false,
+        },
     };
 
     // Grey the chevron (and the detached-mode clone) when fixes stop arriving.
@@ -217,6 +269,10 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         state.following = follow;
         reporter.report("follow", follow);
         if (follow) {
+            // The user pressed locate during the overview (the auto re-follow
+            // is suspended while it is shown): later route or inset pushes
+            // must not pull the camera back.
+            if (state.overview.phase === "shown") state.overview.phase = "dismissed";
             if (state.refollowTimer) clearTimeout(state.refollowTimer);
             state.refollowTimer = 0;
             state.geoMarker?.remove();
@@ -235,8 +291,16 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     }
 
     function armRefollow(): void {
+        // Suspended while the overview is shown: a re-follow would end it
+        // while the user compares the routes. The end events of every camera
+        // move land here, the overview's own eases included.
+        if (state.overview.phase === "shown") return;
         if (state.refollowTimer) clearTimeout(state.refollowTimer);
         state.refollowTimer = setTimeout(() => setFollowing(true), AUTO_REFOLLOW_MS);
+    }
+
+    function noteUserMove(): void {
+        if (state.overview.phase === "shown") state.overview.userMoved = true;
     }
 
     // dragstart fires only for user drags; zoom/rotate/pitch start also fire
@@ -244,12 +308,14 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     map.on("dragstart", () => {
         setFollowing(false);
         if (state.refollowTimer) clearTimeout(state.refollowTimer);
+        noteUserMove();
     });
     for (const ev of ["zoomstart", "rotatestart", "pitchstart"] as const) {
         map.on(ev, (e) => {
             if (e.originalEvent) {
                 setFollowing(false);
                 if (state.refollowTimer) clearTimeout(state.refollowTimer);
+                noteUserMove();
             }
         });
     }
@@ -263,6 +329,81 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     // map orientation in either mode (throttled — see createBearingReporter).
     const reportBearing = createBearingReporter(reporter.report);
     map.on("move", () => reportBearing(map.getBearing()));
+
+    // Show the overview, or fit it again to new routes or insets: the first
+    // fit that succeeds after the request enters the mode, and a shown
+    // overview refits until the user moves the map. There is nothing to fit
+    // without a line, whatever the fix; the request then waits for one.
+    function syncOverview(): void {
+        const overview = state.overview;
+        const refit = overview.phase === "shown" && !overview.userMoved;
+        if (overview.phase !== "requested" && !refit) return;
+        const insets = overview.insets;
+        if (!insets || state.overviewLines.length === 0) return;
+        const container = map.getContainer();
+        const width = container.clientWidth || 0;
+        const height = container.clientHeight || 0;
+        const padding = {
+            top: insets.top * height,
+            bottom: insets.bottom * height,
+            left: insets.left * width,
+            right: insets.right * width,
+        };
+        const fix = state.lastFix;
+        const points = state.overviewLines.flat();
+        const fit = overviewFit({
+            widthPx: width,
+            heightPx: height,
+            insetsPx: padding,
+            marginPx: OVERVIEW_MARGIN_PX,
+            minZoom: OVERVIEW_MIN_ZOOM,
+            maxZoom: OVERVIEW_MAX_ZOOM,
+            points: fix ? [...points, [fix.lon, fix.lat]] : points,
+        });
+        if (!fit) return;
+        if (overview.phase === "requested") {
+            const center = map.getCenter();
+            const shownPadding = map.getPadding();
+            overview.origin = state.following
+                ? { kind: "following" }
+                : {
+                      kind: "detached",
+                      camera: {
+                          center: [center.lng, center.lat],
+                          zoom: map.getZoom(),
+                          bearing: map.getBearing(),
+                          pitch: map.getPitch(),
+                          padding: {
+                              top: shownPadding.top ?? 0,
+                              bottom: shownPadding.bottom ?? 0,
+                              left: shownPadding.left ?? 0,
+                              right: shownPadding.right ?? 0,
+                          },
+                      },
+                  };
+            // Shown before anything moves: the ease below interrupts any
+            // camera move in flight, whose end events arrive inside the
+            // easeTo call and must find the auto re-follow suspended.
+            overview.phase = "shown";
+            overview.userMoved = false;
+            if (state.refollowTimer) clearTimeout(state.refollowTimer);
+            state.refollowTimer = 0;
+            // The vehicle as the detached mode shows it: the geo marker, the
+            // chevron hidden, and a follow event that lights the host's
+            // locate button.
+            setFollowing(false);
+        }
+        map.easeTo({
+            center: fit.center,
+            zoom: fit.zoom,
+            bearing: 0,
+            pitch: 0,
+            padding,
+            duration: ROUTE_OVERVIEW_MOTION.durationMs,
+            easing: ROUTE_OVERVIEW_MOTION.easing,
+            essential: true,
+        });
+    }
 
     return {
         // Android -> JS: smooth heading-up camera follow (easeTo interpolates
@@ -331,6 +472,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 // eases set, so the zoom pivots where the chevron was.
                 syncGeoMarker();
                 if (previousZoom > 0 && state.lastPushedZoom !== previousZoom) {
+                    noteUserMove();
                     map.easeTo({
                         zoom: state.lastPushedZoom,
                         duration: DETACHED_ZOOM_STEP_MOTION.durationMs,
@@ -418,6 +560,47 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 });
                 syncChevron(fix.tilt, orientation.chevronTurn);
             }
+        },
+        setRouteOverview(top, right, bottom, left): void {
+            const insets = decodeOverviewInsets(top, right, bottom, left);
+            if (!insets) {
+                reporter.log(`route overview insets rejected: ${top},${right},${bottom},${left}`);
+                return;
+            }
+            const overview = state.overview;
+            overview.insets = insets;
+            if (overview.phase === "idle") overview.phase = "requested";
+            syncOverview();
+        },
+        clearRouteOverview(): void {
+            const overview = state.overview;
+            const origin = overview.phase === "shown" ? overview.origin : null;
+            // Forgotten first: the moves below must find the auto re-follow
+            // no longer suspended.
+            overview.phase = "idle";
+            overview.insets = null;
+            overview.origin = null;
+            overview.userMoved = false;
+            if (!origin) return;
+            if (origin.kind === "following") {
+                // The follow view derives from the host's settings and the
+                // latest fix, so re-attaching is the view the overview found.
+                setFollowing(true);
+                return;
+            }
+            map.easeTo({
+                ...origin.camera,
+                duration: ROUTE_OVERVIEW_MOTION.durationMs,
+                easing: ROUTE_OVERVIEW_MOTION.easing,
+                essential: true,
+            });
+            // Still detached: the auto re-follow counts from here, as after
+            // a gesture.
+            armRefollow();
+        },
+        setOverviewLines(lines): void {
+            state.overviewLines = lines;
+            syncOverview();
         },
         onHostResume(): void {
             map.resize();

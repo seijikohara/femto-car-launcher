@@ -3,6 +3,7 @@ import {
     appliedBearing,
     BEARING_SNAP_DELTA_DEG,
     cubicBezier,
+    decodeOverviewInsets,
     DETACHED_ZOOM_STEP_MOTION,
     defaultEase,
     easeDurationMs,
@@ -17,6 +18,10 @@ import {
     MAX_LONGITUDE_DEG,
     MIN_EASE_MS,
     ORIENTATION_FLIP_MOTION,
+    OVERVIEW_MAX_ZOOM,
+    OVERVIEW_MIN_FREE_PX,
+    OVERVIEW_MIN_ZOOM,
+    overviewFit,
     REFLOW_MOTION,
     REFOLLOW_MOTION,
     type ReflowFix,
@@ -347,5 +352,147 @@ describe("isRealPosition", () => {
     it("rejects a coordinate off the globe", () => {
         expect(isRealPosition(MAX_LATITUDE_DEG + 1, 0)).toBe(false);
         expect(isRealPosition(0, -MAX_LONGITUDE_DEG - 1)).toBe(false);
+    });
+});
+
+describe("decodeOverviewInsets", () => {
+    it("keeps four fractions, the bounds included", () => {
+        expect(decodeOverviewInsets(0, 0.428, 1, 0.1)).toEqual({
+            top: 0,
+            right: 0.428,
+            bottom: 1,
+            left: 0.1,
+        });
+    });
+
+    it("rejects a value that is not a finite fraction", () => {
+        for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.01, "0.2", null]) {
+            expect(decodeOverviewInsets(0, 0, 0, bad)).toBeNull();
+            expect(decodeOverviewInsets(bad, 0, 0, 0)).toBeNull();
+        }
+    });
+});
+
+describe("overviewFit", () => {
+    const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+    const fit = (
+        widthPx: number,
+        heightPx: number,
+        points: [number, number][],
+        insetsPx = NO_INSETS,
+        marginPx = 0,
+    ) =>
+        overviewFit({
+            widthPx,
+            heightPx,
+            insetsPx,
+            marginPx,
+            minZoom: OVERVIEW_MIN_ZOOM,
+            maxZoom: OVERVIEW_MAX_ZOOM,
+            points,
+        });
+    // 45° W to 45° E on the equator spans a quarter of the world's width,
+    // which is 512 px at zoom 0: 128 px. 1024 px wide fits it at zoom
+    // log2(1024 / 128) = 3, centred on (0, 0).
+    const WIDE: [number, number][] = [
+        [-45, 0],
+        [45, 0],
+    ];
+    // Mercator y runs 0 (north edge) to 1 (south edge), with
+    // lat = atan(sinh(π(1 − 2y))). The equator is y = 0.5; y = 0.25 is
+    // atan(sinh(π/2)) ≈ 66.5133° N, so the box spans a quarter of the
+    // world's height and its middle, y = 0.375, is atan(sinh(π/4)) ≈ 40.9799° N.
+    const NORTH_LAT = (Math.atan(Math.sinh(Math.PI / 2)) * 180) / Math.PI;
+    const MIDDLE_LAT = (Math.atan(Math.sinh(Math.PI / 4)) * 180) / Math.PI;
+    const TALL: [number, number][] = [
+        [0, 0],
+        [0, NORTH_LAT],
+    ];
+
+    it("fits a wide box to the width", () => {
+        const result = fit(1024, 600, WIDE);
+        expect(result?.center[0]).toBeCloseTo(0, 9);
+        expect(result?.center[1]).toBeCloseTo(0, 9);
+        expect(result?.zoom).toBeCloseTo(3, 9);
+    });
+
+    it("fits a tall box to the height, centred on its Mercator middle", () => {
+        const result = fit(600, 1024, TALL);
+        expect(result?.center[0]).toBeCloseTo(0, 9);
+        expect(result?.center[1]).toBeCloseTo(MIDDLE_LAT, 9);
+        expect(result?.zoom).toBeCloseTo(3, 9);
+    });
+
+    it("fits into what the side insets leave, and leaves the centre to the padding", () => {
+        // 512 px left on either split: zoom log2(512 / 128) = 2. The centre
+        // stays the box's middle: the caller's camera padding lands it in
+        // the middle of the free rectangle.
+        for (const insets of [
+            { ...NO_INSETS, left: 512 },
+            { ...NO_INSETS, right: 512 },
+            { ...NO_INSETS, left: 256, right: 256 },
+        ]) {
+            const result = fit(1024, 600, WIDE, insets);
+            expect(result?.center[0]).toBeCloseTo(0, 9);
+            expect(result?.center[1]).toBeCloseTo(0, 9);
+            expect(result?.zoom).toBeCloseTo(2, 9);
+        }
+    });
+
+    it("fits into what the top and bottom insets leave", () => {
+        for (const insets of [
+            { ...NO_INSETS, top: 512 },
+            { ...NO_INSETS, bottom: 512 },
+        ]) {
+            const result = fit(600, 1024, TALL, insets);
+            expect(result?.center[1]).toBeCloseTo(MIDDLE_LAT, 9);
+            expect(result?.zoom).toBeCloseTo(2, 9);
+        }
+    });
+
+    it("keeps the margin clear on both sides", () => {
+        // 1024 − 2 × 128 = 768 px: zoom log2(768 / 128) = log2(6) ≈ 2.585.
+        expect(fit(1024, 600, WIDE, NO_INSETS, 128)?.zoom).toBeCloseTo(2.584962500721156, 9);
+    });
+
+    it("shows a single point at the maximum zoom", () => {
+        expect(fit(853, 512, [[139.767, 35.681]])).toEqual({
+            center: [expect.closeTo(139.767, 9), expect.closeTo(35.681, 9)],
+            zoom: OVERVIEW_MAX_ZOOM,
+        });
+    });
+
+    it("clamps a short box to the maximum zoom and the whole world to the minimum", () => {
+        const short = fit(853, 512, [
+            [139.767, 35.681],
+            [139.767001, 35.681],
+        ]);
+        expect(short?.zoom).toBe(OVERVIEW_MAX_ZOOM);
+        // 360° in 400 px would need zoom log2(400 / 512) < 0.
+        const world = fit(400, 400, [
+            [-180, 0],
+            [180, 0],
+        ]);
+        expect(world?.zoom).toBe(OVERVIEW_MIN_ZOOM);
+    });
+
+    it("refuses a free rectangle below the minimum on either axis", () => {
+        // One px short of the minimum, then exactly the minimum.
+        expect(
+            fit(1024, 600, WIDE, { ...NO_INSETS, left: 1024 - (OVERVIEW_MIN_FREE_PX - 1) }),
+        ).toBeNull();
+        expect(
+            fit(1024, 600, WIDE, { ...NO_INSETS, left: 1024 - OVERVIEW_MIN_FREE_PX }),
+        ).not.toBeNull();
+        // The margin counts against the free size.
+        expect(
+            fit(1024, 600, WIDE, { ...NO_INSETS, top: 600 - OVERVIEW_MIN_FREE_PX }, 1),
+        ).toBeNull();
+        // A map not laid out yet has no free rectangle at all.
+        expect(fit(0, 0, WIDE)).toBeNull();
+    });
+
+    it("has nothing to fit without a point", () => {
+        expect(fit(1024, 600, [])).toBeNull();
     });
 });

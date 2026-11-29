@@ -60,6 +60,14 @@ declare global {
         // (route.ts decodeRouteAlternatives). OSM page only, like the route.
         setRouteAlternatives: (latLonsList: number[][], color: string) => void;
         clearRouteAlternatives: () => void;
+        // Show the route and its alternatives from above while the host
+        // offers the choice: the camera fits them into the map minus what
+        // the overlays cover on each side, given as fractions (0..1) of the
+        // map's height (top, bottom) or width (right, left). The clear
+        // returns the camera to where the overview found it
+        // (follow-camera.ts). OSM page only, like the route.
+        setRouteOverview: (top: number, right: number, bottom: number, left: number) => void;
+        clearRouteOverview: () => void;
         // Google Maps only.
         setGoogleMapsOptions: (mapType: string, traffic: boolean) => void;
         // Callback the Google Maps JS API invokes when authentication fails;
@@ -275,6 +283,8 @@ export interface PendingBridgeCalls {
     setRoute: Parameters<Window["setRoute"]> | null;
     // Likewise reset by clearRouteAlternatives.
     setRouteAlternatives: Parameters<Window["setRouteAlternatives"]> | null;
+    // Likewise reset by clearRouteOverview.
+    setRouteOverview: Parameters<Window["setRouteOverview"]> | null;
     setGoogleMapsOptions: Parameters<Window["setGoogleMapsOptions"]> | null;
     setFollow: boolean | null;
     setNorthUp: boolean | null;
@@ -288,6 +298,7 @@ export function installPendingStubs(): PendingBridgeCalls {
         setFeatures: null,
         setRoute: null,
         setRouteAlternatives: null,
+        setRouteOverview: null,
         setGoogleMapsOptions: null,
         setFollow: null,
         setNorthUp: null,
@@ -313,6 +324,12 @@ export function installPendingStubs(): PendingBridgeCalls {
     };
     window.clearRouteAlternatives = () => {
         pending.setRouteAlternatives = null;
+    };
+    window.setRouteOverview = (...a) => {
+        pending.setRouteOverview = a;
+    };
+    window.clearRouteOverview = () => {
+        pending.setRouteOverview = null;
     };
     window.setGoogleMapsOptions = (...a) => {
         pending.setGoogleMapsOptions = a;

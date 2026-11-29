@@ -353,3 +353,153 @@ export function spotMotion(
     if (!moved) return { snapAt: null, motion: push };
     return { snapAt: push === null ? shown : null, motion: REFLOW_MOTION };
 }
+
+// --- Route overview ----------------------------------------------------------
+// While the host offers a choice of routes, the OSM page shows them from above
+// (setRouteOverview; the mode lives in follow-camera.ts): a north-up, flat
+// camera fitted into the part of the map no overlay covers.
+
+// What the overlays cover on each side of the map: fractions of its height
+// (top, bottom) or width (left, right) as setRouteOverview sends them, or CSS
+// px once multiplied out.
+export interface OverviewInsets {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+}
+
+function isInsetFraction(value: unknown): value is number {
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+// setRouteOverview's four fractions, or null when any is not a finite number
+// in [0, 1].
+export function decodeOverviewInsets(
+    top: unknown,
+    right: unknown,
+    bottom: unknown,
+    left: unknown,
+): OverviewInsets | null {
+    if (
+        !isInsetFraction(top) ||
+        !isInsetFraction(right) ||
+        !isInsetFraction(bottom) ||
+        !isInsetFraction(left)
+    ) {
+        return null;
+    }
+    return { top, right, bottom, left };
+}
+
+// MapLibre's world is this wide, in CSS px, at zoom 0: its 512 px tile.
+export const WORLD_SIZE_PX = 512;
+
+// Web Mercator's latitude limit, where y would run off to infinity; MapLibre
+// clamps a centre there too.
+const MAX_MERCATOR_LATITUDE_DEG = 85.051129;
+
+// The smallest free rectangle, after the margin, worth fitting the routes
+// into, on either axis. Below it the routes would shrink to a few widths of
+// their own casing (15 px at z17), too small to compare one with another, so
+// the camera stays as it is rather than showing a stamp-sized map.
+export const OVERVIEW_MIN_FREE_PX = 96;
+
+// Clearance kept between the routes and the free rectangle's edges, on every
+// side: room for the line's round caps (half the 15 px casing) and the edge
+// shadow of the glass overlays, so neither end of a route touches an overlay.
+export const OVERVIEW_MARGIN_PX = 32;
+
+// The overview's zoom limits. The floor is MapLibre's own minimum; the
+// ceiling is the top stop of the route line's width ramp (route.ts), so a
+// short route or a single point is not shown closer than the line is drawn
+// for.
+export const OVERVIEW_MIN_ZOOM = 0;
+export const OVERVIEW_MAX_ZOOM = 17;
+
+// Entering and leaving the overview, and refitting it. As long as the
+// re-follow that ends an overview entered from following, so going in and
+// coming out take the same time.
+export const ROUTE_OVERVIEW_MOTION: CameraMotion = { durationMs: 600, easing: defaultEase };
+
+export interface OverviewFitInput {
+    // The map's size in CSS px.
+    widthPx: number;
+    heightPx: number;
+    // What the overlays cover, in CSS px.
+    insetsPx: OverviewInsets;
+    marginPx: number;
+    minZoom: number;
+    maxZoom: number;
+    // GeoJSON [lon, lat] points.
+    points: readonly (readonly [number, number])[];
+}
+
+// The camera that shows the points at bearing 0 and pitch 0. The centre is
+// the middle of their box; the caller eases there with the insets as the
+// camera padding, which lands that centre in the middle of the free
+// rectangle.
+export interface OverviewFit {
+    center: [number, number];
+    zoom: number;
+}
+
+// Web Mercator, as fractions of the world: x from the antimeridian eastward,
+// y from the north edge southward.
+function mercatorX(lon: number): number {
+    return (lon + 180) / 360;
+}
+
+function mercatorY(lat: number): number {
+    const clamped = Math.max(-MAX_MERCATOR_LATITUDE_DEG, Math.min(MAX_MERCATOR_LATITUDE_DEG, lat));
+    const phi = (clamped * Math.PI) / 180;
+    return (1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2;
+}
+
+function latitudeOf(mercatorYValue: number): number {
+    return (Math.atan(Math.sinh(Math.PI * (1 - 2 * mercatorYValue))) * 180) / Math.PI;
+}
+
+// The zoom at which a span of [span] world fractions fills [freePx]; a
+// zero span (a single point, or points on one meridian or parallel) fits at
+// any zoom.
+function zoomToFill(freePx: number, span: number): number {
+    return span > 0 ? Math.log2(freePx / (WORLD_SIZE_PX * span)) : Infinity;
+}
+
+// Fit [input.points]' bounding box into the rectangle the insets and the
+// margin leave, or null when that rectangle is narrower or shorter than
+// OVERVIEW_MIN_FREE_PX, or there is no point. Not MapLibre's fitBounds /
+// cameraForBounds: their result depends on the padding the map already has
+// and on its pitch, both of which the overview replaces. A box crossing the
+// antimeridian is fitted the long way round; no route the host plans does.
+export function overviewFit(input: OverviewFitInput): OverviewFit | null {
+    const { insetsPx, marginPx } = input;
+    const freeWidth = input.widthPx - insetsPx.left - insetsPx.right - 2 * marginPx;
+    const freeHeight = input.heightPx - insetsPx.top - insetsPx.bottom - 2 * marginPx;
+    if (!(freeWidth >= OVERVIEW_MIN_FREE_PX) || !(freeHeight >= OVERVIEW_MIN_FREE_PX)) return null;
+    if (input.points.length === 0) return null;
+    // A reduce, not Math.min(...xs): a long route has more vertices than a
+    // call may take arguments.
+    const box = input.points.reduce(
+        (acc, [lon, lat]) => {
+            const x = mercatorX(lon);
+            const y = mercatorY(lat);
+            return {
+                minX: Math.min(acc.minX, x),
+                maxX: Math.max(acc.maxX, x),
+                minY: Math.min(acc.minY, y),
+                maxY: Math.max(acc.maxY, y),
+            };
+        },
+        { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity },
+    );
+    const zoom = Math.min(
+        zoomToFill(freeWidth, box.maxX - box.minX),
+        zoomToFill(freeHeight, box.maxY - box.minY),
+    );
+    return {
+        center: [((box.minX + box.maxX) / 2) * 360 - 180, latitudeOf((box.minY + box.maxY) / 2)],
+        zoom: Math.max(input.minZoom, Math.min(input.maxZoom, zoom)),
+    };
+}
