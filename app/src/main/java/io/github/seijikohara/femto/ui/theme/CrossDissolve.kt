@@ -14,8 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
 
 /**
  * Cross-dissolve between discrete content states without the mid-transition
@@ -57,8 +61,9 @@ import androidx.compose.ui.input.pointer.pointerInput
  * layer riding at the top.
  *
  * A leaving layer takes no pointer input: it consumes every tap within its
- * bounds, so a tap where the arriving layer has no control does nothing rather
- * than act on the content that is going. A layer that arrives with a new key is
+ * bounds, and every tap on a control of its own whose target overhangs them, so
+ * a tap where the arriving layer has no control does nothing rather than act on
+ * the content that is going. A layer that arrives with a new key is
  * composed after the others, so it lies above them and its own controls take
  * taps through the dissolve. A key that comes back while its old layer is still
  * fading keeps that layer's place: where a leaving layer lies above it, a tap is
@@ -128,14 +133,41 @@ internal fun <T> CrossDissolve(
 
 // A leaving layer's guard: it consumes every pointer change in the initial pass,
 // before the layer's own controls see it, so a tap on content that is going does
-// nothing rather than act on it. Semantics stay, so the layer is still found by
-// tests and read by accessibility services until it is pruned. An element that
-// [Motion.Presence] fades out with a control inside takes the same guard.
-internal fun Modifier.consumePointerInput(): Modifier =
-    pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-            }
-        }
+// nothing rather than act on it. That holds beyond the layer's bounds too: a
+// control's tap target may overhang the layer that holds it (the speed readout's
+// row buttons), and the guard takes those taps as well. Semantics stay, so the
+// layer is still found by tests and read by accessibility services until it is
+// pruned. An element that [Motion.Presence] fades out with a control inside
+// takes the same guard.
+internal fun Modifier.consumePointerInput(): Modifier = this then ConsumePointerInputElement
+
+private data object ConsumePointerInputElement : ModifierNodeElement<ConsumePointerInputNode>() {
+    override fun create() = ConsumePointerInputNode()
+
+    override fun update(node: ConsumePointerInputNode) = Unit
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "consumePointerInput"
     }
+}
+
+// A node of its own rather than `Modifier.pointerInput`: hit testing leaves an
+// ancestor out of a tap that lands on a child beyond the ancestor's bounds unless
+// the ancestor's node answers [interceptOutOfBoundsChildEvents] with true, and
+// the node behind `pointerInput` always answers false, whatever its block sets
+// on the scope's property of the same name (Compose UI 1.13.0).
+private class ConsumePointerInputNode :
+    Modifier.Node(),
+    PointerInputModifierNode {
+    override fun onPointerEvent(
+        pointerEvent: PointerEvent,
+        pass: PointerEventPass,
+        bounds: IntSize,
+    ) {
+        if (pass == PointerEventPass.Initial) pointerEvent.changes.forEach { it.consume() }
+    }
+
+    override fun onCancelPointerInput() = Unit
+
+    override fun interceptOutOfBoundsChildEvents() = true
+}

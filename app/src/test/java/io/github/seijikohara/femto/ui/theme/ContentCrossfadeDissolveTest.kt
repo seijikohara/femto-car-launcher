@@ -3,20 +3,24 @@ package io.github.seijikohara.femto.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.display.MotionTier
@@ -215,6 +219,42 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.waitForIdle()
 
         assertEquals(Triple(listOf(1, 1), listOf(1, 0), listOf("a1")), Triple(returned, settled, taps))
+    }
+
+    // The first state's layer holds a control whose target overhangs the layer on every side, as a row's trailing
+    // control overhangs its row. The second state's layer holds none, so a tap on the overhang meets the leaving layer
+    // alone, and the layer is larger than the minimum touch target, so no touch slack around it reaches the tap either.
+    private fun setOverhangContent() {
+        composeTestRule.setContent {
+            Box(
+                modifier = Modifier.size(128.dp).clickable { taps += "behind" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Motion.ContentCrossfade(targetState = state, tier = MotionTier.STANDARD, label = "overhang") { shown ->
+                    Box(modifier = Modifier.size(64.dp)) {
+                        if (shown == "first") {
+                            Box(modifier = Modifier.requiredSize(96.dp).testTag(shown).clickable { taps += shown })
+                        }
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+    }
+
+    // The tap lands on the control's target below the leaving layer's bounds: it must neither act on the control nor
+    // fall through to what lies behind the dissolve.
+    @Test
+    fun `a tap on a leaving layer's control beyond the layer's bounds does nothing`() {
+        setOverhangContent()
+
+        commitMidFade("second")
+        composeTestRule.onNodeWithTag("first").performTouchInput { click(bottomCenter) }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(emptyList(), taps)
     }
 
     private companion object {

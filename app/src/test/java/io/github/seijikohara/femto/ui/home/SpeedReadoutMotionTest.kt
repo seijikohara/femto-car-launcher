@@ -10,12 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getAlignmentLinePosition
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
@@ -196,6 +198,21 @@ class SpeedReadoutMotionTest {
 
         commit { route = null }
         rule.onNode(clearButton, useUnmergedTree = true).performClick()
+        val midExit = clears to expands
+        endIdle()
+
+        assertEquals(0 to 0, midExit)
+    }
+
+    // The clear button's tap target overhangs the route group into the card's padding, so a tap at the target's bottom
+    // edge lies outside the leaving group's bounds, where a guard that watched only its own bounds would not see it.
+    @Test
+    fun `a tap on the overhang of the leaving route group's clear button does nothing`() {
+        route = ROUTE
+        setReadout()
+
+        commit { route = null }
+        rule.onNode(clearButton).performTouchInput { click(bottomCenter) }
         val midExit = clears to expands
         endIdle()
 
