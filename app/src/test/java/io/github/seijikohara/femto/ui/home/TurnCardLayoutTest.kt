@@ -225,6 +225,45 @@ class TurnCardLayoutTest {
         assertEquals(PLACEMENTS_VIDEO_ON, placements())
     }
 
+    // Where the card has the control for the spoken prompts, which are on from the first start of a device with a speech
+    // engine, the speaker's slot at the card's end narrows what the content has: a form that fit may give way to the
+    // next one, or to none. The table holds the rows that differ from the card without the control.
+    @Test
+    fun `each geometry and display size gets its form and slot with the control for the spoken prompts`() {
+        uiState = LONGEST_TURN_VOICE_STATE
+        setDashboard()
+
+        assertEquals(PLACEMENTS_VOICE_VIDEO_OFF, placements())
+    }
+
+    @Test
+    fun `each geometry and display size gets its form and slot with the control and the video window on`() {
+        uiState = LONGEST_TURN_VOICE_STATE
+        videoOn = true
+        setDashboard()
+
+        assertEquals(PLACEMENTS_VOICE_VIDEO_ON, placements())
+    }
+
+    // The room the card keeps does not depend on the control: wherever the card with it shows, it ends above the speed
+    // readout, clear of the video window and the chevron, with no line cut short and the speaker inside it.
+    @Test
+    fun `with the control the card shows only where it has room, and its speaker stays inside it`() {
+        uiState = LONGEST_TURN_VOICE_STATE
+        setDashboard()
+
+        assertEquals(
+            emptyList(),
+            listOf(false, true).flatMap { on ->
+                videoOn = on
+                UiScale.entries.flatMap { scale ->
+                    uiScale = scale
+                    each(DashboardGeometries.all) { case -> shownFailures(case) + speakerFailures(case) }
+                }
+            },
+        )
+    }
+
     // A larger system font grows the full card past the room the phone in landscape leaves it.
     @Test
     fun `a larger font on a phone in landscape falls back to the compact card and covers nothing`() {
@@ -457,6 +496,31 @@ class TurnCardLayoutTest {
             }
     }
 
+    // The speaker, where the card shows, as far from the card's end edge as the padding and clear of the text: the
+    // card's content ends a gap before it. Bounds come in the dashboard's dp, which a Display size under 100 % maps to
+    // whole pixels, so each is exact to a dp (TurnCardTest pins both to the pixel at the default size).
+    private fun speakerFailures(case: String): List<String> {
+        if (shownForm() == null) return emptyList()
+        val card = card()
+        val speaker = bounds(DashboardTags.TURN_CARD_VOICE)
+        val contentRight =
+            rule
+                .onAllNodes(
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and
+                        hasAnyAncestor(hasTestTag(DashboardTags.TURN_CARD)),
+                    useUnmergedTree = true,
+                ).fetchSemanticsNodes()
+                .maxOf { node -> with(node.layoutInfo.density) { (node.positionInRoot.x + node.size.width).toDp() } }
+        return listOfNotNull(
+            "$case: speaker $speaker is not $CARD_PADDING_END from the card's end ${card.right}".takeIf {
+                (card.right - speaker.right - CARD_PADDING_END).value !in -PIXEL_ROUNDING..PIXEL_ROUNDING
+            },
+            "$case: the content ends at $contentRight, under the speaker $speaker".takeIf {
+                contentRight > speaker.left - CARD_CONTENT_GAP + PIXEL_ROUNDING.dp
+            },
+        )
+    }
+
     private fun DpRect.overlaps(other: DpRect): Boolean =
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
 
@@ -482,6 +546,14 @@ class TurnCardLayoutTest {
                         ),
                 )
             }
+
+        // The card's padding beside its content at its end edge, and the gap between its contents (CardPaddingHorizontal
+        // and ContentGap).
+        val CARD_PADDING_END = 16.dp
+        val CARD_CONTENT_GAP = 12.dp
+
+        // A node's bounds in dp are whole pixels converted back, so they are exact to this many dp at a Display size.
+        const val PIXEL_ROUNDING = 1f
 
         // The form and the slot each geometry gets at the default font, for Display sizes SMALL, COMPACT, MEDIUM,
         // COMFORTABLE and LARGE. Where the bottom overlays pass the middle, the card ends above the chevron the map
@@ -519,6 +591,30 @@ class TurnCardLayoutTest {
                             "compact+then below",
                             "none +window",
                         ),
+                )
+
+        // The longest turn with the control for the spoken prompts, which are on where the device has a speech engine.
+        val LONGEST_TURN_VOICE_STATE: HomeUiState =
+            LONGEST_TURN_STATE.let { state ->
+                state.copy(
+                    activeRoute =
+                        state.activeRoute?.copy(
+                            turnCard = state.activeRoute?.turnCard?.let { TurnCardFixtures.withVoice(it, on = true) },
+                        ),
+                )
+            }
+
+        // With the control: the form and the slot each geometry gets, as the card without it plus the rows that differ.
+        // Without the window no row differs: the full card has room for the speaker wherever it showed.
+        val PLACEMENTS_VOICE_VIDEO_OFF: Map<String, List<String>> = PLACEMENTS_VIDEO_OFF
+
+        // With the window the head unit at the default Display size loses the turn after next: the top row beside the
+        // clock is narrower than the compact card with it needs once the speaker has its slot.
+        val PLACEMENTS_VOICE_VIDEO_ON: Map<String, List<String>> =
+            PLACEMENTS_VIDEO_ON +
+                mapOf(
+                    "head-unit-853x512" to
+                        listOf("full top", "full top", "compact top +window", "full below", "none +window"),
                 )
 
         // The same turn at 94 m and at 104 m, with and without the turn after next.
