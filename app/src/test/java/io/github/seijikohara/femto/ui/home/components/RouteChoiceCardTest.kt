@@ -77,6 +77,7 @@ class RouteChoiceCardTest {
         setCard()
 
         rule.onNodeWithText("Route 3").performClick()
+        rule.waitForIdle()
 
         assertEquals(listOf(2), selections)
     }

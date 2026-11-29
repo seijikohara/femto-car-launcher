@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import android.location.Location
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -739,27 +737,16 @@ private fun DashboardOverlays(
     // same frame the panel starts fading out, rather than flashing empty
     // mid-exit.
     val expandedNowPlaying = (uiState.musicState as? MusicCardState.Playing)?.nowPlaying
-    var panelNowPlaying by remember { mutableStateOf(expandedNowPlaying) }
-    LaunchedEffect(expandedNowPlaying) {
-        if (expandedNowPlaying != null) panelNowPlaying = expandedNowPlaying
-    }
+    val panelNowPlaying = Motion.rememberLastNonNull(expandedNowPlaying)
     val expandedCalendar = uiState.calendar?.takeIf { it.hasAgenda }
-    var panelCalendar by remember { mutableStateOf(expandedCalendar) }
-    LaunchedEffect(expandedCalendar) {
-        if (expandedCalendar != null) panelCalendar = expandedCalendar
-    }
+    val panelCalendar = Motion.rememberLastNonNull(expandedCalendar)
     val expandedWeather = uiState.weather
-    var panelWeather by remember { mutableStateOf(expandedWeather) }
-    LaunchedEffect(expandedWeather) {
-        if (expandedWeather != null) panelWeather = expandedWeather
-    }
-    // The video panel's last state while the window was on: closing turns the
-    // window off and empties the file in one step, and the exit fade would
-    // otherwise show "Pick a video" in the panel the user just closed.
-    var panelVideo by remember { mutableStateOf(video) }
-    LaunchedEffect(video) {
-        if (video.windowEnabled) panelVideo = video
-    }
+    val panelWeather = Motion.rememberLastNonNull(expandedWeather)
+    // The video window's and panel's last state while the window was on:
+    // closing turns the window off and empties the file in one step, and the
+    // exit fade would otherwise show "Pick a video" in the surface the user
+    // just closed.
+    val lastVideo = Motion.rememberLastNonNull(video.takeIf { it.windowEnabled }) ?: video
 
     // LEFT driver side mirrors the dashboard start <-> end: the cards, clock, and speed
     // reserve move to the left; the map controls (opposite the cards) move to the
@@ -1028,79 +1015,116 @@ private fun DashboardOverlays(
         // turnCardAndWindow is the one place that decides; TurnCardLayoutTest
         // checks every geometry at every display size.
         val turn = uiState.activeRoute?.turnCard
+        val turnSlots = routeCardSlots(TurnCardMaxWidth).takeIf { clockSize != IntSize.Zero && speedHeightPx > 0 }
         val turnLayout =
             turnCardAndWindow(
                 sizes = turn?.let { rememberTurnCardSizes(it, speedUnit) },
-                slots = routeCardSlots(TurnCardMaxWidth).takeIf { clockSize != IntSize.Zero && speedHeightPx > 0 },
+                slots = turnSlots,
                 // The window's top and bottom edges: its width sets its height.
                 window = videoPlacement?.let { it.top to it.top + it.width / VIDEO_ASPECT_RATIO },
                 gap = cardGap,
             )
+        // Neither the turn card nor the window is composed while that first
+        // measure is pending: Presence does not animate on first composition,
+        // so a card or a window there from the start appears with the
+        // dashboard instead of fading in one frame later.
+        val turnLayoutDecided = turn == null || turnSlots != null
 
-        // A window the turn card has priority over is not composed at all, so
-        // it is out of the semantics tree and takes no taps.
-        videoPlacement?.takeIf { turnLayout.windowShown }?.let { placement ->
-            VideoWindow(
-                state = video,
-                pictureVisible = videoPictureVisible,
-                onAction = onVideoAction,
-                onExpand = onExpandVideo,
-                surface = videoSurface,
-                hazeState = hazeState,
-                glassConfig = glassConfig,
+        // The route overlays come and go through Presence, each drawing its
+        // last state in its last place while it leaves: what sends one away
+        // empties its state or its place in the frame its exit starts. The
+        // window fades out while the turn card that takes its room fades in.
+        // A window the turn card has priority over leaves the composition once
+        // its exit ends, so it is then out of the semantics tree and takes no
+        // taps.
+        val shownWindow = videoPlacement?.takeIf { turnLayout.windowShown }
+        val lastWindow = Motion.rememberLastNonNull(shownWindow)
+        if (turnLayoutDecided) {
+            Motion.Presence(
+                visible = shownWindow != null,
                 modifier =
-                    Modifier
-                        .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                        .padding(
-                            if (mirror) {
-                                PaddingValues(end = placement.start, top = placement.top)
-                            } else {
-                                PaddingValues(start = placement.start, top = placement.top)
-                            },
-                        ).width(placement.width)
-                        .testTag(DashboardTags.VIDEO_WINDOW),
-            )
+                    lastWindow?.let { placement ->
+                        Modifier
+                            .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
+                            .padding(
+                                if (mirror) {
+                                    PaddingValues(end = placement.start, top = placement.top)
+                                } else {
+                                    PaddingValues(start = placement.start, top = placement.top)
+                                },
+                            ).width(placement.width)
+                    } ?: Modifier,
+            ) {
+                VideoWindow(
+                    state = lastVideo,
+                    pictureVisible = videoPictureVisible,
+                    onAction = onVideoAction,
+                    onExpand = onExpandVideo,
+                    surface = videoSurface,
+                    hazeState = hazeState,
+                    glassConfig = glassConfig,
+                    modifier = Modifier.testTag(DashboardTags.VIDEO_WINDOW),
+                )
+            }
         }
 
         // The route choice card (issue #389 phase 3), in the video window's
         // corner of the map and drawn over it: the card is brief, and the
         // window has nowhere else to go. Below the maximize panels, which
         // cover it while open.
-        uiState.activeRoute?.choice?.let { choice ->
-            val placement = routeCardPlacementFor(RouteChoiceCardMinWidth, RouteChoiceCardMaxWidth)
-            RouteChoiceCard(
-                choice = choice,
-                speedUnit = speedUnit,
-                onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
-                onClose = { onAction(HomeAction.CloseRouteChoice) },
-                hazeState = hazeState,
-                glassConfig = glassConfig,
-                modifier =
+        val shownChoice =
+            uiState.activeRoute?.choice?.let { choice ->
+                choice to routeCardPlacementFor(RouteChoiceCardMinWidth, RouteChoiceCardMaxWidth)
+            }
+        val lastChoice = Motion.rememberLastNonNull(shownChoice)
+        Motion.Presence(
+            visible = shownChoice != null,
+            modifier =
+                lastChoice?.let { (_, placement) ->
                     Modifier
                         .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
                         .padding(placement.insets(mirror))
                         .width(placement.width)
                         .heightIn(max = placement.maxHeight)
-                        .testTag(DashboardTags.ROUTE_CHOICE),
-            )
-        }
-
-        turn?.let { state ->
-            turnLayout.card?.let { (placement, form) ->
-                TurnCard(
-                    state = state,
+                } ?: Modifier,
+        ) {
+            lastChoice?.let { (choice, _) ->
+                RouteChoiceCard(
+                    choice = choice,
                     speedUnit = speedUnit,
-                    form = form,
+                    onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
+                    onClose = { onAction(HomeAction.CloseRouteChoice) },
                     hazeState = hazeState,
                     glassConfig = glassConfig,
-                    onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
-                    modifier =
+                    modifier = Modifier.testTag(DashboardTags.ROUTE_CHOICE),
+                )
+            }
+        }
+
+        val shownTurn = turn?.let { state -> turnLayout.card?.let { place -> state to place } }
+        val lastTurn = Motion.rememberLastNonNull(shownTurn)
+        if (turnLayoutDecided) {
+            Motion.Presence(
+                visible = shownTurn != null,
+                modifier =
+                    lastTurn?.let { (_, place) ->
                         Modifier
                             .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                            .padding(placement.insets(mirror))
-                            .width(placement.width)
-                            .testTag(DashboardTags.TURN_CARD),
-                )
+                            .padding(place.placement.insets(mirror))
+                            .width(place.placement.width)
+                    } ?: Modifier,
+            ) {
+                lastTurn?.let { (state, place) ->
+                    TurnCard(
+                        state = state,
+                        speedUnit = speedUnit,
+                        form = place.form,
+                        hazeState = hazeState,
+                        glassConfig = glassConfig,
+                        onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
+                        modifier = Modifier.testTag(DashboardTags.TURN_CARD),
+                    )
+                }
             }
         }
 
@@ -1132,10 +1156,9 @@ private fun DashboardOverlays(
         // maximize/minimize fades with a subtle scale so the panel grows into
         // place rather than popping; the exit renders panelNowPlaying so a
         // session ending mid-collapse still fades its last frame.
-        AnimatedVisibility(
+        Motion.Presence(
             visible = nowPlayingExpanded && expandedNowPlaying != null,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelNowPlaying?.let { nowPlaying ->
@@ -1158,10 +1181,9 @@ private fun DashboardOverlays(
             }
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = calendarExpanded && expandedCalendar != null,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelCalendar?.let { snapshot ->
@@ -1178,10 +1200,9 @@ private fun DashboardOverlays(
             }
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = weatherExpanded && expandedWeather != null,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelWeather?.let { snapshot ->
@@ -1201,10 +1222,9 @@ private fun DashboardOverlays(
             }
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = tripExpanded,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             // The trip flyover's native path is a media-overlay SurfaceView that
@@ -1223,14 +1243,13 @@ private fun DashboardOverlays(
             )
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = videoExpanded && video.windowEnabled,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             VideoPanel(
-                state = if (video.windowEnabled) video else panelVideo,
+                state = lastVideo,
                 pictureVisible = videoPictureVisible,
                 onAction = onVideoAction,
                 onCollapse = onCloseVideo,
@@ -1244,10 +1263,9 @@ private fun DashboardOverlays(
         // The app launcher, opened by the dock's APPS button (see the parent's
         // OpenAppDrawer interception). Unlike the data-backed panels it needs no
         // "has data" gate: an empty app list renders its own "No apps" state.
-        AnimatedVisibility(
+        Motion.Presence(
             visible = appsExpanded,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             AppDrawerPanelHost(
@@ -1265,10 +1283,9 @@ private fun DashboardOverlays(
         // only "Save current location" waits for one. The panel takes the
         // flag too, since the exit animation keeps it composed after the flag
         // has turned: what the close ends must end as the flag turns.
-        AnimatedVisibility(
+        Motion.Presence(
             visible = destinationExpanded,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             DestinationPanelHost(

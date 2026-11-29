@@ -1,0 +1,168 @@
+package io.github.seijikohara.femto.ui.home.components
+
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.unit.dp
+import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.ui.home.RouteChoiceState
+import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+
+/**
+ * What the route cards dissolve on, which no settled frame shows: the turn card's content on what it reads (the
+ * rounded distance, not the raw one) and never on its form, its speaker on the spoken prompts' state, and the route
+ * choice card's tiles on what they show. Mid-dissolve both layers are composed, so a node shows twice in the unmerged
+ * tree; the clock is held to land there.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+class RouteCardDissolveTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private var turn by mutableStateOf(TurnCardFixtures.turn)
+    private var form by mutableStateOf(TurnCardForm.FULL)
+    private var choice by mutableStateOf(checkNotNull(DashboardFixtures.routeChoiceState.activeRoute?.choice))
+
+    private fun setTurnCard() =
+        settle {
+            TurnCard(
+                state = turn,
+                speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+                form = form,
+                modifier = Modifier.width(TurnCardMaxWidth),
+            )
+        }
+
+    private fun setChoiceCard() =
+        settle {
+            RouteChoiceCard(
+                choice = choice,
+                speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+                onSelect = {},
+                onClose = {},
+                modifier = Modifier.width(360.dp),
+            )
+        }
+
+    // Settle with the clock running, then hold it so each assertion picks its frame.
+    private fun settle(content: @Composable () -> Unit) {
+        rule.setContent { FemtoTheme { content() } }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+    }
+
+    // Commit a test-thread write and run the frames that recompose on it and start a dissolve: far shorter than one.
+    private fun commit(change: () -> Unit) {
+        change()
+        Snapshot.sendApplyNotifications()
+        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
+    }
+
+    private fun texts(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    private fun tags(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    private fun finishDissolves() = rule.mainClock.advanceTimeBy(DISSOLVE_BOUND_MS)
+
+    @Test
+    fun `a distance that reads differently dissolves`() {
+        setTurnCard()
+
+        commit { turn = turn.copy(distanceMeters = 250.0) }
+        val midDissolve = texts("300") to texts("250")
+        finishDissolves()
+
+        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, texts("300") to texts("250")))
+    }
+
+    // 302 m rounds to the same 300 m the card already reads.
+    @Test
+    fun `a distance that reads the same starts no dissolve`() {
+        setTurnCard()
+
+        commit { turn = turn.copy(distanceMeters = 302.0) }
+
+        assertEquals(1 to 1, texts("300") to texts("Turn left"))
+    }
+
+    // The compact form lays the same distance out again; keyed on the form, the card would draw it twice.
+    @Test
+    fun `a form change lays the content out again without a dissolve`() {
+        turn = TurnCardFixtures.turnThen
+        setTurnCard()
+
+        commit { form = TurnCardForm.COMPACT_THEN }
+
+        assertEquals(1 to 0, texts("300") to texts("Turn left"))
+    }
+
+    @Test
+    fun `the speaker dissolves when the spoken prompts switch`() {
+        turn = TurnCardFixtures.withVoice(TurnCardFixtures.turn, on = true)
+        setTurnCard()
+
+        commit { turn = TurnCardFixtures.withVoice(TurnCardFixtures.turn, on = false) }
+        val midDissolve = tags(DashboardTags.TURN_CARD_VOICE)
+        finishDissolves()
+
+        assertEquals(2 to 1, midDissolve to tags(DashboardTags.TURN_CARD_VOICE))
+    }
+
+    @Test
+    fun `a tile's selection dissolves`() {
+        setChoiceCard()
+
+        commit { choice = choice.copy(selected = (choice.selected + 1) % choice.candidates.size) }
+        val midDissolve = texts(FIRST_ROUTE)
+        finishDissolves()
+
+        assertEquals(2 to 1, midDissolve to texts(FIRST_ROUTE))
+    }
+
+    @Test
+    fun `a slot that finds a route dissolves`() {
+        choice = checkNotNull(DashboardFixtures.routeChoiceFindingState.activeRoute?.choice)
+        setChoiceCard()
+        val found = choice.candidates.size + 1
+
+        commit { choice = choice.withAnotherRoute() }
+        val midDissolve = texts(FINDING) to texts("Route $found")
+        finishDissolves()
+
+        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, texts(FINDING) to texts("Route $found")))
+    }
+
+    // The search found one more route and ended there.
+    private fun RouteChoiceState.withAnotherRoute() =
+        copy(
+            candidates = candidates + candidates.last().let { it.copy(durationSeconds = it.durationSeconds + 60) },
+            finding = false,
+        )
+
+    private companion object {
+        const val FIRST_ROUTE = "Route 1"
+        const val FINDING = "Finding another route…"
+        const val COMMIT_FRAMES = 2
+
+        // Longer than any content dissolve (Motion.ContentCrossfade).
+        const val DISSOLVE_BOUND_MS = 2_000L
+    }
+}

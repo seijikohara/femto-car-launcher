@@ -67,6 +67,7 @@ class UpdatePromptTest {
         setHome()
 
         rule.onNodeWithText(context.getString(R.string.update_prompt_later)).performClick()
+        rule.waitForIdle()
 
         assertEquals(listOf<HomeAction>(HomeAction.UpdateLater(UPDATE.versionCode)), answers())
     }
@@ -76,6 +77,7 @@ class UpdatePromptTest {
         setHome()
 
         rule.onNodeWithText(context.getString(R.string.update_prompt_update)).performClick()
+        rule.waitForIdle()
 
         assertEquals(listOf<HomeAction>(HomeAction.UpdateNow(UPDATE.versionCode)), answers())
     }
