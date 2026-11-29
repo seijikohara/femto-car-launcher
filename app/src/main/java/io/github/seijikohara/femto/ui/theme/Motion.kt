@@ -114,20 +114,28 @@ internal object Motion {
      * [modifier] goes on the animated node, so it must give that node the element's own bounds (its alignment,
      * padding and size): the STANDARD tier's scale grows from the node's centre. A leaving element whose state empties
      * in the same frame its exit starts draws what [rememberLastNonNull] kept.
+     *
+     * [fadeOnly] drops the STANDARD tier's scale and keeps its fade, so the element only fades at every tier that
+     * animates: for an element inside a card, where a part that grew or shrank would read as the card's own layout
+     * moving. No tier animates a size: an arriving element takes its room at once and a leaving one keeps it until it
+     * has faded.
      */
     @Composable
     fun Presence(
         visible: Boolean,
         modifier: Modifier = Modifier,
         tier: MotionTier = Motion.tier(MaterialTheme.motionScheme),
+        fadeOnly: Boolean = false,
         content: @Composable AnimatedVisibilityScope.() -> Unit,
-    ) = AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = panelEnter(tier, MaterialTheme.motionScheme),
-        exit = panelExit(tier, MaterialTheme.motionScheme),
-        content = content,
-    )
+    ) = (if (fadeOnly && tier == MotionTier.STANDARD) MotionTier.REDUCED else tier).let { shownTier ->
+        AnimatedVisibility(
+            visible = visible,
+            modifier = modifier,
+            enter = panelEnter(shownTier, MaterialTheme.motionScheme),
+            exit = panelExit(shownTier, MaterialTheme.motionScheme),
+            content = content,
+        )
+    }
 
     /**
      * Return [value], or while it is null the last non-null value it had, and null until it has had one: what an

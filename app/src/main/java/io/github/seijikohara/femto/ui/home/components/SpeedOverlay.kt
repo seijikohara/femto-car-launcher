@@ -67,6 +67,7 @@ import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.TabularFigures
+import io.github.seijikohara.femto.ui.theme.consumePointerInput
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.glanceMetric
 import io.github.seijikohara.femto.ui.theme.heroNumeral
@@ -263,21 +264,38 @@ internal fun SpeedOverlay(
         }
         // The route row (issue #389 phase 3) follows the address row's divider
         // and spacing; like the address it stays out of the width vote, so a
-        // route never widens the card.
-        if (route != null) {
-            Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha))
-            Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-            ZeroIntrinsicWidth {
-                RouteRow(
-                    progress = route,
-                    reroute = reroute,
-                    speedUnit = speedUnit,
-                    is24Hour = is24Hour,
-                    clock = clock,
-                    time = routeTime,
-                    onClear = onClearRoute,
-                )
+        // route never widens the card. The row, its divider and its spacing
+        // come and go as one group that only fades: the readout's height places
+        // the vehicle marker and fits the turn card, so the group takes its room
+        // at once and gives it back only once it has faded, and a height that
+        // animated would move both on every frame. A leaving group draws its
+        // last route and takes no taps, so its clear button cannot clear again.
+        val shownRoute = Motion.rememberLastNonNull(route)
+        Motion.Presence(
+            visible = route != null,
+            modifier = if (route == null) Modifier.consumePointerInput() else Modifier,
+            tier = motionTier,
+            fadeOnly = true,
+        ) {
+            shownRoute?.let { progress ->
+                Column {
+                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha),
+                    )
+                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                    ZeroIntrinsicWidth {
+                        RouteRow(
+                            progress = progress,
+                            reroute = reroute,
+                            speedUnit = speedUnit,
+                            is24Hour = is24Hour,
+                            clock = clock,
+                            time = routeTime,
+                            onClear = onClearRoute,
+                        )
+                    }
+                }
             }
         }
     }

@@ -129,8 +129,9 @@ internal fun <T> CrossDissolve(
 // A leaving layer's guard: it consumes every pointer change in the initial pass,
 // before the layer's own controls see it, so a tap on content that is going does
 // nothing rather than act on it. Semantics stay, so the layer is still found by
-// tests and read by accessibility services until it is pruned.
-private fun Modifier.consumePointerInput(): Modifier =
+// tests and read by accessibility services until it is pruned. An element that
+// [Motion.Presence] fades out with a control inside takes the same guard.
+internal fun Modifier.consumePointerInput(): Modifier =
     pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
