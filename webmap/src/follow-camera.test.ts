@@ -162,6 +162,13 @@ function followReports(page: ReturnType<typeof setup>): unknown[] {
         .map(([, value]) => value);
 }
 
+// The overview states the page has reported to the host, in order.
+function overviewReports(page: ReturnType<typeof setup>): unknown[] {
+    return page.reporter.report.mock.calls
+        .filter(([kind]) => kind === "overview")
+        .map(([, value]) => value);
+}
+
 beforeEach(() => {
     vi.useFakeTimers({
         toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
@@ -625,6 +632,53 @@ describe("the route overview", () => {
         page.engine.clearRouteOverview();
         expect(page.map.eases.length).toBe(eases);
         expect(followReports(page)).toEqual([false, true]);
+    });
+
+    it("tells the host once when shown and once when a clear ends it", () => {
+        const page = shownFromFollowing();
+        expect(overviewReports(page)).toEqual([true]);
+        // Refits and the overview's own zoom steps change nothing it reports.
+        page.engine.setOverviewLines([ROUTE, ALTERNATIVE]);
+        page.engine.setRouteOverview(0, 0, 0.5, 0, 0);
+        page.engine.setRouteOverview(0, 0, 0.5, 0, -1);
+        page.push({ lat: FIX.lat + 1e-4, lon: FIX.lon });
+        expect(overviewReports(page)).toEqual([true]);
+        page.engine.clearRouteOverview();
+        page.engine.clearRouteOverview();
+        expect(overviewReports(page)).toEqual([true, false]);
+    });
+
+    it("tells the host the overview ended when locate dismisses it", () => {
+        const page = shownFromDetached();
+        page.engine.setFollow(true);
+        expect(overviewReports(page)).toEqual([true, false]);
+        // Dismissed: neither a new push nor the clear reports again.
+        page.engine.setRouteOverview(0, 0, 0.5, 0, 1);
+        page.engine.clearRouteOverview();
+        expect(overviewReports(page)).toEqual([true, false]);
+        // The next choice's overview is shown again.
+        page.engine.setRouteOverview(...INSETS);
+        expect(overviewReports(page)).toEqual([true, false, true]);
+    });
+
+    it("tells the host nothing while a request waits or is never shown", () => {
+        const page = setup();
+        page.push(FIX);
+        page.engine.setRouteOverview(...INSETS);
+        expect(overviewReports(page)).toEqual([]);
+        page.engine.clearRouteOverview();
+        // Too small a rectangle: never shown, so nothing to report.
+        page.engine.setOverviewLines([ROUTE]);
+        page.engine.setRouteOverview(0.5, 0, 0.5, 0, 0);
+        page.engine.clearRouteOverview();
+        expect(overviewReports(page)).toEqual([]);
+        // A waiting request reports when the route arrives and it is shown.
+        page.engine.clearRouteOverview();
+        page.engine.setOverviewLines([]);
+        page.engine.setRouteOverview(...INSETS);
+        expect(overviewReports(page)).toEqual([]);
+        page.engine.setOverviewLines([ROUTE]);
+        expect(overviewReports(page)).toEqual([true]);
     });
 
     it("ignores bad arguments with a log", () => {

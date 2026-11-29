@@ -270,6 +270,15 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         });
     }
 
+    // Every phase change goes through here, so the host hears exactly once
+    // each time the overview starts or stops being shown, whatever ends it:
+    // the host's zoom buttons step the overview only while it is shown.
+    function setOverviewPhase(phase: OverviewPhase): void {
+        const wasShown = state.overview.phase === "shown";
+        state.overview.phase = phase;
+        if (wasShown !== (phase === "shown")) reporter.report("overview", phase === "shown");
+    }
+
     function setFollowing(follow: boolean): void {
         if (state.following === follow) return;
         state.following = follow;
@@ -278,7 +287,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // The user pressed locate during the overview (the auto re-follow
             // is suspended while it is shown): later route or inset pushes
             // must not pull the camera back.
-            if (state.overview.phase === "shown") state.overview.phase = "dismissed";
+            if (state.overview.phase === "shown") setOverviewPhase("dismissed");
             // The ease home replaces any return ease in flight.
             state.overview.returning = null;
             if (state.refollowTimer) clearTimeout(state.refollowTimer);
@@ -405,7 +414,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // Shown before anything moves: the ease below interrupts any
             // camera move in flight, whose end events arrive inside the
             // easeTo call and must find the auto re-follow suspended.
-            overview.phase = "shown";
+            setOverviewPhase("shown");
             overview.userMoved = false;
             if (state.refollowTimer) clearTimeout(state.refollowTimer);
             state.refollowTimer = 0;
@@ -605,7 +614,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             const stepDelta = request.zoomSteps - overview.zoomSteps;
             overview.insets = request.insets;
             overview.zoomSteps = request.zoomSteps;
-            if (overview.phase === "idle") overview.phase = "requested";
+            if (overview.phase === "idle") setOverviewPhase("requested");
             // Entering, or a refit to new insets the user has left alone:
             // the fit carries the steps.
             if (overview.phase !== "shown" || (insetsChanged && !overview.userMoved)) {
@@ -630,7 +639,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             const origin = overview.phase === "shown" ? overview.origin : null;
             // Forgotten first: the moves below must find the auto re-follow
             // no longer suspended.
-            overview.phase = "idle";
+            setOverviewPhase("idle");
             overview.insets = null;
             overview.zoomSteps = 0;
             overview.origin = null;

@@ -105,7 +105,11 @@ declare global {
 // tilted map's perspective (lens.ts), for the MAP diagnostics section only —
 // never a success signal: "measured,source=<webgl|canvas>,fovy=<deg>",
 // "unmeasured,source=<…>", or "unused" (a raster or flat map needs none).
-// "longpress" = a touch held still on the OSM map picked a point,
+// "overview" = whether the OSM page shows the route overview the host
+// requested (follow-camera.ts), a boolean like "follow": true when the camera
+// first shows it, false when it stops being shown for any reason (the host's
+// clear, or the user's locate dismissing it); the host's zoom buttons step
+// the overview only while it is shown. "longpress" = a touch held still on the OSM map picked a point,
 // "<lat>,<lon>" (long-press.ts); the Google page never sends it. No
 // kind triggers a backend switch — the host keeps the chosen backend (no
 // auto-fallback).
@@ -118,6 +122,7 @@ export type MapEventKind =
     | "frames"
     | "tile"
     | "lens"
+    | "overview"
     | "longpress";
 
 // Function-typed properties rather than methods: the backends destructure
@@ -127,7 +132,7 @@ export interface PageReporter {
     // Diagnostic logging only (visible via chrome://inspect or the debug
     // build's WebChromeClient); prefixed per backend for logcat greppability.
     log: (msg: string) => void;
-    // The detail is a string, or the follow state as a boolean; the host
+    // The detail is a string, or the follow or overview state as a boolean; the host
     // receives it stringified either way.
     report: (kind: MapEventKind, detail: string | boolean) => void;
     // Tile / style fetch failures (and uncaught page errors) can fire per
