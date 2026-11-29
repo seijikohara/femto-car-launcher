@@ -174,9 +174,9 @@ internal object Motion {
      * identity the [contentFadeSpec] contract asks for.
      *
      * A dissolve must not be keyed so that a scrolling region it wraps is recreated when the region's data refreshes:
-     * every new key composes a new layer, and the region's scroll position does not carry over to it. A region may sit
-     * inside a dissolve whose key holds still through a refresh (a card's kind of state); a dissolve keyed on the data
-     * itself (a head that fades on a refresh) stops above the region instead.
+     * every new key composes a new layer, and the region's scroll position does not carry over to it. Keyed on the kind
+     * of content (a card's kind of state), the layer holding the region lives across refreshes and the region keeps its
+     * position; a dissolve keyed on the data itself (a head that fades on a refresh) stops above the region instead.
      */
     @Composable
     fun <T> ContentCrossfade(

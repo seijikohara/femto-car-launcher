@@ -102,9 +102,10 @@ internal fun WeatherPanel(
         verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
     ) {
         // Each region dissolves on a data refresh — keyed on the whole snapshot,
-        // so a genuinely new fetch (not a per-frame value) drives the fade. The
-        // regions fade individually rather than wrapping the scrolling Column,
-        // so a refresh keeps the user's scroll position.
+        // so a genuinely new fetch (not a per-frame value) drives the fade. Keyed
+        // on the data, they sit inside the scrolling Column rather than around
+        // it, which they would otherwise recreate on every refresh, losing the
+        // user's scroll position (see Motion.ContentCrossfade).
         Motion.ContentCrossfade(targetState = snapshot, tier = motionTier, label = "weatherPanelHero") {
             Hero(snapshot = it, temperatureUnit = temperatureUnit, is24Hour = is24Hour)
         }
