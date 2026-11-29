@@ -76,6 +76,7 @@ import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.cardCta
 import kotlin.math.abs
@@ -345,105 +346,115 @@ private fun HorizontalDock(
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
-            if (editing) {
-                DockNavEditStrip(
-                    navOrder = dockConfig.navOrder,
-                    navHidden = dockConfig.navHidden,
-                    vertical = false,
-                    systemStatus = systemStatus,
-                    visibleStatus = dockConfig.visibleStatus,
-                    showStatusCluster = showStatusCluster,
-                    motionTier = motionTier,
-                    onAction = onAction,
-                    modifier = Modifier.fillMaxHeight().padding(horizontal = FemtoDimens.DockButtonMargin),
-                )
-            } else if (usesPill) {
-                // Fixed-margin pill: each button reserves a DockButtonMargin on both
-                // sides, so adjacent buttons sit two margins apart and the first /
-                // last button sits one margin from the bar edge. The row wraps its
-                // content; DashboardScaffold centres the pill. fillMaxHeight centres
-                // the row vertically in the bar's fixed height.
-                Row(
-                    modifier = Modifier.fillMaxHeight(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    visibleNav.forEach { id ->
-                        key(id) {
-                            EditableNavButton(
-                                id = id,
+            // Entering and leaving edit mode dissolves the bar's content in place.
+            Motion.ContentCrossfade(targetState = editing, tier = motionTier, label = "dockEdit") { editStrip ->
+                if (editStrip) {
+                    DockNavEditStrip(
+                        navOrder = dockConfig.navOrder,
+                        navHidden = dockConfig.navHidden,
+                        vertical = false,
+                        systemStatus = systemStatus,
+                        visibleStatus = dockConfig.visibleStatus,
+                        showStatusCluster = showStatusCluster,
+                        motionTier = motionTier,
+                        onAction = onAction,
+                        modifier =
+                            Modifier
+                                .fillMaxHeight()
+                                // The fallback bar's full width, in which the strip centres
+                                // its tiles: the dissolve's layer does not pass the
+                                // Surface's minimum width on to it.
+                                .then(if (usesPill) Modifier else Modifier.fillMaxWidth())
+                                .padding(horizontal = FemtoDimens.DockButtonMargin),
+                    )
+                } else if (usesPill) {
+                    // Fixed-margin pill: each button reserves a DockButtonMargin on both
+                    // sides, so adjacent buttons sit two margins apart and the first /
+                    // last button sits one margin from the bar edge. The row wraps its
+                    // content; DashboardScaffold centres the pill. fillMaxHeight centres
+                    // the row vertically in the bar's fixed height.
+                    Row(
+                        modifier = Modifier.fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        visibleNav.forEach { id ->
+                            key(id) {
+                                EditableNavButton(
+                                    id = id,
+                                    onAction = onAction,
+                                    onEnterEdit = { editing = true },
+                                    modifier = Modifier.padding(horizontal = FemtoDimens.DockButtonMargin),
+                                    updateBadge = updateBadge,
+                                )
+                            }
+                        }
+                        if (showStatusCluster) {
+                            HorizontalDockDivider()
+                            StatusCluster(
+                                status = systemStatus,
+                                vertical = false,
+                                order = dockConfig.visibleStatus,
                                 onAction = onAction,
-                                onEnterEdit = { editing = true },
+                                motionTier = motionTier,
                                 modifier = Modifier.padding(horizontal = FemtoDimens.DockButtonMargin),
-                                updateBadge = updateBadge,
                             )
                         }
                     }
-                    if (showStatusCluster) {
-                        HorizontalDockDivider()
-                        StatusCluster(
-                            status = systemStatus,
-                            vertical = false,
-                            order = dockConfig.visibleStatus,
-                            onAction = onAction,
-                            motionTier = motionTier,
-                            modifier = Modifier.padding(horizontal = FemtoDimens.DockButtonMargin),
-                        )
-                    }
-                }
-            } else {
-                // Weight-shared fallback: the bar fills the width and the nav buttons
-                // share it equally, shrinking toward MinTouchTarget rather than
-                // clipping. The inner 24 dp padding keeps the end buttons off the
-                // glass's rounded corners.
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // The slot competing with the status cluster for width; centred so
-                    // the capped cluster below sits in the middle of its share instead
-                    // of hugging the leading edge on a wide dock.
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        contentAlignment = Alignment.Center,
+                } else {
+                    // Weight-shared fallback: the bar fills the width and the nav buttons
+                    // share it equally, shrinking toward MinTouchTarget rather than
+                    // clipping. The inner 24 dp padding keeps the end buttons off the
+                    // glass's rounded corners.
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            // Fill the slot up to the cap: a normal / narrow dock's slot is
-                            // already under the cap (no-op, buttons still fill it via
-                            // weight); an ultrawide dock's slot is clamped so the buttons
-                            // stay a comfortable cluster instead of spreading edge to edge.
-                            modifier =
-                                Modifier
-                                    .widthIn(max = FemtoDimens.DockNavClusterMaxWidth)
-                                    .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        // The slot competing with the status cluster for width; centred so
+                        // the capped cluster below sits in the middle of its share instead
+                        // of hugging the leading edge on a wide dock.
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            // Each button takes an equal weight so the nav row shares the
-                            // width and shrinks toward FemtoDimens.MinTouchTarget instead of
-                            // clipping when the row is narrow.
-                            visibleNav.forEach { id ->
-                                key(id) {
-                                    EditableNavButton(
-                                        id = id,
-                                        onAction = onAction,
-                                        onEnterEdit = { editing = true },
-                                        modifier = Modifier.weight(1f),
-                                        updateBadge = updateBadge,
-                                    )
+                            Row(
+                                // Fill the slot up to the cap: a normal / narrow dock's slot is
+                                // already under the cap (no-op, buttons still fill it via
+                                // weight); an ultrawide dock's slot is clamped so the buttons
+                                // stay a comfortable cluster instead of spreading edge to edge.
+                                modifier =
+                                    Modifier
+                                        .widthIn(max = FemtoDimens.DockNavClusterMaxWidth)
+                                        .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // Each button takes an equal weight so the nav row shares the
+                                // width and shrinks toward FemtoDimens.MinTouchTarget instead of
+                                // clipping when the row is narrow.
+                                visibleNav.forEach { id ->
+                                    key(id) {
+                                        EditableNavButton(
+                                            id = id,
+                                            onAction = onAction,
+                                            onEnterEdit = { editing = true },
+                                            modifier = Modifier.weight(1f),
+                                            updateBadge = updateBadge,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    if (showStatusCluster) {
-                        HorizontalDockDivider()
-                        StatusCluster(
-                            status = systemStatus,
-                            vertical = false,
-                            order = dockConfig.visibleStatus,
-                            onAction = onAction,
-                            motionTier = motionTier,
-                            modifier = Modifier.padding(start = 20.dp),
-                        )
+                        if (showStatusCluster) {
+                            HorizontalDockDivider()
+                            StatusCluster(
+                                status = systemStatus,
+                                vertical = false,
+                                order = dockConfig.visibleStatus,
+                                onAction = onAction,
+                                motionTier = motionTier,
+                                modifier = Modifier.padding(start = 20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -501,18 +512,74 @@ private fun VerticalDock(
     // measured is the height the content gets.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) {
         val showStatusCluster = dockShowsStatus(maxHeight, visibleNav.size, dockConfig.visibleStatus.size)
+        // Entering and leaving edit mode dissolves the rail's content in place;
+        // the toolbar below comes and goes at once.
+        Motion.ContentCrossfade(targetState = editing, tier = motionTier, label = "dockEdit") { editStrip ->
+            if (editStrip) {
+                DockNavEditStrip(
+                    navOrder = dockConfig.navOrder,
+                    navHidden = dockConfig.navHidden,
+                    vertical = true,
+                    systemStatus = systemStatus,
+                    visibleStatus = dockConfig.visibleStatus,
+                    showStatusCluster = showStatusCluster,
+                    motionTier = motionTier,
+                    onAction = onAction,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // The slot competing with the status cluster for height; centred so
+                    // the capped cluster below sits in the middle of its share instead
+                    // of hugging the leading edge on a tall rail — mirrors the
+                    // horizontal bar's weight-shared fallback, turned 90 degrees.
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            // Fill the slot up to the cap — see the horizontal bar's
+                            // matching comment above for the rationale.
+                            modifier =
+                                Modifier
+                                    .heightIn(max = FemtoDimens.DockNavClusterMaxWidth)
+                                    .fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            // The same equal-weight sharing as the horizontal bar's fallback,
+                            // on the height instead of the width.
+                            visibleNav.forEach { id ->
+                                key(id) {
+                                    EditableNavButton(
+                                        id = id,
+                                        onAction = onAction,
+                                        onEnterEdit = { editing = true },
+                                        modifier = Modifier.weight(1f),
+                                        updateBadge = updateBadge,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (showStatusCluster) {
+                        VerticalDockDivider()
+                        StatusCluster(
+                            status = systemStatus,
+                            vertical = true,
+                            order = dockConfig.visibleStatus,
+                            onAction = onAction,
+                            motionTier = motionTier,
+                            modifier = Modifier.padding(top = 20.dp),
+                        )
+                    }
+                }
+            }
+        }
         if (editing) {
-            DockNavEditStrip(
-                navOrder = dockConfig.navOrder,
-                navHidden = dockConfig.navHidden,
-                vertical = true,
-                systemStatus = systemStatus,
-                visibleStatus = dockConfig.visibleStatus,
-                showStatusCluster = showStatusCluster,
-                motionTier = motionTier,
-                onAction = onAction,
-                modifier = Modifier.fillMaxSize(),
-            )
             // Floating Reset + Done toolbar beside the rail (a Popup, so the rail
             // width is untouched). Back also exits.
             val toolbarOffsetX = with(LocalDensity.current) { FemtoDimens.MinTouchTarget.roundToPx() }
@@ -525,56 +592,6 @@ private fun VerticalDock(
                     onReset = { onAction(HomeAction.ResetDock) },
                     onDone = { editing = false },
                 )
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // The slot competing with the status cluster for height; centred so
-                // the capped cluster below sits in the middle of its share instead
-                // of hugging the leading edge on a tall rail — mirrors the
-                // horizontal bar's weight-shared fallback, turned 90 degrees.
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        // Fill the slot up to the cap — see the horizontal bar's
-                        // matching comment above for the rationale.
-                        modifier =
-                            Modifier
-                                .heightIn(max = FemtoDimens.DockNavClusterMaxWidth)
-                                .fillMaxHeight(),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // The same equal-weight sharing as the horizontal bar's fallback,
-                        // on the height instead of the width.
-                        visibleNav.forEach { id ->
-                            key(id) {
-                                EditableNavButton(
-                                    id = id,
-                                    onAction = onAction,
-                                    onEnterEdit = { editing = true },
-                                    modifier = Modifier.weight(1f),
-                                    updateBadge = updateBadge,
-                                )
-                            }
-                        }
-                    }
-                }
-                if (showStatusCluster) {
-                    VerticalDockDivider()
-                    StatusCluster(
-                        status = systemStatus,
-                        vertical = true,
-                        order = dockConfig.visibleStatus,
-                        onAction = onAction,
-                        motionTier = motionTier,
-                        modifier = Modifier.padding(top = 20.dp),
-                    )
-                }
             }
         }
     }
@@ -614,8 +631,9 @@ private fun NavButton(
     // this just names it instead of leaving TalkBack to announce a generic "long click".
     onLongClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
-    // Draws the update dot (UpdateBadge) on the icon.
-    updateBadge: Boolean = false,
+    // Whether the update dot (UpdateBadge) shows on the icon; null on a button
+    // that never carries it, which then lays out without the badge's slot.
+    updateBadge: Boolean? = null,
     // A long-press-triggered popup (the dock's edit menu) anchored to this same Box.
     menu: @Composable () -> Unit = {},
 ) = Box(
@@ -637,8 +655,14 @@ private fun NavButton(
             modifier = Modifier.size(26.dp),
         )
     }
-    // An unbadged button lays out exactly as before, so no dashboard golden moves.
-    if (updateBadge) BadgedBox(badge = { UpdateBadge() }) { glyph() } else glyph()
+    // The slot stays while the dot comes and goes, so only the dot fades: the
+    // box sizes to the glyph and draws nothing else, and the glyph sits where it
+    // sits without it.
+    if (updateBadge != null) {
+        BadgedBox(badge = { Motion.Presence(visible = updateBadge) { UpdateBadge() } }) { glyph() }
+    } else {
+        glyph()
+    }
     menu()
 }
 
@@ -671,7 +695,7 @@ private fun EditableNavButton(
         onLongClick = onEnterEdit,
         // The update is offered in Settings (its Updates section), so the dot
         // marks the button that leads there.
-        updateBadge = updateBadge && id == DockNavId.SETTINGS,
+        updateBadge = updateBadge.takeIf { id == DockNavId.SETTINGS },
     )
 }
 

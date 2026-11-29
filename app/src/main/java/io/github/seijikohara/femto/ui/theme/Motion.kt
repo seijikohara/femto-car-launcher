@@ -166,6 +166,17 @@ internal object Motion {
      * rather than the stock `Crossfade`, whose two-layer alpha dips combined
      * coverage mid-transition and let the live map bleed through the glass as
      * a visible flick.
+     *
+     * [contentKey] dissolves on a key derived from [targetState] rather than on the state itself, for content whose
+     * kind should dissolve while its data changes in place (a card between its empty and its playing state, the
+     * playing state's own track changes left to its inner dissolves): the layer showing receives every new state of its
+     * key, and a leaving layer draws the last state its key had. The key, not the state, must then be the discrete
+     * identity the [contentFadeSpec] contract asks for.
+     *
+     * A dissolve must not be keyed so that a scrolling region it wraps is recreated when the region's data refreshes:
+     * every new key composes a new layer, and the region's scroll position does not carry over to it. Keyed on the kind
+     * of content (a card's kind of state), the layer holding the region lives across refreshes and the region keeps its
+     * position; a dissolve keyed on the data itself (a head that fades on a refresh) stops above the region instead.
      */
     @Composable
     fun <T> ContentCrossfade(
@@ -174,6 +185,7 @@ internal object Motion {
         label: String,
         modifier: Modifier = Modifier,
         contentAlignment: Alignment = Alignment.TopStart,
+        contentKey: (T) -> Any? = { it },
         content: @Composable (T) -> Unit,
     ) = CrossDissolve(
         targetState = targetState,
@@ -181,6 +193,7 @@ internal object Motion {
         label = label,
         modifier = modifier,
         contentAlignment = contentAlignment,
+        contentKey = contentKey,
         content = content,
     )
 }

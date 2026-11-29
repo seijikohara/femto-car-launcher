@@ -32,11 +32,11 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
 /**
- * The route overlays come and go through Motion.Presence: a leaving turn card or route choice card stays composed
- * through its exit, still drawing its last state, and the video window the turn card hid fades in while the card fades
- * out. No settled frame shows a transition, so the clock is held and each assertion lands mid-exit and after it. With
- * motion off, each leaves at once. The mainstream geometry shows the full turn card in the top row, where it hides the
- * video window (TurnCardLayoutTest).
+ * The route overlays and the map controls come and go through Motion.Presence: a leaving turn card or route choice card
+ * stays composed through its exit, still drawing its last state, and the video window the turn card hid fades in while
+ * the card fades out; the compass and the control column fade out with the fix. No settled frame shows a transition,
+ * so the clock is held and each assertion lands mid-exit and after it. With motion off, each leaves at once. The
+ * mainstream geometry shows the full turn card in the top row, where it hides the video window (TurnCardLayoutTest).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -97,6 +97,8 @@ class DashboardPresenceTest {
         .onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
         .fetchSemanticsNodes()
         .size
+
+    private fun mapControls() = count(DashboardTags.COMPASS) to count(DashboardTags.MAP_CONTROLS)
 
     private fun withoutTurnCard(state: HomeUiState) = state.copy(activeRoute = state.activeRoute?.copy(turnCard = null))
 
@@ -185,6 +187,29 @@ class DashboardPresenceTest {
         commit { video = VideoUiState.Off }
 
         assertEquals(1 to 0, before to count(DashboardTags.VIDEO_WINDOW))
+    }
+
+    // The compass and the control column come and go with the fix: a fix that drops away fades them out.
+    @Test
+    fun `the compass and the map controls fade out when the fix goes and are gone after`() {
+        uiState = DashboardFixtures.state
+        setDashboard()
+
+        commit { uiState = uiState.copy(location = null) }
+        val midExit = mapControls()
+        finishTransitions()
+
+        assertEquals(listOf(1 to 1, 0 to 0), listOf(midExit, mapControls()))
+    }
+
+    @Test
+    fun `with motion off the compass and the map controls leave with the fix at once`() {
+        uiState = DashboardFixtures.state
+        setDashboard(MotionTier.OFF)
+
+        commit { uiState = uiState.copy(location = null) }
+
+        assertEquals(0 to 0, mapControls())
     }
 
     private companion object {

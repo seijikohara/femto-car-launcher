@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.display.MotionTier
@@ -25,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 
 /**
  * Pins [Motion.ContentCrossfade]'s no-dip dissolve property, which no settled
@@ -39,7 +42,10 @@ import org.robolectric.annotation.GraphicsMode
  * frame every run, so the goldens are deterministic. The suite also guards the
  * settled frame (a child left compositing additively after the transition
  * would blow out against the backdrop) and the prune contract (the outgoing
- * state must leave the composition once the dissolve settles).
+ * state must leave the composition once the dissolve settles). The keyed
+ * tests pin the content key: a new state under the showing key reaches that
+ * layer with no dissolve, and a new key dissolves with the leaving layer
+ * drawing its key's last state.
  *
  * Golden provenance: unlike the text-bearing screens (whose goldens must be
  * recorded on the CI OS — see DashboardScreenshotTest), these two goldens are
@@ -128,8 +134,95 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.onNodeWithTag("second").assertExists()
     }
 
+    // The states whose layer took a tap, in order.
+    private val taps = mutableListOf<String>()
+
+    // Keyed on each state's first letter: "a1" and "a2" are one kind, "b1" another.
+    private fun setKeyedContent() {
+        composeTestRule.setContent {
+            Motion.ContentCrossfade(
+                targetState = state,
+                tier = MotionTier.STANDARD,
+                label = "keyed",
+                contentKey = { it.first() },
+            ) { shown -> Box(modifier = Modifier.size(64.dp).testTag(shown).clickable { taps += shown }) }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+    }
+
+    // Commit a test-thread write and land early in the fade, as the backdrop test does: two commits in a row still
+    // land inside one STANDARD dissolve.
+    private fun commitMidFade(next: String) {
+        state = next
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeBy(EARLY_IN_FADE_MS)
+    }
+
+    private fun shown(vararg tags: String) =
+        tags.map { tag -> composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size }
+
+    @Test
+    fun `a new state under the showing key reaches its layer without a dissolve`() {
+        state = "a1"
+        setKeyedContent()
+
+        commitMidFade("a2")
+
+        assertEquals(listOf(0, 1), shown("a1", "a2"))
+    }
+
+    @Test
+    fun `a new key dissolves while the leaving layer keeps its key's last state`() {
+        state = "a1"
+        setKeyedContent()
+        commitMidFade("a2")
+        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+
+        commitMidFade("b1")
+        val midDissolve = shown("a2", "b1")
+        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+
+        assertEquals(listOf(listOf(1, 1), listOf(0, 1)), listOf(midDissolve, shown("a2", "b1")))
+    }
+
+    @Test
+    fun `the arriving layer takes its key's newest state mid-dissolve`() {
+        state = "a1"
+        setKeyedContent()
+        commitMidFade("b1")
+
+        commitMidFade("b2")
+
+        assertEquals(listOf(1, 0, 1), shown("a1", "b1", "b2"))
+    }
+
+    // A key that comes back before its dissolve ends: the other key's layer fades back out rather than vanishing, and
+    // the dissolve settles on one layer of the returning key, which takes taps, with nothing left behind.
+    @Test
+    fun `a key going A, B, A in quick succession ends on one layer of A that takes taps`() {
+        state = "a1"
+        setKeyedContent()
+
+        commitMidFade("b1")
+        commitMidFade("a1")
+        val returned = shown("a1", "b1")
+        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+        val settled = shown("a1", "b1")
+        composeTestRule.onNodeWithTag("a1").performClick()
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(Triple(listOf(1, 1), listOf(1, 0), listOf("a1")), Triple(returned, settled, taps))
+    }
+
     private companion object {
         val Backdrop = Color.Red
         val SharedContent = Color(0xFF808080)
+
+        // Longer than any dissolve Motion gives.
+        const val SETTLE_MS = 2_000L
+        const val EARLY_IN_FADE_MS = 50L
     }
 }

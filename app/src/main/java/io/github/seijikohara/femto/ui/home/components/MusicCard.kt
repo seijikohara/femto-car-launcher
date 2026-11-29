@@ -36,6 +36,7 @@ import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.sourceLabel
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import kotlinx.coroutines.flow.StateFlow
@@ -106,39 +107,49 @@ internal fun MusicCard(
     color = Color.Transparent,
     contentColor = MaterialTheme.colorScheme.onSurface,
 ) {
-    when (state) {
-        MusicCardState.NeedsPermission -> {
-            MusicConnectState(onConnect = onConnect, showAlbum = showAlbum)
-        }
+    // The card dissolves when the kind of its state changes, and only then: a
+    // new track or a play / pause stays in the Playing layer, whose art and
+    // metadata dissolve on their own.
+    Motion.ContentCrossfade(
+        targetState = state,
+        tier = motionTier,
+        label = "musicCardState",
+        contentKey = { it::class },
+    ) { shown ->
+        when (shown) {
+            MusicCardState.NeedsPermission -> {
+                MusicConnectState(onConnect = onConnect, showAlbum = showAlbum)
+            }
 
-        MusicCardState.NoActiveSession -> {
-            MusicEmptyState(onPlay = onPlay, showAlbum = showAlbum)
-        }
+            MusicCardState.NoActiveSession -> {
+                MusicEmptyState(onPlay = onPlay, showAlbum = showAlbum)
+            }
 
-        is MusicCardState.LastPlayed -> {
-            MusicLastPlayedState(
-                state = state,
-                onResume = onResume,
-                onLaunchSource = onLaunchSource,
-                showAlbum = showAlbum,
-                showArt = showArt,
-                motionTier = motionTier,
-                stationary = stationary,
-            )
-        }
+            is MusicCardState.LastPlayed -> {
+                MusicLastPlayedState(
+                    state = shown,
+                    onResume = onResume,
+                    onLaunchSource = onLaunchSource,
+                    showAlbum = showAlbum,
+                    showArt = showArt,
+                    motionTier = motionTier,
+                    stationary = stationary,
+                )
+            }
 
-        is MusicCardState.Playing -> {
-            PlayingState(
-                state.nowPlaying,
-                onCommand,
-                onLaunchSource,
-                onExpand,
-                spectrum,
-                showAlbum,
-                showArt,
-                motionTier,
-                stationary,
-            )
+            is MusicCardState.Playing -> {
+                PlayingState(
+                    shown.nowPlaying,
+                    onCommand,
+                    onLaunchSource,
+                    onExpand,
+                    spectrum,
+                    showAlbum,
+                    showArt,
+                    motionTier,
+                    stationary,
+                )
+            }
         }
     }
 }

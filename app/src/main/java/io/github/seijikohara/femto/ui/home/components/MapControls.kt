@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +35,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 
 /**
@@ -136,16 +138,23 @@ internal fun MapControlColumn(
             contentDescription = stringResource(R.string.map_recenter_desc),
         ) {
             // Accent while detached — the tap has an effect (the camera is off
-            // wandering); muted while already following.
-            ControlIcon(
-                imageVector = Lucide.LocateFixed,
-                tint =
-                    if (following) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-            )
+            // wandering); muted while already following. The two looks dissolve.
+            Motion.ContentCrossfade(
+                targetState = following,
+                tier = Motion.tier(MaterialTheme.motionScheme),
+                label = "locateFollowing",
+            ) { followingLook ->
+                ControlIcon(
+                    imageVector = Lucide.LocateFixed,
+                    tint =
+                        if (followingLook) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    modifier = Modifier.testTag(if (followingLook) LOCATE_FOLLOWING_TAG else LOCATE_DETACHED_TAG),
+                )
+            }
         }
         GroupDivider()
     }
@@ -206,6 +215,11 @@ private fun ControlIcon(
     tint = tint,
     modifier = modifier.size(CONTROL_ICON_SIZE),
 )
+
+// The locate glyph's two looks, which carry no semantics of their own: the
+// motion tests count them while the looks dissolve.
+internal const val LOCATE_FOLLOWING_TAG = "locate-following"
+internal const val LOCATE_DETACHED_TAG = "locate-detached"
 
 // Compact control geometry (an explicit owner decision below the automotive
 // touch floor — see the MapControlColumn KDoc): the compass disc, the grouped

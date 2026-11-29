@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +73,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
+// The card's surface, whatever its state: the layout tests measure what the
+// state dissolve's layer hands the content against it.
+internal const val WEATHER_CARD_TAG = "weather-card"
+
 /**
  * Weather card. Three vertical sections stacked on the
  * [FemtoDimens.CardSectionGapCompact] rhythm:
@@ -103,75 +108,87 @@ internal fun WeatherCard(
     // glassChrome clips to the rounded shape (keeping the ripple inside) and
     // paints the frosted-glass backdrop over the map; the maximize tap lives on
     // the whole populated card (see the Column modifier below).
-    modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
+    modifier = modifier.testTag(WEATHER_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
     shape = MaterialTheme.shapes.large,
     color = Color.Transparent,
     contentColor = MaterialTheme.colorScheme.onSurface,
 ) {
-    if (snapshot != null) {
-        // During a refresh outage the repository serves the same cached snapshot
-        // (identical fetchedAt, conflated by the StateFlow), so the card ages it
-        // locally: past WEATHER_STALE_THRESHOLD it surfaces an "as of HH:mm"
-        // caption rather than presenting hours-old data as current.
-        val asOf =
-            if (rememberWeatherFresh(snapshot)) {
-                null
-            } else {
-                stringResource(R.string.weather_as_of, asOfTimeLabel(snapshot.fetchedAt, is24Hour))
-            }
-        // clickable + an explicit contentDescription (the AlbumArt idiom in
-        // MusicCardMeta): onClickLabel alone sets only the OnClick action label, not
-        // the node's content description, so the maximize entry stays discoverable.
-        // Hoisted out of the semantics lambda, which is not @Composable. Applied to
-        // the whole card (not just the head) so tapping anywhere opens the full-screen
-        // panel; the forecast below has no other clickable children, so Compose routes
-        // a tap to this maximize click and a vertical drag to the forecast scroll.
-        val weatherExpandLabel = stringResource(R.string.weather_expand)
-        // Remembered at the card level (not keyed on the snapshot) so a data refresh
-        // keeps the user's forecast scroll position rather than resetting it.
-        val forecastScroll = rememberScrollState()
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .clickable { onExpand() }
-                    .semantics { contentDescription = weatherExpandLabel }
-                    // Compact padding/gap so head + metrics + forecast pack into the
-                    // short head-unit info-pane card.
-                    .padding(FemtoDimens.CardPaddingCompact),
-            verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
-        ) {
-            // Head and Metrics each dissolve independently on a data refresh
-            // (keyed on the whole snapshot, so a genuinely new fetch — not a
-            // per-frame value — drives the fade); kept as two separate Crossfade
-            // nodes rather than one wrapping both. They are the fixed hero, so the
-            // refresh dissolve stays here while the forecast below scrolls instead.
-            Motion.ContentCrossfade(targetState = snapshot, tier = motionTier, label = "weatherHead") { current ->
-                Head(current, temperatureUnit, asOf)
-            }
-            Motion.ContentCrossfade(targetState = snapshot, tier = motionTier, label = "weatherMetrics") { current ->
-                Metrics(current, temperatureUnit, speedUnit)
-            }
-            // The hourly forecast scrolls beneath the fixed hero: weight(1f) bounds
-            // this Column to the card's leftover height so verticalScroll has a real
-            // viewport, and every hour renders — overflow scrolls rather than being
-            // dropped whole (contrast FitWholeRows, still used by the maximize panels).
+    // The card dissolves between its data and its empty state, and only then: a
+    // refresh stays in the data layer, whose head and metrics dissolve on their
+    // own and whose forecast keeps its scroll state.
+    Motion.ContentCrossfade(
+        targetState = snapshot,
+        tier = motionTier,
+        label = "weatherCardState",
+        contentKey = { it != null },
+    ) { shown ->
+        if (shown != null) {
+            // During a refresh outage the repository serves the same cached snapshot
+            // (identical fetchedAt, conflated by the StateFlow), so the card ages it
+            // locally: past WEATHER_STALE_THRESHOLD it surfaces an "as of HH:mm"
+            // caption rather than presenting hours-old data as current.
+            val asOf =
+                if (rememberWeatherFresh(shown)) {
+                    null
+                } else {
+                    stringResource(R.string.weather_as_of, asOfTimeLabel(shown.fetchedAt, is24Hour))
+                }
+            // clickable + an explicit contentDescription (the AlbumArt idiom in
+            // MusicCardMeta): onClickLabel alone sets only the OnClick action label, not
+            // the node's content description, so the maximize entry stays discoverable.
+            // Hoisted out of the semantics lambda, which is not @Composable. Applied to
+            // the whole card (not just the head) so tapping anywhere opens the full-screen
+            // panel; the forecast below has no other clickable children, so Compose routes
+            // a tap to this maximize click and a vertical drag to the forecast scroll.
+            val weatherExpandLabel = stringResource(R.string.weather_expand)
+            // Remembered in the data layer, which the card's dissolve keys on there
+            // being data, not on the snapshot: a refresh keeps the user's forecast
+            // scroll position, and only a pass through the empty state resets it.
+            val forecastScroll = rememberScrollState()
             Column(
                 modifier =
                     Modifier
-                        .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(forecastScroll),
+                        .fillMaxHeight()
+                        .clickable { onExpand() }
+                        .semantics { contentDescription = weatherExpandLabel }
+                        // Compact padding/gap so head + metrics + forecast pack into the
+                        // short head-unit info-pane card.
+                        .padding(FemtoDimens.CardPaddingCompact),
                 verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
             ) {
-                snapshot.hourly.chunked(FORECAST_COLUMNS).forEach { rowHours ->
-                    ForecastRow(rowHours, snapshot.sunrise, snapshot.sunset, temperatureUnit, is24Hour)
+                // Head and Metrics each dissolve independently on a data refresh
+                // (keyed on the whole snapshot, so a genuinely new fetch — not a
+                // per-frame value — drives the fade); kept as two separate Crossfade
+                // nodes rather than one wrapping both. Keyed on the data, they stop
+                // above the scrolling forecast, which they would otherwise recreate on
+                // every refresh (see Motion.ContentCrossfade).
+                Motion.ContentCrossfade(targetState = shown, tier = motionTier, label = "weatherHead") { current ->
+                    Head(current, temperatureUnit, asOf)
+                }
+                Motion.ContentCrossfade(targetState = shown, tier = motionTier, label = "weatherMetrics") { current ->
+                    Metrics(current, temperatureUnit, speedUnit)
+                }
+                // The hourly forecast scrolls beneath the fixed hero: weight(1f) bounds
+                // this Column to the card's leftover height so verticalScroll has a real
+                // viewport, and every hour renders — overflow scrolls rather than being
+                // dropped whole (contrast FitWholeRows, still used by the maximize panels).
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(forecastScroll),
+                    verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
+                ) {
+                    shown.hourly.chunked(FORECAST_COLUMNS).forEach { rowHours ->
+                        ForecastRow(rowHours, shown.sunrise, shown.sunset, temperatureUnit, is24Hour)
+                    }
                 }
             }
+        } else {
+            EmptyState()
         }
-    } else {
-        EmptyState()
     }
 }
 

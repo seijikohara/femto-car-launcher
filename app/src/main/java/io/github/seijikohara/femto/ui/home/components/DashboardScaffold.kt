@@ -847,20 +847,37 @@ private fun DashboardOverlays(
     BoxWithConstraints(modifier = modifier) {
         // Map controls render only when the map does (a fix exists). The compass pins
         // to the top corner opposite the cards; the control column to the mid edge
-        // opposite the cards — both flip with the driver side.
-        if (uiState.location != null) {
+        // opposite the cards — both flip with the driver side. They fade in with
+        // the first fix through Presence, and report to the route overview from
+        // the node it fades, outside its scale, only while they show: controls
+        // that leave cover nothing.
+        val mapShown = uiState.location != null
+        Motion.Presence(
+            visible = mapShown,
+            tier = motionTier,
+            modifier =
+                Modifier
+                    .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
+                    .padding(outerPad)
+                    .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.COMPASS),
+        ) {
             MapCompass(
                 bearingDeg = bearingDeg,
                 onTap = { onAction(HomeAction.ToggleMapNorthUp) },
                 hazeState = hazeState,
                 glassConfig = glassConfig,
-                modifier =
-                    Modifier
-                        .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                        .padding(outerPad)
-                        .routeOverviewPart(overviewBounds, RouteOverviewPart.COMPASS)
-                        .testTag(DashboardTags.COMPASS),
+                modifier = Modifier.testTag(DashboardTags.COMPASS),
             )
+        }
+        Motion.Presence(
+            visible = mapShown,
+            tier = motionTier,
+            modifier =
+                Modifier
+                    .align(if (mirror) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(if (mirror) PaddingValues(end = outerPad) else PaddingValues(start = outerPad))
+                    .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.MAP_CONTROLS),
+        ) {
             MapControlColumn(
                 showLocate = true,
                 following = following,
@@ -869,12 +886,7 @@ private fun DashboardOverlays(
                 onZoomOut = { onZoom(-1) },
                 hazeState = hazeState,
                 glassConfig = glassConfig,
-                modifier =
-                    Modifier
-                        .align(if (mirror) Alignment.CenterEnd else Alignment.CenterStart)
-                        .padding(if (mirror) PaddingValues(end = outerPad) else PaddingValues(start = outerPad))
-                        .routeOverviewPart(overviewBounds, RouteOverviewPart.MAP_CONTROLS)
-                        .testTag(DashboardTags.MAP_CONTROLS),
+                modifier = Modifier.testTag(DashboardTags.MAP_CONTROLS),
             )
         }
 

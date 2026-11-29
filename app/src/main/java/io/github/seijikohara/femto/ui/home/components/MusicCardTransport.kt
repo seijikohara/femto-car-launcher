@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +36,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCommand
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
+import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.progressCaption
 
 private val PlayButtonShape = RoundedCornerShape(16.dp)
@@ -244,12 +246,24 @@ private fun PlayPauseButton(
         ),
     interactionSource = interactionSource,
 ) {
-    FemtoIcon(
-        imageVector = if (isPlaying) Lucide.Pause else Lucide.Play,
-        contentDescription = null,
-        modifier = Modifier.size(PlayIconSize),
-    )
+    // The play and pause glyphs dissolve as playback starts and stops.
+    Motion.ContentCrossfade(
+        targetState = isPlaying,
+        tier = Motion.tier(MaterialTheme.motionScheme),
+        label = "playPause",
+    ) { playing ->
+        FemtoIcon(
+            imageVector = if (playing) Lucide.Pause else Lucide.Play,
+            contentDescription = null,
+            modifier = Modifier.size(PlayIconSize).testTag(if (playing) PAUSE_GLYPH_TAG else PLAY_GLYPH_TAG),
+        )
+    }
 }
+
+// The play / pause glyphs, which carry no semantics of their own: the motion
+// tests count them while the two dissolve.
+internal const val PLAY_GLYPH_TAG = "transport-play"
+internal const val PAUSE_GLYPH_TAG = "transport-pause"
 
 /**
  * The last played card's play button: the transport row's play button in size, shape, glyph and accent, so the
