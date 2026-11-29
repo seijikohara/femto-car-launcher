@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.display.MotionTier
@@ -132,6 +134,9 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.onNodeWithTag("second").assertExists()
     }
 
+    // The states whose layer took a tap, in order.
+    private val taps = mutableListOf<String>()
+
     // Keyed on each state's first letter: "a1" and "a2" are one kind, "b1" another.
     private fun setKeyedContent() {
         composeTestRule.setContent {
@@ -140,7 +145,7 @@ class ContentCrossfadeDissolveTest {
                 tier = MotionTier.STANDARD,
                 label = "keyed",
                 contentKey = { it.first() },
-            ) { shown -> Box(modifier = Modifier.size(64.dp).testTag(shown)) }
+            ) { shown -> Box(modifier = Modifier.size(64.dp).testTag(shown).clickable { taps += shown }) }
         }
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
@@ -191,6 +196,25 @@ class ContentCrossfadeDissolveTest {
         commitMidFade("b2")
 
         assertEquals(listOf(1, 0, 1), shown("a1", "b1", "b2"))
+    }
+
+    // A key that comes back before its dissolve ends: the other key's layer fades back out rather than vanishing, and
+    // the dissolve settles on one layer of the returning key, which takes taps, with nothing left behind.
+    @Test
+    fun `a key going A, B, A in quick succession ends on one layer of A that takes taps`() {
+        state = "a1"
+        setKeyedContent()
+
+        commitMidFade("b1")
+        commitMidFade("a1")
+        val returned = shown("a1", "b1")
+        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+        val settled = shown("a1", "b1")
+        composeTestRule.onNodeWithTag("a1").performClick()
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(Triple(listOf(1, 1), listOf(1, 0), listOf("a1")), Triple(returned, settled, taps))
     }
 
     private companion object {

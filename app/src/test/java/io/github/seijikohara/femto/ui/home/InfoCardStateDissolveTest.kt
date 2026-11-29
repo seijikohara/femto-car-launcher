@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -65,6 +66,7 @@ class InfoCardStateDissolveTest {
     private var musicState: MusicCardState by mutableStateOf(MusicCardState.NoActiveSession)
     private var weather: WeatherSnapshot? by mutableStateOf(null)
     private var calendar: CalendarSnapshot? by mutableStateOf(null)
+    private var calendarExpands = 0
 
     // Settle with the clock running, then hold it so each assertion picks its frame.
     private fun setCard(
@@ -158,7 +160,7 @@ class InfoCardStateDissolveTest {
             CalendarCard(
                 snapshot = calendar,
                 is24Hour = true,
-                onExpand = {},
+                onExpand = { calendarExpands++ },
                 motionTier = motionTier,
                 modifier = Modifier.size(SMALL_CARD_WIDTH, SMALL_CARD_HEIGHT),
             )
@@ -247,6 +249,47 @@ class InfoCardStateDissolveTest {
         commit { calendar = fakeCalendarSnapshot() }
 
         assertEquals(0 to 1, calendarKinds())
+    }
+
+    // The failure hint has no control, so a tap on the leaving agenda reaches the agenda's layer: it must not expand.
+    @Test
+    fun `a tap on the leaving agenda does not expand the calendar`() {
+        calendar = fakeCalendarSnapshot()
+        setCalendarCard()
+
+        commit { calendar = fakeCalendarSnapshot(queryFailed = true) }
+        tapCalendarExpand()
+        val midDissolve = calendarExpands
+        endIdle()
+
+        assertEquals(0, midDissolve)
+    }
+
+    // The arriving agenda lies above the leaving hint, so it takes taps mid-dissolve as well as after.
+    @Test
+    fun `the arriving agenda takes taps mid-dissolve and after it`() {
+        calendar = fakeCalendarSnapshot(queryFailed = true)
+        setCalendarCard()
+
+        commit { calendar = fakeCalendarSnapshot() }
+        tapCalendarExpand()
+        val midDissolve = calendarExpands
+        finishTransitions()
+        tapCalendarExpand()
+        val after = calendarExpands
+        endIdle()
+
+        assertEquals(listOf(1, 2), listOf(midDissolve, after))
+    }
+
+    private fun tapCalendarExpand() =
+        rule
+            .onNode(hasContentDescription(context.getString(R.string.calendar_expand)), useUnmergedTree = true)
+            .performClick()
+
+    private fun endIdle() {
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
     }
 
     @Test

@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 
 /**
  * Cross-dissolve between discrete content states without the mid-transition
@@ -53,6 +55,14 @@ import androidx.compose.ui.graphics.graphicsLayer
  * each in the container as its content aligns itself, so content a layer
  * centres vertically stays at one height in both layers instead of the shorter
  * layer riding at the top.
+ *
+ * A leaving layer takes no pointer input: it consumes every tap within its
+ * bounds, so a tap where the arriving layer has no control does nothing rather
+ * than act on the content that is going. A layer that arrives with a new key is
+ * composed after the others, so it lies above them and its own controls take
+ * taps through the dissolve. A key that comes back while its old layer is still
+ * fading keeps that layer's place: where a leaving layer lies above it, a tap is
+ * swallowed until the dissolve ends.
  *
  * [Motion.ContentCrossfade] is the only intended entry point; call sites keep
  * routing through it for the tier-aware spec.
@@ -100,12 +110,14 @@ internal fun <T> CrossDissolve(
                     label = "alpha",
                 ) { if (it == layerKey) 1f else 0f }
                 Box(
-                    Modifier.graphicsLayer {
-                        this.alpha = alpha
-                        // Plus only while mixing — a settled child must composite
-                        // source-over, or it would add into the live backdrop.
-                        blendMode = if (currentlyVisible.size > 1) BlendMode.Plus else BlendMode.SrcOver
-                    },
+                    Modifier
+                        .then(if (layerKey == targetKey) Modifier else Modifier.consumePointerInput())
+                        .graphicsLayer {
+                            this.alpha = alpha
+                            // Plus only while mixing — a settled child must composite
+                            // source-over, or it would add into the live backdrop.
+                            blendMode = if (currentlyVisible.size > 1) BlendMode.Plus else BlendMode.SrcOver
+                        },
                 ) {
                     content(lastStates.getValue(layerKey))
                 }
@@ -113,3 +125,16 @@ internal fun <T> CrossDissolve(
         }
     }
 }
+
+// A leaving layer's guard: it consumes every pointer change in the initial pass,
+// before the layer's own controls see it, so a tap on content that is going does
+// nothing rather than act on it. Semantics stay, so the layer is still found by
+// tests and read by accessibility services until it is pruned.
+private fun Modifier.consumePointerInput(): Modifier =
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+    }
