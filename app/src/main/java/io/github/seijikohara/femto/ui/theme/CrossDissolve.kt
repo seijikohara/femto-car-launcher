@@ -40,10 +40,12 @@ import androidx.compose.ui.graphics.graphicsLayer
  * are unaffected).
  *
  * State bookkeeping mirrors `androidx.compose.animation.Crossfade`: keep every
- * state whose layer is still fading, prune to the target once the transition
- * settles. The replace-in-place branch of the original is dropped because keys
- * here are the states themselves (`Motion.ContentCrossfade`'s discrete-key
- * contract), so "same key, different state" cannot occur.
+ * key whose layer is still fading, prune to the target's once the transition
+ * settles. The layers and the transition key on [contentKey] of each state,
+ * the state itself by default, so a new state under the key already showing
+ * starts no dissolve: that layer recomposes with the new state in place, as
+ * `Crossfade`'s `contentKey` replaces it, while a leaving layer keeps the last
+ * state its key had.
  *
  * While states mix, the layers may differ in height; [contentAlignment] places
  * each in the container as its content aligns itself, so content a layer
@@ -60,17 +62,24 @@ internal fun <T> CrossDissolve(
     label: String,
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.TopStart,
+    contentKey: (T) -> Any? = { it },
     content: @Composable (T) -> Unit,
 ) {
-    val transition = updateTransition(targetState, label)
-    val currentlyVisible = remember { mutableStateListOf(targetState) }
-    if (targetState !in currentlyVisible) {
-        currentlyVisible.add(targetState)
+    val targetKey = contentKey(targetState)
+    val transition = updateTransition(targetKey, label)
+    val currentlyVisible = remember { mutableStateListOf(targetKey) }
+    // The last state each composed key had. Not snapshot state: it is written
+    // while composing, and only this composition reads it, in the same pass.
+    val lastStates = remember { mutableMapOf<Any?, T>() }
+    lastStates[targetKey] = targetState
+    if (targetKey !in currentlyVisible) {
+        currentlyVisible.add(targetKey)
     }
     if (transition.currentState == transition.targetState &&
         (currentlyVisible.size > 1 || currentlyVisible.firstOrNull() != transition.targetState)
     ) {
         currentlyVisible.removeAll { it != transition.targetState }
+        lastStates.keys.retainAll { it == transition.targetState }
     }
     Box(
         modifier.graphicsLayer {
@@ -82,12 +91,12 @@ internal fun <T> CrossDissolve(
         },
         contentAlignment = contentAlignment,
     ) {
-        for (state in currentlyVisible) {
-            key(state) {
+        for (layerKey in currentlyVisible) {
+            key(layerKey) {
                 val alpha by transition.animateFloat(
                     transitionSpec = { animationSpec },
                     label = "alpha",
-                ) { if (it == state) 1f else 0f }
+                ) { if (it == layerKey) 1f else 0f }
                 Box(
                     Modifier.graphicsLayer {
                         this.alpha = alpha
@@ -96,7 +105,7 @@ internal fun <T> CrossDissolve(
                         blendMode = if (currentlyVisible.size > 1) BlendMode.Plus else BlendMode.SrcOver
                     },
                 ) {
-                    content(state)
+                    content(lastStates.getValue(layerKey))
                 }
             }
         }

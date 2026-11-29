@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 
 /**
  * Pins [Motion.ContentCrossfade]'s no-dip dissolve property, which no settled
@@ -39,7 +40,10 @@ import org.robolectric.annotation.GraphicsMode
  * frame every run, so the goldens are deterministic. The suite also guards the
  * settled frame (a child left compositing additively after the transition
  * would blow out against the backdrop) and the prune contract (the outgoing
- * state must leave the composition once the dissolve settles).
+ * state must leave the composition once the dissolve settles). The keyed
+ * tests pin the content key: a new state under the showing key reaches that
+ * layer with no dissolve, and a new key dissolves with the leaving layer
+ * drawing its key's last state.
  *
  * Golden provenance: unlike the text-bearing screens (whose goldens must be
  * recorded on the CI OS — see DashboardScreenshotTest), these two goldens are
@@ -128,8 +132,73 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.onNodeWithTag("second").assertExists()
     }
 
+    // Keyed on each state's first letter: "a1" and "a2" are one kind, "b1" another.
+    private fun setKeyedContent() {
+        composeTestRule.setContent {
+            Motion.ContentCrossfade(
+                targetState = state,
+                tier = MotionTier.STANDARD,
+                label = "keyed",
+                contentKey = { it.first() },
+            ) { shown -> Box(modifier = Modifier.size(64.dp).testTag(shown)) }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+    }
+
+    // Commit a test-thread write and land early in the fade, as the backdrop test does: two commits in a row still
+    // land inside one STANDARD dissolve.
+    private fun commitMidFade(next: String) {
+        state = next
+        Snapshot.sendApplyNotifications()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeBy(EARLY_IN_FADE_MS)
+    }
+
+    private fun shown(vararg tags: String) =
+        tags.map { tag -> composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size }
+
+    @Test
+    fun `a new state under the showing key reaches its layer without a dissolve`() {
+        state = "a1"
+        setKeyedContent()
+
+        commitMidFade("a2")
+
+        assertEquals(listOf(0, 1), shown("a1", "a2"))
+    }
+
+    @Test
+    fun `a new key dissolves while the leaving layer keeps its key's last state`() {
+        state = "a1"
+        setKeyedContent()
+        commitMidFade("a2")
+        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+
+        commitMidFade("b1")
+        val midDissolve = shown("a2", "b1")
+        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+
+        assertEquals(listOf(listOf(1, 1), listOf(0, 1)), listOf(midDissolve, shown("a2", "b1")))
+    }
+
+    @Test
+    fun `the arriving layer takes its key's newest state mid-dissolve`() {
+        state = "a1"
+        setKeyedContent()
+        commitMidFade("b1")
+
+        commitMidFade("b2")
+
+        assertEquals(listOf(1, 0, 1), shown("a1", "b1", "b2"))
+    }
+
     private companion object {
         val Backdrop = Color.Red
         val SharedContent = Color(0xFF808080)
+
+        // Longer than any dissolve Motion gives.
+        const val SETTLE_MS = 2_000L
+        const val EARLY_IN_FADE_MS = 50L
     }
 }
