@@ -742,10 +742,11 @@ private fun DashboardOverlays(
     val panelCalendar = Motion.rememberLastNonNull(expandedCalendar)
     val expandedWeather = uiState.weather
     val panelWeather = Motion.rememberLastNonNull(expandedWeather)
-    // The video panel's last state while the window was on: closing turns the
-    // window off and empties the file in one step, and the exit fade would
-    // otherwise show "Pick a video" in the panel the user just closed.
-    val panelVideo = Motion.rememberLastNonNull(video.takeIf { it.windowEnabled }) ?: video
+    // The video window's and panel's last state while the window was on:
+    // closing turns the window off and empties the file in one step, and the
+    // exit fade would otherwise show "Pick a video" in the surface the user
+    // just closed.
+    val lastVideo = Motion.rememberLastNonNull(video.takeIf { it.windowEnabled }) ?: video
 
     // LEFT driver side mirrors the dashboard start <-> end: the cards, clock, and speed
     // reserve move to the left; the map controls (opposite the cards) move to the
@@ -1014,79 +1015,116 @@ private fun DashboardOverlays(
         // turnCardAndWindow is the one place that decides; TurnCardLayoutTest
         // checks every geometry at every display size.
         val turn = uiState.activeRoute?.turnCard
+        val turnSlots = routeCardSlots(TurnCardMaxWidth).takeIf { clockSize != IntSize.Zero && speedHeightPx > 0 }
         val turnLayout =
             turnCardAndWindow(
                 sizes = turn?.let { rememberTurnCardSizes(it, speedUnit) },
-                slots = routeCardSlots(TurnCardMaxWidth).takeIf { clockSize != IntSize.Zero && speedHeightPx > 0 },
+                slots = turnSlots,
                 // The window's top and bottom edges: its width sets its height.
                 window = videoPlacement?.let { it.top to it.top + it.width / VIDEO_ASPECT_RATIO },
                 gap = cardGap,
             )
+        // Neither the turn card nor the window is composed while that first
+        // measure is pending: Presence does not animate on first composition,
+        // so a card or a window there from the start appears with the
+        // dashboard instead of fading in one frame later.
+        val turnLayoutDecided = turn == null || turnSlots != null
 
-        // A window the turn card has priority over is not composed at all, so
-        // it is out of the semantics tree and takes no taps.
-        videoPlacement?.takeIf { turnLayout.windowShown }?.let { placement ->
-            VideoWindow(
-                state = video,
-                pictureVisible = videoPictureVisible,
-                onAction = onVideoAction,
-                onExpand = onExpandVideo,
-                surface = videoSurface,
-                hazeState = hazeState,
-                glassConfig = glassConfig,
+        // The route overlays come and go through Presence, each drawing its
+        // last state in its last place while it leaves: what sends one away
+        // empties its state or its place in the frame its exit starts. The
+        // window fades out while the turn card that takes its room fades in.
+        // A window the turn card has priority over leaves the composition once
+        // its exit ends, so it is then out of the semantics tree and takes no
+        // taps.
+        val shownWindow = videoPlacement?.takeIf { turnLayout.windowShown }
+        val lastWindow = Motion.rememberLastNonNull(shownWindow)
+        if (turnLayoutDecided) {
+            Motion.Presence(
+                visible = shownWindow != null,
                 modifier =
-                    Modifier
-                        .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                        .padding(
-                            if (mirror) {
-                                PaddingValues(end = placement.start, top = placement.top)
-                            } else {
-                                PaddingValues(start = placement.start, top = placement.top)
-                            },
-                        ).width(placement.width)
-                        .testTag(DashboardTags.VIDEO_WINDOW),
-            )
+                    lastWindow?.let { placement ->
+                        Modifier
+                            .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
+                            .padding(
+                                if (mirror) {
+                                    PaddingValues(end = placement.start, top = placement.top)
+                                } else {
+                                    PaddingValues(start = placement.start, top = placement.top)
+                                },
+                            ).width(placement.width)
+                    } ?: Modifier,
+            ) {
+                VideoWindow(
+                    state = lastVideo,
+                    pictureVisible = videoPictureVisible,
+                    onAction = onVideoAction,
+                    onExpand = onExpandVideo,
+                    surface = videoSurface,
+                    hazeState = hazeState,
+                    glassConfig = glassConfig,
+                    modifier = Modifier.testTag(DashboardTags.VIDEO_WINDOW),
+                )
+            }
         }
 
         // The route choice card (issue #389 phase 3), in the video window's
         // corner of the map and drawn over it: the card is brief, and the
         // window has nowhere else to go. Below the maximize panels, which
         // cover it while open.
-        uiState.activeRoute?.choice?.let { choice ->
-            val placement = routeCardPlacementFor(RouteChoiceCardMinWidth, RouteChoiceCardMaxWidth)
-            RouteChoiceCard(
-                choice = choice,
-                speedUnit = speedUnit,
-                onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
-                onClose = { onAction(HomeAction.CloseRouteChoice) },
-                hazeState = hazeState,
-                glassConfig = glassConfig,
-                modifier =
+        val shownChoice =
+            uiState.activeRoute?.choice?.let { choice ->
+                choice to routeCardPlacementFor(RouteChoiceCardMinWidth, RouteChoiceCardMaxWidth)
+            }
+        val lastChoice = Motion.rememberLastNonNull(shownChoice)
+        Motion.Presence(
+            visible = shownChoice != null,
+            modifier =
+                lastChoice?.let { (_, placement) ->
                     Modifier
                         .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
                         .padding(placement.insets(mirror))
                         .width(placement.width)
                         .heightIn(max = placement.maxHeight)
-                        .testTag(DashboardTags.ROUTE_CHOICE),
-            )
-        }
-
-        turn?.let { state ->
-            turnLayout.card?.let { (placement, form) ->
-                TurnCard(
-                    state = state,
+                } ?: Modifier,
+        ) {
+            lastChoice?.let { (choice, _) ->
+                RouteChoiceCard(
+                    choice = choice,
                     speedUnit = speedUnit,
-                    form = form,
+                    onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
+                    onClose = { onAction(HomeAction.CloseRouteChoice) },
                     hazeState = hazeState,
                     glassConfig = glassConfig,
-                    onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
-                    modifier =
+                    modifier = Modifier.testTag(DashboardTags.ROUTE_CHOICE),
+                )
+            }
+        }
+
+        val shownTurn = turn?.let { state -> turnLayout.card?.let { place -> state to place } }
+        val lastTurn = Motion.rememberLastNonNull(shownTurn)
+        if (turnLayoutDecided) {
+            Motion.Presence(
+                visible = shownTurn != null,
+                modifier =
+                    lastTurn?.let { (_, place) ->
                         Modifier
                             .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                            .padding(placement.insets(mirror))
-                            .width(placement.width)
-                            .testTag(DashboardTags.TURN_CARD),
-                )
+                            .padding(place.placement.insets(mirror))
+                            .width(place.placement.width)
+                    } ?: Modifier,
+            ) {
+                lastTurn?.let { (state, place) ->
+                    TurnCard(
+                        state = state,
+                        speedUnit = speedUnit,
+                        form = place.form,
+                        hazeState = hazeState,
+                        glassConfig = glassConfig,
+                        onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
+                        modifier = Modifier.testTag(DashboardTags.TURN_CARD),
+                    )
+                }
             }
         }
 
@@ -1211,7 +1249,7 @@ private fun DashboardOverlays(
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             VideoPanel(
-                state = panelVideo,
+                state = lastVideo,
                 pictureVisible = videoPictureVisible,
                 onAction = onVideoAction,
                 onCollapse = onCloseVideo,
