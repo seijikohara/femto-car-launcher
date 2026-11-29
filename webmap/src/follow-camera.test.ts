@@ -648,6 +648,17 @@ describe("the route overview", () => {
         expect(overviewReports(page)).toEqual([true, false]);
     });
 
+    it("reports the end of the overview before the clear returns, and nothing later", () => {
+        // The host treats a clear as a barrier: a report that arrives after clearRouteOverview has returned
+        // is read as the next request's (WebMapView's overview effect). A report put off to a timer would
+        // break that.
+        const page = shownFromFollowing();
+        page.engine.clearRouteOverview();
+        expect(overviewReports(page)).toEqual([true, false]);
+        vi.advanceTimersByTime(AUTO_REFOLLOW_MS * 2);
+        expect(overviewReports(page)).toEqual([true, false]);
+    });
+
     it("tells the host the overview ended when locate dismisses it", () => {
         const page = shownFromDetached();
         page.engine.setFollow(true);
