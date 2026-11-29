@@ -7,6 +7,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 
 /**
  * Where the map and the overlays over it are laid out, in the root's coordinates, as [routeOverviewPart] reports
@@ -50,6 +51,11 @@ private data class RouteOverviewPartElement(
     override fun create() = RouteOverviewPartNode(bounds, part)
 
     override fun update(node: RouteOverviewPartNode) = node.retarget(bounds, part)
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "routeOverviewPart"
+        properties["part"] = part
+    }
 }
 
 private class RouteOverviewPartNode(
