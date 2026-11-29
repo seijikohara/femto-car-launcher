@@ -136,8 +136,9 @@ internal fun WeatherCard(
             // panel; the forecast below has no other clickable children, so Compose routes
             // a tap to this maximize click and a vertical drag to the forecast scroll.
             val weatherExpandLabel = stringResource(R.string.weather_expand)
-            // Remembered at the card level (not keyed on the snapshot) so a data refresh
-            // keeps the user's forecast scroll position rather than resetting it.
+            // Remembered in the data layer, which the card's dissolve keys on there
+            // being data, not on the snapshot: a refresh keeps the user's forecast
+            // scroll position, and only a pass through the empty state resets it.
             val forecastScroll = rememberScrollState()
             Column(
                 modifier =
