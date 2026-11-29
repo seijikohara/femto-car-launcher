@@ -76,8 +76,9 @@ import kotlin.math.roundToInt
  *
  * Where [TurnCardState.spoken] is set, the whole card is one switch for the spoken prompts ([onToggleVoice]) and a
  * small speaker shows the state, sounding when they are on and crossed out when off; the state also reads to a screen
- * reader. With it null the card has no control, no click and no speaker. The speaker is drawn over the card's box,
- * inside the end padding (see [VoiceGlyphSize]), so it moves no form's measured size and no content.
+ * reader. With it null the card has no control, no click and no speaker. The speaker has a place of its own at the
+ * end of the card (see [VoiceGlyphSize]): it is drawn over the card's box, so it moves no form's height, and every
+ * form's content ends before it, which [TurnCardSizes] counts in each form's width.
  *
  * The tap target is the card at least [FemtoDimens.MinTouchTarget] tall, and the card's own size is not changed for
  * it: the compact form without the turn after next is 56 dp tall, and the switch is a node that measures 64 dp tall,
@@ -116,7 +117,7 @@ internal fun TurnCard(
     val content = TurnCardContent(state = state, value = value, unit = unit, text = text)
     if (spoken == null) {
         Box(modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig).withSemantics()) {
-            TurnCardBody(content, form)
+            TurnCardBody(content, form, voiceSlot = false)
         }
     } else {
         // The switch is the outer node: it measures at least the touch floor tall and reports the card's own height,
@@ -147,7 +148,7 @@ internal fun TurnCard(
                         .clip(MaterialTheme.shapes.large)
                         .indication(interactionSource, LocalIndication.current),
             ) {
-                TurnCardBody(content, form)
+                TurnCardBody(content, form, voiceSlot = true)
                 FemtoIcon(
                     imageVector = if (spoken) Lucide.Volume2 else Lucide.VolumeX,
                     contentDescription = null,
@@ -155,7 +156,7 @@ internal fun TurnCard(
                     modifier =
                         Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = VoiceGlyphEndInset)
+                            .padding(end = CardPaddingHorizontal)
                             .size(VoiceGlyphSize)
                             .testTag(DashboardTags.TURN_CARD_VOICE),
                 )
@@ -232,7 +233,8 @@ private data class TurnCardContent(
  * The width and the height each form of a turn card needs, measured in the current font and Display size, so a larger
  * font asks for more room just as a larger Display size does. Everything that can be cut counts: the line of text at
  * the 16 sp floor it may shrink to, the distance, and the turn after next. The distance counts at the widest its unit
- * family shows, so the form does not change as the digits do from fix to fix.
+ * family shows, so the form does not change as the digits do from fix to fix. Where the card has the control for the
+ * spoken prompts, every form counts the speaker's slot ([VoiceSlotWidth]) at its end.
  */
 internal data class TurnCardSizes(
     /** Whether the card has a turn after next to show. */
@@ -299,6 +301,7 @@ internal fun rememberTurnCardSizes(
     val (value, unit) = turnDistance(state.distanceMeters, speedUnit)
     val caption = stringResource(R.string.turn_card_then)
     val hasThen = state.then != null
+    val hasVoice = state.spoken != null
     // The widest value below 1,000: the style's widest digit, three times. Not "999": a face without tabular figures
     // can set another digit wider than 9. Measured once per style.
     val widestValue =
@@ -317,6 +320,7 @@ internal fun rememberTurnCardSizes(
         unit,
         caption,
         hasThen,
+        hasVoice,
         speedUnit,
         widestValue,
         distanceStyle,
@@ -349,14 +353,16 @@ internal fun rememberTurnCardSizes(
         val distanceLine = lineBoxHeight(distanceStyle, density)
         val thenWidth = maxOf(widthOf(caption, captionStyle), ThenArrowSize)
         val thenHeight = lineBoxHeight(captionStyle, density) + ThenArrowSize
-        val compactWidth = CardPaddingHorizontal * 2 + CompactArrowSize + ContentGap + distanceWidth
+        // The speaker's slot at the end of every form, where the card has the control.
+        val voiceWidth = if (hasVoice) VoiceSlotWidth else 0.dp
+        val compactWidth = CardPaddingHorizontal * 2 + CompactArrowSize + ContentGap + distanceWidth + voiceWidth
         val compactHeight = maxOf(CompactArrowSize, distanceLine) + CompactPaddingVertical * 2
         TurnCardSizes(
             hasThen = hasThen,
             fullWidth =
                 CardPaddingHorizontal * 2 + TurnArrowSize + ContentGap +
                     maxOf(distanceWidth, widthOf(text, textFloorStyle)) +
-                    (if (hasThen) ContentGap + thenWidth else 0.dp),
+                    (if (hasThen) ContentGap + thenWidth else 0.dp) + voiceWidth,
             fullHeight =
                 (
                     maxOf(
@@ -388,6 +394,7 @@ private fun lineBoxHeight(
 private fun TurnCardBody(
     content: TurnCardContent,
     form: TurnCardForm,
+    voiceSlot: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val contentColor = MaterialTheme.colorScheme.onSurface
@@ -398,8 +405,11 @@ private fun TurnCardBody(
                 .fillMaxWidth()
                 .then(if (full) Modifier.heightIn(min = TurnCardHeight) else Modifier)
                 .padding(
-                    horizontal = CardPaddingHorizontal,
-                    vertical = if (full) CardPaddingVertical else CompactPaddingVertical,
+                    start = CardPaddingHorizontal,
+                    // The speaker is drawn over the card at its end padding: the content ends before its slot.
+                    end = CardPaddingHorizontal + if (voiceSlot) VoiceSlotWidth else 0.dp,
+                    top = if (full) CardPaddingVertical else CompactPaddingVertical,
+                    bottom = if (full) CardPaddingVertical else CompactPaddingVertical,
                 ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ContentGap),
@@ -478,16 +488,17 @@ private fun ThenColumn(
 }
 
 /**
- * The speaker's size and its inset from the card's end edge. Every form pads its content [CardPaddingHorizontal]
- * (16 dp) from the end edge, so the strip between the content and the edge is free in all three forms, at every geometry and
- * Display size (the padding is a dp, scaled with everything else, and no font touches it). The speaker's box takes
- * 1 dp + 14 dp of it from the edge, leaving 1 dp between the box and the content, and more to the ink, which a Lucide
- * icon draws 2/24 of its size in from the box. It sits at the card's vertical centre, where the card's rounded corners
- * (16 dp, so only the 16 dp at the top and bottom edges) do not reach: the compact forms are 56 dp tall, so the box
- * spans 21 to 35 dp. A larger glyph would need more than the padding, and the content would have to give way.
+ * The speaker's size, and the slot it takes at the end of the card. The speaker has a place of its own, as every other
+ * content has: it sits [CardPaddingHorizontal] (16 dp) from the card's end edge, the padding of all content, and the
+ * content of every form ends [ContentGap] before it, so nothing runs under it or touches it. It is drawn over the card's
+ * box at the vertical centre, so it adds nothing to a form's height; the body's end padding grows by [VoiceSlotWidth]
+ * where the control is present, and [TurnCardSizes] counts the slot in each form's width, so the form decision sees
+ * the width the content really has. The box is 14 dp, and a Lucide icon draws its ink 2/24 of its size in from the box,
+ * so the ink sits a little farther from the edge and the content than the box does. At the vertical centre the card's
+ * rounded corners (16 dp, so only the 16 dp at the top and bottom edges) do not reach it: the compact forms are 56 dp
+ * tall, so the box spans 21 to 35 dp.
  */
 private val VoiceGlyphSize = 14.dp
-private val VoiceGlyphEndInset = 1.dp
 
 /** The turn's arrow, at the size of a tap target so it reads at a glance; the arrows' golden grid draws it too. */
 internal val TurnArrowSize = FemtoDimens.MinTouchTarget
@@ -507,6 +518,9 @@ private val CardPaddingVertical = 12.dp
 private val CompactPaddingVertical = FemtoDimens.CardSectionGapCompact
 private val ContentGap = 12.dp
 private val DistanceUnitGap = 4.dp
+
+// What the speaker takes from every form's width where the card has the control: the gap before it and its own box.
+private val VoiceSlotWidth = ContentGap + VoiceGlyphSize
 
 /**
  * The full form's least height: the 64 dp arrow, or the 40 sp distance over the text's 24 sp line at the default text

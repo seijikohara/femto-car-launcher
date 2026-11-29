@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
 import io.github.seijikohara.femto.ui.home.TurnCardState
@@ -59,6 +60,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
@@ -400,7 +402,8 @@ class TurnCardTest {
         var voice by mutableStateOf(false)
         setCard(
             { if (voice) TurnCardFixtures.withVoice(case.first, on = true) else case.first },
-            width = TurnCardMinWidth,
+            // Wide enough for the full form to fit beside the speaker as well.
+            width = TurnCardMinWidth + VOICE_SLOT,
             maxHeight = { case.second },
         )
 
@@ -419,31 +422,34 @@ class TurnCardTest {
     }
 
     @Test
-    fun `the speaker lies in the end padding clear of every text in the full form`() =
-        assertSpeakerClear(TurnCardFixtures.turnThen, maxHeight = Dp.Infinity, width = TurnCardMinWidth)
+    fun `the speaker has its own place in the full form`() =
+        assertSpeakerPlace(TurnCardFixtures.turnThen, Dp.Infinity, TurnCardMinWidth + VOICE_SLOT, FULL)
 
     @Test
-    fun `the speaker lies in the end padding clear of every text in the full form at a larger font`() =
-        assertSpeakerClear(
-            TurnCardFixtures.turnThen,
-            maxHeight = Dp.Infinity,
-            width = TurnCardMaxWidth,
-            fontScale = LARGE_FONT_SCALE,
-        )
+    fun `the speaker has its own place in the full form at a larger font`() =
+        assertSpeakerPlace(TurnCardFixtures.turnThen, Dp.Infinity, TurnCardMaxWidth, FULL, fontScale = LARGE_FONT_SCALE)
 
     @Test
-    fun `the speaker lies in the end padding clear of every text in the compact form with the turn after next`() =
-        assertSpeakerClear(TurnCardFixtures.turnThen, maxHeight = BELOW_FULL, width = TurnCardMinWidth)
+    fun `the speaker has its own place in the full form without the turn after next`() =
+        assertSpeakerPlace(TurnCardFixtures.turn, Dp.Infinity, TurnCardMinWidth, true to false)
 
     @Test
-    fun `the speaker lies in the end padding clear of every text in the compact form`() =
-        assertSpeakerClear(TurnCardFixtures.turn, maxHeight = BELOW_FULL, width = TurnCardMinWidth)
+    fun `the speaker has its own place in the compact form with the turn after next`() =
+        assertSpeakerPlace(TurnCardFixtures.turnThen, BELOW_FULL, TurnCardMinWidth, COMPACT_THEN)
 
-    // The speaker sits in the end padding, past every text of the form: it touches none, and stays inside the card.
-    private fun assertSpeakerClear(
+    @Test
+    fun `the speaker has its own place in the compact form`() =
+        assertSpeakerPlace(TurnCardFixtures.turn, BELOW_FULL, TurnCardMinWidth, COMPACT)
+
+    // The speaker is as far from the card's end edge as all content is, centred, and every form's content ends a gap
+    // before it: the turn after next's column where the form has one, the text otherwise. [shows] is the form the card
+    // is in, read off what it draws (the line of text, the turn after next), so that a step down to another form fails
+    // here rather than pass for the form named.
+    private fun assertSpeakerPlace(
         state: TurnCardState,
         maxHeight: Dp,
         width: Dp,
+        shows: Pair<Boolean, Boolean>,
         fontScale: Float = 1f,
     ) {
         setCard(
@@ -454,21 +460,146 @@ class TurnCardTest {
         )
         val card = rule.onNodeWithTag(CARD).getUnclippedBoundsInRoot()
         val glyph = rule.onNodeWithTag(VOICE, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val textRights =
-            listOf("300", "m", "Turn left", "Then").mapNotNull { text ->
-                rule
-                    .onAllNodesWithText(text, useUnmergedTree = true)
-                    .fetchSemanticsNodes()
-                    .firstOrNull()
-                    ?.let { rule.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().right }
+
+        assertEquals(
+            listOf<Any>(shows, END_PADDING, 14.dp, glyph.top - card.top, true),
+            listOf(
+                (countOf("Turn left") > 0) to (countOf("Then") > 0),
+                card.right - glyph.right,
+                glyph.width,
+                card.bottom - glyph.bottom,
+                contentRight() <= glyph.left - CONTENT_GAP,
+            ),
+        )
+    }
+
+    // The rightmost end of what the card draws: the turn after next's column, which is as wide as its caption or its
+    // arrow, or else the end of the line of text or the unit of the distance. A caption narrower than the arrow is
+    // centred in the column, a half pixel rounded up (one pixel per dp in this class's configuration).
+    private fun contentRight(): Dp =
+        rule
+            .onAllNodesWithText("Then", useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.let { rule.onNodeWithText("Then", useUnmergedTree = true).getUnclippedBoundsInRoot() }
+            ?.let { caption ->
+                if (caption.width >= ThenArrowSize) {
+                    caption.right
+                } else {
+                    caption.left - ((ThenArrowSize - caption.width).value / 2f).roundToInt().dp + ThenArrowSize
+                }
+            }
+            ?: listOf("m", "Turn left")
+                .mapNotNull { text ->
+                    rule
+                        .onAllNodesWithText(text, useUnmergedTree = true)
+                        .fetchSemanticsNodes()
+                        .firstOrNull()
+                        ?.let { rule.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().right }
+                }.max()
+
+    // Without the control the card has no speaker and its content is as it was before the speaker had a place of its
+    // own: the turn after next's column ends at the end padding. The same content under the control sits where it does
+    // without, in a card wider by the speaker's slot.
+    @Test
+    fun `without the control the content ends at the end padding and sits where it does under the control`() {
+        val cases =
+            listOf(
+                Triple(TurnCardFixtures.turnThen, Dp.Infinity, TurnCardMinWidth),
+                Triple(TurnCardFixtures.turn, Dp.Infinity, TurnCardMinWidth),
+                Triple(TurnCardFixtures.turnThen, BELOW_FULL, TurnCardMinWidth),
+                Triple(TurnCardFixtures.turn, BELOW_FULL, TurnCardMinWidth),
+            )
+        var case by mutableStateOf(cases.first())
+        var voice by mutableStateOf(false)
+        rule.setContent {
+            FemtoTheme {
+                val state = if (voice) TurnCardFixtures.withVoice(case.first, on = true) else case.first
+                val width = if (voice) case.third + VOICE_SLOT else case.third
+                Box(modifier = Modifier.width(width).testTag(CARD)) {
+                    rememberTurnCardSizes(state, SpeedUnit.KILOMETERS_PER_HOUR)
+                        .formOrNull(width, case.second)
+                        ?.let { form ->
+                            TurnCard(
+                                state = state,
+                                speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+                                form = form,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                }
+            }
+        }
+
+        val found =
+            cases.map { next ->
+                case = next
+                voice = false
+                rule.waitForIdle()
+                val without = textBounds()
+                val speakers = rule.onAllNodesWithTag(VOICE, useUnmergedTree = true).fetchSemanticsNodes().size
+                val endGap =
+                    next.first.then?.let { rule.onNodeWithTag(CARD).getUnclippedBoundsInRoot().right - contentRight() }
+                voice = true
+                rule.waitForIdle()
+                Triple(without == textBounds(), speakers, endGap)
             }
 
         assertEquals(
-            Triple(true, true, true),
-            Triple(
-                glyph.left >= card.right - END_PADDING && glyph.right <= card.right,
-                glyph.top >= card.top && glyph.bottom <= card.bottom,
-                textRights.isNotEmpty() && textRights.all { it <= glyph.left },
+            listOf(
+                Triple(true, 0, END_PADDING),
+                Triple(true, 0, null),
+                Triple(true, 0, END_PADDING),
+                Triple(true, 0, null),
+            ),
+            found,
+        )
+    }
+
+    // The bounds of the card's texts in the card's own coordinates, so that cards of different widths compare.
+    private fun textBounds(): List<Dp> {
+        val card = rule.onNodeWithTag(CARD).getUnclippedBoundsInRoot()
+        return listOf("300", "m", "Turn left", "Then").flatMap { text ->
+            rule
+                .onAllNodesWithText(text, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .firstOrNull()
+                ?.let {
+                    rule.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().let { box ->
+                        listOf(box.left - card.left, box.top - card.top, box.width, box.height)
+                    }
+                }.orEmpty()
+        }
+    }
+
+    // The form decision counts the speaker: each form is as tall as without the control and wider by its slot.
+    @Test
+    fun `the control makes every form wider by the speaker's slot and no taller`() {
+        var voice by mutableStateOf(false)
+        var sizes: TurnCardSizes? = null
+        rule.setContent {
+            FemtoTheme {
+                sizes =
+                    rememberTurnCardSizes(
+                        TurnCardFixtures.turnThen.let { if (voice) TurnCardFixtures.withVoice(it, on = true) else it },
+                        SpeedUnit.KILOMETERS_PER_HOUR,
+                    )
+            }
+        }
+        val without = checkNotNull(sizes)
+        voice = true
+        rule.waitForIdle()
+        val with = checkNotNull(sizes)
+
+        assertEquals(
+            listOf(VOICE_SLOT, VOICE_SLOT, VOICE_SLOT, 0.dp, 0.dp, 0.dp),
+            listOf(
+                with.fullWidth - without.fullWidth,
+                with.compactThenWidth - without.compactThenWidth,
+                with.compactWidth - without.compactWidth,
+                with.fullHeight - without.fullHeight,
+                with.compactThenHeight - without.compactThenHeight,
+                with.compactHeight - without.compactHeight,
             ),
         )
     }
@@ -765,8 +896,18 @@ class TurnCardTest {
         const val ROW = "turn-card-row"
         const val VOICE = DashboardTags.TURN_CARD_VOICE
 
-        // The end padding every form keeps beside its content (CardPaddingHorizontal).
+        // The end padding every form keeps beside its content (CardPaddingHorizontal), and the gap between contents
+        // (ContentGap).
         val END_PADDING = 16.dp
+        val CONTENT_GAP = 12.dp
+
+        // The speaker's slot at the end of the card: a gap and its 14 dp box.
+        val VOICE_SLOT = CONTENT_GAP + 14.dp
+
+        // What each form draws, as (the line of text, the turn after next).
+        val FULL = true to true
+        val COMPACT_THEN = false to true
+        val COMPACT = false to false
 
         // The largest step Android's own font-size setting offers on many devices.
         const val LARGE_FONT_SCALE = 1.5f
