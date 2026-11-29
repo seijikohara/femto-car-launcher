@@ -116,9 +116,8 @@ internal object Motion {
      * in the same frame its exit starts draws what [rememberLastNonNull] kept.
      *
      * [fadeOnly] drops the STANDARD tier's scale and keeps its fade, so the element only fades at every tier that
-     * animates: for an element inside a card, where a part that grew or shrank would read as the card's own layout
-     * moving. No tier animates a size: an arriving element takes its room at once and a leaving one keeps it until it
-     * has faded.
+     * animates: for a part of a card, as the speed readout's parts are (the route rows in `SpeedOverlay` say why). No
+     * tier animates a size: an arriving element takes its room at once and a leaving one keeps it until it has faded.
      */
     @Composable
     fun Presence(
