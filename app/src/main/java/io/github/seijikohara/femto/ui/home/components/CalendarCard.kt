@@ -85,9 +85,11 @@ internal fun CalendarCard(
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-    // Fades the head only (the big day number + weekday + month) on a date change.
-    // The agenda below scrolls rather than crossfading, so a data refresh keeps the
-    // user's scroll position instead of resetting it to today (see CalendarContent).
+    // Times the card's dissolve between its kinds of content and the head's fade
+    // (the big day number + weekday + month) on a date change. A data refresh
+    // dissolves neither the card nor the agenda, which scrolls instead, so the
+    // user's scroll position stays rather than resetting to today (see
+    // CalendarContent).
     motionTier: MotionTier = MotionTier.STANDARD,
     dateOnly: Boolean = false,
 ) = Surface(
@@ -99,25 +101,55 @@ internal fun CalendarCard(
     if (dateOnly) {
         DateOnlyContent(snapshot, motionTier, onExpand)
     } else {
-        Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                // null is the loading frame: render nothing rather than a denial the
-                // user has not earned yet.
-                snapshot == null -> Unit
-
-                // A non-null snapshot with access denied carries no real data, so show the
-                // denial message instead of a hollow agenda.
-                !snapshot.hasCalendarAccess -> CenteredHint(stringResource(R.string.calendar_permission_denied))
-
-                // Access is granted but the provider query faulted: the empty agenda is
-                // a read failure, not a free month, so say so rather than fake it.
-                snapshot.queryFailed -> CenteredHint(stringResource(R.string.calendar_query_failed))
-
-                else -> CalendarContent(snapshot, is24Hour, motionTier, onExpand)
+        // The card dissolves when the kind of its content changes, and only then:
+        // a refresh stays in the agenda layer, whose head dissolves on its own
+        // and whose agenda keeps its scroll state.
+        Motion.ContentCrossfade(
+            targetState = calendarCardContent(snapshot),
+            tier = motionTier,
+            label = "calendarCardState",
+            modifier = Modifier.fillMaxSize(),
+            contentKey = { it::class },
+        ) { content ->
+            when (content) {
+                CalendarCardContent.Loading -> Unit
+                CalendarCardContent.Denied -> CenteredHint(stringResource(R.string.calendar_permission_denied))
+                CalendarCardContent.Failed -> CenteredHint(stringResource(R.string.calendar_query_failed))
+                is CalendarCardContent.Agenda -> CalendarContent(content.snapshot, is24Hour, motionTier, onExpand)
             }
         }
     }
 }
+
+// What the full card shows; the card dissolves between these kinds.
+private sealed interface CalendarCardContent {
+    data object Loading : CalendarCardContent
+
+    data object Denied : CalendarCardContent
+
+    data object Failed : CalendarCardContent
+
+    data class Agenda(
+        val snapshot: CalendarSnapshot,
+    ) : CalendarCardContent
+}
+
+private fun calendarCardContent(snapshot: CalendarSnapshot?): CalendarCardContent =
+    when {
+        // null is the loading frame: render nothing rather than a denial the
+        // user has not earned yet.
+        snapshot == null -> CalendarCardContent.Loading
+
+        // A non-null snapshot with access denied carries no real data, so show the
+        // denial message instead of a hollow agenda.
+        !snapshot.hasCalendarAccess -> CalendarCardContent.Denied
+
+        // Access is granted but the provider query faulted: the empty agenda is
+        // a read failure, not a free month, so say so rather than fake it.
+        snapshot.queryFailed -> CalendarCardContent.Failed
+
+        else -> CalendarCardContent.Agenda(snapshot)
+    }
 
 // The date-only card: the head and nothing else. The head needs no calendar
 // access (the repository fills today / weekday / month from the clock alone), so
