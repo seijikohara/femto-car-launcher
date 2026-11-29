@@ -76,6 +76,10 @@ internal fun MapPanel(
     vehiclePosition: OnLinePoint? = null,
     // A point picked by a long press on the OSM map; null ignores long presses.
     onLongPress: ((RoutePoint) -> Unit)? = null,
+    // The route overview the OSM map shows while the choice card is open, and
+    // whether the page reports it shown; null shows none.
+    routeOverview: RouteOverviewRequest? = null,
+    onOverviewChange: (Boolean) -> Unit = {},
     // Substitute for the live map surface; null means the real [WebMapView].
     // Screenshot tests pass a still capture, because Robolectric's WebView is a
     // shadow with no Chromium behind it — a golden could otherwise only ever show
@@ -110,6 +114,8 @@ internal fun MapPanel(
                 alternativeLines = alternativeLines,
                 vehiclePosition = vehiclePosition,
                 onLongPress = onLongPress,
+                routeOverview = routeOverview,
+                onOverviewChange = onOverviewChange,
             )
         } else {
             ExposedMapRegion(mapConfig = mapConfig) {

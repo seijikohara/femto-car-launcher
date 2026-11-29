@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -487,6 +488,37 @@ private fun DashboardContent(
     // highest the Marker position setting can put the marker (see DashboardOverlays).
     val markerMiddle = maxHeight / 2 - (if (dockPosition == DockPosition.TOP) dockExtent else 0.dp)
 
+    // The route overview (RouteOverview.kt): while the choice card is open, the OSM
+    // map shows the whole route in the part of the map no overlay covers. The
+    // overlays report where they are only then (routeOverviewPart), so an ordinary
+    // drive measures and recomposes nothing more. The zoom buttons step the
+    // overview instead of the persisted zoom while the page reports it shown,
+    // counting from 0 for each choice.
+    val choiceSession = uiState.activeRoute?.choice?.session
+    val overviewBounds = remember { RouteOverviewBounds() }
+    val measuringOverview = choiceSession != null && mapConfig.backend == MapBackend.OSM && uiState.location != null
+    val overviewPartBounds = overviewBounds.takeIf { measuringOverview }
+    val overviewMinSidePx = with(density) { RouteOverviewMinSide.toPx() }
+    // Derived, so a part that moves without moving the rectangle (the clock's
+    // seconds, say) recomposes nothing.
+    val overviewShares by remember(overviewBounds, overviewMinSidePx) {
+        derivedStateOf { routeOverviewRequestOrNull(overviewBounds.bounds, overviewMinSidePx) }
+    }
+    var overviewShown by remember { mutableStateOf(false) }
+    var overviewZoomSteps by remember(choiceSession) { mutableIntStateOf(0) }
+    val routeOverview =
+        choiceSession?.takeIf { measuringOverview }?.let { session ->
+            overviewShares?.copy(zoomSteps = overviewZoomSteps, session = session)
+        }
+    val steppingOverview = overviewShown && routeOverview != null
+    val onZoom: (Int) -> Unit = { delta ->
+        if (steppingOverview) {
+            overviewZoomSteps = steppedOverviewZoom(overviewZoomSteps, delta)
+        } else {
+            onAction(HomeAction.AdjustMapZoom(delta))
+        }
+    }
+
     // The map fills the whole viewport, behind the dock and every overlay; it stays
     // composed as a single instance so the WebView is never torn down and rebuilt.
     // Its safe-area triple is the two side reserves and the bottom band computed
@@ -501,7 +533,11 @@ private fun DashboardContent(
                 leftSafeFraction = leftSafeFraction,
             ),
         onTap = { onAction(HomeAction.OpenMaps) },
-        modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .hazeSource(hazeState)
+                .routeOverviewPart(overviewPartBounds, RouteOverviewPart.MAP),
         recenterNonce = recenterNonce,
         online = online,
         onFollowChange = { following = it },
@@ -523,6 +559,8 @@ private fun DashboardContent(
             } else {
                 null
             },
+        routeOverview = routeOverview,
+        onOverviewChange = { overviewShown = it },
     )
 
     // While a panel is open, the sliver of viewport outside the overlay box —
@@ -573,6 +611,8 @@ private fun DashboardContent(
         motionTier = motionTier,
         driverSide = driverSide,
         onRecenter = { recenterNonce++ },
+        onZoom = onZoom,
+        overviewBounds = overviewPartBounds,
         onOverlayHeightChange = { overlayHeightPx = it },
         onAction = overlayAction,
         nowPlayingExpanded = nowPlayingExpanded,
@@ -641,7 +681,8 @@ private fun DashboardContent(
                         .fillMaxHeight()
                         .padding(dockFloatPadding(dockPosition, outerPad))
                 }
-            },
+            }.routeOverviewPart(overviewPartBounds, RouteOverviewPart.DOCK)
+                .testTag(DashboardTags.DOCK),
     )
 }
 
@@ -687,6 +728,12 @@ private fun DashboardOverlays(
     // clock, map controls, and speed reserve all flip to the driver's side.
     driverSide: DriverSide,
     onRecenter: () -> Unit,
+    // The zoom buttons' press, +1 or −1: the persisted zoom, or the route
+    // overview's own steps while it shows (see DashboardContent).
+    onZoom: (Int) -> Unit,
+    // Where each overlay reports its bounds while a route choice is open; null
+    // otherwise (see DashboardContent).
+    overviewBounds: RouteOverviewBounds?,
     onOverlayHeightChange: (Int) -> Unit,
     onAction: (HomeAction) -> Unit,
     // Every panel's expanded state is owned by the parent (see DashboardContent:
@@ -773,20 +820,22 @@ private fun DashboardOverlays(
                     Modifier
                         .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
                         .padding(outerPad)
+                        .routeOverviewPart(overviewBounds, RouteOverviewPart.COMPASS)
                         .testTag(DashboardTags.COMPASS),
             )
             MapControlColumn(
                 showLocate = true,
                 following = following,
                 onLocate = onRecenter,
-                onZoomIn = { onAction(HomeAction.AdjustMapZoom(1)) },
-                onZoomOut = { onAction(HomeAction.AdjustMapZoom(-1)) },
+                onZoomIn = { onZoom(1) },
+                onZoomOut = { onZoom(-1) },
                 hazeState = hazeState,
                 glassConfig = glassConfig,
                 modifier =
                     Modifier
                         .align(if (mirror) Alignment.CenterEnd else Alignment.CenterStart)
                         .padding(if (mirror) PaddingValues(end = outerPad) else PaddingValues(start = outerPad))
+                        .routeOverviewPart(overviewBounds, RouteOverviewPart.MAP_CONTROLS)
                         .testTag(DashboardTags.MAP_CONTROLS),
             )
         }
@@ -818,6 +867,7 @@ private fun DashboardOverlays(
                             top = outerPad,
                         ),
                     ).onSizeChanged { clockSize = it }
+                    .routeOverviewPart(overviewBounds, RouteOverviewPart.CLOCK)
                     .testTag(DashboardTags.CLOCK),
         )
 
@@ -877,7 +927,8 @@ private fun DashboardOverlays(
                         .onSizeChanged {
                             speedHeightPx = it.height
                             onOverlayHeightChange(it.height)
-                        }.testTag(DashboardTags.SPEED),
+                        }.routeOverviewPart(overviewBounds, RouteOverviewPart.SPEED)
+                        .testTag(DashboardTags.SPEED),
             )
         }
 
@@ -920,6 +971,7 @@ private fun DashboardOverlays(
                                     Modifier.height(bottomCardBand)
                                 },
                             ).padding(horizontal = outerPad, vertical = outerPad)
+                            .routeOverviewPart(overviewBounds, RouteOverviewPart.INFO_CARDS)
                     } else {
                         // Cards in a column on the driver's side, top-anchored and
                         // height-capped so they pair with the clock and never stretch;
@@ -938,7 +990,7 @@ private fun DashboardOverlays(
                                     top = outerPad,
                                     bottom = outerPad,
                                 ),
-                            )
+                            ).routeOverviewPart(overviewBounds, RouteOverviewPart.INFO_CARDS)
                     },
             )
         }
@@ -1053,6 +1105,12 @@ private fun DashboardOverlays(
                                     PaddingValues(start = placement.start, top = placement.top)
                                 },
                             ).width(placement.width)
+                            // Outside the fade's scale, and only while the window
+                            // shows: a leaving window covers nothing.
+                            .routeOverviewPart(
+                                overviewBounds.takeIf { shownWindow != null },
+                                RouteOverviewPart.VIDEO_WINDOW,
+                            )
                     } ?: Modifier,
             ) {
                 VideoWindow(
@@ -1086,6 +1144,11 @@ private fun DashboardOverlays(
                         .padding(placement.insets(mirror))
                         .width(placement.width)
                         .heightIn(max = placement.maxHeight)
+                        // Outside the fade's scale, so the card's settled place.
+                        .routeOverviewPart(
+                            overviewBounds.takeIf { shownChoice != null },
+                            RouteOverviewPart.ROUTE_CHOICE,
+                        )
                 } ?: Modifier,
         ) {
             lastChoice?.let { (choice, _) ->
@@ -1365,6 +1428,7 @@ internal object DashboardTags {
     const val ROUTE_CHOICE = "dashboard-route-choice"
     const val TURN_CARD = "dashboard-turn-card"
     const val TURN_CARD_VOICE = "dashboard-turn-card-voice"
+    const val DOCK = "dashboard-dock"
 }
 
 // Where the video window sits, as insets from the top corner on the side

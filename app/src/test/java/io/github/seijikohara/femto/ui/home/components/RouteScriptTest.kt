@@ -111,6 +111,43 @@ class RouteScriptTest {
             assertEquals(CLEAR_ROUTE_ALTERNATIVES_SCRIPT, setRouteAlternativesScript(lines, color = MUTED))
         }
     }
+
+    @Test fun `the overview goes out as its four shares at the shortest decimal and its zoom steps`() {
+        assertEquals(
+            "window.setRouteOverview && window.setRouteOverview(0.1,0.428,0.2,0,0)",
+            setRouteOverviewScript(RouteOverviewRequest(top = 0.1f, right = 0.428f, bottom = 0.2f, left = 0f)),
+        )
+    }
+
+    @Test fun `the overview's shares round to the thousandth and stay within the map`() {
+        assertEquals(
+            "window.setRouteOverview && window.setRouteOverview(0.333,1,0.667,0.05,-3)",
+            setRouteOverviewScript(
+                RouteOverviewRequest(top = 1f / 3f, right = 1.2f, bottom = 2f / 3f, left = 0.0504f, zoomSteps = -3),
+            ),
+        )
+    }
+
+    @Test fun `the device locale never changes the overview's numbers`() {
+        val request = RouteOverviewRequest(top = 0.125f, right = 0.4f, bottom = 0.06f, left = 0f, zoomSteps = 2)
+        val original = Locale.getDefault()
+        try {
+            listOf(Locale.GERMANY, Locale.forLanguageTag("ar-EG")).forEach { locale ->
+                Locale.setDefault(locale)
+                assertEquals(
+                    "window.setRouteOverview && window.setRouteOverview(0.125,0.4,0.06,0,2)",
+                    setRouteOverviewScript(request),
+                    "$locale",
+                )
+            }
+        } finally {
+            Locale.setDefault(original)
+        }
+    }
+
+    @Test fun `the overview clears with the page's own call`() {
+        assertEquals("window.clearRouteOverview && window.clearRouteOverview()", CLEAR_ROUTE_OVERVIEW_SCRIPT)
+    }
 }
 
 private const val LINE = "#3367D6"

@@ -72,6 +72,7 @@ import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -110,8 +111,9 @@ import kotlin.math.roundToLong
  * context, a missing BYO credential, map construction threw, or the page's map
  * data never arrived), `follow` for camera-follow state flips, `frames` for the
  * page's own frame cadence (diagnostics), `bearing` (throttled) for the
- * compass overlay, and `longpress` for a point the OSM page picked with a touch
- * held still ([onLongPress]). A `fatal` swaps the
+ * compass overlay, `overview` for the OSM page's route overview coming on screen
+ * or leaving it ([onOverviewChange]), and `longpress` for a point the OSM page
+ * picked with a touch held still ([onLongPress]). A `fatal` swaps the
  * permanently-blank WebView for a static notice (centred in the exposed map
  * region, clear of the floating cards) that names the cause, pointing back at
  * the Settings Map section where a setting can fix it — same posture as
@@ -171,11 +173,17 @@ internal fun WebMapView(
     // A point picked by a long press on the OSM map; null ignores long presses.
     // The Google page never reports one.
     onLongPress: ((RoutePoint) -> Unit)? = null,
+    // The route overview while the choice card is open (see the overview effect
+    // below); null shows none. OSM backend only, like the route.
+    routeOverview: RouteOverviewRequest? = null,
+    // Whether the page on screen shows the route overview, as it reports it.
+    onOverviewChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     // The bridge object below is registered once per WebView instance and would
     // otherwise capture the first composition's lambdas forever.
     val currentOnFollowChange by rememberUpdatedState(onFollowChange)
+    val currentOnOverviewChange by rememberUpdatedState(onOverviewChange)
     val currentOnBearingChange by rememberUpdatedState(onBearingChange)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     // Tap or long press, decided on the main thread (MapPressArbiter); never
@@ -766,6 +774,17 @@ internal fun WebMapView(
                                     mainHandler.post { currentOnFollowChange(detail.toBoolean()) }
                                 }
 
+                                // The route overview came on screen or left it
+                                // (webmap/src/follow-camera.ts), so the host's zoom
+                                // buttons step the overview only while it shows.
+                                // Only from the page on screen: a replaced page's
+                                // late report says nothing about its successor.
+                                OVERVIEW_EVENT_KIND -> {
+                                    mainHandler.post {
+                                        if (livePage[0] === this@apply) currentOnOverviewChange(detail.toBoolean())
+                                    }
+                                }
+
                                 // A burst of the page's own frame intervals, for the
                                 // MAP diagnostics section (see bridge.ts
                                 // startFrameSampler).
@@ -1024,6 +1043,33 @@ internal fun WebMapView(
         }
     }
 
+    // A fresh page shows no overview until it says so, whatever the page it
+    // replaced last reported.
+    LaunchedEffect(webView, pageReady.value) {
+        currentOnOverviewChange(false)
+    }
+    // The route overview while the choice card is open, OSM only like the
+    // route it shows. Sent again whenever the request changes (an overlay
+    // moved, a zoom button); the page waits for the route itself. Not
+    // debounced: a request changes on a tap or a layout change, never per
+    // frame. The request going away, or a backend switch, leaves this block and
+    // clears the overview, which returns the camera to where the overview
+    // found it; so does a new choice (its session), which starts a new
+    // overview rather than stepping the old one.
+    if (mapConfig.backend == MapBackend.OSM && routeOverview != null) {
+        LaunchedEffect(webView, pageReady.value, routeOverview) {
+            if (!pageReady.value) return@LaunchedEffect
+            webView.evaluateJavascript(setRouteOverviewScript(routeOverview), null)
+        }
+        DisposableEffect(webView, routeOverview.session) {
+            onDispose {
+                if (livePage[0] === webView && webView !in crashedViews) {
+                    webView.evaluateJavascript(CLEAR_ROUTE_OVERVIEW_SCRIPT, null)
+                }
+            }
+        }
+    }
+
     Box(modifier = modifier) {
         // Keyed on the WebView so a post-crash rebuild swaps in the fresh view
         // (AndroidView's factory runs once per node otherwise).
@@ -1260,6 +1306,34 @@ internal fun setRouteAlternativesScript(
         } ?: CLEAR_ROUTE_ALTERNATIVES_SCRIPT
 
 internal const val CLEAR_ROUTE_ALTERNATIVES_SCRIPT = "window.clearRouteAlternatives && clearRouteAlternatives()"
+
+// The setRouteOverview bridge call for [request]: the four side shares to the
+// thousandth (under a pixel on any map this launcher draws), built from the
+// rounded integer like appendDegrees so the device locale never reaches the
+// numbers, and the zoom steps. The page validates them again (camera.ts
+// decodeOverviewRequest).
+internal fun setRouteOverviewScript(request: RouteOverviewRequest): String =
+    listOf(request.top, request.right, request.bottom, request.left)
+        .joinToString(separator = ",", postfix = ",${request.zoomSteps})") { it.toShareLiteral() }
+        .let { "window.setRouteOverview && window.setRouteOverview($it" }
+
+internal const val CLEAR_ROUTE_OVERVIEW_SCRIPT = "window.clearRouteOverview && window.clearRouteOverview()"
+
+// The page's event for the overview coming on screen or leaving it, named once
+// for RouteOverviewContractTest, which finds it in webmap/src/bridge.ts.
+internal const val OVERVIEW_EVENT_KIND = "overview"
+
+// [this] share in 0..1 as the shortest decimal of its thousandths: 0, 0.1, 0.428, 1.
+// A share that is not a number (a map measured at no size) goes out as 0 rather
+// than throwing in roundToInt; such a map has no rectangle to ask for anyway.
+private fun Float.toShareLiteral(): String =
+    ((if (isNaN()) 0f else coerceIn(0f, 1f)) * SHARE_THOUSANDTHS).roundToInt().let { thousandths ->
+        val whole = thousandths / SHARE_THOUSANDTHS
+        val fraction = (thousandths % SHARE_THOUSANDTHS).toString().padStart(3, '0').trimEnd('0')
+        if (fraction.isEmpty()) "$whole" else "$whole.$fraction"
+    }
+
+private const val SHARE_THOUSANDTHS = 1_000
 
 // The position updateCamera centres the map and the vehicle on: the point of the
 // route line the vehicle drives along ([vehiclePosition], which the dashboard
