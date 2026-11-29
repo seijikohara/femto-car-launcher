@@ -37,17 +37,17 @@ internal class RouteOverviewBounds {
 }
 
 /**
- * Whether the info cards are aside for the overview of the choice [session], from the [plan] the dashboard holds for
- * that choice now, null where it asks the page for nothing ([infoCardsAside] is the rule). Kept for as long as the
- * choice lasts and started afresh for the next one. Like `Motion.rememberLastNonNull` it is kept during composition
- * rather than in an effect, so the frame that brings the plan already sends the cards away.
+ * Whether the info cards are aside for the overview, from the [plan] the dashboard holds for the open choice now, null
+ * where it asks the page for nothing ([infoCardsAside] is the rule). Like `Motion.rememberLastNonNull` it is kept
+ * during composition rather than in an effect, so the frame that brings the plan already sends the cards away.
+ *
+ * Kept across a change of choice too, for as long as there is a plan: a choice that replaces the open one finds the
+ * cards away and unmeasured, and bringing them back to measure them would show them for the frames that takes, at
+ * full strength with motion off.
  */
 @Composable
-internal fun rememberInfoCardsAside(
-    session: Long?,
-    plan: RouteOverviewPlan?,
-): Boolean =
-    remember(session) { InfoCardsLeave() }.let { leave ->
+internal fun rememberInfoCardsAside(plan: RouteOverviewPlan?): Boolean =
+    remember { InfoCardsLeave() }.let { leave ->
         infoCardsAside(leave.aside, plan).also { leave.aside = it }
     }
 

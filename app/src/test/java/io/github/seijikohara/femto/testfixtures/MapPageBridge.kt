@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.testfixtures
 
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ValueCallback
@@ -15,10 +17,19 @@ import org.robolectric.shadows.ShadowWebView
  * test plays the page. It sends the page's events through the `femtoBridge` the host registered, reports the page
  * loaded, and reads what the host evaluated, which [ScriptRecordingWebView] keeps in order (Robolectric's own shadow
  * keeps only the last script).
+ *
+ * A script the host evaluates with a result callback gets its result as a real page gives it: posted to the main
+ * thread, so behind every event already sent. A test that plays a page still busy with a script sets [holdResults] and
+ * sends the events that script causes before it calls [deliverResults].
  */
 @Implements(WebView::class)
 class ScriptRecordingWebView : ShadowWebView() {
     val scripts = mutableListOf<String>()
+
+    /** Keep the scripts' results back until [deliverResults]: the page has not finished them yet. */
+    var holdResults = false
+    private val heldResults = mutableListOf<ValueCallback<String>>()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Implementation
     public override fun evaluateJavascript(
@@ -27,12 +38,28 @@ class ScriptRecordingWebView : ShadowWebView() {
     ) {
         script?.let(scripts::add)
         super.evaluateJavascript(script, callback)
+        callback?.let { if (holdResults) heldResults += it else post(it) }
+    }
+
+    /** The page finished every script whose result was held: post the results, in order. */
+    fun deliverResults() {
+        heldResults.forEach(::post)
+        heldResults.clear()
+    }
+
+    // The host's scripts are calls it reads no value from: JavaScript's `undefined`, which arrives as "null".
+    private fun post(callback: ValueCallback<String>) {
+        mainHandler.post { callback.onReceiveValue("null") }
     }
 }
 
+/** This page's recording shadow; the test class must install [ScriptRecordingWebView]. */
+internal val WebView.recording: ScriptRecordingWebView
+    get() = shadowOf(this) as ScriptRecordingWebView
+
 /** Every script the host evaluated on this page, in order; the test class must install [ScriptRecordingWebView]. */
 internal val WebView.evaluatedScripts: List<String>
-    get() = (shadowOf(this) as ScriptRecordingWebView).scripts
+    get() = recording.scripts
 
 /** Every WebView under this view. */
 internal fun View.webViews(): List<WebView> =

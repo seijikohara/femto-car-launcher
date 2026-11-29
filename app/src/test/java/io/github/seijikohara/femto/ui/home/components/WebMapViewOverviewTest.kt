@@ -7,8 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import io.github.seijikohara.femto.data.display.MapBackend
+import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
 import io.github.seijikohara.femto.testfixtures.ScriptRecordingWebView
 import io.github.seijikohara.femto.testfixtures.evaluatedScripts
+import io.github.seijikohara.femto.testfixtures.recording
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.webViews
@@ -23,8 +25,9 @@ import kotlin.test.assertEquals
 
 /**
  * [WebMapView]'s side of the route overview: the request goes to a ready OSM page and again on each change, the clear
- * when the request goes away, the backend switches or a new choice starts, and the page's `overview` event reaches
- * the callback. The page is the real WebMapView over a Robolectric WebView, played as WebMapViewReloadTest plays it.
+ * when the request goes away, the backend switches or a new choice starts, the page's `overview` event reaches the
+ * callback unless it speaks of an overview the host cleared, and the map says whether it can be asked for one. The
+ * page is the real WebMapView over a Robolectric WebView, played as WebMapViewReloadTest plays it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], shadows = [ScriptRecordingWebView::class])
@@ -35,6 +38,7 @@ class WebMapViewOverviewTest {
     private val request = mutableStateOf<RouteOverviewRequest?>(REQUEST)
     private val mapConfig = mutableStateOf(MapConfig())
     private val shown = mutableListOf<Boolean>()
+    private val takesOverview = mutableListOf<Boolean>()
 
     @Test fun `a ready page gets the request, and a changed request again`() {
         showMap()
@@ -79,14 +83,65 @@ class WebMapViewOverviewTest {
 
     @Test fun `the page's overview event reaches the callback`() {
         showMap()
-        // A fresh page shows no overview before it reports one.
-        assertEquals(listOf(false), shown.distinct())
-        shown.clear()
         page().sendMapEvent(OVERVIEW_EVENT_KIND, "true")
         settle()
         page().sendMapEvent(OVERVIEW_EVENT_KIND, "false")
         settle()
         assertEquals(listOf(true, false), shown)
+    }
+
+    // The new choice's request is not sent into a page still busy with the old one's clear: what that page reports
+    // until then is about the cleared overview.
+    @Test fun `a new choice's request waits until the page has finished the clear`() {
+        showMap()
+        page().recording.holdResults = true
+        request.value = REQUEST.copy(session = 2L)
+        settle()
+        val waiting = overviewScripts()
+        page().recording.deliverResults()
+        settle()
+        assertEquals(
+            listOf(setRouteOverviewScript(REQUEST), CLEAR_ROUTE_OVERVIEW_SCRIPT) to setRouteOverviewScript(REQUEST),
+            waiting to overviewScripts().last(),
+        )
+    }
+
+    @Test fun `what the page reports before it has finished a clear is not passed on`() {
+        showMap()
+        page().recording.holdResults = true
+        request.value = REQUEST.copy(session = 2L)
+        settle()
+        page().sendMapEvent(OVERVIEW_EVENT_KIND, "true")
+        page().sendMapEvent(OVERVIEW_EVENT_KIND, "false")
+        settle()
+        val duringTheClear = shown.toList()
+        page().recording.deliverResults()
+        settle()
+        page().sendMapEvent(OVERVIEW_EVENT_KIND, "true")
+        settle()
+        assertEquals(emptyList<Boolean>() to listOf(true), duringTheClear to shown)
+    }
+
+    @Test fun `the map takes an overview once its page has loaded`() {
+        showMap(loaded = false)
+        val loading = takesOverview.toList()
+        page().reportPageLoaded()
+        settle()
+        assertEquals(listOf(false) to listOf(false, true), loading to takesOverview)
+    }
+
+    // The notice stands in the page's place, and the page a retry loads has not loaded yet.
+    @Test fun `a map whose page failed takes no overview`() {
+        showMap()
+        page().sendMapEvent("fatal", BoundedFailureDetails.first())
+        settle()
+        assertEquals(listOf(false, true, false), takesOverview)
+    }
+
+    @Test fun `the Google map takes no overview`() {
+        mapConfig.value = MapConfig(backend = MapBackend.GOOGLEMAPS, googleMapsApiKey = "test-key")
+        showMap()
+        assertEquals(listOf(false), takesOverview)
     }
 
     private fun showMap(loaded: Boolean = true) {
@@ -99,6 +154,7 @@ class WebMapViewOverviewTest {
                     onTap = {},
                     routeOverview = request.value,
                     onOverviewChange = { shown += it },
+                    onTakesOverviewChange = { takesOverview += it },
                 )
             }
         }

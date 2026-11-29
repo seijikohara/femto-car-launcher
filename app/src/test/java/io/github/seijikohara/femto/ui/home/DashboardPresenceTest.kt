@@ -13,7 +13,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
-import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
@@ -35,10 +34,9 @@ import kotlin.test.assertEquals
 /**
  * The route overlays come and go through Motion.Presence: a leaving turn card or route choice card stays composed
  * through its exit, still drawing its last state, and the video window the turn card hid fades in while the card fades
- * out. So do the info cards that step aside for the route overview. No settled frame shows a transition, so the clock
- * is held and each assertion lands mid-exit and after it. With motion off, each leaves at once. The mainstream geometry
- * shows the full turn card in the top row, where it hides the video window (TurnCardLayoutTest); the info cards step
- * aside at the head unit, which has no room for the routes beside them (RouteOverviewDashboardTest).
+ * out. No settled frame shows a transition, so the clock is held and each assertion lands mid-exit and after it. With
+ * motion off, each leaves at once. The mainstream geometry shows the full turn card in the top row, where it hides the
+ * video window (TurnCardLayoutTest).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -78,13 +76,10 @@ class DashboardPresenceTest {
 
     // Commit a test-thread write and run the frames that recompose on it and start the exit: far shorter than any exit
     // of a tier that animates.
-    private fun commit(
-        frames: Int = COMMIT_FRAMES,
-        change: () -> Unit,
-    ) {
+    private fun commit(change: () -> Unit) {
         change()
         Snapshot.sendApplyNotifications()
-        repeat(frames) { rule.mainClock.advanceTimeByFrame() }
+        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
     }
 
     private fun finishTransitions() = rule.mainClock.advanceTimeBy(TRANSITION_BOUND_MS)
@@ -161,34 +156,6 @@ class DashboardPresenceTest {
         assertEquals(listOf(1 to 0, 0), listOf(midExit, count(DashboardTags.VIDEO_WINDOW)))
     }
 
-    // Nothing sends the cards away directly: the choice opens, the overlays are measured, and the plan made from
-    // them does. The same frames later the cards are still composed here and gone with motion off (below), so what
-    // this reads is their exit, not the wait for it.
-    @Test
-    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
-    fun `info cards that step aside for a route choice are still there mid-exit and gone after it`() {
-        uiState = DashboardFixtures.routeState
-        setDashboard()
-
-        commit(STEP_ASIDE_FRAMES) { uiState = DashboardFixtures.routeChoiceState }
-        val midExit = count(DashboardTags.CARDS)
-        finishTransitions()
-
-        assertEquals(listOf(1, 0), listOf(midExit, count(DashboardTags.CARDS)))
-    }
-
-    @Test
-    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
-    fun `with motion off info cards that step aside for a route choice are gone at once`() {
-        uiState = DashboardFixtures.routeState
-        setDashboard(MotionTier.OFF)
-        val before = count(DashboardTags.CARDS)
-
-        commit(STEP_ASIDE_FRAMES) { uiState = DashboardFixtures.routeChoiceState }
-
-        assertEquals(1 to 0, before to count(DashboardTags.CARDS))
-    }
-
     @Test
     fun `with motion off a leaving turn card is gone at once`() {
         setDashboard(MotionTier.OFF)
@@ -227,10 +194,6 @@ class DashboardPresenceTest {
         const val PICK_PROMPT = "Pick a video"
 
         const val COMMIT_FRAMES = 2
-
-        // The frames from a choice opening to info cards with no exit to play being gone: the choice is laid out and
-        // measured, the plan made from it sends the cards away, and the exit that takes no time ends.
-        const val STEP_ASIDE_FRAMES = 4
 
         // Longer than any exit Motion.panelExit gives.
         const val TRANSITION_BOUND_MS = 2_000L

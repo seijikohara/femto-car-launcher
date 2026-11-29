@@ -4,6 +4,7 @@ import android.os.Looper
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,11 +22,13 @@ import androidx.compose.ui.unit.toSize
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.display.UiScale
+import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.MapPageOverviewRule
 import io.github.seijikohara.femto.testfixtures.ScriptRecordingWebView
 import io.github.seijikohara.femto.testfixtures.evaluatedScripts
+import io.github.seijikohara.femto.testfixtures.recording
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.webViews
@@ -206,6 +210,114 @@ class RouteOverviewDashboardTest {
         )
     }
 
+    // The same echo with the old overview's `true` still on its way when the new choice is composed: the page said
+    // it shows the old overview, the host cleared it before hearing so, and both reports arrive under the new choice.
+    // They are the page's last words on the cleared overview, sent before its clear returned, and count for nothing.
+    @Test fun `the old overview's start and end both reported after a new choice began do not end the new one`() {
+        showDashboard()
+        page().recording.holdResults = true
+        openChoice(session = 2L)
+        reportOverview(shown = true)
+        reportOverview(shown = false)
+        page().recording.deliverResults()
+        settle()
+        reportOverview(shown = true)
+        assertEquals(
+            0 to true,
+            count(DashboardTags.CARDS) to REQUEST.matches(overviewScripts().last()),
+            "${overviewScripts()}",
+        )
+    }
+
+    // The choice outlives the activity, and so must the driver's leave: a rotation asks the new page for nothing.
+    @Test fun `an overview the driver left stays left when the activity is recreated`() {
+        val restoration = StateRestorationTester(rule)
+        showDashboard(setContent = restoration::setContent)
+        reportOverview(shown = true)
+        reportOverview(shown = false)
+        restoration.emulateSavedInstanceStateRestore()
+        settle()
+        page().reportPageLoaded()
+        settle()
+        assertEquals(1 to emptyList(), count(DashboardTags.CARDS) to overviewScripts())
+    }
+
+    // A page that failed gives way to a notice (WebMapView), and a map with no page shows no overview: nothing may
+    // leave for one. The failure's retry loads a new page, which is not asked either before it has loaded.
+    @Test fun `a choice on a map whose page failed leaves the info cards and asks for nothing`() {
+        uiState = DashboardFixtures.routeState
+        showDashboard()
+        val failed = page()
+        failed.sendMapEvent("fatal", BoundedFailureDetails.first())
+        settle()
+        openChoice()
+        val asked = (pages() + failed).flatMap { overviewScripts(it) }
+        assertEquals(1 to emptyList(), count(DashboardTags.CARDS) to asked)
+    }
+
+    @Test fun `the page failing while a choice is open brings the info cards back`() {
+        showDashboard()
+        val aside = count(DashboardTags.CARDS)
+        page().sendMapEvent("fatal", BoundedFailureDetails.first())
+        settle()
+        assertEquals(0 to 1, aside to count(DashboardTags.CARDS))
+    }
+
+    @Test fun `a choice on a page still loading keeps the info cards until the page can be asked`() {
+        showDashboard(loaded = false)
+        val loading = count(DashboardTags.CARDS) to overviewScripts()
+        page().reportPageLoaded()
+        settle()
+        assertEquals(
+            Triple(1 to emptyList<String>(), 0, 1),
+            Triple(loading, count(DashboardTags.CARDS), overviewScripts().size),
+        )
+    }
+
+    // A new choice replacing the open one finds the cards away and unmeasured. Were they composed again to be
+    // measured, they would show for a frame, which motion off does not hide behind a fade.
+    @Test fun `a new choice while the info cards are away keeps them away in every frame`() {
+        showDashboard(motionTier = MotionTier.OFF)
+        rule.mainClock.autoAdvance = false
+        uiState = choice(session = 2L)
+        val cardsByFrame =
+            List(NEW_CHOICE_FRAMES) {
+                advanceFrames(1)
+                count(DashboardTags.CARDS)
+            }
+        rule.mainClock.autoAdvance = true
+        settle()
+        assertEquals(List(NEW_CHOICE_FRAMES) { 0 }, cardsByFrame)
+    }
+
+    // Nothing sends the cards away directly: the choice opens, the overlays are measured, and the plan made from them
+    // does. The same frames later the cards are gone with motion off (below), so what this reads is their exit, not
+    // the wait for it.
+    @Test fun `info cards that step aside are still there mid-exit and gone after it`() {
+        uiState = DashboardFixtures.routeState
+        showDashboard()
+        rule.mainClock.autoAdvance = false
+        uiState = choice()
+        advanceFrames(STEP_ASIDE_FRAMES)
+        val midExit = count(DashboardTags.CARDS)
+        rule.mainClock.autoAdvance = true
+        settle()
+        assertEquals(1 to 0, midExit to count(DashboardTags.CARDS))
+    }
+
+    @Test fun `with motion off info cards that step aside are gone at once`() {
+        uiState = DashboardFixtures.routeState
+        showDashboard(motionTier = MotionTier.OFF)
+        val before = count(DashboardTags.CARDS)
+        rule.mainClock.autoAdvance = false
+        uiState = choice()
+        advanceFrames(STEP_ASIDE_FRAMES)
+        val after = count(DashboardTags.CARDS)
+        rule.mainClock.autoAdvance = true
+        settle()
+        assertEquals(1 to 0, before to after)
+    }
+
     // The dashboard's dp shrink to two thirds at the Small size, and the phone in landscape then has a rectangle clear
     // of every overlay that is 137 CSS px tall: over a floor counted in the dashboard's dp, under the page's.
     @Test
@@ -266,12 +378,15 @@ class RouteOverviewDashboardTest {
         assertEquals(0, requestedZoomSteps())
     }
 
-    // The dashboard over the whole window, which the test's qualifiers size.
+    // The dashboard over the whole window, which the test's qualifiers size, on a page that has [loaded] or is
+    // still loading.
     private fun showDashboard(
         uiScale: UiScale = UiScale.MEDIUM,
         motionTier: MotionTier = MotionTier.STANDARD,
+        loaded: Boolean = true,
+        setContent: (@Composable () -> Unit) -> Unit = rule::setContent,
     ) {
-        rule.setContent {
+        setContent {
             FemtoTheme(uiScale = uiScale, motionTier = motionTier) {
                 DashboardScaffold(
                     uiState = uiState,
@@ -291,25 +406,31 @@ class RouteOverviewDashboardTest {
             }
         }
         settle()
-        page().reportPageLoaded()
-        settle()
+        if (loaded) {
+            page().reportPageLoaded()
+            settle()
+        }
     }
 
-    // The fixture's choice, as the choice [session], on the dashboard shown.
+    // The fixture's choice, as the choice [session].
+    private fun choice(session: Long = 1L): HomeUiState =
+        DashboardFixtures.routeChoiceState.let { state ->
+            state.copy(
+                activeRoute = state.activeRoute?.copy(choice = state.activeRoute?.choice?.copy(session = session)),
+            )
+        }
+
     private fun openChoice(session: Long = 1L) {
-        uiState =
-            DashboardFixtures.routeChoiceState.let { state ->
-                state.copy(
-                    activeRoute = state.activeRoute?.copy(choice = state.activeRoute?.choice?.copy(session = session)),
-                )
-            }
+        uiState = choice(session)
         settle()
     }
 
-    private fun page(): WebView =
+    // Every page on screen: one, or none while a notice stands in its place.
+    private fun pages(): List<WebView> =
         rule.activity.window.decorView
             .webViews()
-            .single()
+
+    private fun page(): WebView = pages().single()
 
     // The page's `overview` event: the overview came on screen, or left it.
     private fun reportOverview(shown: Boolean) {
@@ -324,8 +445,9 @@ class RouteOverviewDashboardTest {
 
     private fun zoomActions(): List<HomeAction> = actions.filterIsInstance<HomeAction.AdjustMapZoom>()
 
-    // The overview calls among everything the host evaluated on the page: requests and clears, in order.
-    private fun overviewScripts(): List<String> = page().evaluatedScripts.filter { "RouteOverview" in it }
+    // The overview calls among everything the host evaluated on [page]: requests and clears, in order.
+    private fun overviewScripts(page: WebView = page()): List<String> =
+        page.evaluatedScripts.filter { "RouteOverview" in it }
 
     // The latest overview request's five arguments, as the page's numbers: top, right, bottom, left, zoom steps.
     private fun requestedArguments(): List<Double> =
@@ -426,6 +548,13 @@ class RouteOverviewDashboardTest {
         // The frames in which a new choice is laid out and the plan made from it starts the cards' exit: far fewer
         // than the exit takes.
         const val LEAVE_STARTED_FRAMES = 2
+
+        // The frames from a choice opening to info cards with no exit to play being gone: the two above, and those
+        // in which an exit that takes no time ends.
+        const val STEP_ASIDE_FRAMES = 4
+
+        // More frames than a new choice needs to be composed, measured and planned for.
+        const val NEW_CHOICE_FRAMES = 6
 
         val NO_INFO_CARDS = PanelVisibility(calendar = false, weather = false, music = false)
 

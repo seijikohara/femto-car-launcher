@@ -499,7 +499,15 @@ private fun DashboardContent(
     // from 0 for each choice.
     val choiceSession = uiState.activeRoute?.choice?.session
     val overviewBounds = remember { RouteOverviewBounds() }
-    val measuringOverview = choiceSession != null && mapConfig.backend == MapBackend.OSM && uiState.location != null
+    // Whether the map on screen is a page that can be asked for an overview, as
+    // it reports it (WebMapView.onTakesOverviewChange). Without one nothing is
+    // measured or asked for and the cards keep their place: a map that shows a
+    // notice instead of its page, or is still loading it, would take the cards
+    // away for an overview that never comes, and with the vehicle at a
+    // standstill nothing would bring them back before the choice ends.
+    var mapTakesOverview by remember { mutableStateOf(false) }
+    val measuringOverview =
+        choiceSession != null && mapTakesOverview && mapConfig.backend == MapBackend.OSM && uiState.location != null
     val overviewPartBounds = overviewBounds.takeIf { measuringOverview }
     // The floor in the pixels the page judges by: its CSS px are dp of the
     // platform's density, not of LocalDensity, which the Display size scales.
@@ -514,20 +522,23 @@ private fun DashboardContent(
     // still asked for it: the driver pressed locate to follow again. Nothing
     // more is asked for this choice, so the request goes, the cards come back,
     // and no later change of the layout takes the map out of the follow again.
-    var overviewDismissed by remember(choiceSession) { mutableStateOf(false) }
+    // Saved, because the choice outlives the activity (ActiveRouteStore keeps it
+    // with its session): a rotation or a font-scale change must not ask again.
+    var overviewDismissed by rememberSaveable(choiceSession) { mutableStateOf(false) }
     val overviewPlan = measuredOverviewPlan.takeIf { measuringOverview && !overviewDismissed }
     // Aside as soon as the plan says so, not once the page shows the overview:
     // the page can only fit the routes into room that is already free.
-    val infoCardsAside = rememberInfoCardsAside(choiceSession, overviewPlan)
+    val infoCardsAside = rememberInfoCardsAside(overviewPlan)
     var overviewZoomSteps by remember(choiceSession) { mutableIntStateOf(0) }
     val routeOverview =
         choiceSession?.let { session ->
             overviewPlan?.request?.copy(zoomSteps = overviewZoomSteps, session = session)
         }
     // What the page reports for the request it holds now. A request withdrawn
-    // or replaced by a new choice's starts unshown: the page's later word that
-    // the old overview is gone is then the echo of the host's own clear, and
-    // must not read as the driver dismissing the new one.
+    // or replaced by a new choice's starts unshown, and so does one made again
+    // once a reloaded page takes it. The map passes on nothing the page says of
+    // an overview the host cleared (WebMapView's overview effect), so a `false`
+    // that finds this true is the page leaving the overview by itself.
     var overviewShown by remember(routeOverview?.session) { mutableStateOf(false) }
     val steppingOverview = overviewShown && routeOverview != null
     val onZoom: (Int) -> Unit = { delta ->
@@ -583,6 +594,7 @@ private fun DashboardContent(
             if (overviewShown && !shown) overviewDismissed = true
             overviewShown = shown
         },
+        onTakesOverviewChange = { mapTakesOverview = it },
     )
 
     // While a panel is open, the sliver of viewport outside the overlay box —

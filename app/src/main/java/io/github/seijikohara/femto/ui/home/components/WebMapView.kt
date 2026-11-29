@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -71,6 +72,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.math.RoundingMode
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -176,14 +178,24 @@ internal fun WebMapView(
     // The route overview while the choice card is open (see the overview effect
     // below); null shows none. OSM backend only, like the route.
     routeOverview: RouteOverviewRequest? = null,
-    // Whether the page on screen shows the route overview, as it reports it.
+    // Whether the page on screen shows the overview the host asks for now, as
+    // the page reports it: true when it comes on screen, false when the page
+    // leaves it by itself (the driver pressed locate). What the page says of an
+    // overview the host has cleared never arrives here, and a page that goes
+    // reports nothing: onTakesOverviewChange(false) says its overview went too.
     onOverviewChange: (Boolean) -> Unit = {},
+    // Whether a route overview can be asked of the map on screen: a loaded OSM
+    // page, and neither a page still loading, a notice in the page's place, a
+    // dead page waiting for its rebuild, nor the Google map. False again when
+    // this map leaves the composition.
+    onTakesOverviewChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     // The bridge object below is registered once per WebView instance and would
     // otherwise capture the first composition's lambdas forever.
     val currentOnFollowChange by rememberUpdatedState(onFollowChange)
     val currentOnOverviewChange by rememberUpdatedState(onOverviewChange)
+    val currentOnTakesOverviewChange by rememberUpdatedState(onTakesOverviewChange)
     val currentOnBearingChange by rememberUpdatedState(onBearingChange)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     // Tap or long press, decided on the main thread (MapPressArbiter); never
@@ -403,6 +415,9 @@ internal fun WebMapView(
     // its successor's state; a bridge handler posted to the main thread checks
     // its own view against this first.
     val livePage = remember { arrayOfNulls<WebView>(1) }
+    // The overview clears the page on screen has still to finish (see the
+    // overview effect below), back at 0 for each new page.
+    val overviewClearsPending = remember { mutableIntStateOf(0) }
 
     // A blank key with the Google Maps backend is a configuration error that will
     // never self-heal at runtime — show the notice immediately so the map area is
@@ -547,6 +562,15 @@ internal fun WebMapView(
     // region instead: it must leave the composition at once, since any call on
     // it can crash.
     val noticeShown = rendererGaveUp || liveInitFailed || googleMapsKeyMissing
+    // Reported from here, above the return below, so the notice and the empty
+    // region say it too: the dashboard makes room for an overview only on a map
+    // that can show one, and takes the room back when the page goes.
+    val takesOverview =
+        !noticeShown && !rendererRebuildDue && mapConfig.backend == MapBackend.OSM && pageReady.value
+    LaunchedEffect(takesOverview) { currentOnTakesOverviewChange(takesOverview) }
+    DisposableEffect(Unit) {
+        onDispose { currentOnTakesOverviewChange(false) }
+    }
     if (noticeShown || rendererRebuildDue) {
         Box(modifier = modifier) {
             if (noticeShown) {
@@ -779,9 +803,14 @@ internal fun WebMapView(
                                 // buttons step the overview only while it shows.
                                 // Only from the page on screen: a replaced page's
                                 // late report says nothing about its successor.
+                                // And not while a clear is pending: the report is
+                                // then about the overview the host has cleared
+                                // (see the overview effect).
                                 OVERVIEW_EVENT_KIND -> {
                                     mainHandler.post {
-                                        if (livePage[0] === this@apply) currentOnOverviewChange(detail.toBoolean())
+                                        if (livePage[0] === this@apply && overviewClearsPending.intValue == 0) {
+                                            currentOnOverviewChange(detail.toBoolean())
+                                        }
                                     }
                                 }
 
@@ -955,6 +984,7 @@ internal fun WebMapView(
     // (livePage); a replaced page's disposal runs before its successor's start.
     DisposableEffect(webView) {
         livePage[0] = webView
+        overviewClearsPending.intValue = 0
         onDispose { livePage[0] = null }
     }
 
@@ -1043,11 +1073,6 @@ internal fun WebMapView(
         }
     }
 
-    // A fresh page shows no overview until it says so, whatever the page it
-    // replaced last reported.
-    LaunchedEffect(webView, pageReady.value) {
-        currentOnOverviewChange(false)
-    }
     // The route overview while the choice card is open, OSM only like the
     // route it shows. Sent again whenever the request changes (an overlay
     // moved, a zoom button); the page waits for the route itself. Not
@@ -1056,15 +1081,37 @@ internal fun WebMapView(
     // clears the overview, which returns the camera to where the overview
     // found it; so does a new choice (its session), which starts a new
     // overview rather than stepping the old one.
+    //
+    // A clear is a barrier. The page's `overview` reports carry no word of the
+    // request they answer, and one about the cleared overview can still be on
+    // its way when the next request is composed: its `true`, sent a moment
+    // before the clear, or the `false` the clear itself causes. Read as the new
+    // request's, that pair says the driver left the new overview. So until the
+    // page has finished the clear no report is passed on and no request is
+    // sent. The page makes every report before its clear returns, and each is
+    // posted to the main thread as it is made, so the post from the clear's
+    // result callback runs behind all of them; what arrives after it answers a
+    // request sent after it. A page whose renderer dies never calls back, and
+    // its successor starts with nothing pending.
     if (mapConfig.backend == MapBackend.OSM && routeOverview != null) {
         LaunchedEffect(webView, pageReady.value, routeOverview) {
             if (!pageReady.value) return@LaunchedEffect
+            // Waited for here, not keyed on: the clear a new choice sends is
+            // counted as this effect's predecessor is disposed, after the
+            // composition that would have read the count, and it can be back
+            // at 0 by the next one.
+            snapshotFlow { overviewClearsPending.intValue }.first { it == 0 }
             webView.evaluateJavascript(setRouteOverviewScript(routeOverview), null)
         }
         DisposableEffect(webView, routeOverview.session) {
             onDispose {
                 if (livePage[0] === webView && webView !in crashedViews) {
-                    webView.evaluateJavascript(CLEAR_ROUTE_OVERVIEW_SCRIPT, null)
+                    overviewClearsPending.intValue++
+                    webView.evaluateJavascript(CLEAR_ROUTE_OVERVIEW_SCRIPT) {
+                        mainHandler.post {
+                            if (livePage[0] === webView) overviewClearsPending.intValue--
+                        }
+                    }
                 }
             }
         }
