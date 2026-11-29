@@ -260,7 +260,11 @@ internal fun SpeedOverlay(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha))
         Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
         ZeroIntrinsicWidth {
-            AddressRow(text = shortAddress.ifBlank { NO_ADDRESS_PLACEHOLDER }, altitudeM = altitudeM)
+            AddressRow(
+                text = shortAddress.ifBlank { NO_ADDRESS_PLACEHOLDER },
+                altitudeM = altitudeM,
+                tier = motionTier,
+            )
         }
         // The route row (issue #389 phase 3) follows the address row's divider
         // and spacing; like the address it stays out of the width vote, so a
@@ -522,6 +526,7 @@ private fun SinceCell(timestamp: String) =
 private fun AddressRow(
     text: String,
     altitudeM: Int?,
+    tier: MotionTier,
 ) = Row(
     // Fill the width the metric row won (the [ZeroIntrinsicWidth] wrapper keeps
     // this row's long strings out of the overlay's intrinsic vote), so a long
@@ -536,14 +541,25 @@ private fun AddressRow(
         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
         modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
     )
-    Text(
-        text = text,
-        style = rowCaptionStyle(tabularFigures = false),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    // The address dissolves on the string displayed, the placeholder included, so it fades once per new place; the
+    // layers centre in one height as the row centres its cells, so the line box holds.
+    Motion.ContentCrossfade(
+        targetState = text,
+        tier = tier,
+        label = "speedAddress",
         modifier = Modifier.weight(1f),
-    )
+        contentAlignment = Alignment.CenterStart,
+    ) { address ->
+        Text(
+            text = address,
+            style = rowCaptionStyle(tabularFigures = false),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // Fill the cell the weight gives, as the text did before it dissolved, so it ellipsizes at the same edge.
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     // Altitude readout, trailing the address (the address ellipsizes to make
     // room). Hidden when the fix carries no altitude.
     if (altitudeM != null) {

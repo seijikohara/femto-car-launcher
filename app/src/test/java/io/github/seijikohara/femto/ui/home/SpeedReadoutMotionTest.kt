@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home
 
 import android.content.Context
+import android.location.Location
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MotionTier
+import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteProgress
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
@@ -57,6 +59,8 @@ class SpeedReadoutMotionTest {
 
     private var route: RouteProgress? by mutableStateOf(null)
     private var reroute by mutableStateOf(RerouteStatus.NONE)
+    private var location: Location? by mutableStateOf(null)
+    private var address: ShortAddress? by mutableStateOf(ADDRESS)
 
     // Every size the readout reports, in order, as the dashboard's onSizeChanged receives them.
     private val reported = mutableListOf<IntSize>()
@@ -68,8 +72,8 @@ class SpeedReadoutMotionTest {
         rule.setContent {
             FemtoTheme(motionTier = motionTier) {
                 SpeedOverlay(
-                    location = null,
-                    address = fakeAddress(),
+                    location = location,
+                    address = address,
                     tripState = fakeTripState(),
                     speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
                     is24Hour = true,
@@ -268,7 +272,62 @@ class SpeedReadoutMotionTest {
         )
     }
 
+    @Test
+    fun `the address dissolves to a new place`() {
+        setReadout()
+        val places = listOf(ADDRESS.displayString(), NEXT_ADDRESS.displayString())
+
+        commit { address = NEXT_ADDRESS }
+        val midDissolve = places.map(::count)
+        finishTransitions()
+
+        assertEquals(listOf(listOf(1, 1), listOf(0, 1)), listOf(midDissolve, places.map(::count)))
+    }
+
+    // A fix shows the speed, so the address placeholder is the only dash on the readout.
+    @Test
+    fun `the address dissolves in over its placeholder`() {
+        location = Location("test")
+        address = null
+        setReadout()
+
+        commit { address = ADDRESS }
+        val midDissolve = count(NO_ADDRESS) to count(ADDRESS.displayString())
+        finishTransitions()
+
+        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, count(NO_ADDRESS) to count(ADDRESS.displayString())))
+    }
+
+    @Test
+    fun `with motion off the address changes at once`() {
+        setReadout(MotionTier.OFF)
+
+        commit { address = NEXT_ADDRESS }
+
+        assertEquals(0 to 1, count(ADDRESS.displayString()) to count(NEXT_ADDRESS.displayString()))
+    }
+
+    @Test
+    fun `the address keeps its baseline and the readout its size through a dissolve`() {
+        setReadout()
+        val baseline = baselines(ADDRESS.displayString()).single()
+        val reportsBefore = reported.size
+
+        commit { address = NEXT_ADDRESS }
+        val midDissolve = baselines(ADDRESS.displayString()) + baselines(NEXT_ADDRESS.displayString())
+        finishTransitions()
+
+        assertEquals(
+            listOf(listOf(baseline, baseline), listOf(baseline), 0),
+            listOf(midDissolve, baselines(NEXT_ADDRESS.displayString()), reported.size - reportsBefore),
+        )
+    }
+
     private companion object {
+        val ADDRESS = fakeAddress()
+        val NEXT_ADDRESS = fakeAddress(locality = "Minato-ku")
+        const val NO_ADDRESS = "—"
+
         // 12.4 km and 18 minutes left, which the row shows in whole kilometres and the fixed clock turns into a 10:26
         // arrival; then a kilometre and a minute less.
         val ROUTE = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0)
