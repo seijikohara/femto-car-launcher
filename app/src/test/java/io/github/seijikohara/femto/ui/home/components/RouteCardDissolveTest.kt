@@ -42,6 +42,7 @@ class RouteCardDissolveTest {
     private var turn by mutableStateOf(TurnCardFixtures.turn)
     private var form by mutableStateOf(TurnCardForm.FULL)
     private var choice by mutableStateOf(checkNotNull(DashboardFixtures.routeChoiceState.activeRoute?.choice))
+    private var choiceWidth by mutableStateOf(360.dp)
 
     private fun setTurnCard() =
         settle {
@@ -60,7 +61,7 @@ class RouteCardDissolveTest {
                 speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
                 onSelect = {},
                 onClose = {},
-                modifier = Modifier.width(360.dp),
+                modifier = Modifier.width(choiceWidth),
             )
         }
 
@@ -161,6 +162,19 @@ class RouteCardDissolveTest {
         assertEquals(2 to 1, midDissolve to texts(FIRST_ROUTE))
     }
 
+    // The travel time's units follow the tile's width: the dashboard places the card after its first composition, so a
+    // width that flips them is layout, not news, and re-formats in place. Keyed on the fitted text, the card dissolved
+    // there and a capture caught the outgoing layer.
+    @Test
+    fun `a width that changes the travel time's units re-formats the tiles without a dissolve`() {
+        setChoiceCard()
+        val atFullWidth = texts(SHORT_UNITS)
+
+        commit { choiceWidth = RouteChoiceCardMinWidth }
+
+        assertEquals(listOf(1, 0, 1), listOf(atFullWidth, texts(SHORT_UNITS), texts(NARROW_UNITS)))
+    }
+
     @Test
     fun `a slot that finds a route dissolves`() {
         choice = checkNotNull(DashboardFixtures.routeChoiceFindingState.activeRoute?.choice)
@@ -184,6 +198,11 @@ class RouteCardDissolveTest {
     private companion object {
         const val FIRST_ROUTE = "Route 1"
         const val FINDING = "Finding another route…"
+
+        // The third fixture route's travel time in the locale's short units, which fit a tile of the full-width card,
+        // and in its narrow ones, which the narrowest card takes.
+        const val SHORT_UNITS = "1 hr, 5 min"
+        const val NARROW_UNITS = "1h 5m"
         const val COMMIT_FRAMES = 2
 
         // Longer than any content dissolve (Motion.ContentCrossfade).
