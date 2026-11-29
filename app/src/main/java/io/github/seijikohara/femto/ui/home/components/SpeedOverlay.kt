@@ -272,16 +272,17 @@ internal fun SpeedOverlay(
         // come and go as one group that only fades: the readout's height places
         // the vehicle marker and fits the turn card, so the group takes its room
         // at once and gives it back only once it has faded, and a height that
-        // animated would move both on every frame. A leaving group draws its
-        // last route and takes no taps, so its clear button cannot clear again.
-        val shownRoute = Motion.rememberLastNonNull(route)
+        // animated would move both on every frame. A leaving group draws the
+        // last [RouteRowContent] it had and takes no taps, so its clear button
+        // cannot clear again.
+        val shownRoute = Motion.rememberLastNonNull(route?.let { RouteRowContent(it, reroute, routeTime) })
         Motion.Presence(
             visible = route != null,
             modifier = if (route == null) Modifier.consumePointerInput() else Modifier,
             tier = motionTier,
             fadeOnly = true,
         ) {
-            shownRoute?.let { progress ->
+            shownRoute?.let { shown ->
                 Column {
                     Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
                     HorizontalDivider(
@@ -290,12 +291,12 @@ internal fun SpeedOverlay(
                     Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
                     ZeroIntrinsicWidth {
                         RouteRow(
-                            progress = progress,
-                            reroute = reroute,
+                            progress = shown.progress,
+                            reroute = shown.reroute,
                             speedUnit = speedUnit,
                             is24Hour = is24Hour,
                             clock = clock,
-                            time = routeTime,
+                            time = shown.time,
                             tier = motionTier,
                             onClear = onClearRoute,
                         )
@@ -672,6 +673,17 @@ private fun RowEndButton(
         modifier = Modifier.size(FemtoDimens.InlineIconSize),
     )
 }
+
+// What the route rows draw of a route: what is left of it, where a reroute of
+// it stands and which time the row shows. The three are held as one value
+// because the dashboard hands the readout the defaults of the last two in the
+// frame the route ends: a leaving group that read them live would dissolve to
+// an arrival time on its way out.
+private data class RouteRowContent(
+    val progress: RouteProgress,
+    val reroute: RerouteStatus,
+    val time: RouteRowTime,
+)
 
 /**
  * The route row under the address: the remaining distance in the speed

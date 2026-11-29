@@ -26,6 +26,7 @@ import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteProgress
+import io.github.seijikohara.femto.data.routing.RouteRowTime
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeAddress
@@ -61,6 +62,7 @@ class SpeedReadoutMotionTest {
 
     private var route: RouteProgress? by mutableStateOf(null)
     private var reroute by mutableStateOf(RerouteStatus.NONE)
+    private var routeTime by mutableStateOf(RouteRowTime.ARRIVAL)
     private var location: Location? by mutableStateOf(null)
     private var address: ShortAddress? by mutableStateOf(ADDRESS)
     private var startedAtEpochMs: Long? by mutableStateOf(null)
@@ -87,6 +89,7 @@ class SpeedReadoutMotionTest {
                     reroute = reroute,
                     onClearRoute = { clears++ },
                     clock = DashboardFixtures.fixedClock,
+                    routeTime = routeTime,
                     modifier = Modifier.onSizeChanged { reported += it },
                 )
             }
@@ -220,6 +223,57 @@ class SpeedReadoutMotionTest {
     }
 
     private fun count(text: String) = count(hasText(text))
+
+    // How many nodes show each of [texts] on every frame of the route group's fade out, from the frame after [change]
+    // to the last one the group is composed on.
+    private fun leavingRouteFrames(
+        vararg texts: String,
+        change: () -> Unit,
+    ): List<List<Int>> {
+        change()
+        Snapshot.sendApplyNotifications()
+        return generateSequence {
+            rule.mainClock.advanceTimeByFrame()
+            texts.map(::count).takeIf { count(clearButton) == 1 }
+        }.take((TRANSITION_BOUND_MS / FRAME_MS).toInt()).toList()
+    }
+
+    // The leaving row shows [shown] alone on every frame of its fade: the arrival time, which the row's defaults would
+    // put in its place, never dissolves in.
+    private fun assertLeavingRowKeeps(
+        shown: String,
+        change: () -> Unit,
+    ) {
+        val frames = leavingRouteFrames(shown, ROUTE_ARRIVAL, change = change)
+        assertTrue(frames.size >= MIN_FADE_FRAMES, "the route group left without a fade")
+        assertEquals(List(frames.size) { listOf(1, 0) }, frames)
+    }
+
+    // The dashboard hands the readout the default time setting and reroute status in the frame the route ends, as the
+    // two changes below do.
+    @Test
+    fun `a leaving route group keeps showing the time left through its fade`() {
+        route = ROUTE
+        routeTime = RouteRowTime.REMAINING
+        setReadout()
+
+        assertLeavingRowKeeps(ROUTE_REMAINING) {
+            route = null
+            routeTime = RouteRowTime.ARRIVAL
+        }
+    }
+
+    @Test
+    fun `a leaving route group keeps showing its reroute status through its fade`() {
+        route = ROUTE
+        reroute = RerouteStatus.REROUTING
+        setReadout()
+
+        assertLeavingRowKeeps(context.getString(R.string.speed_route_rerouting)) {
+            route = null
+            reroute = RerouteStatus.NONE
+        }
+    }
 
     // Where [text]'s first baseline lies in the root, once per node that shows it.
     private fun baselines(text: String): List<Dp> =
@@ -441,6 +495,7 @@ class SpeedReadoutMotionTest {
         val ROUTE = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0)
         const val ROUTE_DISTANCE = "12"
         const val ROUTE_ARRIVAL = "ETA 10:26"
+        const val ROUTE_REMAINING = "18 min"
         val NEXT_ROUTE = RouteProgress(remainingMeters = 11_400.0, remainingSeconds = 1_020.0)
         const val NEXT_DISTANCE = "11"
         const val NEXT_ARRIVAL = "ETA 10:25"
