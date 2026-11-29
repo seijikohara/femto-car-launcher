@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.ui.theme
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -9,8 +11,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.seijikohara.femto.data.display.MotionTier
 
@@ -99,6 +103,44 @@ internal object Motion {
         }
 
     /**
+     * Show [content] while [visible], and fade it in and out as [visible] turns: the one way anything on the dashboard
+     * comes and goes, timed like the maximize panels ([panelEnter], [panelExit]). [tier] defaults to the user's
+     * setting as the theme carries it, so a call site needs no tier threaded down to it.
+     *
+     * Nothing animates on first composition: an element that is [visible] when it is first composed is simply there,
+     * which keeps every settled frame, and so every screenshot, as it was without the wrapper.
+     *
+     * [modifier] goes on the animated node, so it must give that node the element's own bounds (its alignment,
+     * padding and size): the STANDARD tier's scale grows from the node's centre. A leaving element whose state empties
+     * in the same frame its exit starts draws what [rememberLastNonNull] kept.
+     */
+    @Composable
+    fun Presence(
+        visible: Boolean,
+        modifier: Modifier = Modifier,
+        tier: MotionTier = Motion.tier(MaterialTheme.motionScheme),
+        content: @Composable AnimatedVisibilityScope.() -> Unit,
+    ) = AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = panelEnter(tier, MaterialTheme.motionScheme),
+        exit = panelExit(tier, MaterialTheme.motionScheme),
+        content = content,
+    )
+
+    /**
+     * Return [value], or while it is null the last non-null value it had, and null until it has had one: what an
+     * element that [Presence] fades out draws, as its state empties in the same frame its exit starts. The value is
+     * kept during composition rather than in an effect, so the frame that changes [value] already returns the new one.
+     */
+    @Composable
+    fun <T : Any> rememberLastNonNull(value: T?): T? =
+        remember { LastNonNull<T>() }.let { last ->
+            value?.let { last.value = it }
+            last.value
+        }
+
+    /**
      * Tier-aware fade spec for a discrete content swap — every card-level
      * dissolve (album art, track metadata, a weather/calendar refresh).
      * STANDARD/REDUCED fade over their duration; OFF snaps instantly, so a
@@ -138,6 +180,12 @@ internal object Motion {
         modifier = modifier,
         content = content,
     )
+}
+
+// The holder behind Motion.rememberLastNonNull. Not snapshot state: it is written while composing, and only the
+// composition that writes it reads it, so no other scope needs to observe the write.
+private class LastNonNull<T : Any> {
+    var value: T? = null
 }
 
 /**

@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import android.location.Location
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -739,27 +737,15 @@ private fun DashboardOverlays(
     // same frame the panel starts fading out, rather than flashing empty
     // mid-exit.
     val expandedNowPlaying = (uiState.musicState as? MusicCardState.Playing)?.nowPlaying
-    var panelNowPlaying by remember { mutableStateOf(expandedNowPlaying) }
-    LaunchedEffect(expandedNowPlaying) {
-        if (expandedNowPlaying != null) panelNowPlaying = expandedNowPlaying
-    }
+    val panelNowPlaying = Motion.rememberLastNonNull(expandedNowPlaying)
     val expandedCalendar = uiState.calendar?.takeIf { it.hasAgenda }
-    var panelCalendar by remember { mutableStateOf(expandedCalendar) }
-    LaunchedEffect(expandedCalendar) {
-        if (expandedCalendar != null) panelCalendar = expandedCalendar
-    }
+    val panelCalendar = Motion.rememberLastNonNull(expandedCalendar)
     val expandedWeather = uiState.weather
-    var panelWeather by remember { mutableStateOf(expandedWeather) }
-    LaunchedEffect(expandedWeather) {
-        if (expandedWeather != null) panelWeather = expandedWeather
-    }
+    val panelWeather = Motion.rememberLastNonNull(expandedWeather)
     // The video panel's last state while the window was on: closing turns the
     // window off and empties the file in one step, and the exit fade would
     // otherwise show "Pick a video" in the panel the user just closed.
-    var panelVideo by remember { mutableStateOf(video) }
-    LaunchedEffect(video) {
-        if (video.windowEnabled) panelVideo = video
-    }
+    val panelVideo = Motion.rememberLastNonNull(video.takeIf { it.windowEnabled }) ?: video
 
     // LEFT driver side mirrors the dashboard start <-> end: the cards, clock, and speed
     // reserve move to the left; the map controls (opposite the cards) move to the
@@ -1132,10 +1118,9 @@ private fun DashboardOverlays(
         // maximize/minimize fades with a subtle scale so the panel grows into
         // place rather than popping; the exit renders panelNowPlaying so a
         // session ending mid-collapse still fades its last frame.
-        AnimatedVisibility(
+        Motion.Presence(
             visible = nowPlayingExpanded && expandedNowPlaying != null,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelNowPlaying?.let { nowPlaying ->
@@ -1158,10 +1143,9 @@ private fun DashboardOverlays(
             }
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = calendarExpanded && expandedCalendar != null,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelCalendar?.let { snapshot ->
@@ -1178,10 +1162,9 @@ private fun DashboardOverlays(
             }
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = weatherExpanded && expandedWeather != null,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelWeather?.let { snapshot ->
@@ -1201,10 +1184,9 @@ private fun DashboardOverlays(
             }
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = tripExpanded,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             // The trip flyover's native path is a media-overlay SurfaceView that
@@ -1223,14 +1205,13 @@ private fun DashboardOverlays(
             )
         }
 
-        AnimatedVisibility(
+        Motion.Presence(
             visible = videoExpanded && video.windowEnabled,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             VideoPanel(
-                state = if (video.windowEnabled) video else panelVideo,
+                state = panelVideo,
                 pictureVisible = videoPictureVisible,
                 onAction = onVideoAction,
                 onCollapse = onCloseVideo,
@@ -1244,10 +1225,9 @@ private fun DashboardOverlays(
         // The app launcher, opened by the dock's APPS button (see the parent's
         // OpenAppDrawer interception). Unlike the data-backed panels it needs no
         // "has data" gate: an empty app list renders its own "No apps" state.
-        AnimatedVisibility(
+        Motion.Presence(
             visible = appsExpanded,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             AppDrawerPanelHost(
@@ -1265,10 +1245,9 @@ private fun DashboardOverlays(
         // only "Save current location" waits for one. The panel takes the
         // flag too, since the exit animation keeps it composed after the flag
         // has turned: what the close ends must end as the flag turns.
-        AnimatedVisibility(
+        Motion.Presence(
             visible = destinationExpanded,
-            enter = Motion.panelEnter(motionTier, MaterialTheme.motionScheme),
-            exit = Motion.panelExit(motionTier, MaterialTheme.motionScheme),
+            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             DestinationPanelHost(
