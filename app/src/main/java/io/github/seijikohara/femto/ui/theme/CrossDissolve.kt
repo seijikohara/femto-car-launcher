@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -44,6 +45,11 @@ import androidx.compose.ui.graphics.graphicsLayer
  * here are the states themselves (`Motion.ContentCrossfade`'s discrete-key
  * contract), so "same key, different state" cannot occur.
  *
+ * While states mix, the layers may differ in height; [contentAlignment] places
+ * each in the container as its content aligns itself, so content a layer
+ * centres vertically stays at one height in both layers instead of the shorter
+ * layer riding at the top.
+ *
  * [Motion.ContentCrossfade] is the only intended entry point; call sites keep
  * routing through it for the tier-aware spec.
  */
@@ -53,6 +59,7 @@ internal fun <T> CrossDissolve(
     animationSpec: FiniteAnimationSpec<Float>,
     label: String,
     modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable (T) -> Unit,
 ) {
     val transition = updateTransition(targetState, label)
@@ -73,6 +80,7 @@ internal fun <T> CrossDissolve(
             compositingStrategy =
                 if (currentlyVisible.size > 1) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         },
+        contentAlignment = contentAlignment,
     ) {
         for (state in currentlyVisible) {
             key(state) {

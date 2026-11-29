@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import java.util.Locale
 
@@ -92,61 +94,113 @@ internal fun RouteChoiceCard(
             (constraints.maxWidth - TileGap.roundToPx() * (CANDIDATE_COUNT - 1)) / CANDIDATE_COUNT -
                 TilePaddingHorizontal.roundToPx() * 2
         }
-    val timeStyle = MaterialTheme.typography.bodyMedium
-    val measurer = rememberTextMeasurer()
+    val tiles =
+        RouteTiles(
+            routes =
+                choice.candidates.take(CANDIDATE_COUNT).mapIndexed { index, candidate ->
+                    RouteTile(
+                        number = index + 1,
+                        durationSeconds = candidate.durationSeconds,
+                        distance = remainingDistanceText(candidate.distanceMeters.toDouble(), speedUnit),
+                        distanceUnit = speedUnit.distanceLabel(),
+                        selected = index == choice.selected,
+                    )
+                },
+            finding = choice.finding,
+            noOtherRoute = choice.noOtherRoute,
+        )
     Column {
         RouteChoiceHeader(onClose = onClose)
-        Row(
-            modifier =
-                Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .fillMaxWidth()
-                    // Every tile as tall as the tallest, should a line wrap.
-                    .height(IntrinsicSize.Min)
-                    .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(TileGap),
-        ) {
-            choice.candidates.take(CANDIDATE_COUNT).forEachIndexed { index, candidate ->
-                // The locale's short units ("1 hr, 5 min") where they fit the tile on one line, its narrow ones
-                // ("1h 5m") where they do not. Never cut short: the line wraps if even those do not fit. Measured at
-                // the current density and keyed on it, as the user's text size reaches the card through its font
-                // scale, even while the card is open under Settings.
-                val travelTime =
-                    remember(candidate.durationSeconds, timeStyle, tileTextWidthPx, density) {
-                        travelTimeText(candidate.durationSeconds).takeIf {
-                            measurer.measure(it, timeStyle, maxLines = 1, density = density).size.width <=
-                                tileTextWidthPx
-                        } ?: travelTimeText(candidate.durationSeconds, width = MeasureFormat.FormatWidth.NARROW)
-                    }
-                CandidateTile(
-                    number = index + 1,
-                    travelTime = travelTime,
-                    candidate = candidate,
-                    selected = index == choice.selected,
-                    speedUnit = speedUnit,
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-            }
-            // With every slot taken, the last branch adds no spacer.
-            val free = CANDIDATE_COUNT - choice.candidates.size.coerceAtMost(CANDIDATE_COUNT)
-            when {
-                choice.finding && free > 0 -> {
-                    FindingTile(modifier = Modifier.weight(1f).fillMaxHeight())
-                    EmptySlots(count = free - 1)
-                }
-
-                // Only the first route, so the other slots are free.
-                choice.noOtherRoute -> {
-                    NoOtherRoute(modifier = Modifier.weight(free.toFloat()).fillMaxHeight())
-                }
-
-                else -> {
-                    EmptySlots(count = free)
-                }
-            }
+        // The tiles dissolve when what they show changes: a slot that finds a route or ends the search, a tap that
+        // moves the selection. One dissolve over the row, inside its scroll so the two layers scroll as one: a tile
+        // that did not change draws the same pixels in both layers, which the additive dissolve keeps as they are.
+        // The key holds data only; the travel time's units, which follow the width, are chosen inside each layer, so
+        // both layers format at the same width and a width change alone re-formats in place.
+        Motion.ContentCrossfade(
+            targetState = tiles,
+            tier = Motion.tier(MaterialTheme.motionScheme),
+            label = "routeChoiceTiles",
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        ) { shown ->
+            RouteTileRow(tiles = shown, tileTextWidthPx = tileTextWidthPx, onSelect = onSelect)
         }
+    }
+}
+
+// What the tile row shows, the key its dissolve changes on: data, never text fitted to a measured width.
+private data class RouteTiles(
+    val routes: List<RouteTile>,
+    val finding: Boolean,
+    val noOtherRoute: Boolean,
+)
+
+// One route's tile: what it reads, with the travel time as data, its units picked at the tile's width.
+private data class RouteTile(
+    val number: Int,
+    val durationSeconds: Int,
+    val distance: String,
+    val distanceUnit: String,
+    val selected: Boolean,
+)
+
+@Composable
+private fun RouteTileRow(
+    tiles: RouteTiles,
+    tileTextWidthPx: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) = Row(
+    modifier =
+        modifier
+            .fillMaxWidth()
+            // Every tile as tall as the tallest, should a line wrap.
+            .height(IntrinsicSize.Min)
+            .selectableGroup(),
+    horizontalArrangement = Arrangement.spacedBy(TileGap),
+) {
+    val measurer = rememberTextMeasurer()
+    tiles.routes.forEachIndexed { index, tile ->
+        CandidateTile(
+            tile = tile,
+            travelTime = rememberTravelTime(tile.durationSeconds, tileTextWidthPx, measurer),
+            onClick = { onSelect(index) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
+    }
+    // With every slot taken, the last branch adds no spacer.
+    val free = CANDIDATE_COUNT - tiles.routes.size
+    when {
+        tiles.finding && free > 0 -> {
+            FindingTile(modifier = Modifier.weight(1f).fillMaxHeight())
+            EmptySlots(count = free - 1)
+        }
+
+        // Only the first route, so the other slots are free.
+        tiles.noOtherRoute -> {
+            NoOtherRoute(modifier = Modifier.weight(free.toFloat()).fillMaxHeight())
+        }
+
+        else -> {
+            EmptySlots(count = free)
+        }
+    }
+}
+
+// The locale's short units ("1 hr, 5 min") where they fit the tile on one line, its narrow ones ("1h 5m") where they
+// do not. Never cut short: the line wraps if even those do not fit. Measured at the current density and keyed on it, as
+// the user's text size reaches the card through its font scale, even while the card is open under Settings.
+@Composable
+private fun rememberTravelTime(
+    durationSeconds: Int,
+    textWidthPx: Int,
+    measurer: TextMeasurer,
+): String {
+    val timeStyle = MaterialTheme.typography.bodyMedium
+    val density = LocalDensity.current
+    return remember(durationSeconds, timeStyle, textWidthPx, density) {
+        travelTimeText(durationSeconds).takeIf {
+            measurer.measure(it, timeStyle, maxLines = 1, density = density).size.width <= textWidthPx
+        } ?: travelTimeText(durationSeconds, width = MeasureFormat.FormatWidth.NARROW)
     }
 }
 
@@ -189,14 +243,12 @@ private fun RowScope.EmptySlots(count: Int) =
 // container colour and a check in its corner, over the tile's padding, so a narrow tile keeps the number's room.
 @Composable
 private fun CandidateTile(
-    number: Int,
+    tile: RouteTile,
     travelTime: String,
-    candidate: CandidateSummary,
-    selected: Boolean,
-    speedUnit: SpeedUnit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val selected = tile.selected
     val contentColor =
         if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     Box(
@@ -219,18 +271,14 @@ private fun CandidateTile(
                     .padding(horizontal = TilePaddingHorizontal, vertical = TilePaddingVertical),
         ) {
             Text(
-                text = stringResource(R.string.route_choice_candidate, number),
+                text = stringResource(R.string.route_choice_candidate, tile.number),
                 style = MaterialTheme.typography.titleSmall,
                 color = contentColor,
                 modifier = Modifier.padding(end = SelectedMarkClearance),
             )
             Text(text = travelTime, style = MaterialTheme.typography.bodyMedium, color = contentColor)
             Text(
-                text =
-                    valueWithUnit(
-                        value = remainingDistanceText(candidate.distanceMeters.toDouble(), speedUnit),
-                        unit = speedUnit.distanceLabel(),
-                    ),
+                text = valueWithUnit(value = tile.distance, unit = tile.distanceUnit),
                 style = MaterialTheme.typography.bodyMedium,
                 color = contentColor,
             )

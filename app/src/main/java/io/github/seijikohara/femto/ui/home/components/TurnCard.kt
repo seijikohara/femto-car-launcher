@@ -41,6 +41,7 @@ import com.composables.icons.lucide.VolumeX
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.ui.home.TurnCardState
 import io.github.seijikohara.femto.ui.home.TurnManeuver
@@ -51,6 +52,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
+import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.glanceCaption
@@ -114,10 +116,11 @@ internal fun TurnCard(
             voiceState?.let { stateDescription = it }
         }
     }
-    val content = TurnCardContent(state = state, value = value, unit = unit, text = text)
+    val content = TurnCardContent(maneuver = state.maneuver, then = state.then, value = value, unit = unit, text = text)
+    val tier = Motion.tier(MaterialTheme.motionScheme)
     if (spoken == null) {
         Box(modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig).withSemantics()) {
-            TurnCardBody(content, form, voiceSlot = false)
+            TurnCardBody(content, form, voiceSlot = false, tier = tier)
         }
     } else {
         // The switch is the outer node: it measures at least the touch floor tall and reports the card's own height,
@@ -148,18 +151,20 @@ internal fun TurnCard(
                         .clip(MaterialTheme.shapes.large)
                         .indication(interactionSource, LocalIndication.current),
             ) {
-                TurnCardBody(content, form, voiceSlot = true)
-                FemtoIcon(
-                    imageVector = if (spoken) Lucide.Volume2 else Lucide.VolumeX,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = CardPaddingHorizontal)
-                            .size(VoiceGlyphSize)
-                            .testTag(DashboardTags.TURN_CARD_VOICE),
-                )
+                TurnCardBody(content, form, voiceSlot = true, tier = tier)
+                Motion.ContentCrossfade(
+                    targetState = spoken,
+                    tier = tier,
+                    label = "turnCardVoice",
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = CardPaddingHorizontal),
+                ) { on ->
+                    FemtoIcon(
+                        imageVector = if (on) Lucide.Volume2 else Lucide.VolumeX,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(VoiceGlyphSize).testTag(DashboardTags.TURN_CARD_VOICE),
+                    )
+                }
             }
         }
     }
@@ -221,9 +226,12 @@ internal enum class TurnCardForm(
         get() = if (this == FULL) TurnCardMinWidth else TurnCardCompactMinWidth
 }
 
-// What every form of the card draws from.
+// What every form of the card draws from, and so the key its content dissolves on: what the card shows, not the raw
+// distance, which changes from fix to fix while the rounded value stays, and not the form, which lays the same
+// content out again.
 private data class TurnCardContent(
-    val state: TurnCardState,
+    val maneuver: TurnManeuver,
+    val then: TurnManeuver.Turn?,
     val value: String,
     val unit: String,
     val text: String,
@@ -389,9 +397,29 @@ private fun lineBoxHeight(
     density: Density,
 ): Dp = with(density) { style.lineHeight.toDp() }
 
-// A form's content inside the chrome, filling the width the card is given.
+// A form's content inside the chrome, filling the width the card is given. A change of what it shows dissolves: the
+// dissolve's container wraps the row at the row's own size and intrinsics, so the card measures as without it.
 @Composable
 private fun TurnCardBody(
+    content: TurnCardContent,
+    form: TurnCardForm,
+    voiceSlot: Boolean,
+    tier: MotionTier,
+    modifier: Modifier = Modifier,
+) = Motion.ContentCrossfade(
+    targetState = content,
+    tier = tier,
+    label = "turnCardBody",
+    modifier = modifier,
+    // The row centres its content vertically, and the turn after next coming or going in a compact form changes the
+    // height mid-dissolve: centred, the arrow and the distance stay at one height in both layers.
+    contentAlignment = Alignment.CenterStart,
+) { shown ->
+    TurnCardRow(shown, form, voiceSlot)
+}
+
+@Composable
+private fun TurnCardRow(
     content: TurnCardContent,
     form: TurnCardForm,
     voiceSlot: Boolean,
@@ -415,7 +443,7 @@ private fun TurnCardBody(
         horizontalArrangement = Arrangement.spacedBy(ContentGap),
     ) {
         TurnArrow(
-            maneuver = content.state.maneuver,
+            maneuver = content.maneuver,
             modifier = Modifier.size(if (full) TurnArrowSize else CompactArrowSize),
             color = contentColor,
         )
@@ -433,12 +461,12 @@ private fun TurnCardBody(
         } else {
             TurnDistance(value = content.value, unit = content.unit, color = contentColor)
         }
-        if (form.withThen && content.state.then != null) {
+        if (form.withThen && content.then != null) {
             if (!full) {
                 // Carries the turn after next to the end of the compact card.
                 Spacer(modifier = Modifier.weight(1f))
             }
-            ThenColumn(then = content.state.then, color = contentColor)
+            ThenColumn(then = content.then, color = contentColor)
         }
     }
 }

@@ -73,6 +73,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FitText
+import io.github.seijikohara.femto.ui.theme.Motion
 import kotlin.math.roundToInt
 
 // Shared back-arrow icon size: every BackButton (the settings, diagnostics,
@@ -366,14 +367,9 @@ private fun ColumnScope.AnimatedSegment(
     position: SegmentPosition?,
     content: @Composable (ListItemShapes) -> Unit,
 ) {
-    val last = remember { LastSegmentPosition() }
-    position?.let { last.value = it }
-    AnimatedVisibility(visible = visible) { content(last.value.shapes()) }
+    val last = Motion.rememberLastNonNull(position) ?: SegmentPosition(index = 0, count = 1)
+    AnimatedVisibility(visible = visible) { content(last.shapes()) }
 }
-
-private class LastSegmentPosition(
-    var value: SegmentPosition = SegmentPosition(index = 0, count = 1),
-)
 
 /**
  * Render a settings row as a segmented list item ([SegmentedListItem]): a

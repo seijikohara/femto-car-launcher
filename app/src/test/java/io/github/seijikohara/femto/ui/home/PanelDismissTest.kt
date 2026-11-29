@@ -83,7 +83,11 @@ class PanelDismissTest {
     // Bottom-centre, inside the dock bar's float margin: outside the overlay
     // box, over the map — the spot a user hits aiming "below the panel, next
     // to the dock". The overlay-box catcher never covered it.
-    private fun tapBesideTheDock() = rule.onRoot().performTouchInput { click(Offset(centerX, height - 6f)) }
+    // Ends idle: a test that ends on a tap leaves its transitions to the next test in the JVM.
+    private fun tapBesideTheDock() {
+        rule.onRoot().performTouchInput { click(Offset(centerX, height - 6f)) }
+        rule.waitForIdle()
+    }
 
     private fun assertNoOpenPanel(collapse: String = "Collapse") =
         rule.onNodeWithContentDescription(collapse).assertDoesNotExist()
