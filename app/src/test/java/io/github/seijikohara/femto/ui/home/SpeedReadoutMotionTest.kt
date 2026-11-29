@@ -6,16 +6,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getAlignmentLinePosition
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MotionTier
+import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteProgress
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
@@ -51,6 +56,7 @@ class SpeedReadoutMotionTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private var route: RouteProgress? by mutableStateOf(null)
+    private var reroute by mutableStateOf(RerouteStatus.NONE)
 
     // Every size the readout reports, in order, as the dashboard's onSizeChanged receives them.
     private val reported = mutableListOf<IntSize>()
@@ -71,6 +77,7 @@ class SpeedReadoutMotionTest {
                     motionTier = motionTier,
                     onExpand = { expands++ },
                     route = route,
+                    reroute = reroute,
                     onClearRoute = { clears++ },
                     clock = DashboardFixtures.fixedClock,
                     modifier = Modifier.onSizeChanged { reported += it },
@@ -190,10 +197,86 @@ class SpeedReadoutMotionTest {
         assertEquals(0 to 0, midExit)
     }
 
+    private fun count(text: String) = count(hasText(text))
+
+    // Where [text]'s first baseline lies in the root, once per node that shows it.
+    private fun baselines(text: String): List<Dp> =
+        rule.onAllNodes(hasText(text), useUnmergedTree = true).let { nodes ->
+            List(nodes.fetchSemanticsNodes().size) { index ->
+                nodes[index].getUnclippedBoundsInRoot().top + nodes[index].getAlignmentLinePosition(FirstBaseline)
+            }
+        }
+
+    @Test
+    fun `the route row's distance and time dissolve as they change`() {
+        route = ROUTE
+        setReadout()
+        val texts = listOf(ROUTE_DISTANCE, ROUTE_ARRIVAL, NEXT_DISTANCE, NEXT_ARRIVAL)
+
+        commit { route = NEXT_ROUTE }
+        val midDissolve = texts.map(::count)
+        finishTransitions()
+
+        assertEquals(listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)), listOf(midDissolve, texts.map(::count)))
+    }
+
+    @Test
+    fun `a reroute's status dissolves in over the time it replaces`() {
+        route = ROUTE
+        setReadout()
+        val rerouting = context.getString(R.string.speed_route_rerouting)
+
+        commit { reroute = RerouteStatus.REROUTING }
+        val midDissolve = count(ROUTE_ARRIVAL) to count(rerouting)
+        finishTransitions()
+
+        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, count(ROUTE_ARRIVAL) to count(rerouting)))
+    }
+
+    @Test
+    fun `with motion off the route row's texts change at once`() {
+        route = ROUTE
+        setReadout(MotionTier.OFF)
+
+        commit { route = NEXT_ROUTE }
+
+        assertEquals(
+            listOf(0, 0, 1, 1),
+            listOf(ROUTE_DISTANCE, ROUTE_ARRIVAL, NEXT_DISTANCE, NEXT_ARRIVAL).map(::count),
+        )
+    }
+
+    // Mid-dissolve, both layers of each text sit on the baseline the settled text has, and the readout reports no new
+    // size: a dissolve changes no line box.
+    @Test
+    fun `the route row's texts keep their baselines and the readout its size through a dissolve`() {
+        route = ROUTE
+        setReadout()
+        val distance = baselines(ROUTE_DISTANCE).single()
+        val arrival = baselines(ROUTE_ARRIVAL).single()
+        val reportsBefore = reported.size
+
+        commit { route = NEXT_ROUTE }
+        val midDissolve = baselines(ROUTE_DISTANCE) + baselines(NEXT_DISTANCE) to
+            baselines(ROUTE_ARRIVAL) + baselines(NEXT_ARRIVAL)
+        finishTransitions()
+        val settled = baselines(NEXT_DISTANCE) to baselines(NEXT_ARRIVAL)
+
+        assertEquals(
+            listOf(listOf(distance, distance) to listOf(arrival, arrival), listOf(distance) to listOf(arrival), 0),
+            listOf(midDissolve, settled, reported.size - reportsBefore),
+        )
+    }
+
     private companion object {
-        // 12.4 km left, which the row shows in whole kilometres.
+        // 12.4 km and 18 minutes left, which the row shows in whole kilometres and the fixed clock turns into a 10:26
+        // arrival; then a kilometre and a minute less.
         val ROUTE = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0)
         const val ROUTE_DISTANCE = "12"
+        const val ROUTE_ARRIVAL = "ETA 10:26"
+        val NEXT_ROUTE = RouteProgress(remainingMeters = 11_400.0, remainingSeconds = 1_020.0)
+        const val NEXT_DISTANCE = "11"
+        const val NEXT_ARRIVAL = "ETA 10:25"
 
         const val COMMIT_FRAMES = 2
 

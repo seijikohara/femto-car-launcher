@@ -292,6 +292,7 @@ internal fun SpeedOverlay(
                             is24Hour = is24Hour,
                             clock = clock,
                             time = routeTime,
+                            tier = motionTier,
                             onClear = onClearRoute,
                         )
                     }
@@ -673,6 +674,7 @@ private fun RouteRow(
     is24Hour: Boolean,
     clock: Clock,
     time: RouteRowTime,
+    tier: MotionTier,
     onClear: () -> Unit,
 ) = Row(
     modifier = Modifier.fillMaxWidth(),
@@ -701,30 +703,50 @@ private fun RouteRow(
         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
         modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = remainingDistanceText(progress.remainingMeters, speedUnit),
-            style = style,
-            color = color,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
-        )
-        UnitSuffix(speedUnit.distanceLabel(), modifier = Modifier.alignByBaseline())
+    // The texts dissolve on the strings displayed, so each fades once per change the driver can see. A dissolve's
+    // layers share one height and centre in it as the row centres its cells, so a line box and its baseline hold
+    // through a change. The unit travels inside the distance's layers: each layer is a whole "12 km", and a unit
+    // that stood outside would wait at the wider layer's end until a shorter value's dissolve ended.
+    Motion.ContentCrossfade(
+        targetState = remainingDistanceText(progress.remainingMeters, speedUnit) to speedUnit.distanceLabel(),
+        tier = tier,
+        label = "routeDistance",
+        contentAlignment = Alignment.CenterStart,
+    ) { (distance, unit) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = distance,
+                style = style,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+            UnitSuffix(unit, modifier = Modifier.alignByBaseline())
+        }
     }
-    Text(
-        text =
+    Motion.ContentCrossfade(
+        targetState =
             when (reroute) {
                 RerouteStatus.NONE -> routeRowTimeText(time, timeText)
                 RerouteStatus.REROUTING -> stringResource(R.string.speed_route_rerouting)
                 RerouteStatus.NO_DATA -> stringResource(R.string.speed_route_reroute_no_data)
                 RerouteStatus.FAILED -> stringResource(R.string.speed_route_reroute_failed)
             },
-        style = style,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        tier = tier,
+        label = "routeTime",
         modifier = Modifier.weight(1f),
-    )
+        contentAlignment = Alignment.CenterStart,
+    ) { shown ->
+        Text(
+            text = shown,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // Fill the cell the weight gives, as the text did before it dissolved, so it ellipsizes at the same edge.
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     RowEndButton(
         icon = Lucide.X,
         description = stringResource(R.string.speed_route_clear),
