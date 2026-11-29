@@ -340,8 +340,12 @@ private fun MetricRow(
         tier = tier,
     )
     Separator()
-    if (sinceTimestamp != null) {
-        SinceCell(timestamp = sinceTimestamp)
+    // The cell takes part in the readout's width vote, so it comes and goes by
+    // fading only: its room comes at once and goes only once it has faded, and
+    // the readout's width never moves during the fade.
+    val shownSince = Motion.rememberLastNonNull(sinceTimestamp)
+    Motion.Presence(visible = sinceTimestamp != null, tier = tier, fadeOnly = true) {
+        shownSince?.let { SinceCell(timestamp = it) }
     }
     RowEndButton(
         icon = Lucide.RotateCcw,
@@ -561,19 +565,24 @@ private fun AddressRow(
         )
     }
     // Altitude readout, trailing the address (the address ellipsizes to make
-    // room). Hidden when the fix carries no altitude.
-    if (altitudeM != null) {
-        // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
-        // always metres), matching the shared dashboard value/unit treatment.
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(R.string.speed_altitude, altitudeM),
-                style = MaterialTheme.typography.sectionLabel(12),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline(),
-            )
-            UnitSuffix("m", modifier = Modifier.alignByBaseline())
+    // room). Hidden when the fix carries no altitude; it comes and goes by
+    // fading only, taking its room at once and keeping it until it has faded,
+    // and a leaving readout shows the last altitude it had.
+    val shownAltitudeM = Motion.rememberLastNonNull(altitudeM)
+    Motion.Presence(visible = altitudeM != null, tier = tier, fadeOnly = true) {
+        shownAltitudeM?.let { metres ->
+            // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
+            // always metres), matching the shared dashboard value/unit treatment.
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.speed_altitude, metres),
+                    style = MaterialTheme.typography.sectionLabel(12),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
+                    maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                UnitSuffix("m", modifier = Modifier.alignByBaseline())
+            }
         }
     }
 }

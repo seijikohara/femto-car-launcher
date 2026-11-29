@@ -61,6 +61,7 @@ class SpeedReadoutMotionTest {
     private var reroute by mutableStateOf(RerouteStatus.NONE)
     private var location: Location? by mutableStateOf(null)
     private var address: ShortAddress? by mutableStateOf(ADDRESS)
+    private var startedAtEpochMs: Long? by mutableStateOf(null)
 
     // Every size the readout reports, in order, as the dashboard's onSizeChanged receives them.
     private val reported = mutableListOf<IntSize>()
@@ -74,7 +75,7 @@ class SpeedReadoutMotionTest {
                 SpeedOverlay(
                     location = location,
                     address = address,
-                    tripState = fakeTripState(),
+                    tripState = fakeTripState(startedAtEpochMs = startedAtEpochMs),
                     speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
                     is24Hour = true,
                     onReset = {},
@@ -323,7 +324,97 @@ class SpeedReadoutMotionTest {
         )
     }
 
+    private val altitude get() = context.getString(R.string.speed_altitude, ALTITUDE_M)
+
+    private fun fixWithAltitude() = Location("test").apply { altitude = ALTITUDE_M.toDouble() }
+
+    // The altitude sits in the address row, which the readout's height already holds, so it moves no size at all.
+    @Test
+    fun `an arriving altitude fades in at once in place and moves no size`() {
+        location = Location("test")
+        setReadout()
+        val reportsBefore = reported.size
+
+        val frames = framesOf({ count(altitude) == 1 }) { location = fixWithAltitude() }
+
+        assertEquals(true to 0, frames.drop(COMMIT_FRAMES).all { it.composed } to reported.size - reportsBefore)
+    }
+
+    @Test
+    fun `a leaving altitude keeps showing its last value through its fade and moves no size`() {
+        location = fixWithAltitude()
+        setReadout()
+        val reportsBefore = reported.size
+
+        val frames = framesOf({ count(altitude) == 1 }) { location = Location("test") }
+
+        assertTrue(frames.takeWhile { it.composed }.size >= MIN_FADE_FRAMES, "the altitude left without a fade")
+        assertEquals(false to 0, frames.last().composed to reported.size - reportsBefore)
+    }
+
+    @Test
+    fun `with motion off the altitude comes and goes at once`() {
+        location = Location("test")
+        setReadout(MotionTier.OFF)
+
+        commit { location = fixWithAltitude() }
+        val arrived = count(altitude)
+        commit { location = Location("test") }
+
+        assertEquals(1 to 0, arrived to count(altitude))
+    }
+
+    private val sinceLabel get() = hasText(context.getString(R.string.speed_trip_since_label))
+
+    // The cell widens the readout, which centres on the vehicle marker: its room comes at the start of its fade in.
+    @Test
+    fun `an arriving since cell takes its room at once and keeps the readout's size through its fade`() {
+        setReadout()
+        val withoutSince = reported.last()
+        val reportsBefore = reported.size
+
+        val frames = framesOf({ count(sinceLabel) == 1 }) { startedAtEpochMs = TRIP_START_MS }
+
+        assertTrue(
+            frames.drop(COMMIT_FRAMES).all { it.composed },
+            "the since cell is missing on a frame of its fade in",
+        )
+        assertSizeFollowsRoom(frames, withPart = frames.last().size, withoutPart = withoutSince)
+        assertEquals(1, reported.size - reportsBefore)
+    }
+
+    @Test
+    fun `a leaving since cell keeps its room through its fade, then gives it back`() {
+        startedAtEpochMs = TRIP_START_MS
+        setReadout()
+        val withSince = reported.last()
+        val reportsBefore = reported.size
+
+        val frames = framesOf({ count(sinceLabel) == 1 }) { startedAtEpochMs = null }
+
+        assertTrue(frames.takeWhile { it.composed }.size >= MIN_FADE_FRAMES, "the since cell left without a fade")
+        assertTrue(frames.dropWhile { it.composed }.none { it.composed }, "the since cell came back")
+        assertSizeFollowsRoom(frames, withPart = withSince, withoutPart = frames.last().size)
+        assertEquals(1, reported.size - reportsBefore)
+    }
+
+    @Test
+    fun `with motion off the since cell comes and goes at once`() {
+        setReadout(MotionTier.OFF)
+
+        commit { startedAtEpochMs = TRIP_START_MS }
+        val arrived = count(sinceLabel)
+        commit { startedAtEpochMs = null }
+
+        assertEquals(1 to 0, arrived to count(sinceLabel))
+    }
+
     private companion object {
+        const val ALTITUDE_M = 42
+
+        // The fixed clock's 10:00 on the trip's day.
+        const val TRIP_START_MS = 1_777_629_600_000L
+
         val ADDRESS = fakeAddress()
         val NEXT_ADDRESS = fakeAddress(locality = "Minato-ku")
         const val NO_ADDRESS = "—"
