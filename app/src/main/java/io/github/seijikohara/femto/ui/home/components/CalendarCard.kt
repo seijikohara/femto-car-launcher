@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +57,10 @@ import io.github.seijikohara.femto.ui.theme.sectionLabel
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import java.time.LocalDate
 import java.time.LocalTime
+
+// The card's surface, whatever its state: the layout tests measure what the
+// state dissolve's layer hands the content against it.
+internal const val CALENDAR_CARD_TAG = "calendar-card"
 
 /**
  * Calendar card:
@@ -93,7 +98,7 @@ internal fun CalendarCard(
     motionTier: MotionTier = MotionTier.STANDARD,
     dateOnly: Boolean = false,
 ) = Surface(
-    modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
+    modifier = modifier.testTag(CALENDAR_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
     shape = MaterialTheme.shapes.large,
     color = Color.Transparent,
     contentColor = MaterialTheme.colorScheme.onSurface,

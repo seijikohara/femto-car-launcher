@@ -9,15 +9,18 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.ui.home.components.CALENDAR_CARD_TAG
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
+import io.github.seijikohara.femto.ui.home.components.WEATHER_CARD_TAG
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -33,10 +36,11 @@ import kotlin.test.assertTrue
 
 /**
  * The weather forecast and the calendar agenda scroll inside the layer their card's state dissolve composes them in,
- * and that layer must hand them the card's bounded height as the card did before the dissolve: each scrolling region
- * ends one card inset above its card's bottom edge and spans the card's width inside the inset, and the two cards of
- * the top row keep one height. A layer that passed an unbounded height would let the region wrap its rows and run
- * past the card. The rows each region shows are held by the dashboard goldens and the screenshot catalog.
+ * and that layer must hand the content the whole card, as the card did before the dissolve: the content fills the
+ * card's surface, each scrolling region ends one card inset above the surface's bottom edge and spans its width inside
+ * the inset, and the two cards of the top row keep one height. A layer that passed a smaller box or an unbounded height
+ * would move the region off those edges. The rows each region shows are held by the dashboard goldens and the
+ * screenshot catalog.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -73,18 +77,32 @@ class InfoCardScrollLayoutTest {
     private fun bounds(matcher: SemanticsMatcher): Rect =
         rule.onNode(matcher, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
-    // The card's expand target spans the whole card; its scrolling region lies inside it.
-    private fun cardAndRegion(expandLabel: Int): Pair<Rect, Rect> {
-        val card = hasContentDescription(context.getString(expandLabel))
-        val region = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyAncestor(card)
-        return bounds(card) to bounds(region)
+    // The card's surface (outside the dissolve), the content the dissolve's layer holds (the expand target, whose
+    // padding sits inside its own bounds) and the scrolling region inside that content.
+    private data class CardParts(
+        val surface: Rect,
+        val content: Rect,
+        val region: Rect,
+    )
+
+    private fun cardParts(
+        cardTag: String,
+        expandLabel: Int,
+    ): CardParts {
+        val content = hasContentDescription(context.getString(expandLabel))
+        val region =
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyAncestor(content)
+        return CardParts(bounds(hasTestTag(cardTag)), bounds(content), bounds(region))
     }
 
-    private fun assertRegionFillsCard(expandLabel: Int) {
-        val (card, region) = cardAndRegion(expandLabel)
+    // The layer hands the content the whole surface, and the region ends one card inset inside the surface's sides
+    // and bottom: measured against the surface, so a layer that shrank the content and the region alike fails too.
+    private fun assertRegionFillsCard(parts: CardParts) {
         val inset = FemtoDimens.CardPaddingCompact.value * context.resources.displayMetrics.density
+        val (surface, content, region) = parts
+        assertEquals(surface, content)
         assertEquals(
-            listOf(card.left + inset, card.right - inset, card.bottom - inset),
+            listOf(surface.left + inset, surface.right - inset, surface.bottom - inset),
             listOf(region.left, region.right, region.bottom),
         )
         assertTrue(region.height > 0f)
@@ -92,13 +110,12 @@ class InfoCardScrollLayoutTest {
 
     private fun assertTopRowFillsItsCards() {
         setDashboard()
+        val calendar = cardParts(CALENDAR_CARD_TAG, R.string.calendar_expand)
+        val weather = cardParts(WEATHER_CARD_TAG, R.string.weather_expand)
 
-        assertRegionFillsCard(R.string.calendar_expand)
-        assertRegionFillsCard(R.string.weather_expand)
-        assertEquals(
-            cardAndRegion(R.string.calendar_expand).first.height,
-            cardAndRegion(R.string.weather_expand).first.height,
-        )
+        assertRegionFillsCard(calendar)
+        assertRegionFillsCard(weather)
+        assertEquals(calendar.surface.height, weather.surface.height)
     }
 
     // The head unit: the cards in a column on the driver's side.
