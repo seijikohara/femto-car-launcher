@@ -5,8 +5,6 @@ package io.github.seijikohara.femto.ui.home.components
  *
  * Each one opens whichever app the device uses for the job, never a
  * hard-coded package; `HomeViewModel` maps it to the `HomeEvent` that says how.
- * The production dock renders bespoke navigation buttons in [DashboardDock]
- * rather than the generic tile.
  */
 internal enum class AppsBarShortcut {
     /** The phone app, opened at its dial pad. */

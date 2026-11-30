@@ -1486,8 +1486,8 @@ private fun cardSideInset(
     }
 
 /**
- * Test tags on the dashboard's overlays, so layout tests can check that the
- * video window keeps clear of each of them.
+ * Test tags on the dashboard's overlays, which the layout and route-overview
+ * tests look up.
  */
 internal object DashboardTags {
     const val COMPASS = "dashboard-compass"

@@ -259,16 +259,6 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun `onAction LaunchApp emits LaunchComponent with the same component`() =
-        runTest {
-            val component = ComponentName("p", "c")
-            stubViewModel().assertEvent(
-                action = HomeAction.LaunchApp(component),
-                expected = HomeEvent.LaunchComponent(component),
-            )
-        }
-
-    @Test
     fun `onAction OpenMaps emits LaunchAppCategory APP_MAPS`() =
         runTest {
             stubViewModel().assertEvent(

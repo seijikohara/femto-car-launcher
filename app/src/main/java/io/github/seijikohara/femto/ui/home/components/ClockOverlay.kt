@@ -33,12 +33,8 @@ private val ClockFormatter24NoSeconds = DateTimeFormatter.ofPattern("HH:mm")
 private val ClockFormatter12NoSeconds = DateTimeFormatter.ofPattern("hh:mm")
 
 /**
- * Glass overlay anchored to the map pane's top-right corner.
- *
- * Time only — date / weekday / month are owned by [CalendarCard] in the
- * right pane. Background follows the mockup's `.glass-bg` token
- * (translucent surface container + 1 dp outline) so the overlay reads as
- * frosted glass over the map tiles below.
+ * Glass time overlay; the dashboard places it (`DashboardOverlays`). Time
+ * only — the date lives in [CalendarCard].
  *
  * The overlay self-times with a local [produceState] loop so the recomposition
  * is scoped to this `Text` alone. The shared minute-resolution `ClockTick`

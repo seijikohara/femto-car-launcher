@@ -197,8 +197,8 @@ internal fun WeatherCard(
  * caption once the data ages past [WEATHER_STALE_THRESHOLD] during an outage.
  * The cached snapshot's `fetchedAt` does not change while the repository keeps
  * serving it (and the StateFlow conflates the identical value), so without this
- * local tick the card would show hours-old data as current. Mirrors
- * [rememberLocationFresh]; once stale, the loop stops until a new snapshot.
+ * local tick the card would show hours-old data as current. Once stale, the
+ * loop stops until a new snapshot.
  */
 @Composable
 private fun rememberWeatherFresh(snapshot: WeatherSnapshot): Boolean =
