@@ -132,12 +132,6 @@ internal sealed interface HomeAction {
     /** The route choice card's close button: the card goes, and the route chosen stays. */
     data object CloseRouteChoice : HomeAction
 
-    /** The dock's long-press menu: swap a nav button one step within the visible order. */
-    data class MoveDockNav(
-        val id: DockNavId,
-        val direction: Int,
-    ) : HomeAction
-
     /**
      * The dock's edit-mode drag-reorder commit: the new full nav order (hidden
      * ids kept at their slots by the caller), persisted wholesale via

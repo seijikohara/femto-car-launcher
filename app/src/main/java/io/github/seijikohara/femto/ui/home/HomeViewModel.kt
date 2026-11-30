@@ -733,10 +733,6 @@ internal class HomeViewModel(
                     ?.let { closeRouteChoice(it.session) }
             }
 
-            is HomeAction.MoveDockNav -> {
-                mutableEvents.tryEmit(HomeEvent.MoveDockNav(action.id, action.direction))
-            }
-
             is HomeAction.SetDockNavOrder -> {
                 mutableEvents.tryEmit(HomeEvent.SetDockNavOrder(action.order))
             }

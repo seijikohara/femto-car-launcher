@@ -533,10 +533,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            is HomeEvent.MoveDockNav -> {
-                lifecycleScope.launch { dockPreferences.moveNav(event.id, event.direction) }
-            }
-
             is HomeEvent.SetDockNavOrder -> {
                 lifecycleScope.launch { dockPreferences.setNavOrder(event.order) }
             }

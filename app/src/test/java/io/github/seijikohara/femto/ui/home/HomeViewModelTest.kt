@@ -397,15 +397,6 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun `onAction MoveDockNav emits MoveDockNav with the same id and direction`() =
-        runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.MoveDockNav(DockNavId.MUSIC, -1),
-                expected = HomeEvent.MoveDockNav(DockNavId.MUSIC, -1),
-            )
-        }
-
-    @Test
     fun `onAction HideDockNav emits HideDockNav for the same id`() =
         runTest {
             stubViewModel().assertEvent(

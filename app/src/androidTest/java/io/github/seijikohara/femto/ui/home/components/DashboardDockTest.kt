@@ -295,74 +295,12 @@ class DashboardDockTest {
     }
 
     @Test
-    fun long_pressing_a_nav_button_dispatches_move_left() {
-        var lastAction: HomeAction? = null
-        setDock(onAction = { lastAction = it })
-        // A long press opens the button's edit menu (combinedClickable's long-press);
-        // Apps is not the first button, so Move left swaps it one step earlier.
-        rule.onNodeWithContentDescription("Apps").performTouchInput { longClick() }
-        rule.onNodeWithText("Move left").performClick()
-        assertEquals(HomeAction.MoveDockNav(DockNavId.APPS, -1), lastAction)
-    }
-
-    @Test
-    fun long_pressing_a_nav_button_dispatches_move_right() {
-        var lastAction: HomeAction? = null
-        setDock(onAction = { lastAction = it })
-        rule.onNodeWithContentDescription("Apps").performTouchInput { longClick() }
-        rule.onNodeWithText("Move right").performClick()
-        assertEquals(HomeAction.MoveDockNav(DockNavId.APPS, 1), lastAction)
-    }
-
-    @Test
-    fun long_pressing_a_nav_button_dispatches_hide() {
-        var lastAction: HomeAction? = null
-        setDock(onAction = { lastAction = it })
-        rule.onNodeWithContentDescription("Apps").performTouchInput { longClick() }
-        rule.onNodeWithText("Hide").performClick()
-        assertEquals(HomeAction.HideDockNav(DockNavId.APPS), lastAction)
-    }
-
-    @Test
     fun nav_button_menu_reset_dock_dispatches_reset() {
         var lastAction: HomeAction? = null
         setDock(onAction = { lastAction = it })
         rule.onNodeWithContentDescription("Apps").performTouchInput { longClick() }
         rule.onNodeWithText("Reset dock").performClick()
         assertEquals(HomeAction.ResetDock, lastAction)
-    }
-
-    @Test
-    fun the_first_nav_button_menu_omits_move_left() {
-        setDock()
-        // Phone is the first visible button (canMoveLeft = index > 0 is false), so
-        // its menu offers Move right but not Move left.
-        rule.onNodeWithContentDescription("Phone").performTouchInput { longClick() }
-        rule.onNodeWithText("Move right").assertExists()
-        rule.onNodeWithText("Move left").assertDoesNotExist()
-    }
-
-    @Test
-    fun the_last_nav_button_menu_omits_move_right() {
-        setDock()
-        // Settings is the last visible button (canMoveRight = index < lastIndex is
-        // false), so its menu offers Move left but not Move right.
-        rule.onNodeWithContentDescription("Settings").performTouchInput { longClick() }
-        rule.onNodeWithText("Move left").assertExists()
-        rule.onNodeWithText("Move right").assertDoesNotExist()
-    }
-
-    @Test
-    fun the_sole_visible_nav_button_menu_omits_hide() {
-        // The nav floor holds: once everything but one button is hidden the
-        // survivor's menu omits Hide, so the dock can never lose its last
-        // actionable button. Status indicators carry no such floor — they are
-        // read-only, so an empty cluster is a layout the design already produces.
-        setDock(dockConfig = DockConfig(navHidden = DockNavId.entries.toSet() - DockNavId.APPS))
-        rule.onNodeWithContentDescription("Apps").performTouchInput { longClick() }
-        rule.onNodeWithText("Hide").assertDoesNotExist()
-        // Reset dock stays available even for the sole survivor.
-        rule.onNodeWithText("Reset dock").assertExists()
     }
 
     @Test
