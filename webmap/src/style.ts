@@ -1,7 +1,11 @@
 // Pure style-transformation logic, kept free of MapLibre runtime and DOM state
 // so it is unit-testable (see style.test.ts); the backends and follow-camera.ts
 // own the page wiring.
-import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+import type {
+    FillExtrusionLayerSpecification,
+    LayerSpecification,
+    StyleSpecification,
+} from "maplibre-gl";
 // Recolour rule data — layer group names and the marker-drop cap live here so
 // accent blending and the chevron geometry share one authoritative source.
 import recolorData from "./map-recolor-data.json";
@@ -63,6 +67,9 @@ function styleBuildingColorOrNull(style: StyleSpecification): string | null {
     const value: unknown = Reflect.get(metadata, STYLE_BUILDING_COLOR_KEY);
     return typeof value === "string" && value !== "" ? value : null;
 }
+
+// The id of the 3D buildings layer injectFeatures adds while buildings are on.
+const BUILDINGS_LAYER_ID = "femto-3d-buildings";
 
 // Subdued, see-through buildings: the extrusion must never outshout the roads
 // (the car-nav priority), so it renders semi-transparent in its theme colour.
@@ -249,6 +256,11 @@ function setPaint(layer: LayerSpecification, key: string, value: unknown): void 
     mutable.paint[key] = value;
 }
 
+// The read side of setPaint: the layer's paint map, or undefined when it has none.
+function paintOf(layer: LayerSpecification): Record<string, unknown> | undefined {
+    return (layer as { paint?: Record<string, unknown> }).paint;
+}
+
 // MapLibre transformStyle body: merge the active feature layers/sources into a
 // freshly-loaded base style. OFF features are simply not injected, so toggling
 // off and re-setting the style removes them cleanly.
@@ -262,7 +274,7 @@ export function injectFeatures(
     // re-applied style (toggle change, or a setStyle that races the initial load
     // and reuses the current style) never produces a duplicate-id error.
     const injectedLayerIds: readonly string[] = [
-        "femto-3d-buildings",
+        BUILDINGS_LAYER_ID,
         ROUTE_ALTERNATIVES_LAYER_ID,
         ...ROUTE_LAYER_IDS,
     ];
@@ -303,8 +315,8 @@ export function injectFeatures(
                 // widths are the base's tuning, kept as-is.
                 setPaint(l, "text-color", accent.label);
                 setPaint(l, "text-halo-color", accent.background);
-                const paint = (l as { paint?: Record<string, unknown> }).paint;
-                if (paint?.["text-halo-width"] === undefined) setPaint(l, "text-halo-width", 1);
+                if (paintOf(l)?.["text-halo-width"] === undefined)
+                    setPaint(l, "text-halo-width", 1);
             }
         }
     }
@@ -315,8 +327,8 @@ export function injectFeatures(
     if (features.buildings && features.buildingColor && src) {
         // Insert beneath the first label (symbol) layer so labels stay on top.
         const firstSymbol = nextStyle.layers.find((l) => l.type === "symbol");
-        const buildings = {
-            id: "femto-3d-buildings",
+        const buildings: FillExtrusionLayerSpecification = {
+            id: BUILDINGS_LAYER_ID,
             source: src,
             "source-layer": "building",
             type: "fill-extrusion",
@@ -344,7 +356,7 @@ export function injectFeatures(
                 ],
                 "fill-extrusion-opacity": BUILDING_EXTRUSION_OPACITY,
             },
-        } as LayerSpecification;
+        };
         if (firstSymbol)
             nextStyle.layers.splice(nextStyle.layers.indexOf(firstSymbol), 0, buildings);
         else nextStyle.layers.push(buildings);

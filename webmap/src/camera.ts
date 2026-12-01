@@ -129,7 +129,7 @@ export function isRealPosition(lat: number, lon: number): boolean {
 export const BEARING_SNAP_DELTA_DEG = 45;
 
 // EMA weight for bearing smoothing; higher follows the raw azimuth faster.
-export const BEARING_SMOOTHING_ALPHA = 0.5;
+const BEARING_SMOOTHING_ALPHA = 0.5;
 
 // The signed shortest rotation from [from] to [to], in [-180, 180).
 export function shortestBearingDelta(from: number, to: number): number {
@@ -419,7 +419,7 @@ export function decodeOverviewRequest(
 }
 
 // MapLibre's world is this wide, in CSS px, at zoom 0: its 512 px tile.
-export const WORLD_SIZE_PX = 512;
+const WORLD_SIZE_PX = 512;
 
 // Web Mercator's latitude limit, where y would run off to infinity; MapLibre
 // clamps a centre there too.

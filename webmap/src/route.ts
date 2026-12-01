@@ -11,6 +11,7 @@ import type {
     LayerSpecification,
     LineLayerSpecification,
 } from "maplibre-gl";
+import { MAX_LATITUDE_DEG, MAX_LONGITUDE_DEG } from "./camera";
 
 export const ROUTE_SOURCE_ID = "femto-route";
 export const ROUTE_CASING_LAYER_ID = "femto-route-casing";
@@ -45,11 +46,15 @@ export interface RouteLine {
 const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 function isLatitude(value: unknown): value is number {
-    return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 90;
+    return (
+        typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= MAX_LATITUDE_DEG
+    );
 }
 
 function isLongitude(value: unknown): value is number {
-    return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 180;
+    return (
+        typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= MAX_LONGITUDE_DEG
+    );
 }
 
 // A flat [lat, lon, lat, lon, …] array (the order updateCamera takes its fix

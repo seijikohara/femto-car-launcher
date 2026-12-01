@@ -402,8 +402,8 @@ export function webglRenderer(): string {
 // cost CPU) on a page that has nothing to animate, whereas a burst of thirty
 // every ten seconds is a ~10% duty cycle that still catches a renderer that
 // has fallen to one frame per second.
-export const FRAME_SAMPLE_PERIOD_MS = 10_000;
-export const FRAME_SAMPLE_FRAMES = 30;
+const FRAME_SAMPLE_PERIOD_MS = 10_000;
+const FRAME_SAMPLE_FRAMES = 30;
 
 // The median and worst of a run of frame intervals, as the `frames` event
 // detail the host parses: "median=<ms>,worst=<ms>,samples=<n>".
