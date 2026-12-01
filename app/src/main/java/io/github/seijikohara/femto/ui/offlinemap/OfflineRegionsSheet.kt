@@ -1,15 +1,10 @@
 package io.github.seijikohara.femto.ui.offlinemap
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.seijikohara.femto.ui.common.ImmersiveSheetEffect
-import io.github.seijikohara.femto.ui.common.rememberModalSheetState
-import io.github.seijikohara.femto.ui.common.rememberSheetHeight
+import io.github.seijikohara.femto.ui.common.FemtoModalSheet
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 
 /**
@@ -26,21 +21,11 @@ internal fun OfflineRegionsSheet(
     onDismiss: () -> Unit,
     fullscreen: Boolean,
     modifier: Modifier = Modifier,
+) = FemtoModalSheet(
+    onDismiss = onDismiss,
+    fullscreen = fullscreen,
+    heightFraction = FemtoDimens.SettingsSheetHeightFraction,
+    modifier = modifier,
 ) {
-    val sheetHeight = rememberSheetHeight(FemtoDimens.SettingsSheetHeightFraction)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
-    ) {
-        ImmersiveSheetEffect(fullscreen)
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(sheetHeight),
-        ) {
-            OfflineRegionsRoute(onBack = onDismiss)
-        }
-    }
+    OfflineRegionsRoute(onBack = onDismiss)
 }
