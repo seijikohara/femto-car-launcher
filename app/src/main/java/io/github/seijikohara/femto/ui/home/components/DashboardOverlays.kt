@@ -70,7 +70,6 @@ internal fun DashboardOverlays(
     markerMiddle: Dp,
     chevronReach: Dp,
     floatingCardWidth: Dp,
-    hasCards: Boolean,
     hazeState: HazeState,
     following: Boolean,
     // Deferred read forwarded straight to MapCompass (see the call site in the
@@ -288,12 +287,12 @@ internal fun DashboardOverlays(
         // through Presence, which takes away their drawing and, once they have
         // faded, their nodes, so they take no touch while they are away. Nothing
         // placed relative to them moves: the clock, the speed readout, the route
-        // cards and the map's safe area all read hasCards and the sizes computed
-        // above, never whether the cards are composed. The one size the cards
-        // report back, the wrapping portrait band's height, keeps its last
-        // value, because the node that reports it leaves with them instead of
-        // measuring empty.
-        if (hasCards) {
+        // cards and the map's safe area all read landscapeCards, bottomCards and
+        // the sizes DashboardScaffold computes, never whether the cards are
+        // composed. The one size the cards report back, the wrapping portrait
+        // band's height, keeps its last value, because the node that reports
+        // it leaves with them instead of measuring empty.
+        if (landscapeCards || bottomCards) {
             Motion.Presence(
                 visible = !infoCardsAside,
                 modifier =

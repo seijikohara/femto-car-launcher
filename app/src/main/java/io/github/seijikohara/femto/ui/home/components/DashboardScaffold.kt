@@ -427,7 +427,6 @@ internal fun DashboardScaffold(
         markerMiddle = markerMiddle,
         chevronReach = chevronReach(mapConfig),
         floatingCardWidth = floatingCardWidth,
-        hasCards = hasCards,
         hazeState = hazeState,
         following = following,
         // Bearing flows down as a deferred read (a lambda), not a Float: it updates
