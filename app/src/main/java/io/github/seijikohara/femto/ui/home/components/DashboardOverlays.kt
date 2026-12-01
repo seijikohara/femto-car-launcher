@@ -412,23 +412,21 @@ internal fun DashboardOverlays(
         // its exit ends, so it is then out of the semantics tree and takes no
         // taps.
         val shownWindow = videoPlacement?.takeIf { turnLayout.windowShown }
-        val lastWindow = Motion.rememberLastNonNull(shownWindow)
         if (turnLayoutDecided) {
-            Motion.Presence(
-                visible = shownWindow != null,
-                modifier =
-                    lastWindow?.let { placement ->
-                        Modifier
-                            .align(oppositeTopCorner(mirror))
-                            .padding(placement.insets(mirror))
-                            .width(placement.width)
-                            // Outside the fade's scale, and only while the window
-                            // shows: a leaving window covers nothing.
-                            .routeOverviewPart(
-                                overviewBounds.takeIf { shownWindow != null },
-                                RouteOverviewPart.VIDEO_WINDOW,
-                            )
-                    } ?: Modifier,
+            Motion.PresenceOf(
+                value = shownWindow,
+                placement = { window, leaving ->
+                    Modifier
+                        .align(oppositeTopCorner(mirror))
+                        .padding(window.insets(mirror))
+                        .width(window.width)
+                        // Outside the fade's scale, and only while the window
+                        // shows: a leaving window covers nothing.
+                        .routeOverviewPart(
+                            overviewBounds.takeIf { !leaving },
+                            RouteOverviewPart.VIDEO_WINDOW,
+                        )
+                },
             ) {
                 VideoWindow(
                     state = lastVideo,
