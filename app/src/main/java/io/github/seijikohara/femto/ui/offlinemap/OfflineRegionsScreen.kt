@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.offlinemap
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,9 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.composables.icons.lucide.ChevronRight
@@ -34,6 +31,7 @@ import io.github.seijikohara.femto.ui.common.SheetScreen
 import io.github.seijikohara.femto.ui.common.SheetTitleRow
 import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.common.fileSize
+import io.github.seijikohara.femto.ui.common.sizeAndDate
 import io.github.seijikohara.femto.ui.offlinemap.components.OfflineRegionsDialogHost
 import io.github.seijikohara.femto.ui.offlinemap.components.RegionDownloadRow
 import io.github.seijikohara.femto.ui.offlinemap.components.RegionPicker
@@ -41,7 +39,6 @@ import io.github.seijikohara.femto.ui.offlinemap.components.limitLabel
 import io.github.seijikohara.femto.ui.offlinemap.components.storageLimitLabel
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import java.util.Date
 
 /**
  * The Saved map regions sheet: the list of saved regions, with the storage figures, the storage limit and the one
@@ -131,7 +128,8 @@ private fun SavedRegionRow(
     modifier: Modifier = Modifier,
 ) = SettingRow(
     title = region.name,
-    summary = savedRegionSummary(region),
+    // A record without a Last-Modified has no data date to name, so its size stands alone.
+    summary = sizeAndDate(region.sizeBytes, region.dataDateEpochMs, R.string.offline_regions_saved_summary),
     modifier = modifier,
 ) {
     SettingRowIconButton(
@@ -139,21 +137,6 @@ private fun SavedRegionRow(
         description = stringResource(R.string.offline_regions_delete_region, region.name),
         onClick = onDelete,
     )
-}
-
-// A record without a Last-Modified has no data date to name, so its size stands alone.
-@Composable
-private fun savedRegionSummary(region: SavedRegion): String {
-    val size = fileSize(region.sizeBytes)
-    return region.dataDateEpochMs
-        ?.let { stringResource(R.string.offline_regions_saved_summary, size, mediumDate(it)) }
-        ?: size
-}
-
-@Composable
-private fun mediumDate(epochMs: Long): String {
-    val context = LocalContext.current
-    return remember(context, epochMs) { DateFormat.getMediumDateFormat(context).format(Date(epochMs)) }
 }
 
 // One download at a time: while one exists, the row stays in place, takes no tap, and says why. Before the load it

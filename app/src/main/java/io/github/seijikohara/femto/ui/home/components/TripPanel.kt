@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,6 +60,7 @@ import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.common.dateTimeText
 import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
@@ -326,14 +326,7 @@ private fun TripChip(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val label =
-        remember(trip.startMs) {
-            DateUtils.formatDateTime(
-                context,
-                trip.startMs,
-                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
-            )
-        }
+    val label = remember(trip.startMs) { dateTimeText(context, trip.startMs) }
     // Translucent fills and no border or elevation: nothing opaque over the
     // flyover (issue #427).
     FilterChip(

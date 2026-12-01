@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.routingdata
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,9 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.composables.icons.lucide.Lucide
@@ -29,9 +26,9 @@ import io.github.seijikohara.femto.ui.common.SheetScreen
 import io.github.seijikohara.femto.ui.common.SheetTitleRow
 import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.common.fileSize
+import io.github.seijikohara.femto.ui.common.sizeAndDate
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import java.util.Date
 
 /**
  * The Routing data sheet (#389 phase 3): the routing tiles on the device, one row per 5° area with its size and the
@@ -91,7 +88,8 @@ private fun TileRow(
     modifier: Modifier = Modifier,
 ) = SettingRow(
     title = tile.name,
-    summary = tileSummary(tile),
+    // A tile installed without a record has never been checked, so its size stands alone.
+    summary = sizeAndDate(tile.sizeBytes, tile.checkedAtEpochMs, R.string.routing_data_tile_summary),
     modifier = modifier,
 ) {
     SettingRowIconButton(
@@ -99,21 +97,6 @@ private fun TileRow(
         description = stringResource(R.string.routing_data_delete_tile, tile.name),
         onClick = onDelete,
     )
-}
-
-// A tile installed without a record has never been checked, so its size stands alone.
-@Composable
-private fun tileSummary(tile: InstalledRoutingTile): String {
-    val size = fileSize(tile.sizeBytes)
-    return tile.checkedAtEpochMs
-        ?.let { stringResource(R.string.routing_data_tile_summary, size, mediumDate(it)) }
-        ?: size
-}
-
-@Composable
-private fun mediumDate(epochMs: Long): String {
-    val context = LocalContext.current
-    return remember(context, epochMs) { DateFormat.getMediumDateFormat(context).format(Date(epochMs)) }
 }
 
 // Every way out of a dialog goes through [onAction], so the ViewModel, which opened it, closes it.
