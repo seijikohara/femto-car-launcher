@@ -36,18 +36,7 @@ internal fun MetForecast.toSnapshot(
         windKmh = (instant.windSpeed ?: 0.0) * MS_TO_KMH,
         windDirectionDeg = instant.windFromDirection,
         humidityPercent = instant.relativeHumidity?.roundToInt(),
-        // The hour ahead, from the 1-hour block only: a 6-hour block would
-        // answer a different question (the chance somewhere in the next six
-        // hours) under the same label. Absent on the far tail, so null-safe.
-        //
-        // The probability is Nordic-domain only — MET's global model omits it
-        // entirely, so it stays null for most of the world and the card reads
-        // the amount instead.
-        precipitationProbabilityPercent =
-            first.data.next1Hours
-                ?.details
-                ?.probabilityOfPrecipitation
-                ?.roundToInt(),
+        precipitationProbabilityPercent = first.data.oneHourProbability(),
         precipitationMm = first.data.next1Hours
             ?.details
             ?.precipitationAmount,
@@ -69,6 +58,19 @@ internal fun MetForecast.toSnapshot(
 private fun symbolCode(vararg period: MetForecast.Period?): String? =
     period.firstNotNullOfOrNull { it?.summary?.symbolCode }
 
+// The hour ahead, from the 1-hour block only: a 6-hour block would
+// answer a different question (the chance somewhere in the next six
+// hours) under the same label. Absent on the far tail, so null-safe.
+//
+// The probability is Nordic-domain only — MET's global model omits it
+// entirely, so it stays null for most of the world and the card reads
+// the amount instead.
+private fun MetForecast.EntryData.oneHourProbability(): Int? =
+    next1Hours
+        ?.details
+        ?.probabilityOfPrecipitation
+        ?.roundToInt()
+
 // The first HOURLY_SLICE_LENGTH hourly-resolution entries (those carrying a
 // next_1_hours block) starting at the current hour — Locationforecast emits
 // them oldest-first from "now".
@@ -88,11 +90,7 @@ internal fun hourlySlice(
                 tempC = temp,
                 code = WeatherCode.fromMetSymbol(hour?.summary?.symbolCode),
                 precipitationMm = hour?.details?.precipitationAmount,
-                precipitationProbabilityPercent =
-                    hour
-                        ?.details
-                        ?.probabilityOfPrecipitation
-                        ?.roundToInt(),
+                precipitationProbabilityPercent = entry.data.oneHourProbability(),
             )
             // take AFTER the mapping, so an entry dropped for a missing
             // temperature or unparseable time doesn't silently shorten the
