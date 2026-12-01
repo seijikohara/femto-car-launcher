@@ -423,44 +423,8 @@ internal class HomeViewModel(
             .catchAsDefault(TAG, "speed unit", SpeedUnit.KILOMETERS_PER_HOUR)
 
     // Voice rides on the one collection of the route follow below, the one uiState makes: a second collection of
-    // activeRoute would run the follow twice and report every off-route event twice. These two are touched only from
-    // that collection, one emission after another.
-    private var promptMemory = TurnPromptMemory()
-    private var voiceOpen = false
-
-    // The follow the engine was last opened for: one opening per follow, since a device that cannot speak would
-    // otherwise be asked again at every fix.
-    private var openedFollow = -1
-
-    // Run for each emission of the route as the dashboard shows it. Voice is wanted while a route is followed, the
-    // stored settings are read (with the speed unit), and both the turn card and its spoken prompts are on; then the
-    // engine is opened once for the follow, and a prompt that has come due is spoken. When voice stops being wanted
-    // (a setting off, the route gone) after this view model opened the engine, the engine is closed once; the planner's
-    // memory stays, so a turn that shows again after a hide is not announced a second time. Nothing is sent while
-    // voice was never opened, so a build without routing, and a route that never spoke, never create the speaker.
-    private fun stepTurnVoice(
-        route: FollowedRoute?,
-        card: TurnCardState?,
-        input: NavigationInput?,
-        unit: SpeedUnit?,
-    ) {
-        val stored = input?.settings
-        if (route != null && stored != null && unit != null && stored.turnCard && stored.spokenPrompts) {
-            if (!voiceOpen || openedFollow != route.followId) {
-                voiceOpen = true
-                openedFollow = route.followId
-                openTurnVoice()
-            }
-            promptMemory
-                .step(route.followId, card, route.speedMetersPerSecond)
-                .also { promptMemory = it.memory }
-                .prompt
-                ?.let { prompt -> speakTurnPrompt(turnPromptText(prompt, unit), prompt.label()) }
-        } else if (voiceOpen) {
-            voiceOpen = false
-            closeTurnVoice()
-        }
-    }
+    // activeRoute would run the follow twice and report every off-route event twice.
+    private val turnVoice = TurnVoice(openTurnVoice, speakTurnPrompt, closeTurnVoice, turnPromptText)
 
     val uiState: StateFlow<HomeUiState> =
         combine(
@@ -476,16 +440,11 @@ internal class HomeViewModel(
                 speedUnit,
             ) { route, offered, _, input, unit ->
                 val shown = route?.withSettings(input)
-                stepTurnVoice(route, shown?.turnCard, input, unit)
+                turnVoice.step(route, shown?.turnCard, input, unit)
                 shown to offered
             }
                 // The dashboard leaving ends the collection, and the engine goes with it.
-                .onCompletion {
-                    if (voiceOpen) {
-                        voiceOpen = false
-                        closeTurnVoice()
-                    }
-                },
+                .onCompletion { turnVoice.close() },
         ) { core, calendar, systemStatus, tripState, (route, offered) ->
             HomeUiState(
                 location = core.location,
@@ -837,7 +796,7 @@ private data class SessionView(
 // The route as the follow and the session view give it, before the settings
 // shape it: the dashboard's state, and the turns ahead and the off-route
 // verdict the turn card is worked out from.
-private data class FollowedRoute(
+internal data class FollowedRoute(
     val state: ActiveRouteState,
     val upcomingTurns: List<UpcomingTurn>?,
     val offRoute: Boolean,
@@ -850,7 +809,7 @@ private data class FollowedRoute(
 
 // The stored Navigation settings with whether the speaker is out: what shapes the route's card, joined in one
 // value so the route's typed combine stays at five flows.
-private data class NavigationInput(
+internal data class NavigationInput(
     val settings: NavigationSettings,
     val voiceUnavailable: Boolean,
 )
