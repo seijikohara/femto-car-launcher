@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package io.github.seijikohara.femto.testfixtures
 
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +18,6 @@ import org.junit.runner.Description
  * view model must run eagerly passes an `UnconfinedTestDispatcher`; a class that drives `runTest(dispatcher)`
  * passes the same instance it hands to `runTest`, so the test and `Dispatchers.Main` share one scheduler.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class MainDispatcherRule(
     val dispatcher: TestDispatcher = StandardTestDispatcher(),
 ) : TestWatcher() {
