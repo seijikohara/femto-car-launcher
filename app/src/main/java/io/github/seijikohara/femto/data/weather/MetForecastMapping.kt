@@ -37,6 +37,7 @@ internal fun MetForecast.toSnapshot(
         windDirectionDeg = instant.windFromDirection,
         humidityPercent = instant.relativeHumidity?.roundToInt(),
         precipitationProbabilityPercent = first.data.oneHourProbability(),
+        // The amount also comes from the 1-hour block only, for the reason on [oneHourProbability].
         precipitationMm = first.data.next1Hours
             ?.details
             ?.precipitationAmount,
