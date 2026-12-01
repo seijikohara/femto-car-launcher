@@ -39,13 +39,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 
 private const val TAG = "OfflineRegionRepository"
 
 private const val ROOT_DIR = "offline_map"
 private const val INDEX_CACHE_PATH = "offline_map/index-v1.json"
-private const val INDEX_ETAG_SUFFIX = ".etag"
 private const val SIZE_SNAPSHOT_ASSET = "map/offline/shortbread-regions.json"
 
 private val SavedRegionOrder = compareBy<SavedRegion, String>(String.CASE_INSENSITIVE_ORDER) {
@@ -67,8 +65,7 @@ internal class OfflineRegionRepository internal constructor(
     private val feed: RegionFeed,
     private val check: RegionFileCheck,
     private val limit: suspend () -> OfflineStorageLimit,
-    private val sizes: suspend () -> Map<String, Long>,
-    private val indexCache: File,
+    private val index: RegionIndexCache,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -78,11 +75,6 @@ internal class OfflineRegionRepository internal constructor(
 
     // Not reentrant: entry points call load() before they take it.
     private val lock = Mutex()
-
-    // The transport writes the index through one temporary file beside it, so two fetches must not overlap.
-    private val indexLock = Mutex()
-
-    private val indexEtagFile = indexCache.resolveSibling(indexCache.name + INDEX_ETAG_SUFFIX)
 
     // The record a download started or paused with; null when no record of ours is on disk. A running transfer
     // may store a newer one for another file, and leaves it here when it pauses. Guarded by [lock].
@@ -116,8 +108,8 @@ internal class OfflineRegionRepository internal constructor(
         latitude: Double?,
     ): RegionCatalogResult {
         load()
-        return indexLock
-            .withLock { fetchedCatalogOrNull() }
+        return index
+            .catalogOrNull()
             ?.let { RegionCatalogResult.Loaded(it, it.suggestionOrNull(longitude, latitude)) }
             ?: RegionCatalogResult.Unavailable
     }
@@ -225,29 +217,6 @@ internal class OfflineRegionRepository internal constructor(
     }
 
     private fun isSaved(id: String): Boolean = _state.value.saved.any { it.id == id }
-
-    private suspend fun fetchedCatalogOrNull(): RegionCatalog? {
-        // Without the cached file a 304 would leave nothing to read, so its ETag goes only with it.
-        val etag = withContext(ioDispatcher) { indexEtagFile.takeIf { indexCache.isFile }?.textOrNull() }
-        val result = feed.index(indexCache, etag)
-        return withContext(ioDispatcher) {
-            if (result is IndexResult.Fresh) storeIndexEtag(result.etag)
-            // A cached file that does not parse must be fetched whole next time, not revalidated into another 304.
-            cachedCatalogOrNull(sizes()).also { if (it == null) indexEtagFile.delete() }
-        }
-    }
-
-    // An ETag that cannot be stored must not stay behind beside a newer body.
-    private fun storeIndexEtag(etag: String?) {
-        if (etag == null || runCatching { indexEtagFile.writeText(etag) }.isFailure) indexEtagFile.delete()
-    }
-
-    private fun cachedCatalogOrNull(sizes: Map<String, Long>): RegionCatalog? =
-        try {
-            indexCache.inputStream().buffered().use { regionCatalogOrNull(it, sizes) }
-        } catch (_: IOException) {
-            null
-        }
 
     private fun RegionCatalog.suggestionOrNull(
         longitude: Double?,
@@ -475,17 +444,23 @@ internal class OfflineRegionRepository internal constructor(
             val snapshotSizes by lazy { snapshotSizesOf(app) }
             val noBackupDir = app.noBackupFilesDir
             val storage = app.getSystemService<StorageManager>()
+            val feed = RegionFeedApi(downloadHttpClient(), femtoUserAgent)
             return OfflineRegionRepository(
                 files =
                     OfflineRegionFiles(
                         root = File(noBackupDir, ROOT_DIR),
                         usableBytes = { storage?.allocatableBytesOrZero(noBackupDir) ?: 0L },
                     ),
-                feed = RegionFeedApi(downloadHttpClient(), femtoUserAgent),
+                feed = feed,
                 check = SqliteRegionFileCheck,
                 limit = { display.settings.first().offlineStorageLimit },
-                sizes = { snapshotSizes },
-                indexCache = File(app.cacheDir, INDEX_CACHE_PATH),
+                index =
+                    RegionIndexCache(
+                        feed = feed,
+                        indexCache = File(app.cacheDir, INDEX_CACHE_PATH),
+                        sizes = { snapshotSizes },
+                        ioDispatcher = Dispatchers.IO,
+                    ),
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
         }
@@ -497,8 +472,6 @@ internal class OfflineRegionRepository internal constructor(
                 .orEmpty()
     }
 }
-
-private fun File.textOrNull(): String? = runCatching { readText() }.getOrNull()?.takeIf { it.isNotEmpty() }
 
 private fun RegionOffer.Ready.pendingRecord(): PendingDownloadRecord =
     PendingDownloadRecord(
