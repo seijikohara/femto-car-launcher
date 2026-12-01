@@ -11,6 +11,7 @@ import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
 import io.github.seijikohara.femto.data.music.SPECTRUM_BAND_COUNT
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.ui.home.components.NowPlayingPanel
@@ -34,19 +35,19 @@ import kotlin.math.sin
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NowPlayingPanelScreenshotTest {
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun nowplaying_head_unit_full_capabilities() = capture("head-unit-853x512-full", FULL)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun nowplaying_head_unit_no_capabilities() = capture("head-unit-853x512-bare", BARE)
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun nowplaying_phone_portrait_full_capabilities() = capture("phone-portrait-412x915-full", FULL)
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun nowplaying_phone_portrait_no_capabilities() = capture("phone-portrait-412x915-bare", BARE)
 
     // A short, wide bar-style head unit: the height that previously clipped the
@@ -57,24 +58,24 @@ class NowPlayingPanelScreenshotTest {
     fun nowplaying_bar_full_capabilities() = capture("bar-1280x360-full", FULL)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun nowplaying_head_unit_spectrum() = capture("head-unit-853x512-spectrum", FULL, mockSpectrum())
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun nowplaying_phone_portrait_spectrum() = capture("phone-portrait-412x915-spectrum", FULL, mockSpectrum())
 
     // Both meta toggles off: the minimal, metadata-only player (no album line,
     // no cover art) that the album/art visibility settings produce.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun nowplaying_head_unit_minimal() = capture("head-unit-853x512-minimal", FULL, showAlbum = false, showArt = false)
 
     // Dark variant: the whole player is glass over the album art's own colours,
     // and every other panel family already has one — this was the last all-light
     // set in the suite.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun nowplaying_head_unit_dark() = capture("head-unit-853x512-dark", FULL, darkTheme = true)
 
     private fun capture(

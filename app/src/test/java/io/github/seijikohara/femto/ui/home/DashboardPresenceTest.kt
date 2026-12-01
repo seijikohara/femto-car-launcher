@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
@@ -40,7 +41,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w1280dp-h720dp-mdpi")
+@Config(qualifiers = DashboardGeometries.MAINSTREAM_1280X720)
 class DashboardPresenceTest {
     @get:Rule
     val rule = createComposeRule()

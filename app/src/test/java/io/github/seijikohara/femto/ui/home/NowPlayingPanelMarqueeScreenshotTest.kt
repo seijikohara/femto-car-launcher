@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeOverflowingNowPlaying
 import io.github.seijikohara.femto.ui.home.components.NowPlayingPanel
@@ -37,19 +38,19 @@ class NowPlayingPanelMarqueeScreenshotTest {
     val rule = createComposeRule()
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun panel_parked_scrolls() = capture("head-unit-853x512-parked", stationary = true)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun panel_moving_ellipsizes() = capture("head-unit-853x512-moving", stationary = false)
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun panel_portrait_parked_scrolls() = capture("phone-portrait-412x915-parked", stationary = true)
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun panel_portrait_moving_ellipsizes() = capture("phone-portrait-412x915-moving", stationary = false)
 
     private fun capture(

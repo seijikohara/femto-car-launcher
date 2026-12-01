@@ -30,6 +30,7 @@ import io.github.seijikohara.femto.data.places.MAX_PLACE_NAME_LENGTH
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -49,7 +50,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class DestinationPanelTest {
     // The activity rule's form, so a test can recreate the activity as a
     // configuration change does.
@@ -370,7 +371,7 @@ class DestinationPanelTest {
 
     // The buttons beside the place at 800x480 and Display size MEDIUM, the narrowest geometry the app supports.
     @Test
-    @Config(qualifiers = "w800dp-h480dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.FLOOR_800X480)
     fun at_800x480_a_row_keeps_route_rename_and_delete_beside_the_text() {
         setPanel(stationary = true, routeAvailable = true)
 
@@ -398,7 +399,7 @@ class DestinationPanelTest {
     }
 
     @Test
-    @Config(qualifiers = "w800dp-h480dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.FLOOR_800X480)
     fun at_800x480_the_rename_field_keeps_save_and_cancel_beside_it() {
         setPanel(stationary = true, renaming = RenameDraft(office.id, "Work"))
 

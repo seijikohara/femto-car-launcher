@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import io.github.seijikohara.femto.data.fonts.FontSlot
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -22,7 +23,7 @@ import org.robolectric.annotation.Config
  * the query.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w412dp-h915dp-mdpi")
+@Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
 class FontPickerSearchTest {
     @get:Rule
     val rule = createComposeRule()

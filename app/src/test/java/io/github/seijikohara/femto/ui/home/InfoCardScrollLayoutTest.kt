@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.ui.home.components.CALENDAR_CARD_TAG
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
@@ -118,11 +119,11 @@ class InfoCardScrollLayoutTest {
 
     // The head unit: the cards in a column on the driver's side.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun `the forecast and the agenda fill their cards on the head unit`() = assertTopRowFillsItsCards()
 
     // A portrait phone: the cards in the bottom band.
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun `the forecast and the agenda fill their cards in portrait`() = assertTopRowFillsItsCards()
 }

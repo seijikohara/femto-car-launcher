@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.location.TripGeometry
 import io.github.seijikohara.femto.data.location.TripWireframe
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
 import io.github.seijikohara.femto.ui.home.components.TripFlyoverFallback
@@ -35,11 +36,11 @@ import kotlin.math.sin
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TripFlyoverScreenshotTest {
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun flyover_scene_dark() = capture("trip-flyover-dark-853x512", darkTheme = true)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun flyover_scene_light() = capture("trip-flyover-light-853x512", darkTheme = false)
 
     private fun capture(
