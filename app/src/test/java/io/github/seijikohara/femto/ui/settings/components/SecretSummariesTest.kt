@@ -14,39 +14,39 @@ import kotlin.test.assertNull
 class SecretSummariesTest {
     @Test
     fun `a key shows only its last four characters after the mask`() {
-        assertEquals("••••WXYZ", maskedKey("made-up-test-key-0123456789WXYZ"))
+        assertEquals("••••WXYZ", maskedKeyOrNull("made-up-test-key-0123456789WXYZ"))
     }
 
     @Test
     fun `a key of four characters or fewer shows whole after the mask`() {
-        assertEquals("••••abc", maskedKey("abc"))
+        assertEquals("••••abc", maskedKeyOrNull("abc"))
     }
 
     @Test
     fun `an empty or blank key has nothing to show`() {
-        listOf("", "   ").forEach { assertNull(maskedKey(it)) }
+        listOf("", "   ").forEach { assertNull(maskedKeyOrNull(it)) }
     }
 
     @Test
     fun `a style URL shows its host, never its path or query`() {
         assertEquals(
             "tiles.example.test",
-            styleUrlShownPart("https://tiles.example.test/styles/basic/style.json?key=made-up-key"),
+            styleUrlShownPartOrNull("https://tiles.example.test/styles/basic/style.json?key=made-up-key"),
         )
     }
 
     @Test
     fun `a style URL is trimmed before its host is taken`() {
-        assertEquals("tiles.example.test", styleUrlShownPart("  https://tiles.example.test/style.json  "))
+        assertEquals("tiles.example.test", styleUrlShownPartOrNull("  https://tiles.example.test/style.json  "))
     }
 
     @Test
     fun `a value without a host shows what comes before its query`() {
-        assertEquals("styles/basic.json", styleUrlShownPart("styles/basic.json?key=made-up-key"))
+        assertEquals("styles/basic.json", styleUrlShownPartOrNull("styles/basic.json?key=made-up-key"))
     }
 
     @Test
     fun `an empty or blank style URL has nothing to show`() {
-        listOf("", "   ").forEach { assertNull(styleUrlShownPart(it)) }
+        listOf("", "   ").forEach { assertNull(styleUrlShownPartOrNull(it)) }
     }
 }

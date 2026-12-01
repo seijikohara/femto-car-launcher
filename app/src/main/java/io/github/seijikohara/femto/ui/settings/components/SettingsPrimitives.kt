@@ -908,13 +908,13 @@ private val HTTPS_URL_PATTERN = Regex("""^https://[^\s/]+(/\S*)?$""")
 // Masks all but the last four characters of the key so it is not fully visible
 // on a shared in-car screen, while still letting the user confirm which key is set.
 // Null for a blank key, which the row names as not set.
-internal fun maskedKey(key: String): String? = key.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) }
+internal fun maskedKeyOrNull(key: String): String? = key.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) }
 
 // The row summary never shows the URL itself: a provider key may ride in its
 // query, and the row is on screen whenever Appearance is open. Scheme and
 // host are enough to tell which style is in use; the dialog shows the rest.
 // Null for a blank URL, which the row names as not set.
-internal fun styleUrlShownPart(url: String): String? =
+internal fun styleUrlShownPartOrNull(url: String): String? =
     url
         .trim()
         .takeIf { it.isNotBlank() }

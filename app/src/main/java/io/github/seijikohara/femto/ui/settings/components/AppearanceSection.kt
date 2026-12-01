@@ -449,6 +449,6 @@ private fun AccentColor.labelRes(): Int =
 
 @Composable
 private fun mapCustomStyleUrlSummary(url: String): String =
-    styleUrlShownPart(url)
+    styleUrlShownPartOrNull(url)
         ?.let { stringResource(R.string.settings_map_custom_style_url_set, it) }
         ?: stringResource(R.string.settings_map_custom_style_url_unset)

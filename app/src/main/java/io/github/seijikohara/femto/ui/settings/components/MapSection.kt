@@ -333,7 +333,7 @@ private fun mapTileHostSummary(host: String): String =
 
 @Composable
 private fun googleMapsKeySummary(key: String): String =
-    maskedKey(key) ?: stringResource(R.string.settings_google_maps_key_unset)
+    maskedKeyOrNull(key) ?: stringResource(R.string.settings_google_maps_key_unset)
 
 // The Map ID is not secret (it only names a console-defined style), so it is
 // shown verbatim — no masking, unlike the API key above.
