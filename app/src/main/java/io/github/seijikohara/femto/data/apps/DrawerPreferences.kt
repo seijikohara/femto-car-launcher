@@ -21,6 +21,10 @@ internal enum class DrawerLayout { GRID, LIST }
  */
 internal enum class DrawerIconSize { EXTRA_SMALL, SMALL, MEDIUM, LARGE, EXTRA_LARGE }
 
+/** What the store reads for the tile layout and the icon size when nothing is persisted. */
+internal val DEFAULT_DRAWER_LAYOUT = DrawerLayout.GRID
+internal val DEFAULT_DRAWER_ICON_SIZE = DrawerIconSize.MEDIUM
+
 /**
  * Persisted app-drawer preferences: the tile [layout], the [iconSize] preset, and
  * the [pinned] apps (each a flattened [android.content.ComponentName]) in the
@@ -85,12 +89,12 @@ internal class DrawerPreferences(
     override val layout: Flow<DrawerLayout> =
         context.drawerDataStore.data
             .catchIoAsDefaults(TAG)
-            .map { prefs -> prefs[LAYOUT_KEY].toEnumOr(DrawerLayout.GRID) }
+            .map { prefs -> prefs[LAYOUT_KEY].toEnumOr(DEFAULT_DRAWER_LAYOUT) }
 
     override val iconSize: Flow<DrawerIconSize> =
         context.drawerDataStore.data
             .catchIoAsDefaults(TAG)
-            .map { prefs -> prefs[ICON_SIZE_KEY].toEnumOr(DrawerIconSize.MEDIUM) }
+            .map { prefs -> prefs[ICON_SIZE_KEY].toEnumOr(DEFAULT_DRAWER_ICON_SIZE) }
 
     override val pinned: Flow<List<String>> =
         context.drawerDataStore.data
