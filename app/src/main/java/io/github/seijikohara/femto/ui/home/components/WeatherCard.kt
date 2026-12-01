@@ -57,12 +57,11 @@ import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import io.github.seijikohara.femto.ui.theme.bigNumber
 import io.github.seijikohara.femto.ui.theme.cardMeta
+import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.lineBoxHeight
-import io.github.seijikohara.femto.ui.theme.normalWeight
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import kotlinx.coroutines.delay
@@ -272,10 +271,7 @@ private fun Head(
 ) {
     val tempLabel = "${temperatureUnit.fromCelsius(snapshot.tempC).roundToInt()}"
     val glyphs = weatherGlyphs()
-    val tempStyle = MaterialTheme.typography.bigNumber(
-        size = FemtoDimens.Text4Xl,
-        weight = MaterialTheme.typography.normalWeight,
-    )
+    val tempStyle = MaterialTheme.typography.dashboardHeroNumber()
     Column(modifier = Modifier.fillMaxWidth()) {
         // Stale-data eyebrow: only present once the snapshot ages past the
         // staleness threshold, so fresh readings carry no extra chrome.

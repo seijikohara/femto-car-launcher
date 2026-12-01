@@ -241,10 +241,8 @@ internal val TabularFigures = "tnum"
  * dashboards run their large numerals at (Rivian / Polestar / CarPlay), the
  * lightest of the three weight tiers; AAOS guidance likewise advises against Bold
  * at this size. The maximize panel keeps this default; the compact dashboard cards
- * (calendar day, weather temperature) pass the normal tier ([normalWeight]) at
- * [FemtoDimens.Text4Xl] for a heavier, more legible glance. [size] defaults to the
- * [FemtoDimens.BigNumberFontSize] anchor (the Text6Xl scale step, 56sp) and drives
- * the same 0.92 leading ratio.
+ * use [dashboardHeroNumber]. [size] defaults to the [FemtoDimens.BigNumberFontSize]
+ * anchor (the Text6Xl scale step, 56sp) and drives the same 0.92 leading ratio.
  */
 internal fun Typography.bigNumber(
     size: TextUnit = FemtoDimens.BigNumberFontSize,
@@ -256,6 +254,15 @@ internal fun Typography.bigNumber(
         lineHeight = (size.value * 0.92f).sp,
         fontFeatureSettings = TabularFigures,
     )
+
+/**
+ * Return the dashboard's shared hero numeral style — the calendar day, the weather
+ * temperature and the clock overlay, which share one hero band (#320). [bigNumber]
+ * at [FemtoDimens.Text4Xl] with the normal tier ([normalWeight]) for a heavier, more
+ * legible glance than the panel's light default; one definition so a size change
+ * moves all three together.
+ */
+internal fun Typography.dashboardHeroNumber(): TextStyle = bigNumber(size = FemtoDimens.Text4Xl, weight = normalWeight)
 
 /**
  * Return the glass-overlay hero numeral style (the clock readout, the speed
