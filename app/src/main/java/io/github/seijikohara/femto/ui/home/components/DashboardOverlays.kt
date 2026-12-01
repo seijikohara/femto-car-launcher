@@ -476,29 +476,25 @@ internal fun DashboardOverlays(
         }
 
         val shownTurn = turn?.let { state -> turnLayout.card?.let { place -> state to place } }
-        val lastTurn = Motion.rememberLastNonNull(shownTurn)
         if (turnLayoutDecided) {
-            Motion.Presence(
-                visible = shownTurn != null,
-                modifier =
-                    lastTurn?.let { (_, place) ->
-                        Modifier
-                            .align(oppositeTopCorner(mirror))
-                            .padding(place.placement.insets(mirror))
-                            .width(place.placement.width)
-                    } ?: Modifier,
-            ) {
-                lastTurn?.let { (state, place) ->
-                    TurnCard(
-                        state = state,
-                        speedUnit = speedUnit,
-                        form = place.form,
-                        hazeState = hazeState,
-                        glassConfig = glassConfig,
-                        onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
-                        modifier = Modifier.testTag(DashboardTags.TURN_CARD),
-                    )
-                }
+            Motion.PresenceOf(
+                value = shownTurn,
+                placement = { (_, place), _ ->
+                    Modifier
+                        .align(oppositeTopCorner(mirror))
+                        .padding(place.placement.insets(mirror))
+                        .width(place.placement.width)
+                },
+            ) { (state, place) ->
+                TurnCard(
+                    state = state,
+                    speedUnit = speedUnit,
+                    form = place.form,
+                    hazeState = hazeState,
+                    glassConfig = glassConfig,
+                    onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
+                    modifier = Modifier.testTag(DashboardTags.TURN_CARD),
+                )
             }
         }
 
