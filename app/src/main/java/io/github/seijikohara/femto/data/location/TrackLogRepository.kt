@@ -10,7 +10,7 @@ import java.io.OutputStream
 import java.io.OutputStreamWriter
 
 // TrackRecorder and TrackRetention log under the same tag.
-private const val TAG = "TrackLogRepository"
+internal const val TRACK_LOG_TAG = "TrackLogRepository"
 
 /**
  * Reads, deletes and exports the GPS track that [TrackRecorder] writes into
@@ -34,7 +34,7 @@ internal class TrackLogRepository(
             runCatching { dao.tripSummaries() }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
-                    Log.e(TAG, "trip summaries read failed", e)
+                    Log.e(TRACK_LOG_TAG, "trip summaries read failed", e)
                 }.getOrDefault(emptyList())
         }
 
@@ -47,7 +47,7 @@ internal class TrackLogRepository(
             runCatching { dao.pointsForTrip(tripId) }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
-                    Log.e(TAG, "trip points read failed", e)
+                    Log.e(TRACK_LOG_TAG, "trip points read failed", e)
                 }.getOrDefault(emptyList())
         }
 
@@ -57,7 +57,7 @@ internal class TrackLogRepository(
             runCatching { dao.deleteAll() }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
-                    Log.e(TAG, "track-history delete failed", e)
+                    Log.e(TRACK_LOG_TAG, "track-history delete failed", e)
                 }.isSuccess
         }
 
@@ -87,7 +87,7 @@ internal class TrackLogRepository(
                 exported
             }.onFailure { e ->
                 if (e is CancellationException) throw e
-                Log.e(TAG, "gpx export failed", e)
+                Log.e(TRACK_LOG_TAG, "gpx export failed", e)
             }.getOrNull()
         }
 

@@ -12,10 +12,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-// Shared with TrackLogRepository and TrackRecorder so the track log's log
-// lines keep one tag.
-private const val TAG = "TrackLogRepository"
-
 /**
  * Prunes `track_points` rows older than the user's retention window.
  *
@@ -59,13 +55,13 @@ internal class TrackRetention(
             // pruning resumes once the clock is sane.
             val newest = dao.newestTimeMs()
             if (newest != null && now - newest > CLOCK_IMPLAUSIBLY_AHEAD_MS) {
-                Log.w(TAG, "skipping prune: clock reads far ahead of the newest track point")
+                Log.w(TRACK_LOG_TAG, "skipping prune: clock reads far ahead of the newest track point")
                 return@runCatching
             }
             dao.deleteOlderThan(now - maxAgeMs)
         }.onFailure { e ->
             if (e is CancellationException) throw e
-            Log.e(TAG, "track prune failed", e)
+            Log.e(TRACK_LOG_TAG, "track prune failed", e)
         }
     }
 

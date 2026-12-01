@@ -15,10 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 
-// Shared with TrackLogRepository and TrackRetention so the track log's log
-// lines keep one tag.
-private const val TAG = "TrackLogRepository"
-
 /**
  * Records the trip chain's GPS fixes into `track_points` for later
  * visualization.
@@ -114,7 +110,7 @@ internal class TrackRecorder(
             runCatching { dao.insertAll(batch.toList()) }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
-                    Log.e(TAG, "track-point batch insert failed", e)
+                    Log.e(TRACK_LOG_TAG, "track-point batch insert failed", e)
                 }
             batch.clear()
         }
