@@ -23,7 +23,6 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
-import io.github.seijikohara.femto.data.voice.VoiceState
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.MaximizePanel
 import io.github.seijikohara.femto.ui.common.PanelIconButton
@@ -217,197 +216,123 @@ internal fun DestinationPanel(
 @PreviewTextStress
 @Composable
 private fun DestinationPanelStoppedPreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState = PreviewState.copy(motion = VehicleMotion.PARKED, query = "Central Station"),
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    PreviewPanel(uiState = PreviewState.copy(motion = VehicleMotion.PARKED, query = "Central Station"))
 }
 
 @PreviewLightDark
 @Composable
 private fun DestinationPanelNoHandlerPreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState = PreviewState.copy(
-                motion = VehicleMotion.PARKED,
-                query = "Central Station",
-                handOffAvailable = false,
-            ),
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    PreviewPanel(
+        uiState = PreviewState.copy(
+            motion = VehicleMotion.PARKED,
+            query = "Central Station",
+            handOffAvailable = false,
+        ),
+    )
 }
 
 @PreviewLightDark
 @Composable
 private fun DestinationPanelMovingPreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState = PreviewState,
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    PreviewPanel(uiState = PreviewState)
 }
 
 @PreviewLightDark
 @Composable
 private fun DestinationPanelRoutePreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState =
-                PreviewState.copy(
-                    motion = VehicleMotion.PARKED,
-                    query = "Central Station",
-                    routeAvailable = true,
-                    geocoderAvailable = true,
-                ),
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    PreviewPanel(
+        uiState =
+            PreviewState.copy(
+                motion = VehicleMotion.PARKED,
+                query = "Central Station",
+                routeAvailable = true,
+                geocoderAvailable = true,
+            ),
+    )
 }
 
 @PreviewLightDark
 @PreviewTextStress
 @Composable
 private fun DestinationPanelNamedPlacesPreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState =
-                PreviewState.copy(
-                    motion = VehicleMotion.PARKED,
-                    routeAvailable = true,
-                    places =
-                        listOf(
-                            SavedPlace(
-                                1L,
-                                "1st & Pike, Seattle",
-                                PlaceTarget.Query("1st & Pike, Seattle"),
-                                name = "Work",
-                            ),
-                            SavedPlace(2L, "Home", PlaceTarget.Point(35.681236, 139.767125)),
+    PreviewPanel(
+        uiState =
+            PreviewState.copy(
+                motion = VehicleMotion.PARKED,
+                routeAvailable = true,
+                places =
+                    listOf(
+                        SavedPlace(
+                            1L,
+                            "1st & Pike, Seattle",
+                            PlaceTarget.Query("1st & Pike, Seattle"),
+                            name = "Work",
                         ),
-                ),
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+                        SavedPlace(2L, "Home", PlaceTarget.Point(35.681236, 139.767125)),
+                    ),
+            ),
+    )
 }
 
 @PreviewLightDark
 @PreviewTextStress
 @Composable
 private fun DestinationPanelRenamePreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState =
-                PreviewState.copy(
-                    motion = VehicleMotion.PARKED,
-                    routeAvailable = true,
-                    renaming = RenameDraft(id = 1L, text = "Office"),
-                ),
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    PreviewPanel(
+        uiState =
+            PreviewState.copy(
+                motion = VehicleMotion.PARKED,
+                routeAvailable = true,
+                renaming = RenameDraft(id = 1L, text = "Office"),
+            ),
+    )
 }
 
 @PreviewLightDark
 @PreviewTextStress
 @Composable
 private fun DestinationPanelPickedPointPreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState =
-                PreviewState.copy(
-                    motion = VehicleMotion.PARKED,
-                    routeAvailable = true,
-                    pickedPoint = PlaceTarget.Point(35.658581, 139.745433),
-                ),
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    PreviewPanel(
+        uiState =
+            PreviewState.copy(
+                motion = VehicleMotion.PARKED,
+                routeAvailable = true,
+                pickedPoint = PlaceTarget.Point(35.658581, 139.745433),
+            ),
+    )
 }
 
 @PreviewLightDark
 @PreviewTextStress
 @Composable
 private fun DestinationPanelRouteDownloadPreview() {
-    FemtoTheme {
-        DestinationPanel(
-            uiState = PreviewState.copy(routeAvailable = true, route = RouteStep.ConfirmDownload(bytes = 48_200_000L)),
-            lastFix = PreviewFix,
-            currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    PreviewPanel(
+        uiState = PreviewState.copy(routeAvailable = true, route = RouteStep.ConfirmDownload(bytes = 48_200_000L)),
+    )
+}
+
+// The panel as every preview shows it, full size and in the theme; only the state differs between them.
+@Composable
+private fun PreviewPanel(
+    uiState: DestinationUiState,
+    modifier: Modifier = Modifier,
+) = FemtoTheme {
+    DestinationPanel(
+        uiState = uiState,
+        lastFix = PreviewFix,
+        currentAddress = "1-9-1 Marunouchi",
+        visible = true,
+        onAction = {},
+        onMicTap = {},
+        onNavigate = { _, _ -> },
+        onOpenMaps = {},
+        onClose = {},
+        modifier = modifier.fillMaxSize(),
+    )
 }
 
 private val PreviewState =
-    DestinationUiState(
-        query = "",
-        voice = VoiceState.Idle,
+    DestinationUiState.Initial.copy(
         places =
             listOf(
                 SavedPlace(1L, "Office", PlaceTarget.Query("1st & Pike, Seattle")),
