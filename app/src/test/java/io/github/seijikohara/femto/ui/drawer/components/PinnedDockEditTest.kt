@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -14,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.dragInEditMode
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import io.github.seijikohara.femto.testfixtures.performClickAndSettle
 import io.github.seijikohara.femto.ui.drawer.dimensions
@@ -84,18 +86,10 @@ class PinnedDockEditTest {
     @Test
     fun a_second_press_drag_one_step_right_commits_the_swapped_order() {
         setDock()
-        enterEditMode()
 
         val stepPx = with(rule.density) { (ICON_SIZE.dimensions().tileWidth + FemtoDimens.GridGutter).toPx() }
-        rule.onNodeWithContentDescription("Maps").performTouchInput {
-            down(center)
-            repeat(DRAG_MOVES) {
-                advanceEventTime(DRAG_MOVE_MS)
-                moveBy(Offset(stepPx / DRAG_MOVES, 0f))
-            }
-            up()
-        }
-        rule.waitForIdle()
+        val mapsTile = hasContentDescription("Maps")
+        rule.dragInEditMode(press = mapsTile, drag = mapsTile, by = Offset(stepPx, 0f))
 
         assertEquals(listOf(listOf("com.music/.Main", "com.maps/.Main", "com.phone/.Main")), reordered)
     }
@@ -133,9 +127,5 @@ class PinnedDockEditTest {
 
     private companion object {
         val ICON_SIZE = DrawerIconSize.MEDIUM
-
-        // A drag in small moves, each a frame apart, as a finger moves: one step to the right in total.
-        const val DRAG_MOVES = 10
-        const val DRAG_MOVE_MS = 16L
     }
 }

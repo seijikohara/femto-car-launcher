@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.dragInEditMode
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
 import io.github.seijikohara.femto.testfixtures.performClickAndSettle
 import io.github.seijikohara.femto.ui.home.HomeAction
@@ -94,19 +95,10 @@ class DashboardDockEditTest {
     @Test
     fun dragging_a_tile_one_step_right_dispatches_set_dock_nav_order() {
         setDock()
-        enterEditMode()
 
         // The strip's pitch: one tap-target tile and the gap of a DockButtonMargin on each side.
         val stepPx = with(rule.density) { (FemtoDimens.MinTouchTarget + FemtoDimens.DockButtonMargin * 2).toPx() }
-        rule.onNode(stripApps, useUnmergedTree = true).performTouchInput {
-            down(center)
-            repeat(DRAG_MOVES) {
-                advanceEventTime(DRAG_MOVE_MS)
-                moveBy(Offset(stepPx / DRAG_MOVES, 0f))
-            }
-            up()
-        }
-        rule.waitForIdle()
+        rule.dragInEditMode(press = normalApps, drag = stripApps, by = Offset(stepPx, 0f))
 
         val swapped =
             DockNavId.entries.toMutableList().apply {
@@ -124,11 +116,5 @@ class DashboardDockEditTest {
         rule.onNodeWithText(context.getString(R.string.settings_reset_dock)).performClickAndSettle(rule)
 
         assertEquals(listOf<HomeAction>(HomeAction.ResetDock), actions)
-    }
-
-    private companion object {
-        // A drag in small moves, each a frame apart, as a finger moves: one step to the right in total.
-        const val DRAG_MOVES = 10
-        const val DRAG_MOVE_MS = 16L
     }
 }
