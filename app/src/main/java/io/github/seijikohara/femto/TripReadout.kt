@@ -3,17 +3,17 @@ package io.github.seijikohara.femto
 import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
-import io.github.seijikohara.femto.ui.locale.fromMetersPerSecond
 import io.github.seijikohara.femto.ui.locale.label
-import io.github.seijikohara.femto.ui.locale.tripDistanceFromMeters
-import kotlin.math.roundToInt
+import io.github.seijikohara.femto.ui.locale.odometerText
+import io.github.seijikohara.femto.ui.locale.speedValue
 
 /**
- * Display-ready trip strings for the background-ranging notification, formatted
- * with the same [SpeedUnit] helpers the on-screen `SpeedOverlay` uses so the
- * notification and the dashboard never disagree on units or rounding. This
- * bridge type lives at the app root (not under `data/`) because it composes the
- * `ui/locale` formatting SSOT, which `data/` may not import.
+ * Display-ready trip strings for the background-ranging notification. The numbers
+ * come from [speedValue] and [odometerText], the formatters the on-screen speed
+ * readout and the trip panel also call, so the notification and the dashboard
+ * never disagree on units or rounding. This bridge type lives at the app root
+ * (not under `data/`) because it composes the `ui/locale` formatting SSOT, which
+ * `data/` may not import.
  */
 internal data class TripReadout(
     val speed: String,
@@ -32,11 +32,9 @@ internal fun TripState.tripReadout(speedUnit: SpeedUnit): TripReadout =
 private fun formatSpeed(
     metersPerSecond: Double,
     speedUnit: SpeedUnit,
-): String = "${speedUnit.fromMetersPerSecond(metersPerSecond.toFloat()).roundToInt()} ${speedUnit.label()}"
+): String = "${speedUnit.speedValue(metersPerSecond.toFloat())} ${speedUnit.label()}"
 
-// One decimal of odometer precision, localised separator (the dashboard does the
-// same); roundToInt would lose the sub-unit progress a slow trip shows.
 private fun formatDistance(
     meters: Double,
     speedUnit: SpeedUnit,
-): String = "%.1f %s".format(speedUnit.tripDistanceFromMeters(meters), speedUnit.distanceLabel())
+): String = "${speedUnit.odometerText(meters)} ${speedUnit.distanceLabel()}"

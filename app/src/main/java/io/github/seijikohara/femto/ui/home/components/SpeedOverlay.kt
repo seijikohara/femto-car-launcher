@@ -57,10 +57,12 @@ import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.home.ActiveRouteState
+import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
-import io.github.seijikohara.femto.ui.locale.fromMetersPerSecond
+import io.github.seijikohara.femto.ui.locale.formatTripDistance
 import io.github.seijikohara.femto.ui.locale.label
+import io.github.seijikohara.femto.ui.locale.speedValue
 import io.github.seijikohara.femto.ui.locale.tripDistanceFromMeters
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -166,10 +168,10 @@ internal fun SpeedOverlay(
         remember(location) { smoother.advance(location?.elapsedRealtimeNanos, tripState.currentSpeedMs.toFloat()) }
     val currentSpeedText =
         smoothedSpeedMs
-            ?.let { "${speedUnit.fromMetersPerSecond(it).roundToInt()}" }
+            ?.let { "${speedUnit.speedValue(it)}" }
             ?: NO_SPEED_PLACEHOLDER
     val distance = speedUnit.tripDistanceFromMeters(tripState.distanceMeters)
-    val avgSpeed = speedUnit.fromMetersPerSecond(tripState.avgSpeedMs.toFloat()).roundToInt()
+    val avgSpeed = speedUnit.speedValue(tripState.avgSpeedMs.toFloat())
     val shortAddress = address?.displayString().orEmpty()
     // Altitude (metres) from the fix when the chip reports it; null hides the
     // altitude readout rather than showing a misleading 0. hasAltitude() only
@@ -284,11 +286,11 @@ private fun MetricRow(
     Separator()
     SecondaryMetric(
         key = stringResource(R.string.speed_metric_distance),
-        value = "%.1f".format(distance),
+        value = formatTripDistance(distance),
         unit = distanceUnitLabel,
-        // Formatted through the same "%.1f" as the live value so the locale's
+        // Formatted through the same formatter as the live value so the locale's
         // decimal separator is measured, not assumed.
-        widthSample = "%.1f".format(DISTANCE_WIDTH_SAMPLE),
+        widthSample = formatTripDistance(DISTANCE_WIDTH_SAMPLE),
     )
     Separator()
     SecondaryMetric(
@@ -520,7 +522,7 @@ private fun AddressRow(
                 maxLines = 1,
                 modifier = Modifier.alignByBaseline(),
             )
-            UnitSuffix("m", modifier = Modifier.alignByBaseline())
+            UnitSuffix(ALTITUDE_UNIT, modifier = Modifier.alignByBaseline())
         }
     }
 }

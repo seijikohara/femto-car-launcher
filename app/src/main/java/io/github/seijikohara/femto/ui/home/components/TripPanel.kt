@@ -61,11 +61,12 @@ import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
-import io.github.seijikohara.femto.ui.locale.fromMetersPerSecond
 import io.github.seijikohara.femto.ui.locale.label
-import io.github.seijikohara.femto.ui.locale.tripDistanceFromMeters
+import io.github.seijikohara.femto.ui.locale.odometerText
+import io.github.seijikohara.femto.ui.locale.speedValue
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.eyebrow
@@ -381,7 +382,7 @@ private fun TripStatsRow(
 ) {
     StatCell(
         label = stringResource(R.string.speed_metric_distance),
-        value = "%.1f".format(speedUnit.tripDistanceFromMeters(stats.distanceMeters)),
+        value = speedUnit.odometerText(stats.distanceMeters),
         unit = speedUnit.distanceLabel(),
     )
     StatCell(
@@ -391,7 +392,7 @@ private fun TripStatsRow(
     )
     StatCell(
         label = stringResource(R.string.trip_viz_max_speed),
-        value = "${speedUnit.fromMetersPerSecond(stats.maxSpeedMps).roundToInt()}",
+        value = "${speedUnit.speedValue(stats.maxSpeedMps)}",
         unit = speedUnit.label(),
     )
     if (stats.hasAltitude) {
@@ -406,18 +407,32 @@ private fun TripStatsRow(
                     stats.minAltitudeM.roundToInt(),
                     stats.maxAltitudeM.roundToInt(),
                 ),
-            unit = "m",
+            unit = ALTITUDE_UNIT,
         )
     }
+}
+
+/** A trip's length split into whole hours, minutes and seconds, as the duration cell reads it. */
+internal data class TripDuration(
+    val hours: Int,
+    val minutes: Int,
+    val seconds: Int,
+)
+
+/** Split [millis] into a [TripDuration], dropping the leftover milliseconds; a negative length reads as zero. */
+internal fun tripDurationOf(millis: Long): TripDuration {
+    val totalSeconds = (millis / 1000).coerceAtLeast(0)
+    return TripDuration(
+        hours = (totalSeconds / 3600).toInt(),
+        minutes = ((totalSeconds % 3600) / 60).toInt(),
+        seconds = (totalSeconds % 60).toInt(),
+    )
 }
 
 // Locale-aware duration through string resources rather than baked-in "h/m/s".
 @Composable
 private fun formatDuration(millis: Long): String {
-    val totalSeconds = (millis / 1000).coerceAtLeast(0)
-    val hours = (totalSeconds / 3600).toInt()
-    val minutes = ((totalSeconds % 3600) / 60).toInt()
-    val seconds = (totalSeconds % 60).toInt()
+    val (hours, minutes, seconds) = tripDurationOf(millis)
     return when {
         hours > 0 -> stringResource(R.string.trip_viz_duration_hm, hours, minutes)
         minutes > 0 -> stringResource(R.string.trip_viz_duration_ms, minutes, seconds)

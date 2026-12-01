@@ -101,6 +101,9 @@ internal fun SpeedUnit.fromMetersPerSecond(mps: Float): Float =
         SpeedUnit.MILES_PER_HOUR -> mps * 2.2369363f
     }
 
+/** Return a speed as the whole number every speed readout shows, in this unit. */
+internal fun SpeedUnit.speedValue(metersPerSecond: Float): Int = fromMetersPerSecond(metersPerSecond).roundToInt()
+
 internal fun SpeedUnit.fromKilometersPerHour(kmh: Double): Double =
     when (this) {
         SpeedUnit.KILOMETERS_PER_HOUR -> kmh
@@ -113,6 +116,16 @@ internal fun SpeedUnit.tripDistanceFromMeters(meters: Double): Double =
         SpeedUnit.KILOMETERS_PER_HOUR -> meters / 1000.0
         SpeedUnit.MILES_PER_HOUR -> meters / METERS_PER_MILE
     }
+
+/**
+ * Format a distance already in odometer units (km or miles) at one decimal, with
+ * the locale's decimal separator: a whole number would hide the sub-unit progress
+ * a slow trip shows.
+ */
+internal fun formatTripDistance(value: Double): String = "%.1f".format(value)
+
+/** Return a metre distance as the odometer reading in this unit, without the unit label. */
+internal fun SpeedUnit.odometerText(meters: Double): String = formatTripDistance(tripDistanceFromMeters(meters))
 
 /** Odometer unit label paired with this speed unit. */
 internal fun SpeedUnit.distanceLabel(): String =
@@ -134,6 +147,9 @@ internal fun SpeedUnit.shortDistanceLabel(): String =
         SpeedUnit.KILOMETERS_PER_HOUR -> "m"
         SpeedUnit.MILES_PER_HOUR -> "ft"
     }
+
+/** Altitude unit label: altitude reads in metres whatever the speed unit. */
+internal const val ALTITUDE_UNIT = "m"
 
 internal fun SpeedUnit.label(): String =
     when (this) {
