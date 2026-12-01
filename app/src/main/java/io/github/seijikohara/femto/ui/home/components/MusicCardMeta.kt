@@ -374,26 +374,39 @@ private fun EyebrowLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (sourceIcon != null) {
-            Image(
-                bitmap = sourceIcon,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)),
-            )
-        } else {
-            FemtoIcon(
-                imageVector = Lucide.Music,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(12.dp),
-            )
-        }
+        SourceIcon(sourceIcon)
         Text(
             text = source.uppercase(),
             style = MaterialTheme.typography.eyebrow(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * The source app's own icon ahead of its name, in the card's eyebrow and the
+ * Now playing panel's top bar; a generic music glyph stands in when the icon
+ * could not be resolved (rare).
+ */
+@Composable
+internal fun SourceIcon(
+    icon: ImageBitmap?,
+    modifier: Modifier = Modifier,
+) {
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = null,
+            modifier = modifier.size(14.dp).clip(RoundedCornerShape(4.dp)),
+        )
+    } else {
+        FemtoIcon(
+            imageVector = Lucide.Music,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier.size(12.dp),
         )
     }
 }

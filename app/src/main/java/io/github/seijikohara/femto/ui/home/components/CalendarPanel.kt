@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -30,6 +32,7 @@ import io.github.seijikohara.femto.data.calendar.EventItem
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
@@ -78,8 +81,13 @@ internal fun CalendarPanel(
 ) = MaximizePanel(
     title = stringResource(R.string.calendar_title),
     onClose = onClose,
-    onOpenExternal = onOpenExternal,
-    openExternalLabel = stringResource(R.string.calendar_open_app),
+    actions = {
+        PanelIconButton(
+            icon = Lucide.ExternalLink,
+            description = stringResource(R.string.calendar_open_app),
+            onClick = onOpenExternal,
+        )
+    },
     modifier = modifier,
     hazeState = hazeState,
     glassConfig = glassConfig,

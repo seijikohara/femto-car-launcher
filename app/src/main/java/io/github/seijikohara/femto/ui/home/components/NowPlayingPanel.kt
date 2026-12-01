@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,11 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Music
 import com.composables.icons.lucide.Repeat
 import com.composables.icons.lucide.Repeat1
 import com.composables.icons.lucide.Shuffle
@@ -51,6 +47,7 @@ import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.PanelIconToggleButton
+import io.github.seijikohara.femto.ui.common.PanelTopBar
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -118,7 +115,20 @@ internal fun NowPlayingPanel(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
             ) {
-                PanelTopBar(nowPlaying = nowPlaying, onLaunchSource = onLaunchSource, onClose = onClose)
+                // The eyebrow mirrors the card's: the source app's icon and name.
+                val source = sourceLabel(nowPlaying.packageName)
+                PanelTopBar(
+                    title = source,
+                    collapseLabel = stringResource(R.string.music_collapse_player),
+                    onCollapse = onClose,
+                    titleLeading = { SourceIcon(nowPlaying.sourceIcon) },
+                ) {
+                    PanelIconButton(
+                        icon = Lucide.ExternalLink,
+                        description = stringResource(R.string.music_open_source, source),
+                        onClick = { onLaunchSource(nowPlaying.packageName) },
+                    )
+                }
                 if (portrait) {
                     if (showArt) {
                         // Centred: the art is the panel's focal element, so it sits
@@ -173,55 +183,6 @@ internal fun NowPlayingPanel(
                 }
             }
         }
-    }
-}
-
-// Collapse | source eyebrow | spacer | open-in-source. Both buttons are
-// >= MinTouchTarget; the eyebrow mirrors the card's (icon + uppercase label).
-@Composable
-private fun PanelTopBar(
-    nowPlaying: NowPlaying,
-    onLaunchSource: (String) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val source = sourceLabel(nowPlaying.packageName)
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PanelIconButton(
-            icon = Lucide.ChevronDown,
-            description = stringResource(R.string.music_collapse_player),
-            onClick = onClose,
-        )
-        if (nowPlaying.sourceIcon != null) {
-            Image(
-                bitmap = nowPlaying.sourceIcon,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)),
-            )
-        } else {
-            FemtoIcon(
-                imageVector = Lucide.Music,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(12.dp),
-            )
-        }
-        Text(
-            text = source.uppercase(),
-            style = MaterialTheme.typography.eyebrow(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        PanelIconButton(
-            icon = Lucide.ExternalLink,
-            description = stringResource(R.string.music_open_source, source),
-            onClick = { onLaunchSource(nowPlaying.packageName) },
-        )
     }
 }
 

@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -24,6 +26,7 @@ import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.voice.VoiceState
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.destination.components.DestinationEntry
 import io.github.seijikohara.femto.ui.destination.components.PickedPointEntry
 import io.github.seijikohara.femto.ui.destination.components.RouteConditionChips
@@ -89,8 +92,13 @@ internal fun DestinationPanel(
 ) = MaximizePanel(
     title = stringResource(R.string.destination_title),
     onClose = onClose,
-    onOpenExternal = onOpenMaps,
-    openExternalLabel = stringResource(R.string.destination_open_maps),
+    actions = {
+        PanelIconButton(
+            icon = Lucide.ExternalLink,
+            description = stringResource(R.string.destination_open_maps),
+            onClick = onOpenMaps,
+        )
+    },
     modifier = modifier,
     hazeState = hazeState,
     glassConfig = glassConfig,

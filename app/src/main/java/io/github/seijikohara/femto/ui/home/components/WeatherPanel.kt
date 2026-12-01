@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -40,6 +42,7 @@ import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.locale.fromCelsius
@@ -88,8 +91,13 @@ internal fun WeatherPanel(
 ) = MaximizePanel(
     title = stringResource(R.string.weather_title),
     onClose = onClose,
-    onOpenExternal = onOpenExternal,
-    openExternalLabel = stringResource(R.string.weather_open_app),
+    actions = {
+        PanelIconButton(
+            icon = Lucide.ExternalLink,
+            description = stringResource(R.string.weather_open_app),
+            onClick = onOpenExternal,
+        )
+    },
     modifier = modifier,
     hazeState = hazeState,
     glassConfig = glassConfig,
