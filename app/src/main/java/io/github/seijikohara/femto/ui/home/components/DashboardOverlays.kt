@@ -34,8 +34,7 @@ import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.Motion
-import io.github.seijikohara.femto.ui.video.VideoAction
-import io.github.seijikohara.femto.ui.video.VideoUiState
+import io.github.seijikohara.femto.ui.video.VideoHost
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Clock
 
@@ -99,10 +98,7 @@ internal fun DashboardOverlays(
     // dock inset); this tree renders the panels, opens and closes them, and
     // hands the destination panel the point a long press on the map picked.
     panelsState: DashboardPanelsState,
-    video: VideoUiState,
-    videoPictureVisible: Boolean,
-    onVideoAction: (VideoAction) -> Unit,
-    videoSurface: @Composable (Modifier) -> Unit,
+    video: VideoHost,
     fullscreen: Boolean,
     // A place another app sent, for the destination panel to take.
     receivedPlace: ReceivedPlace?,
@@ -117,7 +113,7 @@ internal fun DashboardOverlays(
     // closing turns the window off and empties the file in one step, and the
     // exit fade would otherwise show "Pick a video" in the surface the user
     // just closed.
-    val lastVideo = Motion.rememberLastNonNull(video.takeIf { it.windowEnabled }) ?: video
+    val lastVideo = Motion.rememberLastNonNull(video.state.takeIf { it.windowEnabled }) ?: video.state
 
     // LEFT driver side mirrors the dashboard start <-> end: the cards, clock, and speed
     // reserve move to the left; the map controls (opposite the cards) move to the
@@ -380,7 +376,7 @@ internal fun DashboardOverlays(
         // the top. The open panel stands in for it, so one surface at a time
         // draws the picture.
         val videoPlacement =
-            if (video.windowEnabled && !panelsState.isOpen(DashboardPanel.VIDEO)) {
+            if (video.state.windowEnabled && !panelsState.isOpen(DashboardPanel.VIDEO)) {
                 with(density) {
                     videoWindowPlacement(
                         overlayWidth = maxWidth,
@@ -459,10 +455,10 @@ internal fun DashboardOverlays(
             ) {
                 VideoWindow(
                     state = lastVideo,
-                    pictureVisible = videoPictureVisible,
-                    onAction = onVideoAction,
+                    pictureVisible = video.pictureVisible,
+                    onAction = video.onAction,
                     onExpand = { panelsState.open(DashboardPanel.VIDEO) },
-                    surface = videoSurface,
+                    surface = video.surface,
                     hazeState = hazeState,
                     glassConfig = glassConfig,
                     modifier = Modifier.testTag(DashboardTags.VIDEO_WINDOW),
@@ -577,9 +573,6 @@ internal fun DashboardOverlays(
             onCloseTrip = { panelsState.close(DashboardPanel.TRIP) },
             video = video,
             lastVideo = lastVideo,
-            videoPictureVisible = videoPictureVisible,
-            onVideoAction = onVideoAction,
-            videoSurface = videoSurface,
             fullscreen = fullscreen,
             videoExpanded = panelsState.isOpen(DashboardPanel.VIDEO),
             onCloseVideo = { panelsState.close(DashboardPanel.VIDEO) },

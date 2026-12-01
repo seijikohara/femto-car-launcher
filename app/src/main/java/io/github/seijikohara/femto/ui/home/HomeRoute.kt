@@ -20,6 +20,7 @@ import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.video.VideoAction
+import io.github.seijikohara.femto.ui.video.VideoHost
 import io.github.seijikohara.femto.ui.video.VideoSurface
 import io.github.seijikohara.femto.ui.video.VideoViewModel
 import io.github.seijikohara.femto.ui.video.VideoViewModelFactory
@@ -104,10 +105,15 @@ internal fun HomeRoute(
         updatePrompt = updatePrompt,
         sheetOpen = sheetOpen,
         fullscreen = fullscreen,
-        video = video,
-        videoPictureVisible = videoPictureVisible,
-        onVideoAction = onVideoAction,
-        videoSurface = videoSurface,
+        // Built each composition, not remembered: a data class of stable fields
+        // compares by equals, so an unchanged host still lets the dashboard skip.
+        video =
+            VideoHost(
+                state = video,
+                pictureVisible = videoPictureVisible,
+                onAction = onVideoAction,
+                surface = videoSurface,
+            ),
         receivedPlace = receivedPlace,
     )
 }

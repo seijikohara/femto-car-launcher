@@ -35,8 +35,7 @@ import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
-import io.github.seijikohara.femto.ui.video.VideoAction
-import io.github.seijikohara.femto.ui.video.VideoUiState
+import io.github.seijikohara.femto.ui.video.VideoHost
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Clock
 
@@ -107,11 +106,7 @@ internal fun DashboardScaffold(
     // The video window (issue #390): its state, its events, and the player's
     // surface. Off by default, so every caller that does not show it lays out
     // as before.
-    video: VideoUiState = VideoUiState.Off,
-    // The motion gate's verdict for the video picture (VideoViewModel.pictureVisible).
-    videoPictureVisible: Boolean = false,
-    onVideoAction: (VideoAction) -> Unit = {},
-    videoSurface: @Composable (Modifier) -> Unit = {},
+    video: VideoHost = VideoHost(),
     // The fullscreen choice, for the app drawer's search view, which opens in a
     // window of its own.
     fullscreen: Boolean = false,
@@ -187,8 +182,8 @@ internal fun DashboardScaffold(
     }
     // The video panel stands in for the window, so it goes when the window
     // does (turned off in Settings, or closed).
-    LaunchedEffect(video.windowEnabled) {
-        if (!video.windowEnabled) panelsState.close(DashboardPanel.VIDEO)
+    LaunchedEffect(video.state.windowEnabled) {
+        if (!video.state.windowEnabled) panelsState.close(DashboardPanel.VIDEO)
     }
     // A tap outside an open panel's body dismisses it, matching the modal
     // sheets' scrim-tap behavior. One definition shared by both catchers: the
@@ -393,9 +388,6 @@ internal fun DashboardScaffold(
         onAction = overlayAction,
         panelsState = panelsState,
         video = video,
-        videoPictureVisible = videoPictureVisible,
-        onVideoAction = onVideoAction,
-        videoSurface = videoSurface,
         fullscreen = fullscreen,
         receivedPlace = receivedPlace,
         modifier = Modifier.fillMaxSize().padding(dockEdgePadding(dockPosition, dockExtent)),

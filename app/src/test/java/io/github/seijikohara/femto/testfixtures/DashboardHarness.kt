@@ -18,6 +18,7 @@ import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoAction
+import io.github.seijikohara.femto.ui.video.VideoHost
 import io.github.seijikohara.femto.ui.video.VideoUiState
 import java.time.Clock
 
@@ -68,10 +69,13 @@ internal fun TestDashboard(
     musicShowArt = musicShowArt,
     clock = clock,
     mapSurface = mapSurface,
-    video = video,
-    videoPictureVisible = videoPictureVisible,
-    onVideoAction = onVideoAction,
-    videoSurface = videoSurface,
+    video =
+        VideoHost(
+            state = video,
+            pictureVisible = videoPictureVisible,
+            onAction = onVideoAction,
+            surface = videoSurface,
+        ),
     receivedPlace = receivedPlace,
 )
 

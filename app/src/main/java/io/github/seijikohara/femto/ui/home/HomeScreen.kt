@@ -24,8 +24,7 @@ import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import io.github.seijikohara.femto.ui.video.VideoAction
-import io.github.seijikohara.femto.ui.video.VideoUiState
+import io.github.seijikohara.femto.ui.video.VideoHost
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -60,10 +59,7 @@ internal fun HomeScreen(
     fullscreen: Boolean = false,
     // The video window (VideoViewModel's state), its events, and the player's
     // surface; see DashboardScaffold.
-    video: VideoUiState = VideoUiState.Off,
-    videoPictureVisible: Boolean = false,
-    onVideoAction: (VideoAction) -> Unit = {},
-    videoSurface: @Composable (Modifier) -> Unit = {},
+    video: VideoHost = VideoHost(),
     // A place another app sent, waiting for the destination panel (HomeViewModel.receivedPlace).
     receivedPlace: ReceivedPlace? = null,
 ) = Surface(
@@ -91,9 +87,6 @@ internal fun HomeScreen(
         spectrum = spectrum,
         online = online,
         video = video,
-        videoPictureVisible = videoPictureVisible,
-        onVideoAction = onVideoAction,
-        videoSurface = videoSurface,
         fullscreen = fullscreen,
         receivedPlace = receivedPlace,
     )

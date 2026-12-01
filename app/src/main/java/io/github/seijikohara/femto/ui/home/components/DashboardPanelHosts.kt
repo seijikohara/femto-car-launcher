@@ -19,7 +19,7 @@ import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.Motion
-import io.github.seijikohara.femto.ui.video.VideoAction
+import io.github.seijikohara.femto.ui.video.VideoHost
 import io.github.seijikohara.femto.ui.video.VideoUiState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,13 +44,10 @@ internal fun DashboardPanelHosts(
     onCloseWeather: () -> Unit,
     tripExpanded: Boolean,
     onCloseTrip: () -> Unit,
-    video: VideoUiState,
+    video: VideoHost,
     // The video window's last state while it was on (see DashboardOverlays,
     // which the window shares it with).
     lastVideo: VideoUiState,
-    videoPictureVisible: Boolean,
-    onVideoAction: (VideoAction) -> Unit,
-    videoSurface: @Composable (Modifier) -> Unit,
     fullscreen: Boolean,
     videoExpanded: Boolean,
     onCloseVideo: () -> Unit,
@@ -164,15 +161,15 @@ internal fun DashboardPanelHosts(
     }
 
     Motion.Presence(
-        visible = videoExpanded && video.windowEnabled,
+        visible = videoExpanded && video.state.windowEnabled,
         modifier = Modifier.fillMaxSize().padding(outerPad),
     ) {
         VideoPanel(
             state = lastVideo,
-            pictureVisible = videoPictureVisible,
-            onAction = onVideoAction,
+            pictureVisible = video.pictureVisible,
+            onAction = video.onAction,
             onCollapse = onCloseVideo,
-            surface = videoSurface,
+            surface = video.surface,
             hazeState = hazeState,
             glassConfig = glassConfig,
             modifier = Modifier.fillMaxSize().testTag(DashboardTags.VIDEO_PANEL),
