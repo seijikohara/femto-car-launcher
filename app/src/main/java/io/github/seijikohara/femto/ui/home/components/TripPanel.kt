@@ -360,7 +360,7 @@ private fun TripChip(
         shape = RoundedCornerShape(12.dp),
         colors =
             FilterChipDefaults.filterChipColors(
-                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA),
                 labelColor = MaterialTheme.colorScheme.onSurface,
                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
                 selectedLabelColor = MaterialTheme.colorScheme.primary,
@@ -432,13 +432,7 @@ private fun StatCell(
     unit: String?,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.eyebrow(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    DimKeyLabel(text = label, overflow = TextOverflow.Ellipsis)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = value,
@@ -551,7 +545,7 @@ private fun GlassCircleButton(
         modifier
             .size(FemtoDimens.MinTouchTarget)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = GLASS_CIRCLE_FILL_ALPHA))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA))
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
@@ -565,7 +559,7 @@ private fun GlassCircleButton(
 }
 
 private val GlassCircleIconSize = 26.dp
-private const val GLASS_CIRCLE_FILL_ALPHA = 0.10f
+private const val HUD_FILL_ALPHA = 0.10f
 
 /**
  * Flyover play / pause as an icon toggle: [GlassCircleButton]'s translucent
@@ -580,7 +574,7 @@ private fun PlayPauseToggle(
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(if (playing) R.string.trip_viz_pause else R.string.trip_viz_play)
-    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = GLASS_CIRCLE_FILL_ALPHA)
+    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA)
     IconToggleButton(
         checked = playing,
         onCheckedChange = { onToggle() },

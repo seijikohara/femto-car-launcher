@@ -99,7 +99,7 @@ internal fun WeatherTempCurve(
     val dataColors = weatherDataColors()
     val glyphs = weatherGlyphs()
     val labelStyle: TextStyle = MaterialTheme.typography.eyebrow()
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+    val labelColor = dimKeyColor()
     val textMeasurer = rememberTextMeasurer()
     val nowLabel = stringResource(R.string.weather_curve_now)
     // The chart is pure Canvas — invisible to TalkBack — so a summary carries

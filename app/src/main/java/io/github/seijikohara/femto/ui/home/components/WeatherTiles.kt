@@ -33,7 +33,6 @@ import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.windLabel
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.cardMeta
-import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.panelMetric
 import io.github.seijikohara.femto.ui.theme.weatherDataColors
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
@@ -50,6 +49,9 @@ private const val TILE_FILL_ALPHA = 0.06f
 private val TileCorner = 12.dp
 private val TileMinHeight = 92.dp
 private val TileCanvasHeight = 40.dp
+
+// The tiles' drawn strokes: the daylight arc, the compass ring and its ticks.
+private const val TILE_STROKE_ALPHA = 0.35f
 
 /**
  * The weather panel's visual metric tiles — sun arc, wind compass, UV, and
@@ -97,12 +99,7 @@ private fun Tile(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.eyebrow(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-        maxLines = 1,
-    )
+    DimKeyLabel(text = label)
     content()
 }
 
@@ -115,7 +112,7 @@ private fun SunTile(
     modifier: Modifier = Modifier,
 ) = Tile(label = stringResource(R.string.weather_tile_sun), modifier = modifier) {
     val glyphs = weatherGlyphs()
-    val arcColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val arcColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = TILE_STROKE_ALPHA)
     val sunrise = snapshot.sunrise
     val sunset = snapshot.sunset
     if (sunrise == null || sunset == null) {
@@ -186,7 +183,7 @@ private fun WindTile(
     speedUnit: SpeedUnit,
     modifier: Modifier = Modifier,
 ) = Tile(label = stringResource(R.string.weather_metric_wind), modifier = modifier) {
-    val ringColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val ringColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = TILE_STROKE_ALPHA)
     val needleColor = MaterialTheme.colorScheme.onSurface
     val direction = snapshot.windDirectionDeg
     Canvas(modifier = Modifier.fillMaxWidth().height(TileCanvasHeight)) {

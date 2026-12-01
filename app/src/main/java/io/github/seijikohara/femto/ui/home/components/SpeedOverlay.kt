@@ -406,6 +406,10 @@ private val MetricRowTopAir = 4.dp
 private val MetricRowBottomAir = 3.dp
 private val AddressRowAir = 1.dp
 
+// One tone for the address and route rows' text and glyphs, so the two rows
+// cannot drift apart.
+private val RowToneAlpha = 0.86f
+
 @Composable
 private fun Separator() =
     Box(
@@ -424,15 +428,7 @@ private fun SecondaryMetric(
     widthSample: String,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(
-        text = key,
-        style = MaterialTheme.typography.eyebrow(),
-        // Mockup .speed-overlay .k { opacity: 0.62 } — the metric key is the
-        // dimmest tier so the value beside it reads first.
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    DimKeyLabel(text = key, overflow = TextOverflow.Ellipsis)
     // Numeric value + dimmed trailing unit on the value's baseline, matching the
     // hero speed's value/unit treatment; the [widthSample] reserve inside each
     // dissolve layer keeps a digit change from reflowing the row (the key and
@@ -495,17 +491,11 @@ private fun SinceCell(timestamp: String) =
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
-        Text(
-            text = stringResource(R.string.speed_trip_since_label),
-            style = MaterialTheme.typography.eyebrow(),
-            color = dim,
-            maxLines = 1,
-        )
+        DimKeyLabel(text = stringResource(R.string.speed_trip_since_label))
         Text(
             text = timestamp,
             style = MaterialTheme.typography.eyebrow(),
-            color = dim,
+            color = dimKeyColor(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
@@ -527,7 +517,7 @@ private fun AddressRow(
     FemtoIcon(
         imageVector = Lucide.MapPin,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
         modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
     )
     // The address dissolves on the string displayed, the placeholder included, so it fades once per new place; the
@@ -541,7 +531,7 @@ private fun AddressRow(
         Text(
             text = address,
             style = rowCaptionStyle(tabularFigures = false),
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = RowToneAlpha),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             // Fill the cell the weight gives, as the text did before it dissolved, so it ellipsizes at the same edge.
@@ -561,7 +551,7 @@ private fun AddressRow(
                 Text(
                     text = stringResource(R.string.speed_altitude, metres),
                     style = MaterialTheme.typography.eyebrow(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
                     maxLines = 1,
                     modifier = Modifier.alignByBaseline(),
                 )
@@ -715,11 +705,11 @@ private fun RouteRow(
             }
         }
     val style = rowCaptionStyle(tabularFigures = true)
-    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = RowToneAlpha)
     FemtoIcon(
         imageVector = Lucide.Flag,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
         modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
     )
     // The texts dissolve on the strings displayed, so each fades once per change the driver can see. A dissolve's
