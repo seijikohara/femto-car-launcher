@@ -127,6 +127,10 @@ export const MAX_MARKER_DROP = recolorData.maxMarkerDrop;
 // shared map-recolor-data.json.
 export const MAX_MARKER_RISE = recolorData.maxMarkerRise;
 
+// The farthest the self-marker shifts sideways from centre, as a fraction of
+// map width. From the shared map-recolor-data.json.
+export const MAX_MARKER_X_SHIFT = recolorData.maxMarkerXShift;
+
 // Clamp a host-pushed markerPos into the valid 0..100 range (treating a missing
 // value as 0). The single SSOT for the clamp markerDrop applies.
 export function clampMarkerPos(markerPos: number): number {
@@ -166,16 +170,16 @@ export function markerPadVertical(
 // Magnitude of the marker's horizontal shift from centre as a fraction of map
 // width, to clear what covers the map from one side edge (the floating cards, a
 // side dock). Half the safe zone lands the marker mid-way across the exposed
-// strip; capped at 0.35 so a wide reserve never pushes it past the opposite
-// quarter. Independent of markerPos; the caller applies the direction (LEFT for
+// strip; capped at maxMarkerXShift so a wide reserve never pushes it past the
+// opposite quarter. Independent of markerPos; the caller applies the direction (LEFT for
 // a right reserve, RIGHT for a left one), and with a reserve on each side the two
 // shifts add up to the middle of what is left between them. Reused for both
 // [markerPadRight] and [markerPadLeft].
 export function markerXFraction(safe: number): number {
-    // Clamp both ends, mirroring the Kotlin coerceIn(0f, 0.35f): a negative safe
-    // fraction (a layout/rounding glitch upstream) must not shift the marker past
-    // centre the wrong way, only toward the exposed side of the map.
-    return Math.max(0, Math.min(0.35, (safe || 0) / 2));
+    // Clamp both ends, mirroring the Kotlin coerceIn(0f, maxMarkerXShift): a
+    // negative safe fraction (a layout/rounding glitch upstream) must not shift
+    // the marker past centre the wrong way, only toward the exposed side of the map.
+    return Math.max(0, Math.min(MAX_MARKER_X_SHIFT, (safe || 0) / 2));
 }
 
 // Right camera padding (px) that shifts the focal point left so the location sits

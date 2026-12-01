@@ -25,6 +25,7 @@ internal object SelfMarkerAnchor {
     // duplicated literal (AGENTS.md#ssot-dry).
     val maxMarkerDrop: Float = readRecolorDataFloat("maxMarkerDrop")
     val maxMarkerRise: Float = readRecolorDataFloat("maxMarkerRise")
+    val maxMarkerXShift: Float = readRecolorDataFloat("maxMarkerXShift")
 
     /** Return the marker's offset from centre as a fraction of map height, positive below it. */
     fun drop(
@@ -49,7 +50,7 @@ internal object SelfMarkerAnchor {
         rightSafeFraction: Float,
     ): Float = xFraction(leftSafeFraction) - xFraction(rightSafeFraction)
 
-    private fun xFraction(safeFraction: Float): Float = (safeFraction / 2f).coerceIn(0f, 0.35f)
+    private fun xFraction(safeFraction: Float): Float = (safeFraction / 2f).coerceIn(0f, maxMarkerXShift)
 
     private fun clampMarkerPos(markerPos: Int): Float = markerPos.toFloat().coerceIn(0f, 100f)
 
