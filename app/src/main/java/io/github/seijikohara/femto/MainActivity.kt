@@ -76,6 +76,7 @@ import io.github.seijikohara.femto.ui.licenses.LicensesSheet
 import io.github.seijikohara.femto.ui.locale.resolved
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsSheet
 import io.github.seijikohara.femto.ui.routingdata.RoutingDataSheet
+import io.github.seijikohara.femto.ui.settings.SettingsDestinations
 import io.github.seijikohara.femto.ui.settings.SettingsDocument
 import io.github.seijikohara.femto.ui.settings.SettingsSheet
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -259,6 +260,21 @@ class MainActivity : ComponentActivity() {
                 var showDiagnostics by rememberSaveable { mutableStateOf(false) }
                 // The open-source licenses sheet opens over settings, like diagnostics.
                 var showLicenses by rememberSaveable { mutableStateOf(false) }
+                // No keys: the lambdas capture only the state holders above, which
+                // live as long as this remember, and this activity's own methods.
+                val settingsDestinations =
+                    remember {
+                        SettingsDestinations(
+                            openNotificationAccess = ::openNotificationListenerSettings,
+                            openSystemSettings = ::openSystemSettings,
+                            openFontPicker = { fontPickerSlot = it },
+                            openOfflineRegions = { showOfflineRegions = true },
+                            openRoutingData = { showRoutingData = true },
+                            openDiagnostics = { showDiagnostics = true },
+                            openLicenses = { showLicenses = true },
+                            openDocument = ::openSettingsDocument,
+                        )
+                    }
                 HomeRoute(
                     // Built each composition, not remembered (see DashboardSettings).
                     settings =
@@ -363,14 +379,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (showSettings) {
                         SettingsSheet(
-                            onOpenNotificationAccess = ::openNotificationListenerSettings,
-                            onOpenSystemSettings = ::openSystemSettings,
-                            onOpenFontPicker = { fontPickerSlot = it },
-                            onOpenOfflineRegions = { showOfflineRegions = true },
-                            onOpenRoutingData = { showRoutingData = true },
-                            onOpenDiagnostics = { showDiagnostics = true },
-                            onOpenLicenses = { showLicenses = true },
-                            onOpenDocument = ::openSettingsDocument,
+                            destinations = settingsDestinations,
                             onDismiss = { showSettings = false },
                             fullscreen = fullscreen,
                             startUpdate = settingsStartsUpdate,

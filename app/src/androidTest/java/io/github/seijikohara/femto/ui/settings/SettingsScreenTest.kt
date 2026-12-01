@@ -621,14 +621,7 @@ class SettingsScreenTest {
                     uiState = uiState,
                     onAction = onAction,
                     onBack = {},
-                    onOpenNotificationAccess = {},
-                    onOpenSystemSettings = {},
-                    onOpenFontPicker = {},
-                    onOpenDiagnostics = {},
-                    onOpenLicenses = {},
-                    onOpenOfflineRegions = {},
-                    onOpenRoutingData = {},
-                    onOpenDocument = { onOpenDocument(it) },
+                    destinations = SettingsDestinations.None.copy(openDocument = { onOpenDocument(it) }),
                 )
             }
         }

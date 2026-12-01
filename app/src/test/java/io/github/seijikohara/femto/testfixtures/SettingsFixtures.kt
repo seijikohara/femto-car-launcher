@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.seijikohara.femto.ui.settings.RoutingDataSummary
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
+import io.github.seijikohara.femto.ui.settings.SettingsDestinations
 import io.github.seijikohara.femto.ui.settings.SettingsScreen
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -27,14 +28,7 @@ internal fun SettingsForCapture(
         uiState = uiState,
         onAction = {},
         onBack = {},
-        onOpenNotificationAccess = {},
-        onOpenSystemSettings = {},
-        onOpenFontPicker = {},
-        onOpenOfflineRegions = {},
-        onOpenRoutingData = {},
-        onOpenDiagnostics = {},
-        onOpenLicenses = {},
-        onOpenDocument = {},
+        destinations = SettingsDestinations.None,
         modifier = Modifier.fillMaxSize(),
         initialCategory = initialCategory,
     )
