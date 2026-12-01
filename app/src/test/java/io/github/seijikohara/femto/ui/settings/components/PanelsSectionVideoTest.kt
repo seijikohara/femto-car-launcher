@@ -54,6 +54,7 @@ class PanelsSectionVideoTest {
         rule.onNodeWithText("Video window").assertIsOff().performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.SetVideoWindow(true)), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -120,6 +121,7 @@ class PanelsSectionVideoTest {
         rule.onNodeWithText("Turn off").performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.SetVideoHidePicture(false)), actions)
+        rule.waitForIdle()
     }
 
     @Test

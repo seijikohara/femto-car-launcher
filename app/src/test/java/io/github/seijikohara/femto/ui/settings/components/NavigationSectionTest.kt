@@ -123,6 +123,7 @@ class NavigationSectionTest {
             ),
             actions,
         )
+        rule.waitForIdle()
     }
 
     // The two refine the card, so with it off there is nothing for them to change.
@@ -201,6 +202,7 @@ class NavigationSectionTest {
         rule.onNodeWithText(SPOKEN).performClick()
 
         assertEquals(emptyList(), actions)
+        rule.waitForIdle()
     }
 
     @Test

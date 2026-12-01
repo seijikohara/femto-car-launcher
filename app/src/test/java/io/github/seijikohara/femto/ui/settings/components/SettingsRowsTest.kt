@@ -71,6 +71,7 @@ class SettingsRowsTest {
         rule.onNodeWithText(SHORT[2]).performClick()
 
         assertEquals(listOf(SHORT[2]), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -80,6 +81,7 @@ class SettingsRowsTest {
         rule.onNodeWithText(SHORT[0]).performClick()
 
         assertEquals(emptyList(), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -112,6 +114,7 @@ class SettingsRowsTest {
         rule.onNode(hasText(SHORT[1]) and hasParent(hasAnySibling(hasText(OTHER_TITLE)))).performClick()
 
         assertEquals(listOf("$OTHER_TITLE:${SHORT[1]}"), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -123,6 +126,7 @@ class SettingsRowsTest {
         rule.onNodeWithText(LONG[1]).assert(isRadioButton).performClick()
 
         assertEquals(listOf(LONG[1]), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -146,6 +150,7 @@ class SettingsRowsTest {
             .performClick()
 
         assertEquals(listOf("true"), chosen)
+        rule.waitForIdle()
     }
 
     private companion object {

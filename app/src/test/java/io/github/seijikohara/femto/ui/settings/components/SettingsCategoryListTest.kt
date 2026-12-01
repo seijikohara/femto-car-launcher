@@ -107,6 +107,7 @@ class SettingsCategoryListTest {
         }
 
         assertEquals(SettingsCategoryId.entries.toList(), selected)
+        rule.waitForIdle()
     }
 
     @Test

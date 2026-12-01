@@ -98,6 +98,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.StartUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -109,6 +110,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.StartUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -128,6 +130,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.InstallUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -146,6 +149,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.InstallUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -201,6 +205,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(context.getString(R.string.settings_updates_discard)).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.DiscardUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -221,6 +226,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(context.getString(R.string.settings_updates_skip)).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.SkipUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -259,6 +265,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(context.getString(R.string.settings_updates_check)).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.CheckForUpdates), tapActions())
+        rule.waitForIdle()
     }
 
     @Test

@@ -129,6 +129,7 @@ class VideoWindowTest {
         rule.onNodeWithContentDescription("Play").performClick()
 
         assertEquals(listOf<VideoAction>(VideoAction.TogglePlayback), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -155,6 +156,7 @@ class VideoWindowTest {
         rule.onNodeWithContentDescription("Pick another video").performClick()
 
         assertEquals(listOf<VideoAction>(VideoAction.PickFile), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -241,6 +243,7 @@ class VideoWindowTest {
 
         rule.onNodeWithText("Pick a video").performClick()
         assertEquals(listOf<VideoAction>(VideoAction.PickFile), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -254,6 +257,7 @@ class VideoWindowTest {
         rule.onNodeWithText(UNAVAILABLE).assertExists()
         rule.onNodeWithText("Pick a video").performClick()
         assertEquals(listOf<VideoAction>(VideoAction.PickFile), actions)
+        rule.waitForIdle()
     }
 
     @Test

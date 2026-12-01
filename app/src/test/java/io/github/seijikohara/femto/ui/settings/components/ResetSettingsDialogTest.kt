@@ -132,6 +132,7 @@ class ResetSettingsDialogTest {
             ),
             actions,
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -152,6 +153,7 @@ class ResetSettingsDialogTest {
             ),
             actions,
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -167,6 +169,7 @@ class ResetSettingsDialogTest {
             ),
             actions,
         )
+        rule.waitForIdle()
     }
 
     // The head unit's reference geometry, at the default display size and font,

@@ -83,6 +83,7 @@ class SliderRowTest {
         slider().performSemanticsAction(SemanticsActions.SetProgress) { it(4.4f) }
 
         assertEquals(listOf(4), reported)
+        rule.waitForIdle()
     }
 
     @Test
@@ -101,6 +102,7 @@ class SliderRowTest {
         slider().performTouchInput { swipeRight() }
 
         assertEquals(Range.last, stored)
+        rule.waitForIdle()
     }
 }
 

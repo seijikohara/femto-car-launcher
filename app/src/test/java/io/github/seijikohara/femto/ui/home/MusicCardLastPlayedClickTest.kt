@@ -3,13 +3,11 @@ package io.github.seijikohara.femto.ui.home
 import android.content.Context
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
@@ -18,6 +16,7 @@ import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
+import io.github.seijikohara.femto.testfixtures.performClickAndSettle
 import io.github.seijikohara.femto.ui.home.components.MUSIC_ART_TAG
 import io.github.seijikohara.femto.ui.home.components.MusicCard
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -51,7 +50,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the last played card opens the remembered track's app`() {
         setCard(fakeLastPlayedState())
 
-        rule.onNodeWithText(fakeLastPlayedState().track.title, useUnmergedTree = true).tap()
+        rule.onNodeWithText(fakeLastPlayedState().track.title, useUnmergedTree = true).performClickAndSettle(rule)
 
         assertEquals(listOf(FAKE_MUSIC_PACKAGE), launched)
     }
@@ -60,7 +59,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the resume button resumes the track with its package`() {
         setCard(fakeLastPlayedState())
 
-        rule.onNodeWithContentDescription(resumeLabel()).tap()
+        rule.onNodeWithContentDescription(resumeLabel()).performClickAndSettle(rule)
 
         assertEquals(listOf(FAKE_MUSIC_PACKAGE), resumed)
     }
@@ -69,7 +68,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the resume button does not also open the app`() {
         setCard(fakeLastPlayedState())
 
-        rule.onNodeWithContentDescription(resumeLabel()).tap()
+        rule.onNodeWithContentDescription(resumeLabel()).performClickAndSettle(rule)
 
         // Anti-vacuous guard: the tap reached the button, so the empty launch list is the button consuming it.
         assertEquals(1, resumed.size)
@@ -80,7 +79,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the art tile of the last played card opens the app and does not expand`() {
         setCard(fakeLastPlayedState())
 
-        rule.onNodeWithTag(MUSIC_ART_TAG, useUnmergedTree = true).tap()
+        rule.onNodeWithTag(MUSIC_ART_TAG, useUnmergedTree = true).performClickAndSettle(rule)
 
         // Anti-vacuous guard: the tap reached the card, so no expand is the art having no tap of its own.
         assertEquals(listOf(FAKE_MUSIC_PACKAGE), launched)
@@ -91,7 +90,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the eyebrow of the last played card opens the app and does not expand`() {
         setCard(fakeLastPlayedState())
 
-        rule.onNodeWithText(FAKE_MUSIC_APP_NAME.uppercase(), useUnmergedTree = true).tap()
+        rule.onNodeWithText(FAKE_MUSIC_APP_NAME.uppercase(), useUnmergedTree = true).performClickAndSettle(rule)
 
         // Anti-vacuous guard: the tap reached the card, so no expand is the eyebrow having no tap of its own.
         assertEquals(listOf(FAKE_MUSIC_PACKAGE), launched)
@@ -105,7 +104,7 @@ class MusicCardLastPlayedClickTest {
         setCard(fakeLastPlayedState(resuming = true))
         rule.onNodeWithContentDescription(resumeLabel()).assertIsNotEnabled()
 
-        rule.onNodeWithContentDescription(resumeLabel()).tap()
+        rule.onNodeWithContentDescription(resumeLabel()).performClickAndSettle(rule)
 
         assertEquals(emptyList<String>() to emptyList<String>(), resumed.toList() to launched.toList())
     }
@@ -114,7 +113,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the art of the playing card expands the player`() {
         setCard(MusicCardState.Playing(fakeNowPlaying(isPlaying = false)))
 
-        rule.onNodeWithContentDescription(string(R.string.music_expand_player)).tap()
+        rule.onNodeWithContentDescription(string(R.string.music_expand_player)).performClickAndSettle(rule)
 
         assertEquals(1, expands)
         assertEquals(emptyList(), launched)
@@ -124,7 +123,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the eyebrow of the playing card expands the player`() {
         setCard(MusicCardState.Playing(fakeNowPlaying(isPlaying = false)))
 
-        rule.onNodeWithContentDescription(string(R.string.music_expand_player_header)).tap()
+        rule.onNodeWithContentDescription(string(R.string.music_expand_player_header)).performClickAndSettle(rule)
 
         assertEquals(1, expands)
         assertEquals(emptyList(), launched)
@@ -136,16 +135,10 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the artist of the playing card opens the app and does not expand`() {
         setCard(MusicCardState.Playing(fakeNowPlaying(isPlaying = false)))
 
-        rule.onNodeWithText(checkNotNull(fakeNowPlaying().artist), useUnmergedTree = true).tap()
+        rule.onNodeWithText(checkNotNull(fakeNowPlaying().artist), useUnmergedTree = true).performClickAndSettle(rule)
 
         assertEquals(listOf(fakeNowPlaying().packageName), launched)
         assertEquals(0, expands)
-    }
-
-    // Tap and let the composition settle, so the test ends with no frame requested (the tap starts a ripple).
-    private fun SemanticsNodeInteraction.tap() {
-        performClick()
-        rule.waitForIdle()
     }
 
     private fun setCard(state: MusicCardState) {

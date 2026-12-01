@@ -2,8 +2,10 @@ package io.github.seijikohara.femto.testfixtures
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performClick
 
 /**
  * The frames that recompose on a committed test-thread write and start its transition: far shorter than any
@@ -48,6 +50,14 @@ internal fun ComposeTestRule.endIdle() {
     mainClock.autoAdvance = true
     waitForIdle()
 }
+
+/**
+ * Click the node, then wait for idle, so the test does not end with the click's ripple frame pending. Compose actions
+ * synchronise before they act, not after. With the clock held, `waitForIdle` does not run the pending frames: click
+ * with `performClick` and end with [endIdle] instead.
+ */
+internal fun SemanticsNodeInteraction.performClickAndSettle(rule: ComposeTestRule): SemanticsNodeInteraction =
+    performClick().also { rule.waitForIdle() }
 
 /**
  * How many nodes [matcher] finds in the unmerged tree: 0 once the element has left the composition. The unmerged tree

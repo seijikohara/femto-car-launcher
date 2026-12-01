@@ -296,6 +296,7 @@ class InstallGrantTest {
 
         assertEquals(listOf<SettingsAction>(SettingsAction.DownloadUpdate), tapped())
         assertTrue(registry.launched.isEmpty())
+        rule.waitForIdle()
     }
 
     @Test
