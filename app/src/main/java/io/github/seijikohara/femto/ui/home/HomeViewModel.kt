@@ -36,7 +36,6 @@ import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.location.arrivedStale
 import io.github.seijikohara.femto.data.location.isGpsFix
 import io.github.seijikohara.femto.data.location.vehicleMotionFlow
-import io.github.seijikohara.femto.data.location.withParkedDwell
 import io.github.seijikohara.femto.data.music.AudioSpectrumRepository
 import io.github.seijikohara.femto.data.music.LastPlayedKeeper
 import io.github.seijikohara.femto.data.music.MediaResumer
@@ -68,9 +67,6 @@ import io.github.seijikohara.femto.data.update.UpdatePreferences
 import io.github.seijikohara.femto.data.update.UpdateRepository
 import io.github.seijikohara.femto.data.update.UpdateSettings
 import io.github.seijikohara.femto.data.update.UpdateState
-import io.github.seijikohara.femto.data.update.offersUpdate
-import io.github.seijikohara.femto.data.update.promptedFor
-import io.github.seijikohara.femto.data.update.skipped
 import io.github.seijikohara.femto.data.voice.TurnSpeaker
 import io.github.seijikohara.femto.data.weather.MetNorwayApi
 import io.github.seijikohara.femto.data.weather.WeatherRepository
@@ -101,14 +97,14 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
 
-private const val TAG = "HomeViewModel"
+// The dashboard's log tag, shared by the holders HomeViewModel builds.
+internal const val HOME_VIEW_MODEL_TAG = "HomeViewModel"
 
 // The connectivity reading the dashboard assumes before the first one arrives
 // (see HomeViewModel.online).
@@ -200,13 +196,6 @@ internal class HomeViewModel(
     // The write behind the turn card's control: the Spoken prompts setting.
     private val setSpokenPrompts: suspend (Boolean) -> Unit = {},
 ) : ViewModel() {
-    // The builds the update prompt has been answered about in this process. The
-    // prompt closes on the answer itself, not on the store's write: a slow disk
-    // would hold it open after the tap, and a full or damaged one would never
-    // close it (the updater keeps its daily gate in memory for the same
-    // reason). The store carries the answers to later processes.
-    private val answeredVersionCodes = MutableStateFlow(emptySet<Int>())
-
     // The app whose last played track a resume attempt is bringing back, or
     // null. One attempt at a time: a tap while one runs does nothing.
     private val resumingPackage = MutableStateFlow<String?>(null)
@@ -223,25 +212,15 @@ internal class HomeViewModel(
     private val vehicleMotion: Flow<VehicleMotion> =
         vehicleMotionFlow(locationFlow, tripStateFlow, nowElapsedRealtimeNanos)
 
-    // The dock's update dot: an update is on offer and a live GPS fix shows the
-    // vehicle parked (fail-closed; see VehicleMotion). The motion is judged as
-    // each GPS fix or trip update arrives, never as other cards update, and a
-    // parked verdict ages out once no fix follows (vehicleMotionFlow), so the
-    // dot goes when the receiver goes quiet. Seeded with "no dot": the
-    // updater resolves off the main thread when first collected
-    // (UpdateRepository.observe), and the combine below emits only once every
-    // source has, so an unseeded slot would hold the whole dashboard back.
-    // A skipped build raises no dot; a broken store fails open, as the
-    // prompt's read does.
-    private val updateBadge: Flow<Boolean> =
-        combine(
-            updateStateFlow,
-            updateSettingsFlow.catchAsDefault(TAG, "update badge settings", UpdateSettings.Default),
-            vehicleMotion,
-        ) { state, settings, motion -> state.offersUpdate(settings) && motion == VehicleMotion.PARKED }
-            .onStart { emit(false) }
-            .distinctUntilChanged()
-            .catchAsDefault(TAG, "update badge", false)
+    // The update dot (in coreSignals below), the update prompt, and the prompt's answer.
+    private val updateOffer =
+        DashboardUpdateOffer(
+            updateStateFlow = updateStateFlow,
+            updateSettingsFlow = updateSettingsFlow,
+            vehicleMotion = vehicleMotion,
+            recordUpdatePrompted = recordUpdatePrompted,
+            scope = viewModelScope,
+        )
 
     // Kotlin's typed combine overloads cover at most 5 flows. Stage the nine
     // sources through a typed intermediate (CoreSignals) so the compiler enforces
@@ -263,15 +242,15 @@ internal class HomeViewModel(
                     fix
                         ?.takeIf { it.isGpsFix() && !it.arrivedStale(nowElapsedRealtimeNanos()) }
                         ?.let { onGpsFix(it.time) }
-                }.catchAsDefault(TAG, "location", HomeUiState.Initial.location),
-            addressFlow.catchAsDefault(TAG, "address", HomeUiState.Initial.address),
-            weatherFlow.catchAsDefault(TAG, "weather", HomeUiState.Initial.weather),
+                }.catchAsDefault(HOME_VIEW_MODEL_TAG, "location", HomeUiState.Initial.location),
+            addressFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "address", HomeUiState.Initial.address),
+            weatherFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "weather", HomeUiState.Initial.weather),
             // The card's last played track shows its attempt as resuming.
             musicStateFlow
-                .catchAsDefault(TAG, "music", HomeUiState.Initial.musicState)
+                .catchAsDefault(HOME_VIEW_MODEL_TAG, "music", HomeUiState.Initial.musicState)
                 .onEach { cardMusic.value = it }
                 .combine(resumingPackage) { music, resuming -> music.resumingIn(resuming) },
-            updateBadge,
+            updateOffer.badge,
         ) { location, address, weather, music, badge ->
             CoreSignals(location, address, weather, music, badge)
         }
@@ -296,8 +275,8 @@ internal class HomeViewModel(
     // watch leaves it out.
     private val routeFixes: Flow<RouteFix?> =
         combine(
-            locationFlow.catchAsDefault(TAG, "route location", null),
-            tripStateFlow.catchAsDefault(TAG, "route trip speed", HomeUiState.Initial.tripState),
+            locationFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "route location", null),
+            tripStateFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "route trip speed", HomeUiState.Initial.tripState),
         ) { location, trip -> location to trip.currentSpeedMs }
             .distinctUntilChanged { old, new -> old.first === new.first }
             .map { (location, tripSpeedMs) -> location?.toRouteFix(tripSpeedMs) }
@@ -361,7 +340,7 @@ internal class HomeViewModel(
             }.flowOn(routeDispatcher)
             .onStart { emit(null) }
             .distinctUntilChanged()
-            .catchAsDefault(TAG, "route", null)
+            .catchAsDefault(HOME_VIEW_MODEL_TAG, "route", null)
 
     // The choice card closes by itself once the vehicle has read MOVING for
     // ROUTE_CHOICE_DRIVING_CLOSE_MS without a break: by then the route being
@@ -389,14 +368,14 @@ internal class HomeViewModel(
                 } ?: flowOf(Unit)
             }.onStart { emit(Unit) }
             .distinctUntilChanged()
-            .catchAsDefault(TAG, "route choice auto-close", Unit)
+            .catchAsDefault(HOME_VIEW_MODEL_TAG, "route choice auto-close", Unit)
 
     // Seeded off like the route, so the dashboard never waits on the settings store.
     private val routingOffered: Flow<Boolean> =
         routingAvailable
             .onStart { emit(false) }
             .distinctUntilChanged()
-            .catchAsDefault(TAG, "routing available", false)
+            .catchAsDefault(HOME_VIEW_MODEL_TAG, "routing available", false)
 
     // Seeded with null, "not read yet", for the same reason; the dashboard
     // takes the stored settings as soon as they are read (withSettings).
@@ -412,7 +391,11 @@ internal class HomeViewModel(
         ).map<NavigationInput, NavigationInput?> { it }
             .onStart { emit(null) }
             .distinctUntilChanged()
-            .catchAsDefault(TAG, "navigation settings", NavigationInput(NavigationSettings.Default, false))
+            .catchAsDefault(
+                HOME_VIEW_MODEL_TAG,
+                "navigation settings",
+                NavigationInput(NavigationSettings.Default, false),
+            )
 
     // Seeded with null, "not read yet", like the settings: a prompt never speaks in a unit that was a guess.
     private val speedUnit: Flow<SpeedUnit?> =
@@ -420,7 +403,7 @@ internal class HomeViewModel(
             .map<SpeedUnit, SpeedUnit?> { it }
             .onStart { emit(null) }
             .distinctUntilChanged()
-            .catchAsDefault(TAG, "speed unit", SpeedUnit.KILOMETERS_PER_HOUR)
+            .catchAsDefault(HOME_VIEW_MODEL_TAG, "speed unit", SpeedUnit.KILOMETERS_PER_HOUR)
 
     // Voice rides on the one collection of the route follow below, the one uiState makes: a second collection of
     // activeRoute would run the follow twice and report every off-route event twice.
@@ -429,9 +412,9 @@ internal class HomeViewModel(
     val uiState: StateFlow<HomeUiState> =
         combine(
             coreSignals,
-            calendarFlow.catchAsDefault(TAG, "calendar", HomeUiState.Initial.calendar),
-            systemStatusFlow.catchAsDefault(TAG, "system status", HomeUiState.Initial.systemStatus),
-            tripStateFlow.catchAsDefault(TAG, "trip state", HomeUiState.Initial.tripState),
+            calendarFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "calendar", HomeUiState.Initial.calendar),
+            systemStatusFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "system status", HomeUiState.Initial.systemStatus),
+            tripStateFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "trip state", HomeUiState.Initial.tripState),
             combine(
                 activeRoute,
                 routingOffered,
@@ -472,7 +455,7 @@ internal class HomeViewModel(
      */
     val online: StateFlow<Boolean> =
         onlineFlow
-            .catchAsDefault(TAG, "connectivity", ASSUMED_ONLINE)
+            .catchAsDefault(HOME_VIEW_MODEL_TAG, "connectivity", ASSUMED_ONLINE)
             .stateIn(viewModelScope, WhileUiSubscribed, ASSUMED_ONLINE)
 
     /**
@@ -494,22 +477,7 @@ internal class HomeViewModel(
      * spoken, even while the vehicle moves.
      */
     val updatePrompt: StateFlow<UpdateManifest?> =
-        combine(
-            updateStateFlow,
-            // Caught on its own, and failing open: a broken store may ask again
-            // after a restart, while the answers kept in this process hold.
-            updateSettingsFlow.catchAsDefault(TAG, "update settings", UpdateSettings.Default),
-            answeredVersionCodes,
-            vehicleMotion.withParkedDwell(UPDATE_PROMPT_PARKED_DWELL_MS),
-        ) { state, settings, answered, reading ->
-            state.promptableOfferOrNull()?.takeIf { offer ->
-                reading.parkedThroughDwell &&
-                    offer.versionCode !in answered &&
-                    !settings.promptedFor(offer.versionCode) &&
-                    !settings.skipped(offer.versionCode)
-            }
-        }.distinctUntilChanged()
-            .catchAsDefault(TAG, "update prompt", null)
+        updateOffer.prompt
             .stateIn(viewModelScope, WhileUiSubscribedFresh, null)
 
     // Spectrum levels for the music card's spectrum background, or null while
@@ -597,7 +565,7 @@ internal class HomeViewModel(
                 // logged so the deliberate dead tap stays diagnosable in the field.
                 resolveMusicSourceComponent(action.packageName)
                     ?.let { mutableEvents.tryEmit(HomeEvent.LaunchComponent(it)) }
-                    ?: Log.d(TAG, "no launcher activity for ${action.packageName}; ignoring tap")
+                    ?: Log.d(HOME_VIEW_MODEL_TAG, "no launcher activity for ${action.packageName}; ignoring tap")
             }
 
             is HomeAction.Music -> {
@@ -645,11 +613,11 @@ internal class HomeViewModel(
             }
 
             is HomeAction.UpdateLater -> {
-                answerUpdatePrompt(action.versionCode)
+                updateOffer.answer(action.versionCode)
             }
 
             is HomeAction.UpdateNow -> {
-                answerUpdatePrompt(action.versionCode)
+                updateOffer.answer(action.versionCode)
                 mutableEvents.tryEmit(HomeEvent.OpenInAppSettings(startUpdate = true))
             }
 
@@ -743,13 +711,6 @@ internal class HomeViewModel(
         withTimeoutOrNull(RESUME_SETTLE_GRACE_MS) {
             cardMusic.first { it.offeredPackageOrNull() != packageName }
         }
-    }
-
-    // Either answer settles the prompt for build [versionCode]: it closes at
-    // once, and never asks about the build again, in this process or a later one.
-    private fun answerUpdatePrompt(versionCode: Int) {
-        answeredVersionCodes.update { it + versionCode }
-        viewModelScope.launch { recordUpdatePrompted(versionCode) }
     }
 }
 
@@ -892,30 +853,6 @@ private data class CoreSignals(
     val music: MusicCardState,
     val updateBadge: Boolean,
 )
-
-/**
- * How long the vehicle must read PARKED without a break before the
- * dashboard's update prompt asks. Most traffic-light stops are shorter, and a
- * car parked at its destination stays longer, so the prompt meets a driver who
- * has arrived rather than one about to pull away. The dock's dot does not wait.
- *
- * A known consequence: with the location "minimum distance" setting above 0,
- * fixes stop while the car stands still, PARKED ages out after
- * LOCATION_STALE_THRESHOLD_MS, and the prompt never reaches the dwell. The dot
- * (while fixes last) and Settings still offer the update. Internal so tests
- * probe both sides of the dwell.
- */
-internal const val UPDATE_PROMPT_PARKED_DWELL_MS = 60_000L
-
-// The offer the update prompt may ask about: one still waiting for the user's
-// first step, to download it or to install the verified file. An update under
-// way has already been acted on, and a failed one is Settings' to explain.
-private fun UpdateState.promptableOfferOrNull(): UpdateManifest? =
-    when (this) {
-        is UpdateState.Available -> manifest
-        is UpdateState.Ready -> manifest
-        else -> null
-    }
 
 // Shared HTTP disk cache size. A forecast response is ~50 KB and Nominatim
 // answers are tiny, so 5 MiB holds days of both with headroom.
