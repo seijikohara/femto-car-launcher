@@ -40,6 +40,8 @@ import io.github.seijikohara.femto.ui.destination.DESTINATION_QUERY_TEST_TAG
 import io.github.seijikohara.femto.ui.destination.DestinationAction
 import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.LastFix
+import io.github.seijikohara.femto.ui.destination.StatusMessage
+import io.github.seijikohara.femto.ui.destination.statusMessageOrNull
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.drawerBody
@@ -98,12 +100,7 @@ internal fun DestinationEntry(
             MicButton(listening = uiState.voice is VoiceState.Listening, onClick = onMicTap)
         }
     }
-    StatusLine(
-        voice = uiState.voice,
-        typingAllowed = uiState.typingAllowed,
-        handOffAvailable = uiState.handOffAvailable,
-        receivedUnreadable = uiState.receivedUnreadable,
-    )
+    StatusLine(message = uiState.statusMessageOrNull())
     val queryTarget = PlaceTarget.Query(query)
     // One action to a row: side by side, half a row cuts "Open in maps app" at
     // the body text floor on a head unit and on a phone.
@@ -138,45 +135,37 @@ internal fun DestinationEntry(
     }
 }
 
-// One line under the field: the voice step (live transcript or failure), else
-// a received place that could not be read, else the missing hand-off app, else
-// the motion gate's explanation while moving; nothing when idle. The unreadable
-// place answers what the driver just did in another app, so it comes first. The
-// missing app outranks the motion line, whose promise that saved places work now
-// would not hold.
+// The line under the field that statusMessageOrNull picks; nothing when idle.
 @Composable
-private fun StatusLine(
-    voice: VoiceState,
-    typingAllowed: Boolean,
-    handOffAvailable: Boolean,
-    receivedUnreadable: Boolean,
+internal fun StatusLine(
+    message: StatusMessage?,
     modifier: Modifier = Modifier,
 ) {
     val text =
-        when {
-            voice is VoiceState.Listening -> {
-                listOf(stringResource(R.string.assistant_voice_listening), voice.partial)
+        when (message) {
+            is StatusMessage.Voice -> {
+                listOf(stringResource(R.string.assistant_voice_listening), message.partial)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
             }
 
-            voice is VoiceState.Failed -> {
-                stringResource(voice.messageRes)
+            is StatusMessage.VoiceFailed -> {
+                stringResource(message.messageRes)
             }
 
-            receivedUnreadable -> {
+            StatusMessage.ReceivedUnreadable -> {
                 stringResource(R.string.destination_received_unreadable)
             }
 
-            !handOffAvailable -> {
+            StatusMessage.NoHandler -> {
                 stringResource(R.string.destination_no_handler)
             }
 
-            !typingAllowed -> {
+            StatusMessage.MovingHint -> {
                 stringResource(R.string.destination_moving_hint)
             }
 
-            else -> {
+            null -> {
                 null
             }
         }

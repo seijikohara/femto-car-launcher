@@ -21,6 +21,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.ui.destination.DestinationAction
 import io.github.seijikohara.femto.ui.destination.DestinationUiState
+import io.github.seijikohara.femto.ui.destination.StatusMessage
 import io.github.seijikohara.femto.ui.destination.coordinateLabel
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -81,13 +82,7 @@ internal fun PickedPointEntry(
             }
         }
     }
-    if (!uiState.handOffAvailable) {
-        Text(
-            text = stringResource(R.string.destination_no_handler),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    if (!uiState.handOffAvailable) StatusLine(message = StatusMessage.NoHandler)
     // One action to a row, as in the search entry.
     HandOffButton(enabled = uiState.handOffAvailable, onClick = { onNavigate(point, uiState.pickedLabel) })
     if (uiState.canRoute(point)) {
