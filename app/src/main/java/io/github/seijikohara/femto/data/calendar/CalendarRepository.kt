@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.data.calendar
 
-import android.annotation.SuppressLint
 import android.content.ContentUris
 import android.content.Context
 import android.provider.CalendarContract
@@ -183,7 +182,6 @@ internal class CalendarRepository(
      * returns null so [buildSnapshot] can flag `queryFailed` instead of faking
      * "granted but nothing scheduled".
      */
-    @SuppressLint("MissingPermission") // Caller checks READ_CALENDAR before subscribing.
     private fun readWindow(
         today: LocalDate,
         zone: ZoneId,
