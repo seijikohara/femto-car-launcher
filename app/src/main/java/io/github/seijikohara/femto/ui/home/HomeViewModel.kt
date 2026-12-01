@@ -21,6 +21,9 @@ import io.github.seijikohara.femto.data.common.WhileUiSubscribedFresh
 import io.github.seijikohara.femto.data.common.catchAsDefault
 import io.github.seijikohara.femto.data.common.femtoUserAgent
 import io.github.seijikohara.femto.data.display.DisplayPreferences
+import io.github.seijikohara.femto.data.display.DisplaySettingsStore
+import io.github.seijikohara.femto.data.dock.DockPreferences
+import io.github.seijikohara.femto.data.dock.DockSettingsStore
 import io.github.seijikohara.femto.data.geocoding.NominatimApi
 import io.github.seijikohara.femto.data.geocoding.NominatimReverseGeocoder
 import io.github.seijikohara.femto.data.geocoding.PlatformReverseGeocoder
@@ -92,6 +95,10 @@ internal class HomeViewModel(
     private val calendarFlow: Flow<CalendarSnapshot?>,
     private val systemStatusFlow: Flow<SystemStatus>,
     private val tripStateFlow: Flow<TripState>,
+    // The stores behind the dashboard's own controls: the map's zoom and north-up, and the dock's layout. Written in
+    // viewModelScope, which an activity recreation does not cancel, so a change tapped just before one is kept.
+    private val displayStore: DisplaySettingsStore,
+    private val dockStore: DockSettingsStore,
     // Whether the default network has validated internet
     // (SystemStatusRepository.onlineFlow); backs [online]. Defaults to
     // always-online so previews and tests that do not exercise recovery are
@@ -373,11 +380,13 @@ internal class HomeViewModel(
             }
 
             is HomeAction.AdjustMapZoom -> {
-                mutableEvents.tryEmit(HomeEvent.AdjustMapZoom(action.delta))
+                // Atomic in the store: rapid taps must not recompute from the
+                // composition's display snapshot and lose steps.
+                viewModelScope.launch { displayStore.adjustMapZoom(action.delta) }
             }
 
             HomeAction.ToggleMapNorthUp -> {
-                mutableEvents.tryEmit(HomeEvent.ToggleMapNorthUp)
+                viewModelScope.launch { displayStore.toggleMapNorthUp() }
             }
 
             HomeAction.OpenSettings -> {
@@ -432,23 +441,23 @@ internal class HomeViewModel(
             }
 
             is HomeAction.SetDockNavOrder -> {
-                mutableEvents.tryEmit(HomeEvent.SetDockNavOrder(action.order))
+                viewModelScope.launch { dockStore.setNavOrder(action.order) }
             }
 
             is HomeAction.HideDockNav -> {
-                mutableEvents.tryEmit(HomeEvent.HideDockNav(action.id))
+                viewModelScope.launch { dockStore.toggleNavHidden(action.id) }
             }
 
             is HomeAction.MoveDockStatus -> {
-                mutableEvents.tryEmit(HomeEvent.MoveDockStatus(action.id, action.direction))
+                viewModelScope.launch { dockStore.moveStatus(action.id, action.direction) }
             }
 
             is HomeAction.HideDockStatus -> {
-                mutableEvents.tryEmit(HomeEvent.HideDockStatus(action.id))
+                viewModelScope.launch { dockStore.toggleStatusHidden(action.id) }
             }
 
             HomeAction.ResetDock -> {
-                mutableEvents.tryEmit(HomeEvent.ResetDock)
+                viewModelScope.launch { dockStore.resetToDefaults() }
             }
         }
     }
@@ -551,6 +560,8 @@ internal class HomeViewModelFactory(
             calendarFlow = calendar.snapshotFlow(),
             systemStatusFlow = systemStatus.statusFlow(),
             tripStateFlow = locationGraph.tripState,
+            displayStore = displayPreferences,
+            dockStore = DockPreferences(application),
             onlineFlow = systemStatus.onlineFlow(),
             updatePort =
                 UpdatePort(

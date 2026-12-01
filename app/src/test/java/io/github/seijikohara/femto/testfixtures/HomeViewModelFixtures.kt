@@ -7,6 +7,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
+import io.github.seijikohara.femto.data.display.DisplaySettingsStore
+import io.github.seijikohara.femto.data.dock.DockSettingsStore
 import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.data.music.MusicCardState
@@ -52,8 +54,9 @@ internal const val FIX_ACCURACY_M = 5f
 internal const val TEST_PROVIDER = "test"
 
 /**
- * Build a [HomeViewModel] on the sources and callbacks most tests use: every source emits one fake value, and every
- * other dependency is the view model's own default. A test passes only what it stages or reads back.
+ * Build a [HomeViewModel] on the sources and callbacks most tests use: every source emits one fake value, the two
+ * settings stores are in-memory fakes, and every other dependency is the view model's own default. A test passes only
+ * what it stages or reads back.
  *
  * [routeDispatcher] defaults to a test dispatcher rather than the view model's Dispatchers.Default. A worker thread
  * of that pool can still be handing a value to Dispatchers.Main when MainDispatcherRule resets it, which the test
@@ -68,6 +71,8 @@ internal fun homeViewModel(
     calendarFlow: Flow<CalendarSnapshot?> = flowOf(fakeCalendarSnapshot()),
     systemStatusFlow: Flow<SystemStatus> = flowOf(fakeSystemStatus()),
     tripStateFlow: Flow<TripState> = flowOf(fakeTripState()),
+    displayStore: DisplaySettingsStore = FakeDisplaySettingsStore(),
+    dockStore: DockSettingsStore = FakeDockSettingsStore(),
     onlineFlow: Flow<Boolean> = flowOf(true),
     updateStateFlow: Flow<UpdateState> = flowOf(UpdateState.Disabled),
     updateSettingsFlow: Flow<UpdateSettings> = flowOf(UpdateSettings.Default),
@@ -107,6 +112,8 @@ internal fun homeViewModel(
         calendarFlow = calendarFlow,
         systemStatusFlow = systemStatusFlow,
         tripStateFlow = tripStateFlow,
+        displayStore = displayStore,
+        dockStore = dockStore,
         onlineFlow = onlineFlow,
         updatePort =
             UpdatePort(

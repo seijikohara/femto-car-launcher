@@ -505,16 +505,6 @@ class MainActivity : ComponentActivity() {
                 launchDestination(event.target, event.label)
             }
 
-            is HomeEvent.AdjustMapZoom -> {
-                // Atomic in the store: rapid taps must not recompute from the
-                // composition's display snapshot and lose steps.
-                lifecycleScope.launch { displayPreferences.adjustMapZoom(event.delta) }
-            }
-
-            HomeEvent.ToggleMapNorthUp -> {
-                lifecycleScope.launch { displayPreferences.toggleMapNorthUp() }
-            }
-
             HomeEvent.OpenNotificationListenerSettings -> {
                 openNotificationListenerSettings()
             }
@@ -535,26 +525,6 @@ class MainActivity : ComponentActivity() {
                 if (display.assistantLaunch != AssistantLaunchSetting.SYSTEM || !launchSystemAssistant()) {
                     setShowAssistant(true)
                 }
-            }
-
-            is HomeEvent.SetDockNavOrder -> {
-                lifecycleScope.launch { dockPreferences.setNavOrder(event.order) }
-            }
-
-            is HomeEvent.HideDockNav -> {
-                lifecycleScope.launch { dockPreferences.toggleNavHidden(event.id) }
-            }
-
-            is HomeEvent.MoveDockStatus -> {
-                lifecycleScope.launch { dockPreferences.moveStatus(event.id, event.direction) }
-            }
-
-            is HomeEvent.HideDockStatus -> {
-                lifecycleScope.launch { dockPreferences.toggleStatusHidden(event.id) }
-            }
-
-            HomeEvent.ResetDock -> {
-                lifecycleScope.launch { dockPreferences.resetToDefaults() }
             }
         }
     }
