@@ -83,9 +83,9 @@ class WebMapViewOverviewTest {
 
     @Test fun `the page's overview event reaches the callback`() {
         showMap()
-        page().sendMapEvent(OVERVIEW_EVENT_KIND, "true")
+        page().sendMapEvent(MapEventKinds.OVERVIEW, "true")
         settle()
-        page().sendMapEvent(OVERVIEW_EVENT_KIND, "false")
+        page().sendMapEvent(MapEventKinds.OVERVIEW, "false")
         settle()
         assertEquals(listOf(true, false), shown)
     }
@@ -111,13 +111,13 @@ class WebMapViewOverviewTest {
         page().recording.holdResults = true
         request.value = REQUEST.copy(session = 2L)
         settle()
-        page().sendMapEvent(OVERVIEW_EVENT_KIND, "true")
-        page().sendMapEvent(OVERVIEW_EVENT_KIND, "false")
+        page().sendMapEvent(MapEventKinds.OVERVIEW, "true")
+        page().sendMapEvent(MapEventKinds.OVERVIEW, "false")
         settle()
         val duringTheClear = shown.toList()
         page().recording.deliverResults()
         settle()
-        page().sendMapEvent(OVERVIEW_EVENT_KIND, "true")
+        page().sendMapEvent(MapEventKinds.OVERVIEW, "true")
         settle()
         assertEquals(emptyList<Boolean>() to listOf(true), duringTheClear to shown)
     }

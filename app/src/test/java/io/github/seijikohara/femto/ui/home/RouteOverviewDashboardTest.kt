@@ -34,7 +34,7 @@ import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.webViews
 import io.github.seijikohara.femto.ui.home.components.CLEAR_ROUTE_OVERVIEW_SCRIPT
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
-import io.github.seijikohara.femto.ui.home.components.OVERVIEW_EVENT_KIND
+import io.github.seijikohara.femto.ui.home.components.MapEventKinds
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.home.components.ROUTE_OVERVIEW_MIN_SIDE_CSS_PX
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -421,7 +421,7 @@ class RouteOverviewDashboardTest {
 
     // The page's `overview` event: the overview came on screen, or left it.
     private fun reportOverview(shown: Boolean) {
-        page().sendMapEvent(OVERVIEW_EVENT_KIND, shown.toString())
+        page().sendMapEvent(MapEventKinds.OVERVIEW, shown.toString())
         settle()
     }
 

@@ -591,185 +591,53 @@ internal fun WebMapView(
                 // WebView's late reports are dropped.
                 val mapPage = MapRuntimeSignals.recordMapPageLoad()
                 addJavascriptInterface(
-                    object {
-                        // Block body: a @JavascriptInterface method must not leak
-                        // a non-primitive return type to the JS side.
+                    LiveMapBridge(
+                        tileHosts = tileHosts,
+                        tileHostRotation = tileHostRotation,
+                        currentStyleUrl = { currentStyleUrl },
+                        mapConfig = mapConfig,
+                        googleDark = googleDark,
+                        googleMapsBackend = googleMapsBackend,
+                        mapPage = mapPage,
+                        mainHandler = mainHandler,
+                        // Run on the main thread, posted by the bridge. The
+                        // checks against livePage drop a replaced page's late
+                        // report, read when the reaction runs.
+                        reactions =
+                            object : LiveMapBridge.Reactions {
+                                override fun googleDataArrived() {
+                                    if (livePage[0] === this@apply) onGoogleData()
+                                }
 
-                        // Read synchronously by the osm backend module before map
-                        // initialisation: the origin that serves tiles, styles, sprites
-                        // and glyphs — the user's override when set, else the build
-                        // default — walked by the host rotation so a dead host gives
-                        // way to the next on the following reload (tileHostAt).
-                        @JavascriptInterface
-                        fun tileHost(): String = tileHostAt(tileHosts, tileHostRotation.intValue)
+                                override fun pageDataArrived() {
+                                    if (livePage[0] === this@apply) onPageData()
+                                }
 
-                        // The raster-DEM TileJSON the page injects while the Terrain
-                        // switch is on; a build-time endpoint (MAP_TERRAIN_TILEJSON_URL).
-                        @JavascriptInterface
-                        fun terrainTileJsonUrl(): String = BuildConfig.MAP_TERRAIN_TILEJSON_URL
+                                override fun pageFailed(detail: String) {
+                                    if (livePage[0] === this@apply) onPageFatal(detail)
+                                }
 
-                        // The style the page constructs the map with. Without it the
-                        // page would fetch a hosted style on every cold start only to
-                        // replace it with the bundled one the pushed scheme selects.
-                        @JavascriptInterface
-                        fun initialStyleUrl(): String = currentStyleUrl
+                                override fun followChanged(on: Boolean) {
+                                    currentOnFollowChange(on)
+                                }
 
-                        // Read synchronously by the googlemaps backend module before map initialisation
-                        // to authenticate the Maps JavaScript API instance. The key comes
-                        // from MapConfig (user-supplied at runtime via DisplaySettings).
-                        @JavascriptInterface
-                        fun googleMapsApiKey(): String = mapConfig.googleMapsApiKey
-
-                        // Read synchronously by the googlemaps backend module to enable vector
-                        // rendering; empty string means the default raster map is used.
-                        @JavascriptInterface
-                        fun googleMapsMapId(): String = mapConfig.googleMapsMapId
-
-                        // Read synchronously by the googlemaps backend module before map
-                        // initialisation: raster/vector is a construction-time option, and an
-                        // explicit value overrides the Map ID's cloud configuration. AUTO sends
-                        // nothing and leaves that configuration in charge.
-                        @JavascriptInterface
-                        fun googleMapsRendering(): String = mapConfig.googleMapsRendering.name
-
-                        // Read synchronously by the googlemaps backend module before map
-                        // initialisation: the light/dark context as a ColorScheme name.
-                        // Construction-time only, hence googleDark among the WebView
-                        // keys, and the page reads the same held value its key names.
-                        @JavascriptInterface
-                        fun googleMapsColorScheme(): String = if (googleDark) "DARK" else "LIGHT"
-
-                        @JavascriptInterface
-                        fun onMapEvent(
-                            kind: String,
-                            detail: String,
-                        ) {
-                            when (kind) {
-                                // The backend painted its first frame. Recorded for
-                                // the MAP diagnostics section, which otherwise cannot
-                                // tell a working map from one that failed silently —
-                                // onPageFinished only proves the script ran. Google's
-                                // `ready` is its first tilesloaded, so its data is in;
-                                // the OSM page sends `ready` once its style has
-                                // loaded, which a page without data does too (a
-                                // failed TileJSON counts as loaded), so its data is
-                                // `tile`'s to report.
-                                "ready" -> {
-                                    MapRuntimeSignals.recordRendered(detail)
-                                    // Like `tile`: only the page on screen, and only
-                                    // while it has not failed, may clear a failure.
-                                    if (googleMapsBackend) {
-                                        mainHandler.post {
-                                            if (livePage[0] === this@apply) onGoogleData()
-                                        }
+                                override fun overviewChanged(shown: Boolean) {
+                                    if (livePage[0] === this@apply && overviewClearsPending.intValue == 0) {
+                                        currentOnOverviewChange(shown)
                                     }
                                 }
 
-                                // The OSM page's success signal: the first tile of
-                                // its current style arrived (webmap/src/load-outcome.ts).
-                                // Never `ready`, for the reason above. Honoured from
-                                // the OSM page only: a Google page's tile events can
-                                // fire on a page that then reports a rejected key,
-                                // and a reset there would turn its bounded retries,
-                                // each one a billed map load, into an endless billed
-                                // loop. A replaced page's late signal is dropped
-                                // (livePage).
-                                "tile" -> {
-                                    if (!googleMapsBackend) {
-                                        mainHandler.post {
-                                            if (livePage[0] === this@apply) onPageData()
-                                        }
-                                    }
+                                override fun pointLongPressed(point: RoutePoint) {
+                                    val onPick = currentOnLongPress
+                                    val live = livePage[0] === this@apply && !googleMapsBackend
+                                    if (live && onPick != null && pressArbiter.claimLongPress()) onPick(point)
                                 }
 
-                                // Transient by definition (tile / style / DEM
-                                // fetch): log only. The removed auto-downgrade
-                                // misfired on exactly such ambiguous signals —
-                                // never UI here.
-                                "error" -> {
-                                    Log.w(TAG, "LIVE map transient error: $detail")
+                                override fun bearingChanged(degrees: Float) {
+                                    currentOnBearingChange(degrees)
                                 }
-
-                                "fatal" -> {
-                                    Log.e(TAG, "LIVE map fatal: $detail")
-                                    // Kept beyond this composable's lifetime so the
-                                    // diagnostics report can state why the map is
-                                    // blank; the log tail alone is bounded and drops
-                                    // the line once enough logging follows it.
-                                    MapRuntimeSignals.recordFailure(detail, SystemClock.elapsedRealtime())
-                                    // Bridge calls arrive on a background thread. A
-                                    // replaced page's late fatal never reaches its
-                                    // successor (livePage).
-                                    mainHandler.post {
-                                        if (livePage[0] === this@apply) onPageFatal(detail)
-                                    }
-                                }
-
-                                // Camera-follow state flips (a user drag detached
-                                // it, the auto-refollow re-attached it) so the
-                                // host's locate button can reflect the mode.
-                                "follow" -> {
-                                    mainHandler.post { currentOnFollowChange(detail.toBoolean()) }
-                                }
-
-                                // The route overview came on screen or left it
-                                // (webmap/src/follow-camera.ts), so the host's zoom
-                                // buttons step the overview only while it shows.
-                                // Only from the page on screen: a replaced page's
-                                // late report says nothing about its successor.
-                                // And not while a clear is pending: the report is
-                                // then about the overview the host has cleared
-                                // (see the overview effect).
-                                OVERVIEW_EVENT_KIND -> {
-                                    mainHandler.post {
-                                        if (livePage[0] === this@apply && overviewClearsPending.intValue == 0) {
-                                            currentOnOverviewChange(detail.toBoolean())
-                                        }
-                                    }
-                                }
-
-                                // A burst of the page's own frame intervals, for the
-                                // MAP diagnostics section (see bridge.ts
-                                // startFrameSampler).
-                                "frames" -> {
-                                    MapRuntimeSignals.recordPageFrames(detail, SystemClock.elapsedRealtime())
-                                }
-
-                                // Whether the Google page measured its tilted map's
-                                // perspective, for the MAP diagnostics section.
-                                "lens" -> {
-                                    MapRuntimeSignals.recordGoogleLens(detail, mapPage)
-                                }
-
-                                // A touch held still on the OSM map
-                                // (webmap/src/long-press.ts): the point it
-                                // picked, for a destination. Only from the page
-                                // on screen, and never from the Google page,
-                                // where no route may be drawn. A press whose
-                                // finger lifted before this post ran was a tap.
-                                "longpress" -> {
-                                    longPressPointOrNull(detail)?.let { point ->
-                                        mainHandler.post {
-                                            val onPick = currentOnLongPress
-                                            val live = livePage[0] === this@apply && !googleMapsBackend
-                                            if (live && onPick != null && pressArbiter.claimLongPress()) onPick(point)
-                                        }
-                                    }
-                                }
-
-                                // Throttled camera bearing for the compass overlay.
-                                "bearing" -> {
-                                    detail.toFloatOrNull()?.let { bearing ->
-                                        mainHandler.post { currentOnBearingChange(bearing) }
-                                    }
-                                }
-
-                                else -> {
-                                    Log.w(TAG, "Unknown map event '$kind': $detail")
-                                }
-                            }
-                        }
-                    },
+                            },
+                    ),
                     "femtoBridge",
                 )
                 loadUrl(mapPageUrl(mapConfig.backend))
@@ -1186,10 +1054,6 @@ private const val WEB_BASE = "$APPASSETS_ORIGIN/assets/web/"
 // MapLibre's tile Worker can fetch it (and the asset's OpenFreeMap sources) cross-origin.
 private fun appAssetsUrl(asset: String): String = "$APPASSETS_ORIGIN/assets/$asset"
 
-// The page's event for the overview coming on screen or leaving it, named once
-// for RouteOverviewContractTest, which finds it in webmap/src/bridge.ts.
-internal const val OVERVIEW_EVENT_KIND = "overview"
-
 // The position updateCamera centres the map and the vehicle on: the point of the
 // route line the vehicle drives along ([vehiclePosition], which the dashboard
 // hands over only on a route the map draws, with the setting on and the fix
@@ -1240,7 +1104,7 @@ private fun LiveMapNoticePreview() {
     }
 }
 
-private const val TAG = "WebMapView"
+internal const val TAG = "WebMapView"
 
 // Settle window for style pushes: longer than one animation frame (so a churning
 // theme fade keeps cancelling the push) but short enough to feel immediate once
