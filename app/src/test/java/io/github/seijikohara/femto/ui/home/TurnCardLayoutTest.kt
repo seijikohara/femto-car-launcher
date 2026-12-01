@@ -31,6 +31,7 @@ import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.cutLines
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
 import io.github.seijikohara.femto.testfixtures.overlaps
@@ -398,34 +399,21 @@ class TurnCardLayoutTest {
             )
         }
 
-    private fun videoShown(): Boolean =
-        rule
-            .onAllNodes(hasTestTag(DashboardTags.VIDEO_WINDOW), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .isNotEmpty()
+    private fun videoShown(): Boolean = rule.countOf(hasTestTag(DashboardTags.VIDEO_WINDOW)) > 0
 
     // The form the card shows, read off what it draws: the full form's line of text, and the turn after next's
     // caption. Null where the dashboard places no card: the card's own node carries the tag, and the dashboard
     // composes it only where a form fits.
     private fun shownForm(): TurnCardForm? =
         when {
-            rule
-                .onAllNodes(hasTestTag(DashboardTags.TURN_CARD), useUnmergedTree = true)
-                .fetchSemanticsNodes()
-                .isEmpty() -> null
-
+            rule.countOf(hasTestTag(DashboardTags.TURN_CARD)) == 0 -> null
             countInCard(hasText(LONGEST_TEXT)) > 0 -> TurnCardForm.FULL
-
             countInCard(hasText("Then")) > 0 -> TurnCardForm.COMPACT_THEN
-
             else -> TurnCardForm.COMPACT
         }
 
     private fun countInCard(matcher: SemanticsMatcher): Int =
-        rule
-            .onAllNodes(matcher and hasAnyAncestor(hasTestTag(DashboardTags.TURN_CARD)), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .size
+        rule.countOf(matcher and hasAnyAncestor(hasTestTag(DashboardTags.TURN_CARD)))
 
     private fun coverFailures(case: String): List<String> =
         DashboardCoverTags

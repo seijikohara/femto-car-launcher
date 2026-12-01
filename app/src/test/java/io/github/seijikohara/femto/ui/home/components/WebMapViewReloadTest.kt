@@ -20,6 +20,7 @@ import io.github.seijikohara.femto.data.map.MapRuntimeSignals
 import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
 import io.github.seijikohara.femto.testfixtures.FakeLifecycleOwner
 import io.github.seijikohara.femto.testfixtures.NetworkFailureDetails
+import io.github.seijikohara.femto.testfixtures.TEST_FRAME_MS
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.styleLoadRejectedDetail
@@ -110,14 +111,14 @@ class WebMapViewReloadTest {
     @Test fun `a backoff that runs out just after the hide waits for the return`() {
         showMap()
         // The backoff starts in the frame that composes the fatal, one frame on.
-        val backoffEnds = rule.mainClock.currentTime + FRAME_MS + liveReloadRetryDelayMs(0)
+        val backoffEnds = rule.mainClock.currentTime + TEST_FRAME_MS + liveReloadRetryDelayMs(0)
         reportFatal(NetworkFailure)
         rule.mainClock.advanceTimeBy(
             backoffEnds - HALF_FRAME_MS - rule.mainClock.currentTime,
             ignoreFrameDuration = true,
         )
         host.moveTo(Lifecycle.State.CREATED)
-        rule.mainClock.advanceTimeBy(FRAME_MS, ignoreFrameDuration = true)
+        rule.mainClock.advanceTimeBy(TEST_FRAME_MS, ignoreFrameDuration = true)
         settle()
         advanceBy(TEN_MINUTES_MS)
         assertEquals(0, pages().size, "no reload while hidden")
@@ -729,6 +730,5 @@ private const val SETTLE_FRAMES = 3
 // Frames enough for a return's effects and the reloads they start to settle.
 private const val RETURN_FRAMES = 10
 
-// The compose test clock's frame, and half of it.
-private const val FRAME_MS = 16L
-private const val HALF_FRAME_MS = FRAME_MS / 2
+// Half the compose test clock's frame.
+private const val HALF_FRAME_MS = TEST_FRAME_MS / 2

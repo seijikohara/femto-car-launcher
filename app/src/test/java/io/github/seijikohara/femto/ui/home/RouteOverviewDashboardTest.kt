@@ -26,6 +26,7 @@ import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.MapPageOverviewRule
 import io.github.seijikohara.femto.testfixtures.ScriptRecordingWebView
 import io.github.seijikohara.femto.testfixtures.TestDashboard
+import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.evaluatedScripts
 import io.github.seijikohara.femto.testfixtures.recording
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
@@ -91,7 +92,7 @@ class RouteOverviewDashboardTest {
         val rect = requestedRect()
         assertEquals(
             Triple(0, emptyList<String>(), true),
-            Triple(count(DashboardTags.CARDS), overlaysUnder(rect), pageAcceptsRequest()),
+            Triple(rule.countOf(hasTestTag(DashboardTags.CARDS)), overlaysUnder(rect), pageAcceptsRequest()),
             "the overview $rect of the map ${mapSize()}",
         )
     }
@@ -114,10 +115,10 @@ class RouteOverviewDashboardTest {
         rule.mainClock.autoAdvance = false
         uiState = DashboardFixtures.routeChoiceState
         advanceFrames(LEAVE_STARTED_FRAMES)
-        val leaving = count(DashboardTags.CARDS) to placesOf(*BESIDE_THE_CARDS)
+        val leaving = rule.countOf(hasTestTag(DashboardTags.CARDS)) to placesOf(*BESIDE_THE_CARDS)
         rule.mainClock.autoAdvance = true
         settle()
-        val gone = count(DashboardTags.CARDS) to placesOf(*BESIDE_THE_CARDS)
+        val gone = rule.countOf(hasTestTag(DashboardTags.CARDS)) to placesOf(*BESIDE_THE_CARDS)
         // The choice card has no place before the choice: the one it takes with the cards still there stands in.
         val unmoved = before + leaving.second.last()
         assertEquals(listOf(1 to unmoved, 0 to unmoved), listOf(leaving, gone))
@@ -134,7 +135,7 @@ class RouteOverviewDashboardTest {
         showDashboard(UiScale.LARGE)
         val before = placesOf(DashboardTags.SPEED)
         openChoice()
-        assertEquals(0 to before, count(DashboardTags.CARDS) to placesOf(DashboardTags.SPEED))
+        assertEquals(0 to before, rule.countOf(hasTestTag(DashboardTags.CARDS)) to placesOf(DashboardTags.SPEED))
     }
 
     @Test
@@ -147,7 +148,7 @@ class RouteOverviewDashboardTest {
         assertEquals(
             Triple(1, emptyList<String>(), true),
             Triple(
-                count(DashboardTags.CARDS),
+                rule.countOf(hasTestTag(DashboardTags.CARDS)),
                 overlaysUnder(rect, OVERLAYS + DashboardTags.CARDS),
                 pageAcceptsRequest(),
             ),
@@ -157,10 +158,10 @@ class RouteOverviewDashboardTest {
 
     @Test fun `the choice ending brings the info cards back`() {
         showDashboard()
-        val aside = count(DashboardTags.CARDS)
+        val aside = rule.countOf(hasTestTag(DashboardTags.CARDS))
         uiState = DashboardFixtures.routeState
         settle()
-        assertEquals(0 to 1, aside to count(DashboardTags.CARDS))
+        assertEquals(0 to 1, aside to rule.countOf(hasTestTag(DashboardTags.CARDS)))
     }
 
     // The driver pressed locate while the choice is still open: the page follows again and says the overview is gone.
@@ -172,7 +173,7 @@ class RouteOverviewDashboardTest {
         reportOverview(shown = false)
         assertEquals(
             1 to asked + CLEAR_ROUTE_OVERVIEW_SCRIPT,
-            count(DashboardTags.CARDS) to overviewScripts(),
+            rule.countOf(hasTestTag(DashboardTags.CARDS)) to overviewScripts(),
         )
     }
 
@@ -180,11 +181,11 @@ class RouteOverviewDashboardTest {
         showDashboard()
         reportOverview(shown = true)
         reportOverview(shown = false)
-        val back = count(DashboardTags.CARDS)
+        val back = rule.countOf(hasTestTag(DashboardTags.CARDS))
         openChoice(session = 2L)
         assertEquals(
             Triple(1, 0, true),
-            Triple(back, count(DashboardTags.CARDS), REQUEST.matches(overviewScripts().last())),
+            Triple(back, rule.countOf(hasTestTag(DashboardTags.CARDS)), REQUEST.matches(overviewScripts().last())),
             "${overviewScripts()}",
         )
     }
@@ -199,7 +200,7 @@ class RouteOverviewDashboardTest {
         reportOverview(shown = true)
         assertEquals(
             0 to true,
-            count(DashboardTags.CARDS) to REQUEST.matches(overviewScripts().last()),
+            rule.countOf(hasTestTag(DashboardTags.CARDS)) to REQUEST.matches(overviewScripts().last()),
             "${overviewScripts()}",
         )
     }
@@ -218,7 +219,7 @@ class RouteOverviewDashboardTest {
         reportOverview(shown = true)
         assertEquals(
             0 to true,
-            count(DashboardTags.CARDS) to REQUEST.matches(overviewScripts().last()),
+            rule.countOf(hasTestTag(DashboardTags.CARDS)) to REQUEST.matches(overviewScripts().last()),
             "${overviewScripts()}",
         )
     }
@@ -233,7 +234,7 @@ class RouteOverviewDashboardTest {
         settle()
         page().reportPageLoaded()
         settle()
-        assertEquals(1 to emptyList(), count(DashboardTags.CARDS) to overviewScripts())
+        assertEquals(1 to emptyList(), rule.countOf(hasTestTag(DashboardTags.CARDS)) to overviewScripts())
     }
 
     // A page that failed gives way to a notice (WebMapView), and a map with no page shows no overview: nothing may
@@ -246,25 +247,25 @@ class RouteOverviewDashboardTest {
         settle()
         openChoice()
         val asked = (pages() + failed).flatMap { overviewScripts(it) }
-        assertEquals(1 to emptyList(), count(DashboardTags.CARDS) to asked)
+        assertEquals(1 to emptyList(), rule.countOf(hasTestTag(DashboardTags.CARDS)) to asked)
     }
 
     @Test fun `the page failing while a choice is open brings the info cards back`() {
         showDashboard()
-        val aside = count(DashboardTags.CARDS)
+        val aside = rule.countOf(hasTestTag(DashboardTags.CARDS))
         page().sendMapEvent("fatal", BoundedFailureDetails.first())
         settle()
-        assertEquals(0 to 1, aside to count(DashboardTags.CARDS))
+        assertEquals(0 to 1, aside to rule.countOf(hasTestTag(DashboardTags.CARDS)))
     }
 
     @Test fun `a choice on a page still loading keeps the info cards until the page can be asked`() {
         showDashboard(loaded = false)
-        val loading = count(DashboardTags.CARDS) to overviewScripts()
+        val loading = rule.countOf(hasTestTag(DashboardTags.CARDS)) to overviewScripts()
         page().reportPageLoaded()
         settle()
         assertEquals(
             Triple(1 to emptyList<String>(), 0, 1),
-            Triple(loading, count(DashboardTags.CARDS), overviewScripts().size),
+            Triple(loading, rule.countOf(hasTestTag(DashboardTags.CARDS)), overviewScripts().size),
         )
     }
 
@@ -277,7 +278,7 @@ class RouteOverviewDashboardTest {
         val cardsByFrame =
             List(NEW_CHOICE_FRAMES) {
                 advanceFrames(1)
-                count(DashboardTags.CARDS)
+                rule.countOf(hasTestTag(DashboardTags.CARDS))
             }
         rule.mainClock.autoAdvance = true
         settle()
@@ -293,20 +294,20 @@ class RouteOverviewDashboardTest {
         rule.mainClock.autoAdvance = false
         uiState = choice()
         advanceFrames(STEP_ASIDE_FRAMES)
-        val midExit = count(DashboardTags.CARDS)
+        val midExit = rule.countOf(hasTestTag(DashboardTags.CARDS))
         rule.mainClock.autoAdvance = true
         settle()
-        assertEquals(1 to 0, midExit to count(DashboardTags.CARDS))
+        assertEquals(1 to 0, midExit to rule.countOf(hasTestTag(DashboardTags.CARDS)))
     }
 
     @Test fun `with motion off info cards that step aside are gone at once`() {
         uiState = DashboardFixtures.routeState
         showDashboard(motionTier = MotionTier.OFF)
-        val before = count(DashboardTags.CARDS)
+        val before = rule.countOf(hasTestTag(DashboardTags.CARDS))
         rule.mainClock.autoAdvance = false
         uiState = choice()
         advanceFrames(STEP_ASIDE_FRAMES)
-        val after = count(DashboardTags.CARDS)
+        val after = rule.countOf(hasTestTag(DashboardTags.CARDS))
         rule.mainClock.autoAdvance = true
         settle()
         assertEquals(1 to 0, before to after)
@@ -490,13 +491,6 @@ class RouteOverviewDashboardTest {
         rect: Rect,
         overlays: List<String> = OVERLAYS,
     ): List<String> = overlays.filter { rect.overlapsBeyondTolerance(bounds(it)) }.map { "$it ${bounds(it)}" }
-
-    // How many nodes carry [tag]: 0 once the element has left the composition.
-    private fun count(tag: String): Int =
-        rule
-            .onAllNodes(hasTestTag(tag), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .size
 
     // Where each tagged node is, in device pixels, for comparing a place with itself to the pixel.
     private fun placesOf(vararg tags: String): List<Rect> =

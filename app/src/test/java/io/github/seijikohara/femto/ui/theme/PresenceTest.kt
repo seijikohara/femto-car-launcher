@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
@@ -14,6 +13,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.data.display.MotionTier
+import io.github.seijikohara.femto.testfixtures.commit
+import io.github.seijikohara.femto.testfixtures.finishTransitions
+import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,13 +34,6 @@ class PresenceTest {
     val rule = createComposeRule()
 
     private var visible by mutableStateOf(true)
-
-    // Commit a test-thread write and run the frames that recompose on it and start the transition. Far shorter than
-    // any exit of a tier that animates.
-    private fun commitFrames() {
-        Snapshot.sendApplyNotifications()
-        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
-    }
 
     private fun shown() = rule.onAllNodesWithTag(CONTENT)
 
@@ -63,10 +58,9 @@ class PresenceTest {
     fun `a leaving element stays composed through its exit and then goes`() {
         setPresence(themeTier = MotionTier.STANDARD)
 
-        visible = false
-        commitFrames()
+        rule.commit { visible = false }
         val midExit = shown().fetchSemanticsNodes().size
-        rule.mainClock.advanceTimeBy(EXIT_BOUND_MS)
+        rule.finishTransitions()
 
         assertEquals(1 to 0, midExit to shown().fetchSemanticsNodes().size)
     }
@@ -75,8 +69,7 @@ class PresenceTest {
     fun `with motion off a leaving element goes at once`() {
         setPresence(themeTier = MotionTier.STANDARD, tier = MotionTier.OFF)
 
-        visible = false
-        commitFrames()
+        rule.commit { visible = false }
 
         shown().assertCountEquals(0)
     }
@@ -85,8 +78,7 @@ class PresenceTest {
     fun `the tier defaults to the one the theme carries`() {
         setPresence(themeTier = MotionTier.OFF)
 
-        visible = false
-        commitFrames()
+        rule.commit { visible = false }
 
         shown().assertCountEquals(0)
     }
@@ -119,15 +111,10 @@ class PresenceTest {
                 }
             }
         }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
+        rule.settleAndHoldClock()
     }
 
     private companion object {
         const val CONTENT = "presenceContent"
-        const val COMMIT_FRAMES = 2
-
-        // Longer than any exit Motion.panelExit gives.
-        const val EXIT_BOUND_MS = 2_000L
     }
 }
