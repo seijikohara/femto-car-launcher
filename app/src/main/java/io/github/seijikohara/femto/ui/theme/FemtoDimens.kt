@@ -7,6 +7,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.seijikohara.femto.data.display.DEFAULT_FONT_BASE_SIZE_SP
 
 /**
  * Automotive sizing constants that override M3 defaults for in-vehicle use.
@@ -21,9 +22,10 @@ object FemtoDimens {
      * Type-scale root — the rem-like base every text size derives from. Change
      * this single value and the whole modular scale below (and every role and
      * named style in `Type.kt` wired to it) moves together. 16sp is the M3 body
-     * baseline and the automotive body floor ([MinBodyTextSize]).
+     * baseline and the automotive body floor ([MinBodyTextSize]); it is the
+     * persisted font-size default, so a fresh install re-bases nothing.
      */
-    val BaseTextSize = 16.sp
+    val BaseTextSize = DEFAULT_FONT_BASE_SIZE_SP.sp
 
     // Modular type scale off [BaseTextSize] in 0.25x steps, widening to larger
     // multipliers toward the display/hero end. Roles and named styles in
