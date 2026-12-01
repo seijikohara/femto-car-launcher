@@ -1,9 +1,10 @@
 // Pins the push intake both follow machines share: the position gate, the
 // signal-gap rule, the bearing smoothing, the normalisation and the zoom-step
-// flag. Expected values are worked out by hand from the rules, not computed
+// flag; and their re-follow timer, on the fake clock. Expected values are worked out by hand from the rules, not computed
 // with camera.ts. The test environment has no DOM, so the chevron is a stub.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createFixIntake, followPushOf } from "./fix-intake";
+import { createFixIntake, createRefollowTimer, followPushOf } from "./fix-intake";
+import { fakeClock } from "./testing/fake-clock";
 
 // Stands in for the HTMLElement global (stubbed in beforeEach), so the
 // chevron's element passes as one without a cast. It carries only the
@@ -166,5 +167,59 @@ describe("followPushOf", () => {
             firstCamera: true,
             reflow: false,
         });
+    });
+});
+
+// The product's re-follow delay, 15 s after the last gesture.
+const REFOLLOW_DELAY_MS = 15_000;
+
+function setupTimer() {
+    const clock = fakeClock();
+    const onRefollow = vi.fn<() => void>();
+    const timer = createRefollowTimer(onRefollow, clock.schedule);
+    return { clock, onRefollow, timer };
+}
+
+describe("the re-follow timer", () => {
+    it("re-follows once, the delay after it is armed", () => {
+        const { clock, onRefollow, timer } = setupTimer();
+        timer.arm();
+        clock.advance(REFOLLOW_DELAY_MS - 1);
+        expect(onRefollow).not.toHaveBeenCalled();
+        clock.advance(1);
+        expect(onRefollow).toHaveBeenCalledTimes(1);
+        clock.advance(REFOLLOW_DELAY_MS * 2);
+        expect(onRefollow).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts the delay again from each arm", () => {
+        const { clock, onRefollow, timer } = setupTimer();
+        timer.arm();
+        clock.advance(10_000);
+        timer.arm();
+        clock.advance(10_000);
+        expect(onRefollow).not.toHaveBeenCalled();
+        clock.advance(5_000);
+        expect(onRefollow).toHaveBeenCalledTimes(1);
+    });
+
+    it("never re-follows once cancelled, until armed again", () => {
+        const { clock, onRefollow, timer } = setupTimer();
+        timer.arm();
+        clock.advance(10_000);
+        timer.cancel();
+        clock.advance(REFOLLOW_DELAY_MS * 2);
+        expect(onRefollow).not.toHaveBeenCalled();
+        timer.arm();
+        clock.advance(REFOLLOW_DELAY_MS);
+        expect(onRefollow).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes a cancel with nothing armed in its stride", () => {
+        const { clock, onRefollow, timer } = setupTimer();
+        timer.cancel();
+        timer.cancel();
+        clock.advance(REFOLLOW_DELAY_MS);
+        expect(onRefollow).not.toHaveBeenCalled();
     });
 });

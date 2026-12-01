@@ -1,9 +1,12 @@
 // The intake of a host camera push (updateCamera), shared by both backends'
 // follow machines: the position gate, the signal-gap rule, the bearing
 // smoothing, the chevron's colour and staleness, and the normalisation of the
-// pushed values. The machines differ in how they move the camera (see
-// follow-camera.ts and backends/googlemaps.ts), never in how they read a push.
+// pushed values; and the auto re-follow timer both machines run. The machines
+// differ in how they move the camera (see follow-camera.ts and
+// backends/googlemaps.ts), never in how they read a push or time a re-follow.
+import { defaultSchedule, type Schedule } from "./bridge";
 import {
+    AUTO_REFOLLOW_MS,
     DEFAULT_FOLLOW_ZOOM,
     type FollowFix,
     type FollowPush,
@@ -143,5 +146,35 @@ export function followPushOf(
         reflow: isPaddingOnlyReflow(intake.previous, intake.fix),
         sinceLastFixMs: intake.sinceLastFixMs,
         reflowRemainingMs,
+    };
+}
+
+// The auto re-follow of a detached camera: [onRefollow] runs AUTO_REFOLLOW_MS
+// after the last arm(), unless cancel() comes first. arm() restarts the delay.
+export interface RefollowTimer {
+    arm: () => void;
+    cancel: () => void;
+}
+
+export function createRefollowTimer(
+    onRefollow: () => void,
+    schedule: Schedule = defaultSchedule,
+): RefollowTimer {
+    // The timer seam (Schedule) has no cancel, so a generation retires the
+    // pending timer instead, as createBearingReporter does: a retired timer
+    // still fires, and does nothing.
+    const timer = { generation: 0 };
+    const cancel = (): void => {
+        timer.generation += 1;
+    };
+    return {
+        arm(): void {
+            cancel();
+            const generation = timer.generation;
+            schedule(() => {
+                if (generation === timer.generation) onRefollow();
+            }, AUTO_REFOLLOW_MS);
+        },
+        cancel,
     };
 }

@@ -12,7 +12,6 @@
 // so the OSM map moves as it always has, and both backends read the curve
 // from the one symbol.
 import {
-    AUTO_REFOLLOW_MS,
     type CameraMotion,
     decodeOverviewRequest,
     DETACHED_ZOOM_STEP_MOTION,
@@ -40,7 +39,7 @@ import {
     setChevronTransform,
     startStaleTicker,
 } from "./chevron";
-import { createFixIntake, followPushOf } from "./fix-intake";
+import { createFixIntake, createRefollowTimer, followPushOf } from "./fix-intake";
 import { createMarkerTransition } from "./marker-motion";
 import {
     type MarkerLayout,
@@ -142,6 +141,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     // The pushes' intake: the latest fix, its clock and the bearing
     // smoothing.
     const fixIntake = createFixIntake(chevron);
+    const refollow = createRefollowTimer(() => setFollowing(true));
 
     // Mutable engine state in one const holder (let/var are banned — see
     // the lint block in vite.config.ts and no-let.js). Camera pushes and
@@ -153,7 +153,6 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // after the last gesture — or an explicit host setFollow(true) —
         // re-attaches.
         following: true,
-        refollowTimer: 0,
         // North-up pins the map to north and rotates the chevron to the
         // heading instead of rotating the map; pushed by the host from the
         // persisted setting.
@@ -273,8 +272,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             if (state.overview.phase === "shown") setOverviewPhase("dismissed");
             // The ease home replaces any return ease in flight.
             state.overview.returning = null;
-            if (state.refollowTimer) clearTimeout(state.refollowTimer);
-            state.refollowTimer = 0;
+            refollow.cancel();
             state.geoMarker?.remove();
             state.geoMarker = null;
             setChevronStyle(markerEl, "display", "block");
@@ -295,8 +293,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // while the user compares the routes. The end events of every camera
         // move land here, the overview's own eases included.
         if (state.overview.phase === "shown") return;
-        if (state.refollowTimer) clearTimeout(state.refollowTimer);
-        state.refollowTimer = setTimeout(() => setFollowing(true), AUTO_REFOLLOW_MS);
+        refollow.arm();
     }
 
     // The user moved the map: a shown overview stays where the user puts it,
@@ -310,14 +307,14 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     // for camera API moves, so those gate on originalEvent (user input only).
     map.on("dragstart", () => {
         setFollowing(false);
-        if (state.refollowTimer) clearTimeout(state.refollowTimer);
+        refollow.cancel();
         noteUserMove();
     });
     for (const ev of ["zoomstart", "rotatestart", "pitchstart"] as const) {
         map.on(ev, (e) => {
             if (e.originalEvent) {
                 setFollowing(false);
-                if (state.refollowTimer) clearTimeout(state.refollowTimer);
+                refollow.cancel();
                 noteUserMove();
             }
         });
@@ -399,8 +396,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // easeTo call and must find the auto re-follow suspended.
             setOverviewPhase("shown");
             overview.userMoved = false;
-            if (state.refollowTimer) clearTimeout(state.refollowTimer);
-            state.refollowTimer = 0;
+            refollow.cancel();
             // The vehicle as the detached mode shows it: the geo marker, the
             // chevron hidden, and a follow event that lights the host's
             // locate button.

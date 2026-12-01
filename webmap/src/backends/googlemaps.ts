@@ -61,7 +61,6 @@ import {
     webglSupport,
 } from "../bridge";
 import {
-    AUTO_REFOLLOW_MS,
     type CameraMotion,
     DETACHED_ZOOM_STEP_MOTION,
     type FollowFix,
@@ -91,7 +90,7 @@ import {
     setChevronTransform,
     startStaleTicker,
 } from "../chevron";
-import { createFixIntake, followPushOf } from "../fix-intake";
+import { createFixIntake, createRefollowTimer, followPushOf } from "../fix-intake";
 import { ScriptLoadError } from "../load-outcome";
 import {
     calibrateLens,
@@ -335,7 +334,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // dead key must not inflate the diagnostics failure count.
         authFailed: false,
         following: true,
-        refollowTimer: 0,
         // North-up vs heading-up; only meaningful on a VECTOR map (a raster
         // map is always north-up). The chevron and the vector-map camera read
         // this.
@@ -418,6 +416,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // reproduces the same chevron/camera offset as the live updateCamera
     // push.
     const fixIntake = createFixIntake(chevron);
+    const refollow = createRefollowTimer(() => setFollowing(true));
     // Lockstep control for a layout reflow — see isPaddingOnlyReflow and
     // marker-motion.ts; the same arrangement as the shared follow engine.
     const markerTransition = createMarkerTransition(markerEl, LAYOUT_REFLOW_MS);
@@ -1050,8 +1049,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         state.following = follow;
         report("follow", follow);
         if (follow) {
-            if (state.refollowTimer) clearTimeout(state.refollowTimer);
-            state.refollowTimer = 0;
+            refollow.cancel();
             setChevronStyle(markerEl, "display", "block");
             // Ease home in one continuous transition; the per-fix cadence
             // easing resumes from the next push.
@@ -1077,8 +1075,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     }
 
     function armRefollow(): void {
-        if (state.refollowTimer) clearTimeout(state.refollowTimer);
-        state.refollowTimer = setTimeout(() => setFollowing(true), AUTO_REFOLLOW_MS);
+        refollow.arm();
     }
 
     // Every user gesture hands the camera to the user: a glide still in
@@ -1096,10 +1093,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // after the last gesture or on an explicit host setFollow(true).
     liveMap.addListener("dragstart", () => {
         userTookCamera();
-        if (state.refollowTimer) {
-            clearTimeout(state.refollowTimer);
-            state.refollowTimer = 0;
-        }
+        refollow.cancel();
     });
     liveMap.addListener("dragend", () => {
         if (!state.following) armRefollow();
