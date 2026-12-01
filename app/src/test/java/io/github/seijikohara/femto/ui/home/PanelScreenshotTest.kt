@@ -4,9 +4,11 @@ import android.content.ComponentName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.apps.AppEntry
@@ -32,6 +34,7 @@ import io.github.seijikohara.femto.ui.destination.RenameDraft
 import io.github.seijikohara.femto.ui.destination.RouteStep
 import io.github.seijikohara.femto.ui.drawer.AppDrawerUiState
 import io.github.seijikohara.femto.ui.drawer.AppsPanel
+import io.github.seijikohara.femto.ui.home.components.CalendarCard
 import io.github.seijikohara.femto.ui.home.components.CalendarPanel
 import io.github.seijikohara.femto.ui.home.components.WeatherPanel
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -47,7 +50,8 @@ import java.time.LocalTime
 
 /**
  * Calendar / weather maximize-panel goldens across a head-unit landscape and a
- * portrait geometry. Same recording flow as the music panel: goldens are
+ * portrait geometry, plus the calendar card with its colour bars. Same
+ * recording flow as the music panel: goldens are
  * recorded on CI and committed from the artifact (macOS and Linux anti-alias
  * differently, so a local record would not match the CI runner).
  */
@@ -94,6 +98,21 @@ class PanelScreenshotTest {
                 onOpenExternal = {},
                 onClose = {},
                 modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+    // The card's colour-bar path, which lays its event rows out apart from the
+    // panel's: each bar spans its title's lines, and the time shares the
+    // title's left edge.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun calendar_card_colour_bars_head_unit() =
+        capture("calendar-card-head-unit-853x512-colour-bars") {
+            CalendarCard(
+                snapshot = COLOURED_CALENDAR,
+                is24Hour = true,
+                onExpand = {},
+                modifier = Modifier.width(CALENDAR_CARD_WIDTH),
             )
         }
 
@@ -313,6 +332,9 @@ class PanelScreenshotTest {
     }
 
     private companion object {
+        // A card wide enough that the titles wrap only where they are long.
+        val CALENDAR_CARD_WIDTH = 320.dp
+
         val DefaultPlaces =
             listOf(
                 fakeSavedPlace(id = 1L, label = "Office", target = PlaceTarget.Query("1st & Pike, Seattle")),
