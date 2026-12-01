@@ -151,7 +151,9 @@ internal fun DashboardScaffold(
     var following by remember { mutableStateOf(true) }
     var bearingDeg by remember { mutableFloatStateOf(0f) }
     var recenterNonce by remember { mutableIntStateOf(0) }
-    var overlayHeightPx by remember { mutableIntStateOf(0) }
+    // The speed readout's measured height, which DashboardOverlays reports: the
+    // marker reserve (bottomSafeFraction) and the route cards' bound read it.
+    var speedHeightPx by remember { mutableIntStateOf(0) }
 
     // Every maximize panel's expanded state lives HERE, one level above the
     // overlay tree, so one dismiss definition can drive catchers on both sides
@@ -314,7 +316,7 @@ internal fun DashboardScaffold(
             val heightPx = maxHeight.roundToPx()
             if (heightPx > 0) {
                 val dockBottom = if (dockPosition == DockPosition.BOTTOM) dockExtent else 0.dp
-                val overlay = overlayHeightPx + (MarkerOverlayClearance + dockBottom).toPx()
+                val overlay = speedHeightPx + (MarkerOverlayClearance + dockBottom).toPx()
                 val below = speedOverlayBottomInset(bottomCards, cardGap, bottomCardExtent).toPx()
                 ((overlay + below) / heightPx).coerceIn(0f, 1f)
             } else {
@@ -439,7 +441,8 @@ internal fun DashboardScaffold(
         onZoom = overviewHost.onZoom,
         overviewBounds = overviewHost.partBounds,
         infoCardsAside = overviewHost.infoCardsAside,
-        onOverlayHeightChange = { overlayHeightPx = it },
+        speedHeightPx = speedHeightPx,
+        onSpeedHeightChange = { speedHeightPx = it },
         onAction = overlayAction,
         nowPlayingExpanded = nowPlayingExpanded,
         onExpandNowPlaying = { nowPlayingExpanded = true },

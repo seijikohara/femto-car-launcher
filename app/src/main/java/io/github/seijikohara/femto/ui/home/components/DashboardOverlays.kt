@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -92,7 +90,11 @@ internal fun DashboardOverlays(
     // Whether the info cards are aside for the route overview (see
     // DashboardScaffold).
     infoCardsAside: Boolean,
-    onOverlayHeightChange: (Int) -> Unit,
+    // The speed readout's measured height, held by DashboardScaffold, which the
+    // readout reports through onSpeedHeightChange: the route choice card stops
+    // above it (routeCardPlacement).
+    speedHeightPx: Int,
+    onSpeedHeightChange: (Int) -> Unit,
     onAction: (HomeAction) -> Unit,
     // Every panel's expanded state is owned by the parent (see DashboardScaffold:
     // the hoist lets one dismiss definition drive catchers on both sides of the
@@ -149,9 +151,6 @@ internal fun DashboardOverlays(
     // The clock's measured size: the video window sits beside it when the top
     // row has room, and below it otherwise (videoWindowPlacement).
     var clockSize by remember { mutableStateOf(IntSize.Zero) }
-    // The speed readout's measured height: the route choice card stops above
-    // it (routeCardPlacement).
-    var speedHeightPx by remember { mutableIntStateOf(0) }
 
     BoxWithConstraints(modifier = modifier) {
         // Map controls render only when the map does (a fix exists). The compass pins
@@ -279,10 +278,8 @@ internal fun DashboardOverlays(
                 routeTime = uiState.activeRoute?.rowTime ?: RouteRowTime.ARRIVAL,
                 modifier =
                     Modifier
-                        .onSizeChanged {
-                            speedHeightPx = it.height
-                            onOverlayHeightChange(it.height)
-                        }.routeOverviewPart(overviewBounds, RouteOverviewPart.SPEED)
+                        .onSizeChanged { onSpeedHeightChange(it.height) }
+                        .routeOverviewPart(overviewBounds, RouteOverviewPart.SPEED)
                         .testTag(DashboardTags.SPEED),
             )
         }
