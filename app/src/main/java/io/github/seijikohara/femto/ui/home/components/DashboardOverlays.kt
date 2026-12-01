@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,14 +28,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
-import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteRowTime
-import io.github.seijikohara.femto.ui.destination.DestinationPanelHost
-import io.github.seijikohara.femto.ui.destination.LastFix
-import io.github.seijikohara.femto.ui.drawer.AppDrawerPanelHost
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -141,17 +136,6 @@ internal fun DashboardOverlays(
     musicShowArt: Boolean = true,
     clock: Clock = Clock.systemDefaultZone(),
 ) {
-    // Render-caches for the exit animations, derived from uiState (the expanded
-    // booleans themselves live in DashboardContent). Hold the last live value so
-    // the collapse still renders content when the backing data goes null the
-    // same frame the panel starts fading out, rather than flashing empty
-    // mid-exit.
-    val expandedNowPlaying = (uiState.musicState as? MusicCardState.Playing)?.nowPlaying
-    val panelNowPlaying = Motion.rememberLastNonNull(expandedNowPlaying)
-    val expandedCalendar = uiState.calendar?.takeIf { it.hasAgenda }
-    val panelCalendar = Motion.rememberLastNonNull(expandedCalendar)
-    val expandedWeather = uiState.weather
-    val panelWeather = Motion.rememberLastNonNull(expandedWeather)
     // The video window's and panel's last state while the window was on:
     // closing turns the window off and empties the file in one step, and the
     // exit fade would otherwise show "Pick a video" in the surface the user
@@ -596,156 +580,42 @@ internal fun DashboardOverlays(
             )
         }
 
-        // Drawn after (over) the cards but before the dock, which is a later
-        // sibling of this Box — so the panel reaches exactly to the dock edge,
-        // the map blurs through the glass, and the dock stays operable. The
-        // maximize/minimize fades with a subtle scale so the panel grows into
-        // place rather than popping; the exit renders panelNowPlaying so a
-        // session ending mid-collapse still fades its last frame.
-        Motion.Presence(
-            visible = nowPlayingExpanded && expandedNowPlaying != null,
-            modifier = Modifier.fillMaxSize().padding(outerPad),
-        ) {
-            panelNowPlaying?.let { nowPlaying ->
-                NowPlayingPanel(
-                    nowPlaying = nowPlaying,
-                    onCommand = { command -> onAction(HomeAction.Music(command)) },
-                    onLaunchSource = { packageName -> onAction(HomeAction.LaunchMusicSource(packageName)) },
-                    onClose = onCloseNowPlaying,
-                    hazeState = hazeState,
-                    glassConfig = glassConfig,
-                    spectrum = spectrum,
-                    showAlbum = musicShowAlbum,
-                    showArt = musicShowArt,
-                    modifier = Modifier.fillMaxSize(),
-                    // Same motion gate as the card below it: the panel's lines
-                    // scroll while parked and rest as an ellipsis once moving.
-                    stationary = uiState.tripState.stationary,
-                )
-            }
-        }
-
-        Motion.Presence(
-            visible = calendarExpanded && expandedCalendar != null,
-            modifier = Modifier.fillMaxSize().padding(outerPad),
-        ) {
-            panelCalendar?.let { snapshot ->
-                CalendarPanel(
-                    snapshot = snapshot,
-                    is24Hour = is24Hour,
-                    onOpenExternal = { onAction(HomeAction.OpenCalendar) },
-                    onClose = onCloseCalendar,
-                    hazeState = hazeState,
-                    glassConfig = glassConfig,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-
-        Motion.Presence(
-            visible = weatherExpanded && expandedWeather != null,
-            modifier = Modifier.fillMaxSize().padding(outerPad),
-        ) {
-            panelWeather?.let { snapshot ->
-                WeatherPanel(
-                    snapshot = snapshot,
-                    temperatureUnit = temperatureUnit,
-                    speedUnit = speedUnit,
-                    is24Hour = is24Hour,
-                    onOpenExternal = { onAction(HomeAction.OpenWeather) },
-                    onClose = onCloseWeather,
-                    onOpenLicenses = { onAction(HomeAction.OpenLicenses) },
-                    hazeState = hazeState,
-                    glassConfig = glassConfig,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-
-        Motion.Presence(
-            visible = tripExpanded,
-            modifier = Modifier.fillMaxSize().padding(outerPad),
-        ) {
-            // The trip flyover's native path is a media-overlay SurfaceView that
-            // the window fade/scale can't touch, so it would pop out at the end of
-            // the collapse. Gate the Vulkan surface on the transition being fully
-            // settled; while entering/exiting, TripPanel shows the in-window 2D
-            // fallback, which fades and scales like the other panels.
-            val settled =
-                transition.currentState == EnterExitState.Visible &&
-                    transition.targetState == EnterExitState.Visible
-            TripPanel(
-                onClose = onCloseTrip,
-                speedUnit = speedUnit,
-                settled = settled,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        Motion.Presence(
-            visible = videoExpanded && video.windowEnabled,
-            modifier = Modifier.fillMaxSize().padding(outerPad),
-        ) {
-            VideoPanel(
-                state = lastVideo,
-                pictureVisible = videoPictureVisible,
-                onAction = onVideoAction,
-                onCollapse = onCloseVideo,
-                surface = videoSurface,
-                hazeState = hazeState,
-                glassConfig = glassConfig,
-                modifier = Modifier.fillMaxSize().testTag(DashboardTags.VIDEO_PANEL),
-            )
-        }
-
-        // The app launcher, opened by the dock's APPS button (see the parent's
-        // OpenAppDrawer interception). Unlike the data-backed panels it needs no
-        // "has data" gate: an empty app list renders its own "No apps" state.
-        Motion.Presence(
-            visible = appsExpanded,
-            modifier = Modifier.fillMaxSize().padding(outerPad),
-        ) {
-            AppDrawerPanelHost(
-                onClose = onCloseApps,
-                hazeState = hazeState,
-                glassConfig = glassConfig,
-                fullscreen = fullscreen,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        // The destination panel, opened by the dock's NAVIGATION button (see
-        // the parent's OpenDestinations interception). Like the apps panel it
-        // needs no "has data" gate: with no fix it still takes a query, and
-        // only "Save current location" waits for one. The panel takes the
-        // flag too, since the exit animation keeps it composed after the flag
-        // has turned: what the close ends must end as the flag turns.
-        Motion.Presence(
-            visible = destinationExpanded,
-            modifier = Modifier.fillMaxSize().padding(outerPad),
-        ) {
-            DestinationPanelHost(
-                lastFix =
-                    uiState.location?.let {
-                        LastFix(
-                            PlaceTarget.Point(it.latitude, it.longitude),
-                            elapsedRealtimeNanos = it.elapsedRealtimeNanos,
-                        )
-                    },
-                currentAddress = uiState.address?.displayString().orEmpty(),
-                visible = destinationExpanded,
-                onNavigate = { target, label -> onAction(HomeAction.Navigate(target, label)) },
-                onOpenMaps = { onAction(HomeAction.OpenMaps) },
-                onClose = onCloseDestination,
-                pickedPoint = mapPick,
-                onConsumePickedPoint = onConsumeMapPick,
-                receivedPlace = receivedPlace,
-                onConsumeReceivedPlace = { onAction(HomeAction.ReceivedPlaceHandled(it)) },
-                hazeState = hazeState,
-                glassConfig = glassConfig,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        DashboardPanelHosts(
+            uiState = uiState,
+            is24Hour = is24Hour,
+            speedUnit = speedUnit,
+            temperatureUnit = temperatureUnit,
+            glassConfig = glassConfig,
+            outerPad = outerPad,
+            hazeState = hazeState,
+            onAction = onAction,
+            nowPlayingExpanded = nowPlayingExpanded,
+            onCloseNowPlaying = onCloseNowPlaying,
+            calendarExpanded = calendarExpanded,
+            onCloseCalendar = onCloseCalendar,
+            weatherExpanded = weatherExpanded,
+            onCloseWeather = onCloseWeather,
+            tripExpanded = tripExpanded,
+            onCloseTrip = onCloseTrip,
+            video = video,
+            lastVideo = lastVideo,
+            videoPictureVisible = videoPictureVisible,
+            onVideoAction = onVideoAction,
+            videoSurface = videoSurface,
+            fullscreen = fullscreen,
+            videoExpanded = videoExpanded,
+            onCloseVideo = onCloseVideo,
+            appsExpanded = appsExpanded,
+            onCloseApps = onCloseApps,
+            destinationExpanded = destinationExpanded,
+            onCloseDestination = onCloseDestination,
+            mapPick = mapPick,
+            onConsumeMapPick = onConsumeMapPick,
+            receivedPlace = receivedPlace,
+            spectrum = spectrum,
+            musicShowAlbum = musicShowAlbum,
+            musicShowArt = musicShowArt,
+        )
     }
 }
 
