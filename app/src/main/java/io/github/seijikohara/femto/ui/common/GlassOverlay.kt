@@ -23,6 +23,7 @@ import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_BLUR_DP
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHADOW_ENABLED
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHADOW_INTENSITY
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHADOW_SIZE_DP
+import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHOW_BORDER
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_TINT_SCALE
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
@@ -43,7 +44,7 @@ import io.github.seijikohara.femto.ui.theme.dividerColor
 internal data class GlassConfig(
     val blurRadius: Dp = DEFAULT_GLASS_BLUR_DP.dp,
     val tintScale: Int = DEFAULT_GLASS_TINT_SCALE,
-    val showBorder: Boolean = false,
+    val showBorder: Boolean = DEFAULT_GLASS_SHOW_BORDER,
     val shadowEnabled: Boolean = DEFAULT_GLASS_SHADOW_ENABLED,
     val shadowIntensity: Int = DEFAULT_GLASS_SHADOW_INTENSITY,
     val shadowSize: Dp = DEFAULT_GLASS_SHADOW_SIZE_DP.dp,
