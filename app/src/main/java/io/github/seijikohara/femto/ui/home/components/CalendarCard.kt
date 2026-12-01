@@ -3,12 +3,9 @@ package io.github.seijikohara.femto.ui.home.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -43,7 +40,6 @@ import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.calendarWeekday
 import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
-import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.eyebrowTight
 import io.github.seijikohara.femto.ui.theme.glanceBody
 import io.github.seijikohara.femto.ui.theme.glanceCaption
@@ -318,15 +314,7 @@ private fun DayRow(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        FitText(
-            // The full locale short form ("MON", "月") — never a hand-truncated
-            // two letters; FitText shrinks the rare longer form (e.g. "LUN.")
-            // into the narrow gutter instead.
-            text = day.weekdayLetter.uppercase(),
-            style = MaterialTheme.typography.eyebrow(),
-            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            minFontSize = FemtoDimens.TextXs,
-        )
+        DayGutterWeekday(day = day, isToday = isToday)
         Text(
             text = "${day.date.dayOfMonth}",
             style = MaterialTheme.typography.glanceMetric(lineHeight = AgendaLineHeight),
@@ -386,39 +374,21 @@ private fun EventRow(
 ) {
     Text(
         text = time,
-        // Indent past the bar gutter so the time shares the title's left edge;
-        // the bar leads the title row below, spanning its rendered lines.
-        modifier =
-            if (showColorBar) {
-                Modifier.padding(start = FemtoDimens.CalendarBarGutter)
-            } else {
-                Modifier
-            },
+        modifier = Modifier.calendarBarIndent(showColorBar),
         style = MaterialTheme.typography.glanceCaption(lineHeight = AgendaLineHeight),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         softWrap = false,
     )
-    Row(
-        // IntrinsicSize.Min sizes this row to the title text, so the bar's
-        // fillMaxHeight spans exactly the rendered line(s) — one line for a
-        // short title, both when it wraps — instead of floating as a
-        // fixed-height stub beside wrapped text.
-        modifier = Modifier.height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(FemtoDimens.CalendarBarGap),
-    ) {
-        if (showColorBar) {
-            CalendarColorBar(color = color, modifier = Modifier.fillMaxHeight())
-        }
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.glanceBody(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    EventTitleRow(
+        title = title,
+        color = color,
+        showColorBar = showColorBar,
+        style = MaterialTheme.typography.glanceBody(),
+        textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 // Shared centred hint for the no-data states (permission denied / provider

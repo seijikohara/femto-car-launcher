@@ -2,13 +2,9 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,7 +31,6 @@ import io.github.seijikohara.femto.ui.common.MaximizePanel
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
-import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
@@ -223,20 +218,11 @@ private fun AgendaDay(
             verticalAlignment = Alignment.Top,
         ) {
             val accent = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            val weekdayColor =
-                if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             Column(
                 modifier = Modifier.width(44.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FitText(
-                    // The full locale short form; FitText shrinks the rare longer
-                    // form instead of truncating it to three letters.
-                    text = current.weekdayLetter.uppercase(),
-                    style = MaterialTheme.typography.eyebrow(),
-                    color = weekdayColor,
-                    minFontSize = FemtoDimens.TextXs,
-                )
+                DayGutterWeekday(day = current, isToday = isToday)
                 Text(
                     text = "${current.date.dayOfMonth}",
                     style = MaterialTheme.typography.calendarWeekday(),
@@ -275,14 +261,7 @@ private fun AgendaEvent(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(2.dp),
 ) {
-    // Indent the non-title lines past the bar gutter so every line shares the
-    // title's left edge; the bar leads the title row, spanning its rendered lines.
-    val gutterIndent =
-        if (showColorBars) {
-            Modifier.padding(start = FemtoDimens.CalendarBarGutter)
-        } else {
-            Modifier
-        }
+    val gutterIndent = Modifier.calendarBarIndent(showColorBars)
     Text(
         text = eventTimeRange(event, is24Hour),
         modifier = gutterIndent,
@@ -290,25 +269,15 @@ private fun AgendaEvent(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
     )
-    Row(
-        // Match the card: IntrinsicSize.Min sizes this row to the title text,
-        // so the bar's fillMaxHeight spans exactly the rendered line(s) rather
-        // than floating as a fixed-height stub beside a wrapped title.
-        modifier = Modifier.height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(FemtoDimens.CalendarBarGap),
-    ) {
-        if (showColorBars) {
-            CalendarColorBar(color = event.color, modifier = Modifier.fillMaxHeight())
-        }
-        Text(
-            text = event.title,
-            modifier = Modifier.weight(1f),
-            // titleLarge (24sp) is above the body floor; the panel has room to wrap
-            // the whole title rather than ellipsize like the compact card.
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
+    EventTitleRow(
+        title = event.title,
+        color = event.color,
+        showColorBar = showColorBars,
+        // titleLarge (24sp) is above the body floor; the panel has room to wrap
+        // the whole title rather than ellipsize like the compact card.
+        style = MaterialTheme.typography.titleLarge,
+        textColor = MaterialTheme.colorScheme.onSurface,
+    )
     event.location?.takeUnless { it.isBlank() }?.let { location ->
         Text(
             text = location,
