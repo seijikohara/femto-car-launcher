@@ -131,9 +131,7 @@ internal fun isDaylight(
 // Forecast hour label in the same notation family as the clock and the
 // calendar ("12:00" / "12 PM" via the locale's meridiem word), so the
 // 12/24-hour setting is visibly honoured.
-// internal (not file-private): WeatherCard.kt's asOfTimeLabel reuses this for
-// its 24h "as of" caption instead of keeping a duplicate formatter.
-internal val ForecastHourFormatter24: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val ForecastHourFormatter24: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val ForecastHourFormatter12: DateTimeFormatter = DateTimeFormatter.ofPattern("h a")
 
 internal fun forecastHourLabel(

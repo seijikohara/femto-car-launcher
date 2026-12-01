@@ -63,7 +63,6 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 // The card's surface, whatever its state: the layout tests measure what the
 // state dissolve's layer hands the content against it.
@@ -216,10 +215,8 @@ internal fun precipReading(
     return if (mm < precipitationDryThresholdMm(speedUnit)) PrecipReading.Dry else PrecipReading.Amount(mm)
 }
 
-private val AsOfFormatter12: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
-
-// "as of" needs minute precision, so it cannot reuse the forecast's hour-only
-// 12h formatter; the 24h "HH:mm" formatter already carries minutes.
+// "as of" needs minute precision, so it takes the clock's formatter rather than
+// the forecast's hour-only one.
 private fun asOfTimeLabel(
     fetchedAt: Instant,
     is24Hour: Boolean,
@@ -227,7 +224,7 @@ private fun asOfTimeLabel(
     fetchedAt
         .atZone(ZoneId.systemDefault())
         .toLocalTime()
-        .format(if (is24Hour) ForecastHourFormatter24 else AsOfFormatter12)
+        .format(clockTimeFormatter(is24Hour))
 
 @Composable
 private fun Head(
