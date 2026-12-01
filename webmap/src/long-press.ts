@@ -9,6 +9,8 @@
 // backend reports (a drag, zoom, rotate or pitch) cancels it, so a long press
 // never fires during a drag or a pinch, and a drag never follows a fired
 // press with a second report.
+import type { Schedule } from "./bridge";
+import { defaultSchedule } from "./bridge";
 
 // How long a touch must be held. Android's own long press is 400 to 500 ms;
 // a little longer here keeps a slow tap that rests on the map from picking a
@@ -27,10 +29,6 @@ export interface TouchPoint {
     readonly y: number;
 }
 
-export interface LongPressTimer {
-    schedule: (callback: () => void, delayMs: number) => void;
-}
-
 export interface LongPressRecognizer {
     // touchstart: every touch now on the screen.
     start: (touches: readonly TouchPoint[]) => void;
@@ -42,15 +40,9 @@ export interface LongPressRecognizer {
     cancel: () => void;
 }
 
-const defaultTimer: LongPressTimer = {
-    schedule: (callback, delayMs) => {
-        setTimeout(callback, delayMs);
-    },
-};
-
 export function createLongPressRecognizer(
     onLongPress: (x: number, y: number) => void,
-    timer: LongPressTimer = defaultTimer,
+    schedule: Schedule = defaultSchedule,
 ): LongPressRecognizer {
     // Mutable state in a const holder (let/var are banned — see the lint block
     // in vite.config.ts and no-let.js). The generation retires a timer whose
@@ -72,7 +64,7 @@ export function createLongPressRecognizer(
             const pressed = touches[0];
             state.pressed = pressed;
             const generation = state.generation;
-            timer.schedule(() => {
+            schedule(() => {
                 if (generation !== state.generation || state.pressed === null) return;
                 // One report per press: a further move or a drag finds nothing
                 // to cancel, and the next touch starts afresh.

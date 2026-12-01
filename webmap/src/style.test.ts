@@ -1,5 +1,6 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { describe, expect, it } from "vite-plus/test";
+import markerAnchorCases from "./marker-anchor-cases.json";
 import {
     decodeRoute,
     decodeRouteAlternatives,
@@ -477,10 +478,6 @@ describe("markerDrop", () => {
         expect(markerDrop(0, 0)).toBe(0);
     });
 
-    it("drops by MAX_MARKER_DROP at markerPos 100 when the overlay leaves room", () => {
-        expect(markerDrop(100, 0)).toBeCloseTo(MAX_MARKER_DROP);
-    });
-
     it("clamps the drop so the marker stays above the bottom overlay", () => {
         // bottomSafe 0.4 caps the centre at 0.5 - 0.4 = 0.1, below MAX_MARKER_DROP.
         expect(markerDrop(100, 0.4)).toBeCloseTo(0.1);
@@ -488,14 +485,12 @@ describe("markerDrop", () => {
     });
 
     it("sits at the middle when the overlays reach exactly to it", () => {
-        expect(markerDrop(100, 0.5)).toBe(0);
         expect(markerDrop(0, 0.5)).toBe(0);
     });
 
     it("rises to the overlays' top edge when they reach past the middle", () => {
-        // bottomSafe 0.6 leaves the map's top 40 % uncovered: the marker
-        // sits at 0.4 of the height, 0.1 above the middle.
-        expect(markerDrop(70, 0.6)).toBeCloseTo(-0.1);
+        // bottomSafe 0.75 leaves the map's top 25 % uncovered: the marker
+        // sits at 0.25 of the height, 0.25 above the middle.
         expect(markerDrop(70, 0.75)).toBeCloseTo(-0.25);
     });
 
@@ -507,7 +502,6 @@ describe("markerDrop", () => {
     it("rises no higher than MAX_MARKER_RISE", () => {
         expect(MAX_MARKER_RISE).toBe(0.3);
         expect(markerDrop(70, 0.8)).toBeCloseTo(-MAX_MARKER_RISE);
-        expect(markerDrop(70, 0.95)).toBe(-MAX_MARKER_RISE);
     });
 
     it("moves continuously across the middle", () => {
@@ -517,7 +511,6 @@ describe("markerDrop", () => {
 
     it("clamps out-of-range positions", () => {
         expect(markerDrop(250, 0)).toBe(markerDrop(100, 0));
-        expect(markerDrop(-5, 0)).toBe(0);
     });
 });
 
@@ -631,5 +624,21 @@ describe("clampMarkerPos", () => {
 
     it("treats a missing (NaN / falsy) value as 0", () => {
         expect(clampMarkerPos(Number.NaN)).toBe(0);
+    });
+});
+
+// The golden fixture SelfMarkerAnchor (Kotlin) mirrors markerDrop and
+// markerSpot's x and checks itself against the same file, so a formula change
+// here has to update the cases, which fails the mirror until it follows.
+describe("marker-anchor-cases.json", () => {
+    it.each(markerAnchorCases.drop)("$name", ({ markerPos, bottomSafe, drop }) => {
+        expect(markerDrop(markerPos, bottomSafe)).toBeCloseTo(drop, 6);
+    });
+
+    it.each(markerAnchorCases.xShift)("$name", ({ leftSafe, rightSafe, xShift }) => {
+        expect(markerSpot({ markerPos: 0, bottomSafe: 0, leftSafe, rightSafe }).x).toBeCloseTo(
+            xShift,
+            6,
+        );
     });
 });

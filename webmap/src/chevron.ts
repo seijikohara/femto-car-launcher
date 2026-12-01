@@ -6,6 +6,7 @@
 // (free pan) the OSM backend swaps to a geo-anchored clone built from
 // the same element, so colour, ripple, and stale-greying stay identical.
 import { LOCATION_STALE_THRESHOLD_MS } from "./camera";
+import type { MarkerSpot } from "./style";
 
 export interface ChevronHandles {
     el: HTMLElement;
@@ -68,6 +69,14 @@ export function setChevronStyle(
     written[property] = value;
     writtenChevronStyles.set(el, written);
     el.style[property] = value;
+}
+
+// Place the chevron at [spot] (markerSpot: fractions of the map from its
+// centre) as its left/top percentages: the one conversion both backends'
+// cameras rely on to land the fix under the chevron.
+export function setChevronSpot(el: ChevronStyleTarget, spot: MarkerSpot): void {
+    setChevronStyle(el, "left", `${(0.5 + spot.x) * 100}%`);
+    setChevronStyle(el, "top", `${(0.5 + spot.y) * 100}%`);
 }
 
 // Orient the chevron. turnDeg rotates it to the travel bearing (north-up

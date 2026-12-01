@@ -1,6 +1,11 @@
 // Pure style-transformation logic, kept free of MapLibre runtime and DOM state
-// so it is unit-testable (see style.test.ts); main.ts owns the page wiring.
-import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+// so it is unit-testable (see style.test.ts); the backends and follow-camera.ts
+// own the page wiring.
+import type {
+    FillExtrusionLayerSpecification,
+    LayerSpecification,
+    StyleSpecification,
+} from "maplibre-gl";
 // Recolour rule data — layer group names and the marker-drop cap live here so
 // accent blending and the chevron geometry share one authoritative source.
 import recolorData from "./map-recolor-data.json";
@@ -63,6 +68,9 @@ function styleBuildingColorOrNull(style: StyleSpecification): string | null {
     return typeof value === "string" && value !== "" ? value : null;
 }
 
+// The id of the 3D buildings layer injectFeatures adds while buildings are on.
+const BUILDINGS_LAYER_ID = "femto-3d-buildings";
+
 // Subdued, see-through buildings: the extrusion must never outshout the roads
 // (the car-nav priority), so it renders semi-transparent in its theme colour.
 export const BUILDING_EXTRUSION_OPACITY = 0.5;
@@ -119,6 +127,10 @@ export const MAX_MARKER_DROP = recolorData.maxMarkerDrop;
 // shared map-recolor-data.json.
 export const MAX_MARKER_RISE = recolorData.maxMarkerRise;
 
+// The farthest the self-marker shifts sideways from centre, as a fraction of
+// map width. From the shared map-recolor-data.json.
+export const MAX_MARKER_X_SHIFT = recolorData.maxMarkerXShift;
+
 // Clamp a host-pushed markerPos into the valid 0..100 range (treating a missing
 // value as 0). The single SSOT for the clamp markerDrop applies.
 export function clampMarkerPos(markerPos: number): number {
@@ -158,16 +170,16 @@ export function markerPadVertical(
 // Magnitude of the marker's horizontal shift from centre as a fraction of map
 // width, to clear what covers the map from one side edge (the floating cards, a
 // side dock). Half the safe zone lands the marker mid-way across the exposed
-// strip; capped at 0.35 so a wide reserve never pushes it past the opposite
-// quarter. Independent of markerPos; the caller applies the direction (LEFT for
+// strip; capped at maxMarkerXShift so a wide reserve never pushes it past the
+// opposite quarter. Independent of markerPos; the caller applies the direction (LEFT for
 // a right reserve, RIGHT for a left one), and with a reserve on each side the two
 // shifts add up to the middle of what is left between them. Reused for both
 // [markerPadRight] and [markerPadLeft].
 export function markerXFraction(safe: number): number {
-    // Clamp both ends, mirroring the Kotlin coerceIn(0f, 0.35f): a negative safe
-    // fraction (a layout/rounding glitch upstream) must not shift the marker past
-    // centre the wrong way, only toward the exposed side of the map.
-    return Math.max(0, Math.min(0.35, (safe || 0) / 2));
+    // Clamp both ends, mirroring the Kotlin coerceIn(0f, maxMarkerXShift): a
+    // negative safe fraction (a layout/rounding glitch upstream) must not shift
+    // the marker past centre the wrong way, only toward the exposed side of the map.
+    return Math.max(0, Math.min(MAX_MARKER_X_SHIFT, (safe || 0) / 2));
 }
 
 // Right camera padding (px) that shifts the focal point left so the location sits
@@ -248,6 +260,11 @@ function setPaint(layer: LayerSpecification, key: string, value: unknown): void 
     mutable.paint[key] = value;
 }
 
+// The read side of setPaint: the layer's paint map, or undefined when it has none.
+function paintOf(layer: LayerSpecification): Record<string, unknown> | undefined {
+    return (layer as { paint?: Record<string, unknown> }).paint;
+}
+
 // MapLibre transformStyle body: merge the active feature layers/sources into a
 // freshly-loaded base style. OFF features are simply not injected, so toggling
 // off and re-setting the style removes them cleanly.
@@ -261,7 +278,7 @@ export function injectFeatures(
     // re-applied style (toggle change, or a setStyle that races the initial load
     // and reuses the current style) never produces a duplicate-id error.
     const injectedLayerIds: readonly string[] = [
-        "femto-3d-buildings",
+        BUILDINGS_LAYER_ID,
         ROUTE_ALTERNATIVES_LAYER_ID,
         ...ROUTE_LAYER_IDS,
     ];
@@ -302,8 +319,8 @@ export function injectFeatures(
                 // widths are the base's tuning, kept as-is.
                 setPaint(l, "text-color", accent.label);
                 setPaint(l, "text-halo-color", accent.background);
-                const paint = (l as { paint?: Record<string, unknown> }).paint;
-                if (paint?.["text-halo-width"] === undefined) setPaint(l, "text-halo-width", 1);
+                if (paintOf(l)?.["text-halo-width"] === undefined)
+                    setPaint(l, "text-halo-width", 1);
             }
         }
     }
@@ -314,8 +331,8 @@ export function injectFeatures(
     if (features.buildings && features.buildingColor && src) {
         // Insert beneath the first label (symbol) layer so labels stay on top.
         const firstSymbol = nextStyle.layers.find((l) => l.type === "symbol");
-        const buildings = {
-            id: "femto-3d-buildings",
+        const buildings: FillExtrusionLayerSpecification = {
+            id: BUILDINGS_LAYER_ID,
             source: src,
             "source-layer": "building",
             type: "fill-extrusion",
@@ -343,7 +360,7 @@ export function injectFeatures(
                 ],
                 "fill-extrusion-opacity": BUILDING_EXTRUSION_OPACITY,
             },
-        } as LayerSpecification;
+        };
         if (firstSymbol)
             nextStyle.layers.splice(nextStyle.layers.indexOf(firstSymbol), 0, buildings);
         else nextStyle.layers.push(buildings);

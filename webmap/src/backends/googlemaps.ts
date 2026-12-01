@@ -53,25 +53,27 @@
 // lockstep, and the camera.ts / style.ts pure math.
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import type { PageReporter, PendingBridgeCalls } from "../bridge";
-import { createBearingReporter, webglRenderer, webglSupport } from "../bridge";
 import {
-    AUTO_REFOLLOW_MS,
+    createBearingReporter,
+    errorMessage,
+    replayPendingCalls,
+    webglRenderer,
+    webglSupport,
+} from "../bridge";
+import {
     type CameraMotion,
     DETACHED_ZOOM_STEP_MOTION,
+    type FollowFix,
     type FollowOrientation,
     followMotion,
     followOrientation,
-    isPaddingOnlyReflow,
-    isRealPosition,
     LAYOUT_REFLOW_MS,
     linearEase,
-    LOCATION_STALE_THRESHOLD_MS,
     markerTransitionStep,
     normalizeBearing,
     ORIENTATION_FLIP_MOTION,
     REFOLLOW_MOTION,
     reflowMotionWithin,
-    smoothedBearing,
     spotMotion,
 } from "../camera";
 import {
@@ -83,27 +85,36 @@ import {
 } from "../camera-glide";
 import {
     chevronHandles,
-    setChevronColor,
+    setChevronSpot,
     setChevronStyle,
     setChevronTransform,
     startStaleTicker,
 } from "../chevron";
+import { createFixIntake, createRefollowTimer, followPushOf } from "../fix-intake";
 import { ScriptLoadError } from "../load-outcome";
 import {
     calibrateLens,
     type LensCalibration,
-    type LensEffect,
-    lensEffect,
     lensFovyDeg,
     lensMoved,
     lensProbeDistancePx,
-    mixLensEffect,
 } from "../lens";
+import { createLensBlend } from "../lens-blend";
 import { createMarkerTransition } from "../marker-motion";
 // The self-marker placement (style.ts is the SSOT, shared with the OSM
 // backend): where the chevron sits to clear the side cards and the bottom
 // overlay.
 import { type MarkerSpot, markerSpot } from "../style";
+import type {
+    GMCameraOptions,
+    GMLatLng,
+    GMLatLngObj,
+    GMMapsLibrary,
+    GMOverlayView,
+    GMWebGLDrawOptions,
+    GMWebGLOverlayView,
+} from "./googlemaps-types";
+import { MAP_TYPE_IDS } from "./googlemaps-types";
 
 // The Google Maps getters on the femtoBridge (see bridge.ts), present only
 // when the host has wired up the Google Maps backend — hence optional, and
@@ -129,90 +140,6 @@ declare global {
         googleMapsColorScheme?(): string;
     }
 }
-
-// Minimal type stubs for the Google Maps JS API (CDN-loaded at runtime,
-// never bundled). These cover only the surface this module exercises — kept
-// narrow and local on purpose, decoupled from the full weekly-channel
-// @types/google.maps global surface the loader package pulls in; the
-// importLibrary call assigns the loader's typing to them, which type-checks
-// because the real library satisfies every stub.
-interface GMLatLng {
-    lat: number;
-    lng: number;
-}
-// heading/tilt are sent only for a VECTOR map (Cloud Map ID present); a
-// RASTER map rejects them (passing either stops moveCamera from positioning).
-interface GMCameraOptions {
-    center?: GMLatLng;
-    zoom?: number;
-    heading?: number;
-    tilt?: number;
-}
-interface GMMapsEventListener {
-    remove(): void;
-}
-// google.maps.LatLng (method accessors), as returned by Map.getCenter —
-// distinct from the GMLatLng literal we pass into moveCamera.
-interface GMLatLngObj {
-    lat(): number;
-    lng(): number;
-}
-interface GMMap {
-    moveCamera(opts: GMCameraOptions): void;
-    setMapTypeId(id: string): void;
-    // The camera the map shows now — where every glide starts from.
-    getCenter(): GMLatLngObj | undefined;
-    getZoom(): number | undefined;
-    getHeading(): number | undefined;
-    getTilt(): number | undefined;
-    // "VECTOR" | "RASTER" | "UNINITIALIZED". Google may silently downgrade a
-    // VECTOR map to RASTER when the device's WebGL cannot host it.
-    getRenderingType(): string;
-    addListener(event: string, handler: () => void): GMMapsEventListener;
-}
-interface GMTrafficLayer {
-    setMap(map: GMMap | null): void;
-}
-// google.maps.MapCanvasProjection, as an OverlayView exposes it from draw()
-// on: where a location lands in the map's container, in px. On a tilted
-// vector map this is the perspective the map renders with (its visible
-// region is a trapezoid there), which is what the lens measures.
-interface GMMapCanvasProjection {
-    fromLatLngToContainerPixel(latLng: GMLatLng): { x: number; y: number } | null;
-}
-// google.maps.OverlayView: subclassed for its draw() hook and projection
-// only — the lens probe draws nothing.
-interface GMOverlayView {
-    setMap(map: GMMap | null): void;
-    getProjection(): GMMapCanvasProjection | null | undefined;
-}
-// google.maps.WebGLOverlayView's draw options: only the transformer is read.
-// fromLatLngAltitude returns the column-major MVP matrix of a frame at the
-// point; getCameraParams the camera that matrix was built for.
-interface GMWebGLDrawOptions {
-    transformer: {
-        fromLatLngAltitude(at: GMLatLng & { altitude: number }): Float64Array;
-        getCameraParams(): { center: GMLatLngObj; heading: number; tilt: number; zoom: number };
-    };
-}
-interface GMWebGLOverlayView {
-    setMap(map: GMMap | null): void;
-}
-interface GMMapsLibrary {
-    Map: new (el: HTMLElement, opts: Record<string, unknown>) => GMMap;
-    OverlayView: new () => GMOverlayView;
-    WebGLOverlayView: new () => GMWebGLOverlayView;
-    TrafficLayer: new () => GMTrafficLayer;
-}
-
-// Maps the GoogleMapType enum name strings from the Android bridge to the
-// Google Maps JS API map type id strings.
-const MAP_TYPE_IDS: Record<string, string> = {
-    ROADMAP: "roadmap",
-    SATELLITE: "satellite",
-    HYBRID: "hybrid",
-    TERRAIN: "terrain",
-};
 
 // Suppression window after a programmatic camera change: Google Maps fires
 // camera-change events for BOTH programmatic moves and user gestures, with no
@@ -319,8 +246,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // lint block in vite.config.ts and no-let.js). All camera pushes and API
     // ops read+write through here.
     const state = {
-        map: undefined as GMMap | undefined,
-        trafficLayer: null as GMTrafficLayer | null,
         // What the page currently believes it is rendering: VECTOR unlocks
         // heading-up rotation + tilt, RASTER is flat and north-up. Seeded from
         // the request and corrected from getRenderingType() once tiles land.
@@ -333,14 +258,10 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // dead key must not inflate the diagnostics failure count.
         authFailed: false,
         following: true,
-        refollowTimer: 0 as ReturnType<typeof setTimeout> | 0,
         // North-up vs heading-up; only meaningful on a VECTOR map (a raster
         // map is always north-up). The chevron and the vector-map camera read
         // this.
         northUp: false,
-        lastBearing: null as number | null,
-        lastFixMs: 0,
-        lastPushedZoom: 0,
         // The first camera placement snaps into position (no fly-in from the
         // [0,0] construction centre); the rest glide.
         firstCamera: true,
@@ -367,39 +288,14 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // hidden (detached) or not yet placed, when a new spot takes no glide
         // of its own (see spotMotion).
         spotShown: false,
-        // The lens correction, between exactly two endpoints (see
-        // lensEffectAt). [lensTo] is the newest measurement of the tilted
-        // vector map's perspective (lens.ts) — null while none exists or the
-        // last one was implausible: no yaw and the flat offset — at
-        // generation [lensTo.gen], which every placement glides to.
-        // [lensFrom] is the correction the map showed when that measurement
-        // arrived, at generation [lensFrom.gen]: the previous measurement's
-        // lens when the map had reached it, else the correction moveCam last
-        // sent, frozen. A pose's lensGen between the two blends them
-        // (camera-glide.ts), so a new measurement glides in instead of
-        // turning the map in one frame, and straight from what the map
-        // shows: never through an older measurement in between. A
-        // generation is a counter, not a lens: a re-measurement that changes
-        // nothing visible replaces lensTo's lens in place, so even
-        // generation 0 can hold a measured lens.
-        // [lensTo.resized]: measured at another viewport size than the
-        // correction the blend starts from (see lensEffectAt).
-        lensTo: { gen: 0, lens: null as LensCalibration | null, resized: false },
-        lensFrom: {
-            gen: 0,
-            lens: null as LensCalibration | null,
-            frozen: null as LensEffect | null,
-        },
         // The generation the map shows (the last applied, see moveCam). The
-        // invariant that lets the blend keep only two endpoints: every glide
-        // target that carries a lensGen carries lensTo.gen, and a glide only
-        // moves the counter up from the value last applied (or read back,
-        // which is this one), so the map never shows a generation below
-        // lensFrom.gen and nothing ever reads an endpoint that was replaced.
+        // invariant that lets the blend (lens-blend.ts) keep only two
+        // endpoints: every glide target that carries a lensGen carries
+        // lensTo.gen, and a glide only moves the counter up from the value
+        // last applied (or read back, which is this one), so the map never
+        // shows a generation below lensFrom.gen and nothing ever reads an
+        // endpoint that was replaced.
         lensGen: 0,
-        // The lens correction moveCam last sent: what lensFrom freezes when a
-        // measurement arrives in the middle of a blend.
-        lensSent: { yawDeg: 0, x: 0, y: 0 },
         // The camera the lens was last measured at: the perspective only
         // changes with these, so a probe re-measures only when one moved.
         lensAt: { tilt: Number.NaN, zoom: Number.NaN, width: 0, height: 0 },
@@ -409,25 +305,19 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // The lens state last reported to the host's diagnostics, so a
         // re-measurement that changes nothing reports nothing.
         lensReport: "",
-        // tilt is used only on a VECTOR map; a raster map ignores it.
-        // markerPos / bottomSafe / rightSafe / leftSafe are the host's
-        // safe-zone fractions, kept so a re-follow (easeHome) reproduces the
-        // same chevron/camera offset as the live updateCamera push.
-        lastFix: null as {
-            lat: number;
-            lng: number;
-            heading: number;
-            zoom: number;
-            tilt: number;
-            markerPos: number;
-            bottomSafe: number;
-            rightSafe: number;
-            leftSafe: number;
-        } | null,
     };
+    // The lens correction's two endpoints and the correction last sent.
+    const lensBlend = createLensBlend();
 
     const chevron = chevronHandles();
     const markerEl = chevron.el;
+    // The pushes' intake: the latest fix, its clock and the bearing
+    // smoothing. The fix's tilt is used only on a VECTOR map; a raster map
+    // ignores it. Its safe-zone fractions are kept so a re-follow (easeHome)
+    // reproduces the same chevron/camera offset as the live updateCamera
+    // push.
+    const fixIntake = createFixIntake(chevron);
+    const refollow = createRefollowTimer(() => setFollowing(true));
     // Lockstep control for a layout reflow — see isPaddingOnlyReflow and
     // marker-motion.ts; the same arrangement as the shared follow engine.
     const markerTransition = createMarkerTransition(markerEl, LAYOUT_REFLOW_MS);
@@ -480,7 +370,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // a cast: the real library satisfies them).
     setOptions({ key, v: "weekly" });
     const mapsLib: GMMapsLibrary = await importLibrary("maps").catch((e: unknown) => {
-        throw new ScriptLoadError(e instanceof Error ? e.message : String(e));
+        throw new ScriptLoadError(errorMessage(e));
     });
 
     const mapEl = document.getElementById("map");
@@ -565,9 +455,8 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         ...(state.isVector ? { heading: 0 } : {}),
         headingInteractionEnabled: false,
     });
-    state.map = liveMap;
     // Traffic layer is created once and toggled on/off via setMap (memoized).
-    state.trafficLayer = new mapsLib.TrafficLayer();
+    const trafficLayer = new mapsLib.TrafficLayer();
 
     // The tilt the lens corrects for when the page asks for [requested].
     function shownTilt(requested: number): number {
@@ -603,7 +492,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             return { view: { zoom, heading: 0, offsetX, offsetY }, yaw: 0, tilt: 0 };
         }
         const tilt = shownTilt(pose.tilt ?? liveMap.getTilt() ?? 0);
-        const lens = lensEffectAt(pose.lensGen ?? state.lensGen, offsetX, offsetY, tilt);
+        const lens = lensBlend.effectAt(pose.lensGen ?? state.lensGen, offsetX, offsetY, tilt);
         const heading =
             pose.heading !== undefined
                 ? normalizeBearing(pose.heading - lens.yawDeg)
@@ -613,22 +502,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             yaw: lens.yawDeg,
             tilt,
         };
-    }
-
-    // The correction at lens generation [gen] (see state.lensTo): the newest
-    // lens's at or above lensTo.gen, lensFrom's at or below lensFrom.gen,
-    // and an even blend of the two in between.
-    function lensEffectAt(gen: number, offsetX: number, offsetY: number, tilt: number): LensEffect {
-        const { lensFrom: from, lensTo: to } = state;
-        const target = lensEffect(to.lens, offsetX, offsetY, tilt);
-        if (gen >= to.gen) return target;
-        const start = from.frozen ?? lensEffect(from.lens, offsetX, offsetY, tilt);
-        const mixed = mixLensEffect(start, target, (gen - from.gen) / (to.gen - from.gen));
-        // After a resize the old correction describes a camera the map no
-        // longer has: the anchor offset takes the new lens at once, so the
-        // fix stays under the chevron, and only the yaw (the road's lean)
-        // blends.
-        return to.resized ? { ...mixed, x: target.x, y: target.y } : mixed;
     }
 
     // One immediate camera move — the glide's per-frame step, and the jump.
@@ -664,7 +537,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         }
         if (zoomChanged) state.programmaticUntil.zoom = now + GESTURE_SUPPRESS_MS;
         if (state.isVector) {
-            state.lensSent = { yawDeg: yaw, x: view.offsetX, y: view.offsetY };
+            lensBlend.recordSent({ yawDeg: yaw, x: view.offsetX, y: view.offsetY });
             if (pose.heading !== undefined) {
                 opts.heading = view.heading;
                 // Before moveCamera: its heading_changed reports the compass.
@@ -703,11 +576,11 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
                 const recentre: GMCameraOptions = {
                     center: cameraCenterFor({ lat: pose.lat, lng: pose.lng }, settled.view),
                 };
-                state.lensSent = {
+                lensBlend.recordSent({
                     yawDeg: settled.yaw,
                     x: settled.view.offsetX,
                     y: settled.view.offsetY,
-                };
+                });
                 if (turned) {
                     recentre.heading = settled.view.heading;
                     state.lensYaw = settled.yaw;
@@ -743,7 +616,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const heading = state.isVector
             ? normalizeBearing(
                   mapHeading +
-                      lensEffectAt(
+                      lensBlend.effectAt(
                           lensGen,
                           offsetX * window.innerWidth,
                           offsetY * window.innerHeight,
@@ -855,32 +728,17 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const moved =
             resized ||
             lensMoved(
-                state.lensTo.lens,
+                lensBlend.newest(),
                 next,
                 state.spot.x * window.innerWidth,
                 state.spot.y * window.innerHeight,
                 liveMap.getTilt() ?? 0,
             );
         if (!moved) {
-            state.lensTo.lens = next;
+            lensBlend.replaceNewest(next);
             return;
         }
-        const shown = state.lensGen;
-        // What the map shows becomes the blend's start: the correction last
-        // sent, frozen, after a resize (the old lens would give another yaw
-        // at the chevron's new px spot) or mid-blend; else the newest lens
-        // when the map has reached it, or the start itself when the map has
-        // not left it (a detached map is not re-placed).
-        if (resized || (shown < state.lensTo.gen && shown > state.lensFrom.gen)) {
-            state.lensFrom = { gen: shown, lens: null, frozen: state.lensSent };
-        } else if (shown >= state.lensTo.gen) {
-            state.lensFrom = { gen: shown, lens: state.lensTo.lens, frozen: null };
-        }
-        state.lensTo = {
-            gen: Math.floor(Math.max(shown, state.lensTo.gen)) + 1,
-            lens: next,
-            resized,
-        };
+        lensBlend.blendTo(next, resized, state.lensGen);
         if (state.following) glideLens();
     }
 
@@ -894,7 +752,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // the rest of the way with its own motion, since every placement targets
     // the newest lens.
     function glideLens(): void {
-        const fix = state.lastFix;
+        const fix = fixIntake.lastFix();
         if (!fix) return;
         const lensMotion = reflowMotionWithin(markerTransition.remainingMs());
         // A fix's glide still in flight sets a longer time: retargeting it to
@@ -1002,7 +860,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // two reads, and a second read would find the camera's carried-over
     // move outlasting the glide and clear the chevron's transition.
     function placeFollowCamera(
-        fix: NonNullable<typeof state.lastFix>,
+        fix: FollowFix,
         mapBearing: number,
         pushMotion: CameraMotion | null,
         reflowRemainingMs: number,
@@ -1012,8 +870,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const plan = spotMotion(state.spotShown ? state.spot : null, spot, pushMotion);
         if (plan.snapAt) glide.jump(poseAt(plan.snapAt));
         markerTransition.apply(markerTransitionStep(plan.motion, reflowRemainingMs));
-        setChevronStyle(markerEl, "left", `${(0.5 + spot.x) * 100}%`);
-        setChevronStyle(markerEl, "top", `${(0.5 + spot.y) * 100}%`);
+        setChevronSpot(markerEl, spot);
         // Before the glide below reads the map back against it.
         state.spot = spot;
         state.spotShown = state.following;
@@ -1027,14 +884,10 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // The follow camera's pose for [fix]: the fix as the anchor under the
     // chevron at [at], the follow bearing [mapBearing] (before the lens's
     // yaw), and the newest lens generation.
-    function followPose(
-        fix: NonNullable<typeof state.lastFix>,
-        mapBearing: number,
-        at: MarkerSpot,
-    ): CameraPose {
+    function followPose(fix: FollowFix, mapBearing: number, at: MarkerSpot): CameraPose {
         return {
             lat: fix.lat,
-            lng: fix.lng,
+            lng: fix.lon,
             zoom: fix.zoom,
             heading: mapBearing,
             // A raster map never tilts: a 0 here keeps the tilt the glide owns
@@ -1042,7 +895,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             tilt: state.isVector ? fix.tilt : 0,
             offsetX: at.x,
             offsetY: at.y,
-            lensGen: state.lensTo.gen,
+            lensGen: lensBlend.targetGen(),
         };
     }
 
@@ -1054,7 +907,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // reads correctly the instant the camera starts to move, before the next
     // fix arrives.
     function easeHome(motion: CameraMotion | null): void {
-        const fix = state.lastFix;
+        const fix = fixIntake.lastFix();
         if (!fix) return;
         const orientation = orientationFor(fix.heading);
         syncChevron(fix.tilt, orientation.chevronTurn);
@@ -1066,8 +919,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         state.following = follow;
         report("follow", follow);
         if (follow) {
-            if (state.refollowTimer) clearTimeout(state.refollowTimer);
-            state.refollowTimer = 0;
+            refollow.cancel();
             setChevronStyle(markerEl, "display", "block");
             // Ease home in one continuous transition; the per-fix cadence
             // easing resumes from the next push.
@@ -1093,8 +945,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     }
 
     function armRefollow(): void {
-        if (state.refollowTimer) clearTimeout(state.refollowTimer);
-        state.refollowTimer = setTimeout(() => setFollowing(true), AUTO_REFOLLOW_MS);
+        refollow.arm();
     }
 
     // Every user gesture hands the camera to the user: a glide still in
@@ -1112,10 +963,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // after the last gesture or on an explicit host setFollow(true).
     liveMap.addListener("dragstart", () => {
         userTookCamera();
-        if (state.refollowTimer) {
-            clearTimeout(state.refollowTimer);
-            state.refollowTimer = 0;
-        }
+        refollow.cancel();
     });
     liveMap.addListener("dragend", () => {
         if (!state.following) armRefollow();
@@ -1208,7 +1056,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     });
 
     // Staleness timer: grey the chevron when fixes stop arriving (a tunnel).
-    startStaleTicker(chevron, () => state.lastFixMs);
+    startStaleTicker(chevron, fixIntake.lastFixMs);
 
     // --- Bridge functions ----------------------------------------------------
 
@@ -1230,41 +1078,22 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         leftSafe,
         markerColor,
     ) => {
-        // Same gate as the shared follow camera: never make an unreal
-        // coordinate the camera target (see isRealPosition).
-        if (!isRealPosition(lat, lon)) return;
-        // The same measurements the shared engine feeds followMotion: the
-        // previous push (to tell a reflow from a fix), the interval since it
-        // (measured BEFORE lastFixMs is refreshed), and whether that interval
-        // is a signal gap (which also restarts bearing smoothing from the raw
-        // value).
-        const previousFix = state.lastFix;
-        const now = Date.now();
-        const sinceLastFixMs = state.lastFixMs > 0 ? now - state.lastFixMs : 0;
-        const signalGap = sinceLastFixMs > LOCATION_STALE_THRESHOLD_MS;
-        if (signalGap) state.lastBearing = null;
-
-        setChevronColor(chevron, markerColor);
-        state.lastFixMs = now;
-        markerEl.classList.remove("stale");
-
-        const heading = smoothedBearing(state.lastBearing, bearing || 0);
-        state.lastBearing = heading;
-        const previousZoom = state.lastPushedZoom;
-        const z = Number.isFinite(zoom) ? zoom : 16;
-        state.lastPushedZoom = z;
-        const fix = {
+        // The same intake as the shared follow camera: the gate, the
+        // measurements it feeds followMotion, and the normalised fix.
+        const intake = fixIntake.accept(
             lat,
-            lng: lon,
-            heading,
-            zoom: z,
-            tilt: tilt || 0,
-            markerPos: markerPos || 0,
-            bottomSafe: bottomSafe || 0,
-            rightSafe: rightSafe || 0,
-            leftSafe: leftSafe || 0,
-        };
-        state.lastFix = fix;
+            lon,
+            bearing,
+            zoom,
+            tilt,
+            markerPos,
+            bottomSafe,
+            rightSafe,
+            leftSafe,
+            markerColor,
+        );
+        if (!intake) return;
+        const { fix } = intake;
 
         if (!state.following) {
             // Detached (free pan): leave the camera where the user panned,
@@ -1274,10 +1103,10 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             // padded centre: the glide holds the location under that spot
             // as its anchor while the zoom changes, so moveCam derives every
             // frame's centre around it (the chevron itself stays hidden).
-            if (previousZoom > 0 && state.lastPushedZoom !== previousZoom) {
+            if (intake.zoomStepped) {
                 const here = readPose({});
                 glide.to(
-                    { lat: here.lat, lng: here.lng, zoom: state.lastPushedZoom },
+                    { lat: here.lat, lng: here.lng, zoom: fix.zoom },
                     DETACHED_ZOOM_STEP_MOTION,
                 );
             }
@@ -1285,24 +1114,14 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         }
 
         const reflowRemainingMs = markerTransition.remainingMs();
-        const motion = followMotion({
-            firstCamera: state.firstCamera,
-            signalGap,
-            // This page's lat/lng fix onto isPaddingOnlyReflow's lon/lat shape.
-            reflow: isPaddingOnlyReflow(previousFix && { ...previousFix, lon: previousFix.lng }, {
-                ...fix,
-                lon: fix.lng,
-            }),
-            sinceLastFixMs,
-            reflowRemainingMs,
-        });
+        const motion = followMotion(followPushOf(intake, state.firstCamera, reflowRemainingMs));
         state.firstCamera = false;
 
         // VECTOR turns the map to the smoothed heading of every fix in
         // heading-up, as the OSM map does, and tilts it; RASTER stays
         // north-up and flat. placeFollowCamera places the chevron and holds
         // the location under it, clear of the side cards — the OSM parity.
-        const orientation = orientationFor(heading);
+        const orientation = orientationFor(fix.heading);
         syncChevron(fix.tilt, orientation.chevronTurn);
         setChevronStyle(markerEl, "display", "block");
         placeFollowCamera(fix, orientation.mapBearing, motion, reflowRemainingMs);
@@ -1313,7 +1132,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // TERRAIN.
     window.setGoogleMapsOptions = (mapType, traffic) => {
         liveMap.setMapTypeId(MAP_TYPE_IDS[mapType] ?? "roadmap");
-        state.trafficLayer?.setMap(traffic ? liveMap : null);
+        trafficLayer.setMap(traffic ? liveMap : null);
     };
 
     // A host-driven detach hands the camera over like a gesture would (the
@@ -1346,10 +1165,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     };
 
     // Replay pending calls the boot stubs recorded before this async init
-    // completed. Order mirrors the host's push sequence.
-    if (pending.setGoogleMapsOptions) window.setGoogleMapsOptions(...pending.setGoogleMapsOptions);
-    if (pending.setNorthUp != null) window.setNorthUp(pending.setNorthUp);
-    if (pending.setFollow != null) window.setFollow(pending.setFollow);
-    if (pending.updateCamera) window.updateCamera(...pending.updateCamera);
-    if (pending.onHostResume) window.onHostResume();
+    // completed.
+    replayPendingCalls(pending);
 }

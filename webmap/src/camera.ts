@@ -1,5 +1,6 @@
 // Pure camera-follow math, kept free of MapLibre runtime and DOM state so it is
-// unit-testable (see camera.test.ts); main.ts owns the page wiring.
+// unit-testable (see camera.test.ts); the backends and follow-camera.ts own the
+// page wiring.
 import type { MarkerSpot } from "./style";
 
 // How long after the last camera push the position counts as lost (a tunnel):
@@ -128,7 +129,7 @@ export function isRealPosition(lat: number, lon: number): boolean {
 export const BEARING_SNAP_DELTA_DEG = 45;
 
 // EMA weight for bearing smoothing; higher follows the raw azimuth faster.
-export const BEARING_SMOOTHING_ALPHA = 0.5;
+const BEARING_SMOOTHING_ALPHA = 0.5;
 
 // The signed shortest rotation from [from] to [to], in [-180, 180).
 export function shortestBearingDelta(from: number, to: number): number {
@@ -161,15 +162,6 @@ export function normalizeBearing(bearing: number): number {
 // car-nav-standard automatic recovery.
 export const AUTO_REFOLLOW_MS = 15_000;
 
-// The bearing the follow camera applies: north-up pins the map to north and
-// leaves orientation to the chevron; heading-up rotates the map itself, to
-// the smoothed heading of every fix. Nothing holds the map back from a small
-// turn: a map left short of the heading shows the road and the arrow off
-// vertical by the difference.
-export function appliedBearing(northUp: boolean, heading: number): number {
-    return northUp ? 0 : heading;
-}
-
 // The follow camera's orientation for one fix: the bearing the map rotates
 // to, and the chevron's turn on screen.
 export interface FollowOrientation {
@@ -177,19 +169,21 @@ export interface FollowOrientation {
     chevronTurn: number;
 }
 
-// The orientation of a map that can rotate ([mapRotates]: MapLibre, a Google
-// vector map) follows appliedBearing, the chevron pointing straight up in
-// heading-up and turned to the heading in north-up; a map that cannot (a
-// Google raster map) stays north-up and the chevron always carries the
-// heading. Both backends orient through here, so the maps and their chevrons
-// turn alike.
+// A map that can rotate ([mapRotates]: MapLibre, a Google vector map) turns to
+// the smoothed heading of every fix in heading-up, the chevron pointing
+// straight up, and pins to north in north-up, the chevron turned to the
+// heading. Nothing holds the map back from a small turn: a map left short of
+// the heading shows the road and the arrow off vertical by the difference. A
+// map that cannot rotate (a Google raster map) stays north-up and the chevron
+// always carries the heading. Both backends orient through here, so the maps
+// and their chevrons turn alike.
 export function followOrientation(
     northUp: boolean,
     heading: number,
     mapRotates: boolean,
 ): FollowOrientation {
     if (!mapRotates) return { mapBearing: 0, chevronTurn: heading };
-    return { mapBearing: appliedBearing(northUp, heading), chevronTurn: northUp ? heading : 0 };
+    return { mapBearing: northUp ? 0 : heading, chevronTurn: northUp ? heading : 0 };
 }
 
 // --- Layout-reflow lockstep --------------------------------------------------
@@ -211,8 +205,7 @@ export function followOrientation(
 const REFLOW_CENTER_EPSILON_DEG = 1e-7;
 
 // The camera-relevant fields of one host push. lon/lat name the coordinate
-// pair generically — the Google Maps page's lat/lng fix maps onto the same
-// shape at its call site.
+// pair generically; both pages keep their fixes in this shape (FollowFix).
 export interface ReflowFix {
     lon: number;
     lat: number;
@@ -220,6 +213,20 @@ export interface ReflowFix {
     bottomSafe: number;
     rightSafe: number;
     leftSafe: number;
+}
+
+// The zoom a push without a finite zoom follows at. Mirrors DEFAULT_MAP_ZOOM
+// in DisplaySettings.kt; the host always sends a whole zoom, so this only
+// stands in for a broken one.
+export const DEFAULT_FOLLOW_ZOOM = 16;
+
+// One host push as both follow machines keep it (fix-intake.ts): the
+// position, the smoothed heading, and the camera and layout values with a
+// missing one at its default.
+export interface FollowFix extends ReflowFix {
+    heading: number;
+    zoom: number;
+    tilt: number;
 }
 
 // True when [next] holds the same center as [previous] but a different
@@ -418,7 +425,7 @@ export function decodeOverviewRequest(
 }
 
 // MapLibre's world is this wide, in CSS px, at zoom 0: its 512 px tile.
-export const WORLD_SIZE_PX = 512;
+const WORLD_SIZE_PX = 512;
 
 // Web Mercator's latitude limit, where y would run off to infinity; MapLibre
 // clamps a centre there too.

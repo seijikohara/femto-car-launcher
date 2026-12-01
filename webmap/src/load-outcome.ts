@@ -14,7 +14,8 @@
 // no reload fixes, and so is an exception thrown once the map library has
 // loaded — on Google, every reload after the map object exists is a billed
 // map load on the user's key.
-import type { PageReporter } from "./bridge";
+import type { PageReporter, Schedule } from "./bridge";
+import { defaultSchedule, errorMessage, MAX_DETAIL_CHARS } from "./bridge";
 
 // Whether a failed request's HTTP status (MapLibre's AJAXError `status`) says
 // the data could not be reached: 0 is fetch failing without any response
@@ -26,17 +27,6 @@ export function isNetworkStatus(status: number | null): boolean {
     return status === 0 || status === 408 || status === 429 || (status !== null && status >= 500);
 }
 
-type Schedule = (callback: () => void, delayMs: number) => void;
-
-function scheduleOrDefault(schedule: Schedule | undefined): Schedule {
-    return (
-        schedule ??
-        ((callback, delayMs) => {
-            setTimeout(callback, delayMs);
-        })
-    );
-}
-
 // One outcome gate's evidence: the error that armed it (the fatal's detail)
 // and whether any error it counted was a network failure. Mixed signals count
 // as network, so the page keeps retrying: stopping during an outage is the
@@ -44,6 +34,53 @@ function scheduleOrDefault(schedule: Schedule | undefined): Schedule {
 interface GateEvidence {
     detail: string;
     network: boolean;
+}
+
+interface OutcomeGate {
+    // Count an error the watchdog judges: the first arms the grace timer, a
+    // later one can only turn the evidence into a network failure.
+    onError(detail: string, status: number | null): void;
+    // Judge afresh: retire the armed timer and forget the evidence.
+    reset(): void;
+}
+
+// The outcome gate both watchdogs share: one grace timer per judgment, armed
+// by the first error, which hands the evidence to [onFatal] only if the
+// failure still stands when it fires and no reset came in between. Each
+// watchdog keeps its own fatal (its kinds and its log line), where
+// FailureKindContractTest reads the kinds.
+function createOutcomeGate(deps: {
+    graceMs: number;
+    schedule: Schedule;
+    stillFailing: () => boolean;
+    onFatal: (evidence: GateEvidence) => void;
+}): OutcomeGate {
+    // Mutable state in a const holder (let/var are banned — see the lint block
+    // in vite.config.ts and no-let.js).
+    const state = {
+        // Bumped by every reset, retiring the timers armed before it.
+        generation: 0,
+        evidence: null as GateEvidence | null,
+    };
+    return {
+        onError(detail: string, status: number | null): void {
+            if (state.evidence) {
+                state.evidence.network ||= isNetworkStatus(status);
+                return;
+            }
+            const evidence: GateEvidence = { detail, network: isNetworkStatus(status) };
+            state.evidence = evidence;
+            const generation = state.generation;
+            deps.schedule(() => {
+                if (generation !== state.generation || !deps.stillFailing()) return;
+                deps.onFatal(evidence);
+            }, deps.graceMs);
+        },
+        reset(): void {
+            state.generation += 1;
+            state.evidence = null;
+        },
+    };
 }
 
 export interface NoTileWatchdog {
@@ -99,7 +136,6 @@ export function createNoTileWatchdog(deps: {
     reporter: Pick<PageReporter, "log" | "report">;
     schedule?: Schedule;
 }): NoTileWatchdog {
-    const schedule = scheduleOrDefault(deps.schedule);
     // Mutable state in a const holder (let/var are banned — see the lint block
     // in vite.config.ts and no-let.js).
     const state = {
@@ -107,27 +143,21 @@ export function createNoTileWatchdog(deps: {
         // Set by a style swap until the new style is set on the map: tiles
         // meanwhile are the outgoing style's.
         swapPending: false,
-        // Bumped by every style swap, retiring the timers armed before it.
-        generation: 0,
-        evidence: null as GateEvidence | null,
     };
+    const gate = createOutcomeGate({
+        graceMs: deps.graceMs,
+        schedule: deps.schedule ?? defaultSchedule,
+        stillFailing: () => !state.tileArrived && deps.styleLoaded(),
+        onFatal: (evidence) => {
+            const kind = evidence.network ? "tile-host-unreachable" : "tile-host-rejected";
+            deps.reporter.log(`no tile arrived (${kind}): ${evidence.detail}`);
+            deps.reporter.report("fatal", `${kind}: ${evidence.detail}`.slice(0, MAX_DETAIL_CHARS));
+        },
+    });
     return {
         onError(detail: string, status: number | null): void {
             if (state.tileArrived || !detail.includes(deps.tileHost)) return;
-            if (state.evidence) {
-                state.evidence.network ||= isNetworkStatus(status);
-                return;
-            }
-            const evidence: GateEvidence = { detail, network: isNetworkStatus(status) };
-            state.evidence = evidence;
-            const generation = state.generation;
-            schedule(() => {
-                if (generation !== state.generation) return;
-                if (state.tileArrived || !deps.styleLoaded()) return;
-                const kind = evidence.network ? "tile-host-unreachable" : "tile-host-rejected";
-                deps.reporter.log(`no tile arrived (${kind}): ${evidence.detail}`);
-                deps.reporter.report("fatal", `${kind}: ${evidence.detail}`.slice(0, 200));
-            }, deps.graceMs);
+            gate.onError(detail, status);
         },
         onTile(sourceId: string): void {
             if (
@@ -144,8 +174,7 @@ export function createNoTileWatchdog(deps: {
         onStyleSwap(): void {
             state.tileArrived = false;
             state.swapPending = true;
-            state.generation += 1;
-            state.evidence = null;
+            gate.reset();
         },
         onStyleApplied(): void {
             state.swapPending = false;
@@ -179,37 +208,30 @@ export function createStyleLoadWatchdog(deps: {
     reporter: Pick<PageReporter, "log" | "report">;
     schedule?: Schedule;
 }): StyleLoadWatchdog {
-    const schedule = scheduleOrDefault(deps.schedule);
     const state = {
         styleLoaded: false,
-        // Bumped by every swap, retiring the timers armed before it.
-        generation: 0,
-        evidence: null as GateEvidence | null,
     };
+    const gate = createOutcomeGate({
+        graceMs: deps.graceMs,
+        schedule: deps.schedule ?? defaultSchedule,
+        stillFailing: () => !state.styleLoaded,
+        onFatal: (evidence) => {
+            const kind = evidence.network ? "style-load-failed" : "style-load-rejected";
+            deps.reporter.log(`style never loaded (${kind}): ${evidence.detail}`);
+            deps.reporter.report("fatal", `${kind}: ${evidence.detail}`.slice(0, MAX_DETAIL_CHARS));
+        },
+    });
     return {
         onError(detail: string, status: number | null): void {
             if (state.styleLoaded) return;
-            if (state.evidence) {
-                state.evidence.network ||= isNetworkStatus(status);
-                return;
-            }
-            const evidence: GateEvidence = { detail, network: isNetworkStatus(status) };
-            state.evidence = evidence;
-            const generation = state.generation;
-            schedule(() => {
-                if (generation !== state.generation || state.styleLoaded) return;
-                const kind = evidence.network ? "style-load-failed" : "style-load-rejected";
-                deps.reporter.log(`style never loaded (${kind}): ${evidence.detail}`);
-                deps.reporter.report("fatal", `${kind}: ${evidence.detail}`.slice(0, 200));
-            }, deps.graceMs);
+            gate.onError(detail, status);
         },
         onStyleLoaded(): void {
             state.styleLoaded = true;
         },
         onStyleSwap(): void {
             state.styleLoaded = false;
-            state.generation += 1;
-            state.evidence = null;
+            gate.reset();
         },
         styleLoaded: () => state.styleLoaded,
     };
@@ -225,7 +247,7 @@ export class ScriptLoadError extends Error {}
 // of the page's own chunk, which is a local asset — is map-init-exception,
 // which the host retries only within its budget.
 export function initFailureDetail(error: unknown): string {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     const kind = error instanceof ScriptLoadError ? "backend-load-failed" : "map-init-exception";
-    return `${kind}: ${message}`.slice(0, 200);
+    return `${kind}: ${message}`.slice(0, MAX_DETAIL_CHARS);
 }
