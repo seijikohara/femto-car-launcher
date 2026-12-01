@@ -125,8 +125,9 @@ private fun compactDockExtent(visibleNavCount: Int): Dp =
 
 // Width the horizontal bar's fixed-margin (pill) fit test reserves for the status
 // side when the status cluster shows: the nav/status divider plus the read-only
-// [StatusCluster]. The cluster is five 20 dp indicator icons — two of them (GPS,
-// battery) captioned a touch wider than the icon — joined by 18 dp gaps (~180 dp),
+// [StatusCluster]. The cluster is five StatusIconSize (20 dp) indicator icons — two
+// of them (GPS, battery) captioned a touch wider than the icon — joined by
+// StatusIndicatorGap (18 dp) gaps (~180 dp),
 // plus the cluster's own DockButtonMargin padding and the divider (~40 dp). The
 // rendered cluster still measures itself; this figure only decides whether the
 // pill fits, and is rounded up so an underestimate can never let the pill overflow
@@ -612,6 +613,10 @@ private fun VerticalDockDivider(modifier: Modifier = Modifier) =
                 .width(FemtoDividerLength),
     )
 
+// The nav glyph's size, shared by NavButton and the edit strip's DockNavEditTile so
+// entering edit mode does not resize the icons.
+private val DockGlyphSize: Dp = 26.dp
+
 @Composable
 private fun NavButton(
     icon: ImageVector,
@@ -634,7 +639,7 @@ private fun NavButton(
     modifier =
         modifier
             .defaultMinSize(minWidth = FemtoDimens.MinTouchTarget, minHeight = FemtoDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(PanelIconButtonShape)
             .combinedClickable(onLongClick = onLongClick, onLongClickLabel = onLongClickLabel, onClick = onClick)
             .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
@@ -644,7 +649,7 @@ private fun NavButton(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(DockGlyphSize),
         )
     }
     // The slot stays while the dot comes and goes, so only the dot fades: the
@@ -828,14 +833,14 @@ private fun DockNavEditTile(
 ) = Box(modifier = modifier.size(DockEditTileSize)) {
     val spec = navSpecFor(id)
     Box(
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
+        modifier = Modifier.fillMaxSize().clip(PanelIconButtonShape),
         contentAlignment = Alignment.Center,
     ) {
         FemtoIcon(
             imageVector = spec.icon,
             contentDescription = stringResource(spec.labelRes),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(DockGlyphSize),
         )
     }
     RemoveBadge(label = removeLabel, onClick = onHide, modifier = Modifier.align(Alignment.TopEnd))
