@@ -32,6 +32,8 @@ internal class DownloadFractionTest(
                 arrayOf(1_200L, 1_000L, 1f),
                 // One byte of 58 GB: 1 / 58e9 survives the Long arithmetic as a share above zero.
                 arrayOf(1L, 58_000_000_000L, 1.7241379E-11f),
+                // A typical route download part way: 18 MB of 56 MB is 9/28, taken in Double and rounded to Float.
+                arrayOf(18_000_000L, 56_000_000L, 0.32142857f),
             )
     }
 }

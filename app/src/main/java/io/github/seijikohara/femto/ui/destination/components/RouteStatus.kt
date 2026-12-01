@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.downloadFraction
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.destination.DestinationAction
 import io.github.seijikohara.femto.ui.destination.RouteDownload
@@ -62,7 +63,7 @@ internal fun RouteStatus(
     when (step) {
         is RouteStep.Downloading -> {
             FemtoLinearProgressIndicator(
-                progress = { if (step.totalBytes > 0) step.receivedBytes.toFloat() / step.totalBytes else 0f },
+                progress = { downloadFraction(step.receivedBytes, step.totalBytes) },
                 modifier = widthModifier,
             )
         }
