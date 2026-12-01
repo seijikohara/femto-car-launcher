@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeDiagnosticSections
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,10 +24,9 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class DiagnosticsScreenshotTest {
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun diagnostics_head_unit_initial() =
         capture("diagnostics-head-unit-853x512-initial") {
             DiagnosticsScreen(
@@ -37,7 +38,7 @@ class DiagnosticsScreenshotTest {
         }
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun diagnostics_head_unit_problems_only() =
         capture("diagnostics-head-unit-853x512-problems") {
             DiagnosticsScreen(
@@ -52,7 +53,7 @@ class DiagnosticsScreenshotTest {
         name: String,
         content: @Composable () -> Unit,
     ) {
-        captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+        captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             FemtoTheme { content() }
         }
     }

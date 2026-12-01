@@ -15,7 +15,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -25,7 +24,6 @@ import kotlin.test.assertTrue
 // hardcoded metre counts.
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class TripRepositoryTest {
     @Test
     fun `accumulates distance over moving fixes`() =

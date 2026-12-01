@@ -16,7 +16,6 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executor
 import kotlin.test.assertEquals
@@ -30,7 +29,6 @@ import kotlin.test.assertTrue
 // chases the ticker forever too.
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class TrackLogRepositoryTest {
     // Direct executors + unconfined dispatchers make every insert land before
     // runCurrent() returns, so counts are asserted deterministically.

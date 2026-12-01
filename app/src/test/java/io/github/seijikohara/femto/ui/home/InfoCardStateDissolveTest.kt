@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -25,9 +24,15 @@ import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.commit
+import io.github.seijikohara.femto.testfixtures.countOf
+import io.github.seijikohara.femto.testfixtures.endIdle
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.finishTransitions
+import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import io.github.seijikohara.femto.ui.home.components.CalendarCard
 import io.github.seijikohara.femto.ui.home.components.MUSIC_META_TAG
 import io.github.seijikohara.femto.ui.home.components.MusicCard
@@ -53,7 +58,7 @@ import kotlin.test.assertNotEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class InfoCardStateDissolveTest {
     @get:Rule
     val rule = createComposeRule()
@@ -68,14 +73,12 @@ class InfoCardStateDissolveTest {
     private var calendar: CalendarSnapshot? by mutableStateOf(null)
     private var calendarExpands = 0
 
-    // Settle with the clock running, then hold it so each assertion picks its frame.
     private fun setCard(
         motionTier: MotionTier = MotionTier.STANDARD,
         card: @Composable () -> Unit,
     ) {
         rule.setContent { FemtoTheme(motionTier = motionTier) { card() } }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
+        rule.settleAndHoldClock()
     }
 
     private fun setMusicCard(motionTier: MotionTier = MotionTier.STANDARD) =
@@ -92,32 +95,18 @@ class InfoCardStateDissolveTest {
             )
         }
 
-    // Commit a test-thread write and run the frames that recompose on it and start the dissolve.
-    private fun commit(change: () -> Unit) {
-        change()
-        Snapshot.sendApplyNotifications()
-        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
-    }
-
-    private fun finishTransitions() = rule.mainClock.advanceTimeBy(TRANSITION_BOUND_MS)
-
-    private fun count(matcher: SemanticsMatcher) =
-        rule
-            .onAllNodes(matcher, useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .size
-
     // The empty state's line, and the playing layout's meta column: one each per composed layer.
     private fun musicKinds() =
-        count(hasText(context.getString(R.string.music_nothing_playing))) to count(hasTestTag(MUSIC_META_TAG))
+        rule.countOf(hasText(context.getString(R.string.music_nothing_playing))) to
+            rule.countOf(hasTestTag(MUSIC_META_TAG))
 
     @Test
     fun `the music card dissolves from nothing playing to playing`() {
         setMusicCard()
 
-        commit { musicState = playing }
+        rule.commit { musicState = playing }
         val midDissolve = musicKinds()
-        finishTransitions()
+        rule.finishTransitions()
 
         assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, musicKinds()))
     }
@@ -126,7 +115,7 @@ class InfoCardStateDissolveTest {
     fun `with motion off the music card switches its state at once`() {
         setMusicCard(MotionTier.OFF)
 
-        commit { musicState = playing }
+        rule.commit { musicState = playing }
 
         assertEquals(0 to 1, musicKinds())
     }
@@ -136,9 +125,9 @@ class InfoCardStateDissolveTest {
         musicState = playing
         setMusicCard()
 
-        commit { musicState = MusicCardState.Playing(fakeNowPlaying(title = NEXT_TITLE, isPlaying = false)) }
+        rule.commit { musicState = MusicCardState.Playing(fakeNowPlaying(title = NEXT_TITLE, isPlaying = false)) }
 
-        assertEquals(1, count(hasTestTag(MUSIC_META_TAG)))
+        assertEquals(1, rule.countOf(hasTestTag(MUSIC_META_TAG)))
     }
 
     private fun setWeatherCard(motionTier: MotionTier = MotionTier.STANDARD) =
@@ -163,14 +152,15 @@ class InfoCardStateDissolveTest {
             )
         }
 
-    private fun described(resId: Int) = count(hasContentDescription(context.getString(resId)))
+    private fun described(resId: Int) = rule.countOf(hasContentDescription(context.getString(resId)))
 
     // The empty state's icon, and the data layout's expand target: one each per composed layer.
     private fun weatherKinds() = described(R.string.weather_unavailable) to described(R.string.weather_expand)
 
     // The denial hint, and the agenda's expand target: one each per composed layer.
     private fun calendarKinds() =
-        count(hasText(context.getString(R.string.calendar_permission_denied))) to described(R.string.calendar_expand)
+        rule.countOf(hasText(context.getString(R.string.calendar_permission_denied))) to
+            described(R.string.calendar_expand)
 
     // The one scrolling region the card's data layer holds: the forecast or the agenda.
     private val scrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
@@ -181,8 +171,7 @@ class InfoCardStateDissolveTest {
         rule.onNode(scrollRegion, useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) {
             it(0f, SCROLL_PX)
         }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
+        rule.settleAndHoldClock()
     }
 
     private fun scrollOffset() =
@@ -196,9 +185,9 @@ class InfoCardStateDissolveTest {
     fun `the weather card dissolves from its empty state to its data`() {
         setWeatherCard()
 
-        commit { weather = fakeWeatherSnapshot() }
+        rule.commit { weather = fakeWeatherSnapshot() }
         val midDissolve = weatherKinds()
-        finishTransitions()
+        rule.finishTransitions()
 
         assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, weatherKinds()))
     }
@@ -207,7 +196,7 @@ class InfoCardStateDissolveTest {
     fun `with motion off the weather card switches its state at once`() {
         setWeatherCard(MotionTier.OFF)
 
-        commit { weather = fakeWeatherSnapshot() }
+        rule.commit { weather = fakeWeatherSnapshot() }
 
         assertEquals(0 to 1, weatherKinds())
     }
@@ -220,7 +209,7 @@ class InfoCardStateDissolveTest {
         scrollDown()
         val scrolled = scrollOffset()
 
-        commit { weather = fakeWeatherSnapshot(tempC = REFRESHED_TEMP_C) }
+        rule.commit { weather = fakeWeatherSnapshot(tempC = REFRESHED_TEMP_C) }
 
         assertEquals(1 to scrolled, described(R.string.weather_expand) to scrollOffset())
         assertNotEquals(0f, scrolled)
@@ -231,9 +220,9 @@ class InfoCardStateDissolveTest {
         calendar = fakeCalendarSnapshot(hasCalendarAccess = false)
         setCalendarCard()
 
-        commit { calendar = fakeCalendarSnapshot() }
+        rule.commit { calendar = fakeCalendarSnapshot() }
         val midDissolve = calendarKinds()
-        finishTransitions()
+        rule.finishTransitions()
 
         assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, calendarKinds()))
     }
@@ -243,7 +232,7 @@ class InfoCardStateDissolveTest {
         calendar = fakeCalendarSnapshot(hasCalendarAccess = false)
         setCalendarCard(MotionTier.OFF)
 
-        commit { calendar = fakeCalendarSnapshot() }
+        rule.commit { calendar = fakeCalendarSnapshot() }
 
         assertEquals(0 to 1, calendarKinds())
     }
@@ -254,10 +243,10 @@ class InfoCardStateDissolveTest {
         calendar = fakeCalendarSnapshot()
         setCalendarCard()
 
-        commit { calendar = fakeCalendarSnapshot(queryFailed = true) }
+        rule.commit { calendar = fakeCalendarSnapshot(queryFailed = true) }
         tapCalendarExpand()
         val midDissolve = calendarExpands
-        endIdle()
+        rule.endIdle()
 
         assertEquals(0, midDissolve)
     }
@@ -268,13 +257,13 @@ class InfoCardStateDissolveTest {
         calendar = fakeCalendarSnapshot(queryFailed = true)
         setCalendarCard()
 
-        commit { calendar = fakeCalendarSnapshot() }
+        rule.commit { calendar = fakeCalendarSnapshot() }
         tapCalendarExpand()
         val midDissolve = calendarExpands
-        finishTransitions()
+        rule.finishTransitions()
         tapCalendarExpand()
         val after = calendarExpands
-        endIdle()
+        rule.endIdle()
 
         assertEquals(listOf(1, 2), listOf(midDissolve, after))
     }
@@ -284,11 +273,6 @@ class InfoCardStateDissolveTest {
             .onNode(hasContentDescription(context.getString(R.string.calendar_expand)), useUnmergedTree = true)
             .performClick()
 
-    private fun endIdle() {
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-    }
-
     @Test
     fun `a refreshed agenda starts no dissolve of the whole card and keeps its scroll`() {
         calendar = fakeCalendarSnapshot()
@@ -296,7 +280,7 @@ class InfoCardStateDissolveTest {
         scrollDown()
         val scrolled = scrollOffset()
 
-        commit { calendar = fakeCalendarSnapshot(multipleCalendarsVisible = true) }
+        rule.commit { calendar = fakeCalendarSnapshot(multipleCalendarsVisible = true) }
 
         assertEquals(1 to scrolled, described(R.string.calendar_expand) to scrollOffset())
         assertNotEquals(0f, scrolled)
@@ -311,10 +295,5 @@ class InfoCardStateDissolveTest {
         val SMALL_CARD_HEIGHT = 207.dp
         const val SCROLL_PX = 40f
         const val REFRESHED_TEMP_C = 21.0
-
-        const val COMMIT_FRAMES = 2
-
-        // Longer than any dissolve Motion gives.
-        const val TRANSITION_BOUND_MS = 2_000L
     }
 }

@@ -11,7 +11,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -29,7 +28,6 @@ import kotlin.test.assertTrue
  * covered here; [GeoHandoffChoiceTest] covers the rule's branches.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class DestinationHandoffTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
 

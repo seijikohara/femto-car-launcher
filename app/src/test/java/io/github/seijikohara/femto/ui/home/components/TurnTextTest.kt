@@ -14,7 +14,6 @@ import kotlin.test.assertEquals
 
 /** The turn card's line of text for every manoeuvre, in English whatever the device's language. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class TurnTextTest {
     @get:Rule
     val rule = createComposeRule()

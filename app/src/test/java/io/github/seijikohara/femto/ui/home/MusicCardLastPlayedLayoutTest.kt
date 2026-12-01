@@ -27,17 +27,12 @@ import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MUSIC_ART_TAG
 import io.github.seijikohara.femto.ui.home.components.MUSIC_CARD_TAG
 import io.github.seijikohara.femto.ui.home.components.MUSIC_META_TAG
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -59,7 +54,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w2000dp-h1920dp-mdpi")
+@Config(qualifiers = "w2000dp-h1920dp-mdpi")
 class MusicCardLastPlayedLayoutTest {
     @get:Rule
     val rule = createComposeRule()
@@ -180,17 +175,8 @@ class MusicCardLastPlayedLayoutTest {
         rule.setContent {
             Box(modifier = Modifier.size(geometry.widthDp.dp, geometry.heightDp.dp)) {
                 FemtoTheme(uiScale = uiScale) {
-                    DashboardScaffold(
+                    TestDashboard(
                         uiState = DashboardFixtures.state.copy(musicState = musicState),
-                        is24Hour = true,
-                        showClockSeconds = true,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        temperatureUnit = TemperatureUnit.CELSIUS,
-                        mapConfig = MapConfig(),
-                        panels = PanelVisibility(),
-                        glassConfig = GlassConfig(),
-                        onAction = {},
-                        modifier = Modifier.fillMaxSize(),
                         musicShowAlbum = showAlbum,
                         musicShowArt = showArt,
                         clock = DashboardFixtures.fixedClock,

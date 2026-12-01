@@ -18,7 +18,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -29,7 +28,6 @@ import kotlin.test.assertTrue
  * the place in the shared inbox, brings the dashboard forward and finishes.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class ReceiveDestinationActivityTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val entrance = ComponentName(context, ReceiveDestinationActivity::class.java)

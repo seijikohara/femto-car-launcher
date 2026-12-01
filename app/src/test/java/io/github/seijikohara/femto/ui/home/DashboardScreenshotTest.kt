@@ -1,23 +1,15 @@
 package io.github.seijikohara.femto.ui.home
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.testfixtures.DashboardForCapture
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
-import io.github.seijikohara.femto.testfixtures.MapBackdrop
 import io.github.seijikohara.femto.testfixtures.RobolectricHaze
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,8 +28,8 @@ import org.robolectric.annotation.GraphicsMode
  * The geometries are [DashboardGeometries] — see its KDoc for the selection
  * rationale; the catalog generator renders the same list.
  *
- * Pinned to `sdk = 33` like the other Robolectric tests (sidesteps the compileSdk
- * gap). `location = null` keeps the map on its static fallback (no MapLibre GL).
+ * Runs on API 33 like the other Robolectric tests, pinned in the test resources'
+ * `robolectric.properties` (sidesteps the compileSdk gap). `location = null` keeps the map on its static fallback (no MapLibre GL).
  * Caveats baked into the goldens: the glass overlays render without Haze's noise
  * grain ([RobolectricHaze] explains why), and downloadable Google Fonts fall back
  * to the system face — both deterministic.
@@ -46,7 +38,6 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class DashboardScreenshotTest {
     // --- Landscape head units (right-column layout) ---
 
@@ -256,28 +247,10 @@ class DashboardScreenshotTest {
         uiState: HomeUiState = DashboardFixtures.state,
     ) {
         captureRoboImage(
-            filePath = "src/test/screenshots/dashboard-$name.png",
+            filePath = goldenPath("dashboard-$name"),
             roborazziOptions = ScreenshotCompareOptions,
         ) {
-            RobolectricHaze {
-                FemtoTheme(uiScale = uiScale, darkTheme = darkTheme) {
-                    DashboardScaffold(
-                        uiState = uiState,
-                        is24Hour = true,
-                        showClockSeconds = true,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        temperatureUnit = TemperatureUnit.CELSIUS,
-                        mapConfig = MapConfig(),
-                        panels = PanelVisibility(),
-                        glassConfig = GlassConfig(),
-                        onAction = {},
-                        modifier = Modifier.fillMaxSize(),
-                        driverSide = driverSide,
-                        clock = DashboardFixtures.fixedClock,
-                        mapSurface = { _, config -> MapBackdrop(darkTheme = darkTheme, mapConfig = config) },
-                    )
-                }
-            }
+            DashboardForCapture(uiScale = uiScale, darkTheme = darkTheme, driverSide = driverSide, uiState = uiState)
         }
     }
 }

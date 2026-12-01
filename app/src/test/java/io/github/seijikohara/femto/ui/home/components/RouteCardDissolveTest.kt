@@ -5,14 +5,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.commit
+import io.github.seijikohara.femto.testfixtures.countOf
+import io.github.seijikohara.femto.testfixtures.finishTransitions
+import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import io.github.seijikohara.femto.ui.home.RouteChoiceState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -34,7 +39,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class RouteCardDissolveTest {
     @get:Rule
     val rule = createComposeRule()
@@ -65,35 +70,26 @@ class RouteCardDissolveTest {
             )
         }
 
-    // Settle with the clock running, then hold it so each assertion picks its frame.
     private fun settle(content: @Composable () -> Unit) {
         rule.setContent { FemtoTheme { content() } }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
+        rule.settleAndHoldClock()
     }
-
-    // Commit a test-thread write and run the frames that recompose on it and start a dissolve: far shorter than one.
-    private fun commit(change: () -> Unit) {
-        change()
-        Snapshot.sendApplyNotifications()
-        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
-    }
-
-    private fun texts(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
-
-    private fun tags(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
-
-    private fun finishDissolves() = rule.mainClock.advanceTimeBy(DISSOLVE_BOUND_MS)
 
     @Test
     fun `a distance that reads differently dissolves`() {
         setTurnCard()
 
-        commit { turn = turn.copy(distanceMeters = 250.0) }
-        val midDissolve = texts("300") to texts("250")
-        finishDissolves()
+        rule.commit { turn = turn.copy(distanceMeters = 250.0) }
+        val midDissolve = rule.countOf(hasText("300")) to rule.countOf(hasText("250"))
+        rule.finishTransitions()
 
-        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, texts("300") to texts("250")))
+        assertEquals(
+            listOf(1 to 1, 0 to 1),
+            listOf(
+                midDissolve,
+                rule.countOf(hasText("300")) to rule.countOf(hasText("250")),
+            ),
+        )
     }
 
     // 302 m rounds to the same 300 m the card already reads.
@@ -101,9 +97,9 @@ class RouteCardDissolveTest {
     fun `a distance that reads the same starts no dissolve`() {
         setTurnCard()
 
-        commit { turn = turn.copy(distanceMeters = 302.0) }
+        rule.commit { turn = turn.copy(distanceMeters = 302.0) }
 
-        assertEquals(1 to 1, texts("300") to texts("Turn left"))
+        assertEquals(1 to 1, rule.countOf(hasText("300")) to rule.countOf(hasText("Turn left")))
     }
 
     // The compact form lays the same distance out again; keyed on the form, the card would draw it twice.
@@ -112,9 +108,9 @@ class RouteCardDissolveTest {
         turn = TurnCardFixtures.turnThen
         setTurnCard()
 
-        commit { form = TurnCardForm.COMPACT_THEN }
+        rule.commit { form = TurnCardForm.COMPACT_THEN }
 
-        assertEquals(1 to 0, texts("300") to texts("Turn left"))
+        assertEquals(1 to 0, rule.countOf(hasText("300")) to rule.countOf(hasText("Turn left")))
     }
 
     // The turn after next arriving in a compact placement changes the key and the form together: the outgoing layer,
@@ -125,7 +121,7 @@ class RouteCardDissolveTest {
         form = TurnCardForm.COMPACT
         setTurnCard()
 
-        commit {
+        rule.commit {
             turn = TurnCardFixtures.turnThen
             form = TurnCardForm.COMPACT_THEN
         }
@@ -144,22 +140,22 @@ class RouteCardDissolveTest {
         turn = TurnCardFixtures.withVoice(TurnCardFixtures.turn, on = true)
         setTurnCard()
 
-        commit { turn = TurnCardFixtures.withVoice(TurnCardFixtures.turn, on = false) }
-        val midDissolve = tags(DashboardTags.TURN_CARD_VOICE)
-        finishDissolves()
+        rule.commit { turn = TurnCardFixtures.withVoice(TurnCardFixtures.turn, on = false) }
+        val midDissolve = rule.countOf(hasTestTag(DashboardTags.TURN_CARD_VOICE))
+        rule.finishTransitions()
 
-        assertEquals(2 to 1, midDissolve to tags(DashboardTags.TURN_CARD_VOICE))
+        assertEquals(2 to 1, midDissolve to rule.countOf(hasTestTag(DashboardTags.TURN_CARD_VOICE)))
     }
 
     @Test
     fun `a tile's selection dissolves`() {
         setChoiceCard()
 
-        commit { choice = choice.copy(selected = (choice.selected + 1) % choice.candidates.size) }
-        val midDissolve = texts(FIRST_ROUTE)
-        finishDissolves()
+        rule.commit { choice = choice.copy(selected = (choice.selected + 1) % choice.candidates.size) }
+        val midDissolve = rule.countOf(hasText(FIRST_ROUTE))
+        rule.finishTransitions()
 
-        assertEquals(2 to 1, midDissolve to texts(FIRST_ROUTE))
+        assertEquals(2 to 1, midDissolve to rule.countOf(hasText(FIRST_ROUTE)))
     }
 
     // The travel time's units follow the tile's width: the dashboard places the card after its first composition, so a
@@ -168,11 +164,14 @@ class RouteCardDissolveTest {
     @Test
     fun `a width that changes the travel time's units re-formats the tiles without a dissolve`() {
         setChoiceCard()
-        val atFullWidth = texts(SHORT_UNITS)
+        val atFullWidth = rule.countOf(hasText(SHORT_UNITS))
 
-        commit { choiceWidth = RouteChoiceCardMinWidth }
+        rule.commit { choiceWidth = RouteChoiceCardMinWidth }
 
-        assertEquals(listOf(1, 0, 1), listOf(atFullWidth, texts(SHORT_UNITS), texts(NARROW_UNITS)))
+        assertEquals(
+            listOf(1, 0, 1),
+            listOf(atFullWidth, rule.countOf(hasText(SHORT_UNITS)), rule.countOf(hasText(NARROW_UNITS))),
+        )
     }
 
     @Test
@@ -181,11 +180,17 @@ class RouteCardDissolveTest {
         setChoiceCard()
         val found = choice.candidates.size + 1
 
-        commit { choice = choice.withAnotherRoute() }
-        val midDissolve = texts(FINDING) to texts("Route $found")
-        finishDissolves()
+        rule.commit { choice = choice.withAnotherRoute() }
+        val midDissolve = rule.countOf(hasText(FINDING)) to rule.countOf(hasText("Route $found"))
+        rule.finishTransitions()
 
-        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, texts(FINDING) to texts("Route $found")))
+        assertEquals(
+            listOf(1 to 1, 0 to 1),
+            listOf(
+                midDissolve,
+                rule.countOf(hasText(FINDING)) to rule.countOf(hasText("Route $found")),
+            ),
+        )
     }
 
     // The search found one more route and ended there.
@@ -203,9 +208,5 @@ class RouteCardDissolveTest {
         // and in its narrow ones, which the narrowest card takes.
         const val SHORT_UNITS = "1 hr, 5 min"
         const val NARROW_UNITS = "1h 5m"
-        const val COMMIT_FRAMES = 2
-
-        // Longer than any content dissolve (Motion.ContentCrossfade).
-        const val DISSOLVE_BOUND_MS = 2_000L
     }
 }

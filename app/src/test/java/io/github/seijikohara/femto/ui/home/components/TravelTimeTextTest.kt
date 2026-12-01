@@ -4,13 +4,11 @@ import android.icu.text.MeasureFormat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.assertEquals
 
 // Robolectric for the platform's ICU, which formats the units.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class TravelTimeTextTest {
     @Test
     fun `a travel time under an hour reads in minutes, rounded to the nearest`() {

@@ -7,7 +7,6 @@ import io.github.seijikohara.femto.testfixtures.RecordingPlayer
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -18,7 +17,6 @@ import kotlin.test.assertTrue
  * Robolectric supplies the android.net.Uri a media item parses.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class ExoVideoPlayerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val recording = RecordingPlayer()

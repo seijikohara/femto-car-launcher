@@ -8,8 +8,10 @@ import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.location.TripGeometry
 import io.github.seijikohara.femto.data.location.TripWireframe
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.TripFlyoverFallback
 import io.github.seijikohara.femto.ui.home.components.backgroundColor
 import io.github.seijikohara.femto.ui.home.components.rememberTripScenePalette
@@ -33,21 +35,20 @@ import kotlin.math.sin
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class TripFlyoverScreenshotTest {
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun flyover_scene_dark() = capture("trip-flyover-dark-853x512", darkTheme = true)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun flyover_scene_light() = capture("trip-flyover-light-853x512", darkTheme = false)
 
     private fun capture(
         name: String,
         darkTheme: Boolean,
     ) {
-        captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+        captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             FemtoTheme(darkTheme = darkTheme) {
                 FlyoverScene()
             }

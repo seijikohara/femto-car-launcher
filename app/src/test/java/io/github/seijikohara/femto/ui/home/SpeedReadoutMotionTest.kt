@@ -9,7 +9,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getAlignmentLinePosition
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -27,10 +26,18 @@ import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteProgress
 import io.github.seijikohara.femto.data.routing.RouteRowTime
+import io.github.seijikohara.femto.testfixtures.COMMIT_FRAMES
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.TEST_FRAME_MS
+import io.github.seijikohara.femto.testfixtures.TRANSITION_BOUND_MS
+import io.github.seijikohara.femto.testfixtures.commit
+import io.github.seijikohara.femto.testfixtures.countOf
+import io.github.seijikohara.femto.testfixtures.endIdle
 import io.github.seijikohara.femto.testfixtures.fakeAddress
 import io.github.seijikohara.femto.testfixtures.fakeTripState
+import io.github.seijikohara.femto.testfixtures.finishTransitions
+import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import io.github.seijikohara.femto.ui.home.components.SpeedOverlay
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -53,7 +60,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class SpeedReadoutMotionTest {
     @get:Rule
     val rule = createComposeRule()
@@ -72,7 +79,6 @@ class SpeedReadoutMotionTest {
     private var clears = 0
     private var expands = 0
 
-    // Settle with the clock running, then hold it so each assertion picks its frame.
     private fun setReadout(motionTier: MotionTier = MotionTier.STANDARD) {
         rule.setContent {
             FemtoTheme(motionTier = motionTier) {
@@ -93,29 +99,8 @@ class SpeedReadoutMotionTest {
                 )
             }
         }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
+        rule.settleAndHoldClock()
     }
-
-    // Commit a test-thread write and run the frames that recompose on it and start the transition.
-    private fun commit(change: () -> Unit) {
-        change()
-        Snapshot.sendApplyNotifications()
-        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
-    }
-
-    private fun finishTransitions() = rule.mainClock.advanceTimeBy(TRANSITION_BOUND_MS)
-
-    private fun endIdle() {
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-    }
-
-    private fun count(matcher: SemanticsMatcher) =
-        rule
-            .onAllNodes(matcher, useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .size
 
     private val clearButton get() = hasContentDescription(context.getString(R.string.speed_route_clear))
 
@@ -132,7 +117,7 @@ class SpeedReadoutMotionTest {
     ): List<Frame> {
         change()
         Snapshot.sendApplyNotifications()
-        return List((TRANSITION_BOUND_MS / FRAME_MS).toInt()) {
+        return List((TRANSITION_BOUND_MS / TEST_FRAME_MS).toInt()) {
             rule.mainClock.advanceTimeByFrame()
             Frame(composed(), reported.last())
         }
@@ -155,7 +140,7 @@ class SpeedReadoutMotionTest {
         val withoutRoute = reported.last()
         val reportsBefore = reported.size
 
-        val frames = framesOf({ count(clearButton) == 1 }) { route = ROUTE }
+        val frames = framesOf({ rule.countOf(clearButton) == 1 }) { route = ROUTE }
 
         assertTrue(
             frames.drop(COMMIT_FRAMES).all { it.composed },
@@ -172,7 +157,11 @@ class SpeedReadoutMotionTest {
         val withRoute = reported.last()
         val reportsBefore = reported.size
 
-        val frames = framesOf({ count(clearButton) == 1 && count(hasText(ROUTE_DISTANCE)) == 1 }) { route = null }
+        val frames =
+            framesOf({ rule.countOf(clearButton) == 1 && rule.countOf(hasText(ROUTE_DISTANCE)) == 1 }) {
+                route =
+                    null
+            }
 
         assertTrue(frames.takeWhile { it.composed }.size >= MIN_FADE_FRAMES, "the route group left without a fade")
         assertTrue(frames.dropWhile { it.composed }.none { it.composed }, "the route group came back")
@@ -184,11 +173,11 @@ class SpeedReadoutMotionTest {
     fun `with motion off the route group comes and goes at once`() {
         setReadout(MotionTier.OFF)
 
-        commit { route = ROUTE }
-        val arrived = count(clearButton)
-        commit { route = null }
+        rule.commit { route = ROUTE }
+        val arrived = rule.countOf(clearButton)
+        rule.commit { route = null }
 
-        assertEquals(1 to 0, arrived to count(clearButton))
+        assertEquals(1 to 0, arrived to rule.countOf(clearButton))
     }
 
     // The route was cleared, and the group that is fading out still shows the clear button: a tap on it must neither
@@ -198,10 +187,10 @@ class SpeedReadoutMotionTest {
         route = ROUTE
         setReadout()
 
-        commit { route = null }
+        rule.commit { route = null }
         rule.onNode(clearButton, useUnmergedTree = true).performClick()
         val midExit = clears to expands
-        endIdle()
+        rule.endIdle()
 
         assertEquals(0 to 0, midExit)
     }
@@ -213,15 +202,13 @@ class SpeedReadoutMotionTest {
         route = ROUTE
         setReadout()
 
-        commit { route = null }
+        rule.commit { route = null }
         rule.onNode(clearButton).performTouchInput { click(bottomCenter) }
         val midExit = clears to expands
-        endIdle()
+        rule.endIdle()
 
         assertEquals(0 to 0, midExit)
     }
-
-    private fun count(text: String) = count(hasText(text))
 
     // How many nodes show each of [texts] on every frame of the route group's fade out, from the frame after [change]
     // to the last one the group is composed on.
@@ -233,8 +220,8 @@ class SpeedReadoutMotionTest {
         Snapshot.sendApplyNotifications()
         return generateSequence {
             rule.mainClock.advanceTimeByFrame()
-            texts.map(::count).takeIf { count(clearButton) == 1 }
-        }.take((TRANSITION_BOUND_MS / FRAME_MS).toInt()).toList()
+            texts.map { rule.countOf(hasText(it)) }.takeIf { rule.countOf(clearButton) == 1 }
+        }.take((TRANSITION_BOUND_MS / TEST_FRAME_MS).toInt()).toList()
     }
 
     // The leaving row shows [shown] alone on every frame of its fade: the arrival time, which the row's defaults would
@@ -288,11 +275,19 @@ class SpeedReadoutMotionTest {
         setReadout()
         val texts = listOf(ROUTE_DISTANCE, ROUTE_ARRIVAL, NEXT_DISTANCE, NEXT_ARRIVAL)
 
-        commit { route = NEXT_ROUTE }
-        val midDissolve = texts.map(::count)
-        finishTransitions()
+        rule.commit { route = NEXT_ROUTE }
+        val midDissolve = texts.map { rule.countOf(hasText(it)) }
+        rule.finishTransitions()
 
-        assertEquals(listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)), listOf(midDissolve, texts.map(::count)))
+        assertEquals(
+            listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)),
+            listOf(
+                midDissolve,
+                texts.map {
+                    rule.countOf(hasText(it))
+                },
+            ),
+        )
     }
 
     @Test
@@ -301,11 +296,17 @@ class SpeedReadoutMotionTest {
         setReadout()
         val rerouting = context.getString(R.string.speed_route_rerouting)
 
-        commit { reroute = RerouteStatus.REROUTING }
-        val midDissolve = count(ROUTE_ARRIVAL) to count(rerouting)
-        finishTransitions()
+        rule.commit { reroute = RerouteStatus.REROUTING }
+        val midDissolve = rule.countOf(hasText(ROUTE_ARRIVAL)) to rule.countOf(hasText(rerouting))
+        rule.finishTransitions()
 
-        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, count(ROUTE_ARRIVAL) to count(rerouting)))
+        assertEquals(
+            listOf(1 to 1, 0 to 1),
+            listOf(
+                midDissolve,
+                rule.countOf(hasText(ROUTE_ARRIVAL)) to rule.countOf(hasText(rerouting)),
+            ),
+        )
     }
 
     @Test
@@ -313,11 +314,11 @@ class SpeedReadoutMotionTest {
         route = ROUTE
         setReadout(MotionTier.OFF)
 
-        commit { route = NEXT_ROUTE }
+        rule.commit { route = NEXT_ROUTE }
 
         assertEquals(
             listOf(0, 0, 1, 1),
-            listOf(ROUTE_DISTANCE, ROUTE_ARRIVAL, NEXT_DISTANCE, NEXT_ARRIVAL).map(::count),
+            listOf(ROUTE_DISTANCE, ROUTE_ARRIVAL, NEXT_DISTANCE, NEXT_ARRIVAL).map { rule.countOf(hasText(it)) },
         )
     }
 
@@ -331,10 +332,10 @@ class SpeedReadoutMotionTest {
         val arrival = baselines(ROUTE_ARRIVAL).single()
         val reportsBefore = reported.size
 
-        commit { route = NEXT_ROUTE }
+        rule.commit { route = NEXT_ROUTE }
         val midDissolve = baselines(ROUTE_DISTANCE) + baselines(NEXT_DISTANCE) to
             baselines(ROUTE_ARRIVAL) + baselines(NEXT_ARRIVAL)
-        finishTransitions()
+        rule.finishTransitions()
         val settled = baselines(NEXT_DISTANCE) to baselines(NEXT_ARRIVAL)
 
         assertEquals(
@@ -348,11 +349,11 @@ class SpeedReadoutMotionTest {
         setReadout()
         val places = listOf(ADDRESS.displayString(), NEXT_ADDRESS.displayString())
 
-        commit { address = NEXT_ADDRESS }
-        val midDissolve = places.map(::count)
-        finishTransitions()
+        rule.commit { address = NEXT_ADDRESS }
+        val midDissolve = places.map { rule.countOf(hasText(it)) }
+        rule.finishTransitions()
 
-        assertEquals(listOf(listOf(1, 1), listOf(0, 1)), listOf(midDissolve, places.map(::count)))
+        assertEquals(listOf(listOf(1, 1), listOf(0, 1)), listOf(midDissolve, places.map { rule.countOf(hasText(it)) }))
     }
 
     // A fix shows the speed, so the address placeholder is the only dash on the readout.
@@ -362,20 +363,29 @@ class SpeedReadoutMotionTest {
         address = null
         setReadout()
 
-        commit { address = ADDRESS }
-        val midDissolve = count(NO_ADDRESS) to count(ADDRESS.displayString())
-        finishTransitions()
+        rule.commit { address = ADDRESS }
+        val midDissolve = rule.countOf(hasText(NO_ADDRESS)) to rule.countOf(hasText(ADDRESS.displayString()))
+        rule.finishTransitions()
 
-        assertEquals(listOf(1 to 1, 0 to 1), listOf(midDissolve, count(NO_ADDRESS) to count(ADDRESS.displayString())))
+        assertEquals(
+            listOf(1 to 1, 0 to 1),
+            listOf(
+                midDissolve,
+                rule.countOf(hasText(NO_ADDRESS)) to rule.countOf(hasText(ADDRESS.displayString())),
+            ),
+        )
     }
 
     @Test
     fun `with motion off the address changes at once`() {
         setReadout(MotionTier.OFF)
 
-        commit { address = NEXT_ADDRESS }
+        rule.commit { address = NEXT_ADDRESS }
 
-        assertEquals(0 to 1, count(ADDRESS.displayString()) to count(NEXT_ADDRESS.displayString()))
+        assertEquals(
+            0 to 1,
+            rule.countOf(hasText(ADDRESS.displayString())) to rule.countOf(hasText(NEXT_ADDRESS.displayString())),
+        )
     }
 
     @Test
@@ -384,9 +394,9 @@ class SpeedReadoutMotionTest {
         val baseline = baselines(ADDRESS.displayString()).single()
         val reportsBefore = reported.size
 
-        commit { address = NEXT_ADDRESS }
+        rule.commit { address = NEXT_ADDRESS }
         val midDissolve = baselines(ADDRESS.displayString()) + baselines(NEXT_ADDRESS.displayString())
-        finishTransitions()
+        rule.finishTransitions()
 
         assertEquals(
             listOf(listOf(baseline, baseline), listOf(baseline), 0),
@@ -405,7 +415,7 @@ class SpeedReadoutMotionTest {
         setReadout()
         val reportsBefore = reported.size
 
-        val frames = framesOf({ count(altitude) == 1 }) { location = fixWithAltitude() }
+        val frames = framesOf({ rule.countOf(hasText(altitude)) == 1 }) { location = fixWithAltitude() }
 
         assertEquals(true to 0, frames.drop(COMMIT_FRAMES).all { it.composed } to reported.size - reportsBefore)
     }
@@ -416,7 +426,7 @@ class SpeedReadoutMotionTest {
         setReadout()
         val reportsBefore = reported.size
 
-        val frames = framesOf({ count(altitude) == 1 }) { location = Location("test") }
+        val frames = framesOf({ rule.countOf(hasText(altitude)) == 1 }) { location = Location("test") }
 
         assertTrue(frames.takeWhile { it.composed }.size >= MIN_FADE_FRAMES, "the altitude left without a fade")
         assertEquals(false to 0, frames.last().composed to reported.size - reportsBefore)
@@ -427,11 +437,11 @@ class SpeedReadoutMotionTest {
         location = Location("test")
         setReadout(MotionTier.OFF)
 
-        commit { location = fixWithAltitude() }
-        val arrived = count(altitude)
-        commit { location = Location("test") }
+        rule.commit { location = fixWithAltitude() }
+        val arrived = rule.countOf(hasText(altitude))
+        rule.commit { location = Location("test") }
 
-        assertEquals(1 to 0, arrived to count(altitude))
+        assertEquals(1 to 0, arrived to rule.countOf(hasText(altitude)))
     }
 
     private val sinceLabel get() = hasText(context.getString(R.string.speed_trip_since_label))
@@ -443,7 +453,7 @@ class SpeedReadoutMotionTest {
         val withoutSince = reported.last()
         val reportsBefore = reported.size
 
-        val frames = framesOf({ count(sinceLabel) == 1 }) { startedAtEpochMs = TRIP_START_MS }
+        val frames = framesOf({ rule.countOf(sinceLabel) == 1 }) { startedAtEpochMs = TRIP_START_MS }
 
         assertTrue(
             frames.drop(COMMIT_FRAMES).all { it.composed },
@@ -460,7 +470,7 @@ class SpeedReadoutMotionTest {
         val withSince = reported.last()
         val reportsBefore = reported.size
 
-        val frames = framesOf({ count(sinceLabel) == 1 }) { startedAtEpochMs = null }
+        val frames = framesOf({ rule.countOf(sinceLabel) == 1 }) { startedAtEpochMs = null }
 
         assertTrue(frames.takeWhile { it.composed }.size >= MIN_FADE_FRAMES, "the since cell left without a fade")
         assertTrue(frames.dropWhile { it.composed }.none { it.composed }, "the since cell came back")
@@ -472,11 +482,11 @@ class SpeedReadoutMotionTest {
     fun `with motion off the since cell comes and goes at once`() {
         setReadout(MotionTier.OFF)
 
-        commit { startedAtEpochMs = TRIP_START_MS }
-        val arrived = count(sinceLabel)
-        commit { startedAtEpochMs = null }
+        rule.commit { startedAtEpochMs = TRIP_START_MS }
+        val arrived = rule.countOf(sinceLabel)
+        rule.commit { startedAtEpochMs = null }
 
-        assertEquals(1 to 0, arrived to count(sinceLabel))
+        assertEquals(1 to 0, arrived to rule.countOf(sinceLabel))
     }
 
     private companion object {
@@ -499,15 +509,7 @@ class SpeedReadoutMotionTest {
         const val NEXT_DISTANCE = "11"
         const val NEXT_ARRIVAL = "ETA 10:25"
 
-        const val COMMIT_FRAMES = 2
-
-        // The test clock's frame.
-        const val FRAME_MS = 16L
-
         // Frames a leaving part must stay composed for its fade to be seen at all.
         const val MIN_FADE_FRAMES = 3
-
-        // Longer than any transition Motion gives.
-        const val TRANSITION_BOUND_MS = 2_000L
     }
 }

@@ -69,7 +69,7 @@ export interface SiteManifest {
     entries: SiteEntry[];
 }
 
-// Lossy WebP: 960 lossless frames would weigh ~800 MB against GitHub Pages'
+// Lossy WebP: the full matrix of lossless frames would weigh ~800 MB against GitHub Pages'
 // 1 GB site limit; UI screenshots at q85 stay visually clean at ~150 KB.
 export const FULL_QUALITY = 85;
 export const THUMB_WIDTH = 480;

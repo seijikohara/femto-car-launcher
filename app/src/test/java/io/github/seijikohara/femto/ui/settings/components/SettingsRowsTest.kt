@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -33,7 +34,7 @@ import kotlin.test.assertEquals
  * a switch row stays a switch to accessibility services.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class SettingsRowsTest {
     @get:Rule
     val rule = createComposeRule()
@@ -70,6 +71,7 @@ class SettingsRowsTest {
         rule.onNodeWithText(SHORT[2]).performClick()
 
         assertEquals(listOf(SHORT[2]), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -79,6 +81,7 @@ class SettingsRowsTest {
         rule.onNodeWithText(SHORT[0]).performClick()
 
         assertEquals(emptyList(), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -111,6 +114,7 @@ class SettingsRowsTest {
         rule.onNode(hasText(SHORT[1]) and hasParent(hasAnySibling(hasText(OTHER_TITLE)))).performClick()
 
         assertEquals(listOf("$OTHER_TITLE:${SHORT[1]}"), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -122,6 +126,7 @@ class SettingsRowsTest {
         rule.onNodeWithText(LONG[1]).assert(isRadioButton).performClick()
 
         assertEquals(listOf(LONG[1]), chosen)
+        rule.waitForIdle()
     }
 
     @Test
@@ -145,6 +150,7 @@ class SettingsRowsTest {
             .performClick()
 
         assertEquals(listOf("true"), chosen)
+        rule.waitForIdle()
     }
 
     private companion object {

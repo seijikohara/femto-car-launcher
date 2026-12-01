@@ -17,7 +17,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowRoleManager
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,7 +24,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class PackageReplacedReceiverTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val notifications: NotificationManager = app.getSystemService(NotificationManager::class.java)

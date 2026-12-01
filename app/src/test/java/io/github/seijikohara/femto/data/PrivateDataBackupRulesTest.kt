@@ -12,7 +12,6 @@ import io.github.seijikohara.femto.testfixtures.excludedBackupPaths
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertTrue
 
 /**
@@ -21,7 +20,6 @@ import kotlin.test.assertTrue
  * from device transfer (the API 31+ rules in `data_extraction_rules.xml`).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
-@Config(sdk = [33])
 class PrivateDataBackupRulesTest(
     private val domain: String,
     private val path: String,

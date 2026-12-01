@@ -2,21 +2,17 @@ package io.github.seijikohara.femto.ui.drawer
 
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.apps.AppEntry
+import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -28,20 +24,12 @@ import kotlin.test.assertIs
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class AppDrawerViewModelRecentAppsTest {
     private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
     private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
 
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
+    @get:Rule
+    val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())
 
     @Test
     fun `content resolves recentApps in recency order and drops an uninstalled entry`() =

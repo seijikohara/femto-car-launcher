@@ -34,6 +34,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -49,7 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import io.github.seijikohara.femto.data.routing.TurnKind
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.ui.home.TurnCardState
 import io.github.seijikohara.femto.ui.home.TurnManeuver
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -67,7 +70,7 @@ import kotlin.test.assertNotNull
 // Native graphics, so text measures with real font metrics: the line of text must fit the card's narrowest width.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class TurnCardTest {
     @get:Rule
     val rule = createComposeRule()
@@ -464,7 +467,7 @@ class TurnCardTest {
         assertEquals(
             listOf<Any>(shows, END_PADDING, 14.dp, glyph.top - card.top, true),
             listOf(
-                (countOf("Turn left") > 0) to (countOf("Then") > 0),
+                (rule.countOf(hasText("Turn left")) > 0) to (rule.countOf(hasText("Then")) > 0),
                 card.right - glyph.right,
                 glyph.width,
                 card.bottom - glyph.bottom,
@@ -753,13 +756,13 @@ class TurnCardTest {
     fun `a slot between the two compact widths keeps its form at 94 m and at 104 m`() {
         var meters by mutableDoubleStateOf(94.0)
         setCard({ TurnCardFixtures.turnThen.copy(distanceMeters = meters) }, width = BETWEEN_COMPACT_WIDTHS)
-        val near = countOf("90") to countOf("Then")
+        val near = rule.countOf(hasText("90")) to rule.countOf(hasText("Then"))
 
         meters = 104.0
         rule.waitForIdle()
 
         assertEquals(1 to near.second, near.first to near.second, "the card shows 90 m")
-        assertEquals(1 to near.second, countOf("100") to countOf("Then"))
+        assertEquals(1 to near.second, rule.countOf(hasText("100")) to rule.countOf(hasText("Then")))
     }
 
     // The widest distances at a larger font, at the card's widest: whichever form shows cuts nothing short.
@@ -826,9 +829,6 @@ class TurnCardTest {
             }
         }
     }
-
-    private fun countOf(text: String): Int =
-        rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
 
     private fun setCard(
         state: () -> TurnCardState,

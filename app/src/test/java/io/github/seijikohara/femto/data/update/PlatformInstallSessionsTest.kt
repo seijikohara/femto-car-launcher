@@ -12,7 +12,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -23,7 +22,6 @@ import kotlin.test.assertTrue
  * commit while a stream into the session is still open.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class PlatformInstallSessionsTest {
     @get:Rule
     val tempFolder = TemporaryFolder()

@@ -18,7 +18,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -30,7 +29,6 @@ import kotlin.test.assertIs
  * MusicSessionRepositoryTest: the watch runs on Main.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 @LooperMode(LooperMode.Mode.INSTRUMENTATION_TEST)
 class PlatformResumePortTest {
     private val application: Application = ApplicationProvider.getApplicationContext()

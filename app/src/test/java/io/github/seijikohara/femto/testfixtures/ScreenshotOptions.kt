@@ -13,3 +13,10 @@ val ScreenshotCompareOptions =
     RoborazziOptions(
         compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f),
     )
+
+/**
+ * Return the path of the golden image [name] under the recorded directory. One
+ * home for the directory, because a typo at a call site would write a golden
+ * that the CI never compares.
+ */
+internal fun goldenPath(name: String): String = "src/test/screenshots/$name.png"

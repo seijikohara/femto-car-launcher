@@ -7,25 +7,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DriverSide
-import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.TestDashboard
+import io.github.seijikohara.femto.testfixtures.eachDashboardArrangement
 import io.github.seijikohara.femto.testfixtures.selfMarkerChevronBounds
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
+import io.github.seijikohara.femto.testfixtures.unmergedBoundsOf
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -45,7 +39,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w3000dp-h2880dp-mdpi")
+@Config(qualifiers = "w3000dp-h2880dp-mdpi")
 class SpeedReadoutPlacementTest {
     @get:Rule
     val rule = createComposeRule()
@@ -72,17 +66,7 @@ class SpeedReadoutPlacementTest {
         rule.setContent {
             FemtoTheme {
                 Box(modifier = Modifier.size(width, height)) {
-                    DashboardScaffold(
-                        uiState = DashboardFixtures.state,
-                        is24Hour = true,
-                        showClockSeconds = true,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        temperatureUnit = TemperatureUnit.CELSIUS,
-                        mapConfig = MapConfig(),
-                        panels = PanelVisibility(),
-                        glassConfig = GlassConfig(),
-                        onAction = {},
-                        modifier = Modifier.fillMaxSize(),
+                    TestDashboard(
                         dockPosition = dockPosition,
                         driverSide = driverSide,
                         clock = DashboardFixtures.fixedClock,
@@ -96,32 +80,26 @@ class SpeedReadoutPlacementTest {
         }
 
     private fun eachArrangement(failures: (case: String) -> List<String>): List<String> =
-        DashboardGeometries.all.flatMap { geometry ->
-            UiScale.entries.flatMap { scale ->
-                DriverSide.entries.flatMap { side ->
-                    DockPosition.entries.flatMap { dock ->
-                        width = (geometry.widthDp / scale.factor).dp
-                        height = (geometry.heightDp / scale.factor).dp
-                        driverSide = side
-                        dockPosition = dock
-                        rule.waitForIdle()
-                        failures("${geometry.id} ${scale.name} ${side.name} ${dock.name}")
-                    }
-                }
-            }
-        }
-
-    private fun bounds(tag: String): DpRect = rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        eachDashboardArrangement(
+            rule,
+            arrange = { newWidth, newHeight, side, dock ->
+                width = newWidth
+                height = newHeight
+                driverSide = side
+                dockPosition = dock
+            },
+            failures = failures,
+        )
 
     private fun offCentre(case: String): String? {
-        val speed = bounds(DashboardTags.SPEED)
+        val speed = rule.unmergedBoundsOf(DashboardTags.SPEED)
         val chevron = selfMarkerChevronBounds(mapConfig, width, height)
         val off = (speed.left + speed.right) / 2 - (chevron.left + chevron.right) / 2
         return "$case: the readout's centre is ${off.shown()} from the chevron's".takeIf { off.isOff() }
     }
 
     private fun offTheBand(case: String): String? {
-        val off = bounds(DashboardTags.CARDS).top - bounds(DashboardTags.SPEED).bottom
+        val off = rule.unmergedBoundsOf(DashboardTags.CARDS).top - rule.unmergedBoundsOf(DashboardTags.SPEED).bottom
         return "$case: the readout ends ${off.shown()} above the card band".takeIf { off.isOff() }
     }
 

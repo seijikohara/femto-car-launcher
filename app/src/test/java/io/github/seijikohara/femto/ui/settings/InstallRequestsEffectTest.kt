@@ -11,7 +11,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
@@ -22,7 +21,6 @@ import kotlin.test.assertEquals
  * request's token; see SettingsViewModelTest), not this effect.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class InstallRequestsEffectTest {
     @get:Rule
     val rule = createComposeRule()

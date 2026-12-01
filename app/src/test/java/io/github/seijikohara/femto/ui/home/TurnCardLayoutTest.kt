@@ -11,17 +11,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -30,21 +25,22 @@ import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.TurnKind
+import io.github.seijikohara.femto.testfixtures.DashboardCoverTags
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.countOf
+import io.github.seijikohara.femto.testfixtures.cutLines
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
+import io.github.seijikohara.femto.testfixtures.overlaps
 import io.github.seijikohara.femto.testfixtures.selfMarkerChevronBounds
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
+import io.github.seijikohara.femto.testfixtures.unmergedBoundsOf
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.home.components.TurnCardForm
 import io.github.seijikohara.femto.ui.home.components.TurnCardMinWidth
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoUiState
 import org.junit.Rule
@@ -70,7 +66,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w2000dp-h1920dp-mdpi")
+@Config(qualifiers = "w2000dp-h1920dp-mdpi")
 class TurnCardLayoutTest {
     @get:Rule
     val rule = createComposeRule()
@@ -99,7 +95,7 @@ class TurnCardLayoutTest {
                     if (geometry.id == "phone-landscape-915x412") TurnCardForm.COMPACT_THEN else TurnCardForm.FULL
                 listOfNotNull("$case: shows ${shownForm()}".takeIf { shownForm() != expected }) +
                     coverFailures(case) +
-                    cutLines(case) +
+                    rule.cutLines(case, DashboardTags.TURN_CARD) +
                     listOfNotNull(
                         "$case: card ${card()} is narrower than its minimum".takeIf {
                             card().width < TurnCardMinWidth
@@ -277,7 +273,8 @@ class TurnCardLayoutTest {
                     "$case: shows ${shownForm()}".takeIf {
                         shownForm() != TurnCardForm.COMPACT_THEN && shownForm() != TurnCardForm.COMPACT
                     },
-                ) + coverFailures(case) + roomFailures(case) + cutLines(case)
+                ) + coverFailures(case) + roomFailures(case) +
+                    rule.cutLines(case, DashboardTags.TURN_CARD)
             },
         )
     }
@@ -302,17 +299,9 @@ class TurnCardLayoutTest {
             Box(modifier = Modifier.size(geometry.widthDp.dp, geometry.heightDp.dp)) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     FemtoTheme(uiScale = uiScale) {
-                        DashboardScaffold(
+                        TestDashboard(
                             uiState = uiState,
-                            is24Hour = true,
-                            showClockSeconds = true,
-                            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                            temperatureUnit = TemperatureUnit.CELSIUS,
                             mapConfig = MapConfig(markerPos = markerPos),
-                            panels = PanelVisibility(),
-                            glassConfig = GlassConfig(),
-                            onAction = {},
-                            modifier = Modifier.fillMaxSize(),
                             driverSide = driverSide,
                             clock = DashboardFixtures.fixedClock,
                             mapSurface = { _, config ->
@@ -340,11 +329,7 @@ class TurnCardLayoutTest {
             }
         }
 
-    // In the dashboard's own dp, which the display size scales: a node's bounds come in the density it was laid out
-    // with.
-    private fun bounds(tag: String): DpRect = rule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-
-    private fun card(): DpRect = bounds(DashboardTags.TURN_CARD)
+    private fun card(): DpRect = rule.unmergedBoundsOf(DashboardTags.TURN_CARD)
 
     private fun screenWidth() = geometry.widthDp.dp / uiScale.factor
 
@@ -381,11 +366,23 @@ class TurnCardLayoutTest {
         }.let { form -> if (form == "none") form else "$form ${slotLabel()}" }
             .let { label -> if (videoOn && videoShown()) "$label +window" else label }
 
-    private fun slotLabel(): String = if (card().top < bounds(DashboardTags.CLOCK).bottom) "top" else "below"
+    private fun slotLabel(): String =
+        if (card().top <
+            rule.unmergedBoundsOf(DashboardTags.CLOCK).bottom
+        ) {
+            "top"
+        } else {
+            "below"
+        }
 
     // Where the card shows: what it must keep clear of, and its text whole.
     private fun shownFailures(case: String): List<String> =
-        if (shownForm() == null) emptyList() else roomFailures(case) + videoFailures(case) + cutLines(case)
+        if (shownForm() == null) {
+            emptyList()
+        } else {
+            roomFailures(case) + videoFailures(case) +
+                rule.cutLines(case, DashboardTags.TURN_CARD)
+        }
 
     // With the video window on, the card and the window must not meet: the window is either clear of the card or not
     // drawn at all, and then out of the semantics tree.
@@ -394,58 +391,42 @@ class TurnCardLayoutTest {
             emptyList()
         } else {
             listOfNotNull(
-                "$case: card ${card()} covers the video window ${bounds(DashboardTags.VIDEO_WINDOW)}".takeIf {
-                    card().overlaps(bounds(DashboardTags.VIDEO_WINDOW))
+                "$case: card ${card()} covers the video window ${rule.unmergedBoundsOf(
+                    DashboardTags.VIDEO_WINDOW,
+                )}".takeIf {
+                    card().overlaps(rule.unmergedBoundsOf(DashboardTags.VIDEO_WINDOW))
                 },
             )
         }
 
-    private fun videoShown(): Boolean =
-        rule
-            .onAllNodes(hasTestTag(DashboardTags.VIDEO_WINDOW), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .isNotEmpty()
+    private fun videoShown(): Boolean = rule.countOf(hasTestTag(DashboardTags.VIDEO_WINDOW)) > 0
 
     // The form the card shows, read off what it draws: the full form's line of text, and the turn after next's
     // caption. Null where the dashboard places no card: the card's own node carries the tag, and the dashboard
     // composes it only where a form fits.
     private fun shownForm(): TurnCardForm? =
         when {
-            rule
-                .onAllNodes(hasTestTag(DashboardTags.TURN_CARD), useUnmergedTree = true)
-                .fetchSemanticsNodes()
-                .isEmpty() -> null
-
+            rule.countOf(hasTestTag(DashboardTags.TURN_CARD)) == 0 -> null
             countInCard(hasText(LONGEST_TEXT)) > 0 -> TurnCardForm.FULL
-
             countInCard(hasText("Then")) > 0 -> TurnCardForm.COMPACT_THEN
-
             else -> TurnCardForm.COMPACT
         }
 
     private fun countInCard(matcher: SemanticsMatcher): Int =
-        rule
-            .onAllNodes(matcher and hasAnyAncestor(hasTestTag(DashboardTags.TURN_CARD)), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .size
+        rule.countOf(matcher and hasAnyAncestor(hasTestTag(DashboardTags.TURN_CARD)))
 
     private fun coverFailures(case: String): List<String> =
-        listOf(
-            DashboardTags.COMPASS,
-            DashboardTags.MAP_CONTROLS,
-            DashboardTags.CLOCK,
-            DashboardTags.SPEED,
-            DashboardTags.CARDS,
-        ).plus(if (videoOn) listOf(DashboardTags.VIDEO_WINDOW) else emptyList())
-            .filter { card().overlaps(bounds(it)) }
-            .map { "$case: card ${card()} covers $it ${bounds(it)}" } +
+        DashboardCoverTags
+            .plus(if (videoOn) listOf(DashboardTags.VIDEO_WINDOW) else emptyList())
+            .filter { card().overlaps(rule.unmergedBoundsOf(it)) }
+            .map { "$case: card ${card()} covers $it ${rule.unmergedBoundsOf(it)}" } +
             listOfNotNull("$case: card ${card()} covers the chevron ${chevron()}".takeIf { card().overlaps(chevron()) })
 
     // The gap is the dashboard's outer margin, the compass's inset from the top edge.
     private fun roomFailures(case: String): List<String> {
         val card = card()
-        val speedTop = bounds(DashboardTags.SPEED).top
-        val gap = bounds(DashboardTags.COMPASS).top
+        val speedTop = rule.unmergedBoundsOf(DashboardTags.SPEED).top
+        val gap = rule.unmergedBoundsOf(DashboardTags.COMPASS).top
         return listOfNotNull(
             "$case: card $card ends below the speed readout's top $speedTop less the gap $gap".takeIf {
                 card.bottom > speedTop - gap
@@ -457,52 +438,13 @@ class TurnCardLayoutTest {
         )
     }
 
-    // Every line of text in the card, laid out in full and shown in full: none ellipsised, none wider or taller than
-    // its box, none outside the card.
-    private fun cutLines(case: String): List<String> {
-        val card = card()
-        return rule
-            .onAllNodes(
-                SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and
-                    hasAnyAncestor(hasTestTag(DashboardTags.TURN_CARD)),
-                useUnmergedTree = true,
-            ).fetchSemanticsNodes()
-            .mapNotNull { node ->
-                val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
-                val layout =
-                    mutableListOf<TextLayoutResult>()
-                        .also {
-                            node.config
-                                .getOrNull(SemanticsActions.GetTextLayoutResult)
-                                ?.action
-                                ?.invoke(it)
-                        }.firstOrNull()
-                val box =
-                    with(node.layoutInfo.density) {
-                        val origin = node.positionInRoot
-                        DpRect(
-                            left = origin.x.toDp(),
-                            top = origin.y.toDp(),
-                            right = (origin.x + node.size.width).toDp(),
-                            bottom = (origin.y + node.size.height).toDp(),
-                        )
-                    }
-                "$case: \"$text\" is cut short".takeIf {
-                    layout == null ||
-                        layout.didOverflowHeight ||
-                        (0 until layout.lineCount).any(layout::isLineEllipsized) ||
-                        !card.contains(box)
-                }
-            }
-    }
-
     // The speaker, where the card shows, as far from the card's end edge as the padding and clear of the text: the
     // card's content ends a gap before it. Bounds come in the dashboard's dp, which a Display size under 100 % maps to
     // whole pixels, so each is exact to a dp (TurnCardTest pins both to the pixel at the default size).
     private fun speakerFailures(case: String): List<String> {
         if (shownForm() == null) return emptyList()
         val card = card()
-        val speaker = bounds(DashboardTags.TURN_CARD_VOICE)
+        val speaker = rule.unmergedBoundsOf(DashboardTags.TURN_CARD_VOICE)
         val contentRight =
             rule
                 .onAllNodes(
@@ -520,12 +462,6 @@ class TurnCardLayoutTest {
             },
         )
     }
-
-    private fun DpRect.overlaps(other: DpRect): Boolean =
-        left < other.right && other.left < right && top < other.bottom && other.top < bottom
-
-    private fun DpRect.contains(other: DpRect): Boolean =
-        other.left >= left && other.right <= right && other.top >= top && other.bottom <= bottom
 
     private companion object {
         // The card's longest line, with the turn after next beside it: the least room any text on the card gets.

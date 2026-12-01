@@ -4,12 +4,10 @@ import io.github.seijikohara.femto.testfixtures.fakeLocation
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class LocationFreshnessTest {
     private val thresholdNanos = LOCATION_STALE_THRESHOLD_MS * 1_000_000L
 

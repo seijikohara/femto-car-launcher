@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
  * has no engine or no English voice. Each row reports its own action.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h1600dp-mdpi")
+@Config(qualifiers = "w853dp-h1600dp-mdpi")
 class NavigationSectionTest {
     @get:Rule
     val rule = createComposeRule()
@@ -123,6 +123,7 @@ class NavigationSectionTest {
             ),
             actions,
         )
+        rule.waitForIdle()
     }
 
     // The two refine the card, so with it off there is nothing for them to change.
@@ -201,6 +202,7 @@ class NavigationSectionTest {
         rule.onNodeWithText(SPOKEN).performClick()
 
         assertEquals(emptyList(), actions)
+        rule.waitForIdle()
     }
 
     @Test

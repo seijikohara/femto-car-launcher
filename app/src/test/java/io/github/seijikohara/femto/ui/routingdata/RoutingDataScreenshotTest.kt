@@ -6,6 +6,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.routing.InstalledRoutingTile
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,13 +21,12 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class RoutingDataScreenshotTest {
     @Test
     @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun routing_data_head_unit() {
         captureRoboImage(
-            filePath = "src/test/screenshots/routing-data-head-unit-853x512.png",
+            filePath = goldenPath("routing-data-head-unit-853x512"),
             roborazziOptions = ScreenshotCompareOptions,
         ) {
             FemtoTheme {
