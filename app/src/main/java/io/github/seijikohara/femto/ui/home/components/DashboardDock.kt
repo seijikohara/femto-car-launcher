@@ -1,8 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -52,7 +48,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.composables.icons.lucide.Bluetooth
-import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Globe
 import com.composables.icons.lucide.LayoutGrid
 import com.composables.icons.lucide.Lucide
@@ -71,6 +66,8 @@ import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.dock.mergeVisibleOrder
 import io.github.seijikohara.femto.data.system.SystemStatus
+import io.github.seijikohara.femto.ui.common.EditChip
+import io.github.seijikohara.femto.ui.common.EditDoneButton
 import io.github.seijikohara.femto.ui.common.FemtoDividerLength
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.FemtoVerticalDivider
@@ -86,7 +83,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import io.github.seijikohara.femto.ui.theme.cardCta
 import kotlin.math.abs
 
 /**
@@ -902,44 +898,15 @@ private fun DockEditToolbar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockEditChip(
+        EditChip(
             icon = Lucide.RotateCcw,
             label = stringResource(R.string.settings_reset_dock),
             container = MaterialTheme.colorScheme.surfaceContainerHighest,
             content = MaterialTheme.colorScheme.onSurface,
             onClick = onReset,
         )
-        DockEditChip(
-            icon = Lucide.Check,
-            label = stringResource(R.string.edit_done),
-            container = MaterialTheme.colorScheme.secondaryContainer,
-            content = MaterialTheme.colorScheme.onSecondaryContainer,
-            onClick = onDone,
-        )
+        EditDoneButton(onClick = onDone)
     }
-}
-
-@Composable
-private fun DockEditChip(
-    icon: ImageVector,
-    label: String,
-    container: Color,
-    content: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) = Row(
-    modifier =
-        modifier
-            .defaultMinSize(minHeight = FemtoDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(16.dp))
-            .background(container)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    FemtoIcon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
-    Text(text = label, style = MaterialTheme.typography.cardCta(), color = content)
 }
 
 // Wide dock: the fixed-margin pill fits, so the bar wraps its content to a compact

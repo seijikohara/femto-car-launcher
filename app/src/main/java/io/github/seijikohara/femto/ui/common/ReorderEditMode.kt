@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -112,26 +114,40 @@ internal fun EditDoneButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     label: String = stringResource(R.string.edit_done),
+) = EditChip(
+    icon = Lucide.Check,
+    label = label,
+    container = MaterialTheme.colorScheme.secondaryContainer,
+    content = MaterialTheme.colorScheme.onSecondaryContainer,
+    onClick = onClick,
+    modifier = modifier,
+)
+
+/**
+ * An edit-mode action chip: icon + label on a tinted rounded container, sized
+ * to the automotive touch floor. [EditDoneButton] and the dashboard dock's
+ * edit toolbar (Reset, Done) are its instances, so every edit-mode control
+ * shares one recipe.
+ */
+@Composable
+internal fun EditChip(
+    icon: ImageVector,
+    label: String,
+    container: Color,
+    content: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) = Row(
     modifier =
         modifier
             .defaultMinSize(minHeight = FemtoDimens.MinTouchTarget)
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .background(container)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
-    verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    FemtoIcon(
-        imageVector = Lucide.Check,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.size(18.dp),
-    )
-    Text(
-        text = label,
-        style = MaterialTheme.typography.cardCta(),
-        color = MaterialTheme.colorScheme.onSecondaryContainer,
-    )
+    FemtoIcon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+    Text(text = label, style = MaterialTheme.typography.cardCta(), color = content)
 }
