@@ -143,9 +143,6 @@ internal fun NowPlayingPanel(
                         nowPlaying = nowPlaying,
                         onCommand = onCommand,
                         spectrum = spectrum,
-                        // Portrait is tall and narrow: keep the shuffle / repeat
-                        // toggles on their own row below the transport controls.
-                        inlineToggles = false,
                         showAlbum = showAlbum,
                         portrait = true,
                         stationary = stationary,
@@ -168,11 +165,6 @@ internal fun NowPlayingPanel(
                             nowPlaying = nowPlaying,
                             onCommand = onCommand,
                             spectrum = spectrum,
-                            // Landscape is wide but often short (bar-style head
-                            // units): fold the shuffle / repeat toggles onto the
-                            // transport row so the controls fit the limited height
-                            // without the toggles clipping below the fold.
-                            inlineToggles = true,
                             showAlbum = showAlbum,
                             portrait = false,
                             stationary = stationary,
@@ -202,7 +194,6 @@ private fun PanelControls(
     nowPlaying: NowPlaying,
     onCommand: (MusicCommand) -> Unit,
     spectrum: StateFlow<FloatArray?>?,
-    inlineToggles: Boolean,
     showAlbum: Boolean,
     portrait: Boolean,
     stationary: Boolean,
@@ -234,6 +225,11 @@ private fun PanelControls(
         onSeek = { targetMs -> onCommand(MusicCommand.SeekTo(targetMs)) },
     )
     val hasToggles = nowPlaying.canShuffle || nowPlaying.canRepeat
+    // Landscape is wide but often short (bar-style head units): the shuffle /
+    // repeat toggles fold onto the transport row so the controls fit the
+    // limited height without the toggles clipping below the fold. Portrait is
+    // tall and narrow: the toggles keep their own row below the transport.
+    val inlineToggles = !portrait
     // The spectrum paints behind the transport strip only, exactly like the
     // card: matchParentSize keeps the Box sized by the controls, and the
     // canvas never consumes input. It is inset horizontally to the seek bar /
@@ -284,9 +280,6 @@ private fun PanelControls(
             )
         }
     }
-    // inlineToggles is always the complement of portrait (see NowPlayingPanel's
-    // two call sites below), so this standalone toggle row only ever renders in
-    // portrait — the wider gap always applies here.
     if (!inlineToggles && hasToggles) {
         TransportToggles(
             nowPlaying = nowPlaying,
