@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.AppsRepository
+import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.data.apps.DrawerPreferences
 import io.github.seijikohara.femto.data.apps.DrawerSettingsStore
 import io.github.seijikohara.femto.data.apps.RecentAppsPreferences
@@ -28,7 +29,7 @@ private const val TAG = "AppDrawerViewModel"
 
 /**
  * Owns the apps panel's state per `.claude/rules/compose.md`: the app query and
- * the stored display options of [drawerSettings].
+ * the stored display options of [drawerSettings], which it also writes.
  *
  * [queryApps] is injected as a plain suspend seam so JVM tests exercise the
  * Loading/Content/Error transitions without Android types; production wires
@@ -61,7 +62,7 @@ private const val TAG = "AppDrawerViewModel"
  */
 internal class AppDrawerViewModel(
     private val queryApps: suspend () -> List<AppEntry>,
-    drawerSettings: DrawerSettingsStore,
+    private val drawerSettings: DrawerSettingsStore,
     recentComponents: Flow<List<String>> = emptyFlow(),
     private val launchApp: (ComponentName) -> Boolean = { false },
     private val recordLaunch: suspend (String) -> Unit = {},
@@ -123,7 +124,24 @@ internal class AppDrawerViewModel(
             is AppDrawerAction.Launch -> launchAndRecord(action.componentName)
             is AppDrawerAction.OpenAppInfo -> openAppInfo(action.componentName)
             is AppDrawerAction.RequestUninstall -> requestUninstall(action.componentName)
+            is AppDrawerAction.TogglePin -> writeSettings { togglePinned(action.componentName.flattenToString()) }
+            is AppDrawerAction.ToggleHide -> writeSettings { toggleHidden(action.componentName.flattenToString()) }
+            AppDrawerAction.ToggleLayout -> toggleLayout()
+            is AppDrawerAction.SelectIconSize -> writeSettings { setIconSize(action.iconSize) }
+            is AppDrawerAction.ReorderPins -> writeSettings { setPinnedOrder(action.order) }
         }
+
+    // The flip starts from the layout the panel shows: the menu item offers the
+    // other one.
+    private fun toggleLayout() =
+        (if (uiState.value.options.layout == DrawerLayout.GRID) DrawerLayout.LIST else DrawerLayout.GRID)
+            .let { next -> writeSettings { setLayout(next) } }
+
+    // viewModelScope outlives the panel, so a write made just before it closes
+    // still lands. The store catches and logs its own failures.
+    private fun writeSettings(write: suspend DrawerSettingsStore.() -> Unit) {
+        viewModelScope.launch { drawerSettings.write() }
+    }
 
     // Only a resolved launch feeds the Recent row — a stale tile (its app
     // uninstalled since it was listed) never opened anything worth surfacing

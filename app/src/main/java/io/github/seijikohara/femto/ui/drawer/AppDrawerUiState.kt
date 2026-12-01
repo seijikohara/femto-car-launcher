@@ -78,6 +78,11 @@ internal sealed interface AppDrawerUiState {
  * [OpenAppInfo] and [RequestUninstall] are the long-press management actions:
  * both hand off to system UI (the App-info page, the uninstall confirmation)
  * through the same self-contained seam idiom as [Launch].
+ *
+ * [TogglePin], [ToggleHide], [ToggleLayout], [SelectIconSize] and
+ * [ReorderPins] write the stored [DrawerOptions]. The ViewModel runs each
+ * write on its own scope, so a write made just before the panel closes still
+ * lands.
  */
 internal sealed interface AppDrawerAction {
     data object Refresh : AppDrawerAction
@@ -92,5 +97,25 @@ internal sealed interface AppDrawerAction {
 
     data class RequestUninstall(
         val componentName: ComponentName,
+    ) : AppDrawerAction
+
+    data class TogglePin(
+        val componentName: ComponentName,
+    ) : AppDrawerAction
+
+    data class ToggleHide(
+        val componentName: ComponentName,
+    ) : AppDrawerAction
+
+    /** Switch to the layout the panel does not show (grid to list, list to grid). */
+    data object ToggleLayout : AppDrawerAction
+
+    data class SelectIconSize(
+        val iconSize: DrawerIconSize,
+    ) : AppDrawerAction
+
+    /** Store [order] (flattened component names) as the dock's new order. */
+    data class ReorderPins(
+        val order: List<String>,
     ) : AppDrawerAction
 }

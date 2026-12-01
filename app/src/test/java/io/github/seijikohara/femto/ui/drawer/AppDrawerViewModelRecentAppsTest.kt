@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -20,8 +21,10 @@ import kotlin.test.assertIs
 /**
  * Exercises [AppDrawerViewModel]'s recentApps resolution against real
  * [AppEntry] objects (which need a real [android.graphics.Bitmap], hence
- * Robolectric) — [AppDrawerViewModelTest] deliberately avoids that runtime
- * cost and only covers the Loading/Content/Error apps-query transitions.
+ * Robolectric), and the actions keyed by a real [android.content.ComponentName]
+ * — [AppDrawerViewModelTest] deliberately avoids that runtime cost and covers
+ * the Loading/Content/Error apps-query transitions, the stored options and the
+ * option writes keyed by plain values.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -199,5 +202,27 @@ class AppDrawerViewModelRecentAppsTest {
             // A stale tile never opened anything worth surfacing again.
             assertEquals(maps.componentName, attempted)
             assertEquals(emptyList(), recorded)
+        }
+
+    @Test
+    fun `TogglePin stores the flattened component in the dock`() =
+        runTest {
+            val store = FakeDrawerSettingsStore()
+            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps) }, drawerSettings = store)
+
+            viewModel.onAction(AppDrawerAction.TogglePin(maps.componentName))
+
+            assertEquals(listOf("com.maps/.Main"), store.pinned.first())
+        }
+
+    @Test
+    fun `ToggleHide stores the flattened component as hidden`() =
+        runTest {
+            val store = FakeDrawerSettingsStore()
+            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps) }, drawerSettings = store)
+
+            viewModel.onAction(AppDrawerAction.ToggleHide(maps.componentName))
+
+            assertEquals(setOf("com.maps/.Main"), store.hidden.first())
         }
 }

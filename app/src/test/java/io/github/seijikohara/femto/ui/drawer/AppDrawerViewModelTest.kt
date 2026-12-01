@@ -6,6 +6,7 @@ import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.testfixtures.FakeDrawerSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -113,5 +114,41 @@ class AppDrawerViewModelTest {
 
                 assertEquals(DrawerOptions.Default.copy(iconSize = DrawerIconSize.SMALL), awaitItem().options)
             }
+        }
+
+    @Test
+    fun `ToggleLayout stores the layout the panel does not show`() =
+        runTest {
+            val store = FakeDrawerSettingsStore()
+            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            viewModel.onAction(AppDrawerAction.ToggleLayout)
+            assertEquals(DrawerLayout.LIST, store.layout.first())
+
+            viewModel.onAction(AppDrawerAction.ToggleLayout)
+            assertEquals(DrawerLayout.GRID, store.layout.first())
+        }
+
+    @Test
+    fun `SelectIconSize stores the preset`() =
+        runTest {
+            val store = FakeDrawerSettingsStore()
+            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+
+            viewModel.onAction(AppDrawerAction.SelectIconSize(DrawerIconSize.EXTRA_LARGE))
+
+            assertEquals(DrawerIconSize.EXTRA_LARGE, store.iconSize.first())
+        }
+
+    @Test
+    fun `ReorderPins stores the new dock order`() =
+        runTest {
+            val store = FakeDrawerSettingsStore().apply { setPinnedOrder(listOf("com.maps/.Main", "com.music/.Main")) }
+            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+
+            viewModel.onAction(AppDrawerAction.ReorderPins(listOf("com.music/.Main", "com.maps/.Main")))
+
+            assertEquals(listOf("com.music/.Main", "com.maps/.Main"), store.pinned.first())
         }
 }

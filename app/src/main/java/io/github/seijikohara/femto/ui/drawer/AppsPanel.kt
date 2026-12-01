@@ -39,7 +39,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -94,25 +93,13 @@ internal const val APP_DRAWER_ICON_SIZE_TEST_TAG = "app-drawer-icon-size"
  * the query; the panel underneath stays unfiltered. The system back gesture
  * collapses the panel via [onClose].
  *
- * Pure UI — the caller ([AppDrawerPanelHost]) owns the view-model and preferences
- * so this composable stays previewable and golden-testable.
+ * Pure UI — the caller ([AppDrawerPanelHost]) owns the view-model, which holds
+ * the preferences, so this composable stays previewable and golden-testable.
  */
 @Composable
 internal fun AppsPanel(
-    uiState: AppDrawerUiState,
-    layout: DrawerLayout,
-    iconSize: DrawerIconSize,
-    pinned: List<String>,
-    hidden: Set<String>,
-    onLaunch: (ComponentName) -> Unit,
-    onTogglePin: (ComponentName) -> Unit,
-    onToggleHide: (ComponentName) -> Unit,
-    onOpenAppInfo: (ComponentName) -> Unit,
-    onRequestUninstall: (ComponentName) -> Unit,
-    onToggleLayout: () -> Unit,
-    onSelectIconSize: (DrawerIconSize) -> Unit,
-    onReorderPins: (List<String>) -> Unit,
-    onRetry: () -> Unit,
+    uiState: AppsPanelUiState,
+    onAction: (AppDrawerAction) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
@@ -121,6 +108,14 @@ internal fun AppsPanel(
     fullscreen: Boolean = false,
 ) {
     BackHandler(onBack = onClose)
+    val (layout, iconSize, pinned, hidden) = uiState.options
+    val onLaunch: (ComponentName) -> Unit = { onAction(AppDrawerAction.Launch(it)) }
+    val onTogglePin: (ComponentName) -> Unit = { onAction(AppDrawerAction.TogglePin(it)) }
+    val onToggleHide: (ComponentName) -> Unit = { onAction(AppDrawerAction.ToggleHide(it)) }
+    val onOpenAppInfo: (ComponentName) -> Unit = { onAction(AppDrawerAction.OpenAppInfo(it)) }
+    val onRequestUninstall: (ComponentName) -> Unit = { onAction(AppDrawerAction.RequestUninstall(it)) }
+    val onReorderPins: (List<String>) -> Unit = { onAction(AppDrawerAction.ReorderPins(it)) }
+    val onRetry = { onAction(AppDrawerAction.Refresh) }
     // Reset per open: the panel leaves composition on collapse, which drops even
     // saveable state, so each open starts with search closed, an empty query,
     // and hidden apps tucked away. The search state is saveable so a rotation
@@ -154,9 +149,9 @@ internal fun AppsPanel(
                 searchActive = searchActive,
                 onOpenSearch = { searchActive = true },
                 layout = layout,
-                onToggleLayout = onToggleLayout,
+                onToggleLayout = { onAction(AppDrawerAction.ToggleLayout) },
                 iconSize = iconSize,
-                onSelectIconSize = onSelectIconSize,
+                onSelectIconSize = { onAction(AppDrawerAction.SelectIconSize(it)) },
                 showHidden = showHidden,
                 onShowHiddenChange = { showHidden = it },
                 onClose = onClose,
@@ -174,7 +169,7 @@ internal fun AppsPanel(
                         textStyle = MaterialTheme.typography.drawerBody(),
                     ) {
                         AppDrawerContent(
-                            uiState = uiState,
+                            uiState = uiState.apps,
                             layout = layout,
                             iconSize = iconSize,
                             pinned = pinned,
@@ -201,7 +196,7 @@ internal fun AppsPanel(
                 },
             )
             AppDrawerContent(
-                uiState = uiState,
+                uiState = uiState.apps,
                 layout = layout,
                 iconSize = iconSize,
                 pinned = pinned,
@@ -388,9 +383,8 @@ private val IconSizeOptions =
 
 /**
  * Route wrapper for [AppsPanel]: obtains the activity-scoped [AppDrawerViewModel]
- * (self-contained — it launches apps and records the launch in the recent
- * history, and reads the persisted [DrawerPreferences]) and wires the
- * preference writes.
+ * (self-contained — it launches apps, records the launch in the recent
+ * history, and reads and writes the persisted [DrawerPreferences]).
  *
  * Dispatched from [DashboardOverlays] inside the maximize-panel AnimatedVisibility.
  * A [AppDrawerAction.Refresh] runs on every open because the view-model outlives
@@ -405,43 +399,16 @@ internal fun AppDrawerPanelHost(
     glassConfig: GlassConfig = GlassConfig(),
     fullscreen: Boolean = false,
 ) {
-    val context = LocalContext.current
     val viewModel: AppDrawerViewModel = viewModel(factory = AppDrawerViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.onAction(AppDrawerAction.Refresh) }
 
-    // Writes only: the ViewModel reads the options from the same store.
-    val drawerPreferences = remember { DrawerPreferences(context) }
-    val scope = rememberCoroutineScope()
-
     AppsPanel(
-        uiState = uiState.apps,
-        layout = uiState.options.layout,
-        iconSize = uiState.options.iconSize,
-        pinned = uiState.options.pinned,
-        hidden = uiState.options.hidden,
-        onLaunch = { component ->
-            viewModel.onAction(AppDrawerAction.Launch(component))
-            onClose()
+        uiState = uiState,
+        onAction = { action ->
+            viewModel.onAction(action)
+            if (action is AppDrawerAction.Launch) onClose()
         },
-        onTogglePin = { component ->
-            scope.launch { drawerPreferences.togglePinned(component.flattenToString()) }
-        },
-        onToggleHide = { component ->
-            scope.launch { drawerPreferences.toggleHidden(component.flattenToString()) }
-        },
-        onOpenAppInfo = { component -> viewModel.onAction(AppDrawerAction.OpenAppInfo(component)) },
-        onRequestUninstall = { component -> viewModel.onAction(AppDrawerAction.RequestUninstall(component)) },
-        onToggleLayout = {
-            scope.launch {
-                drawerPreferences.setLayout(
-                    if (uiState.options.layout == DrawerLayout.GRID) DrawerLayout.LIST else DrawerLayout.GRID,
-                )
-            }
-        },
-        onSelectIconSize = { size -> scope.launch { drawerPreferences.setIconSize(size) } },
-        onReorderPins = { order -> scope.launch { drawerPreferences.setPinnedOrder(order) } },
-        onRetry = { viewModel.onAction(AppDrawerAction.Refresh) },
         onClose = onClose,
         modifier = modifier,
         hazeState = hazeState,
@@ -462,23 +429,21 @@ private fun AppsPanelPreview() {
     FemtoTheme {
         AppsPanel(
             uiState =
-                AppDrawerUiState.Content(
-                    apps = apps,
-                    recentApps = apps.take(4),
+                AppsPanelUiState(
+                    apps =
+                        AppDrawerUiState.Content(
+                            apps = apps,
+                            recentApps = apps.take(4),
+                        ),
+                    options =
+                        DrawerOptions(
+                            layout = DrawerLayout.GRID,
+                            iconSize = DrawerIconSize.MEDIUM,
+                            pinned = listOf("com.example.maps/.Main", "com.example.phone/.Main"),
+                            hidden = emptySet(),
+                        ),
                 ),
-            layout = DrawerLayout.GRID,
-            iconSize = DrawerIconSize.MEDIUM,
-            pinned = listOf("com.example.maps/.Main", "com.example.phone/.Main"),
-            hidden = emptySet(),
-            onLaunch = {},
-            onTogglePin = {},
-            onToggleHide = {},
-            onOpenAppInfo = {},
-            onRequestUninstall = {},
-            onToggleLayout = {},
-            onSelectIconSize = {},
-            onReorderPins = {},
-            onRetry = {},
+            onAction = {},
             onClose = {},
         )
     }
