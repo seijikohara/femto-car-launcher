@@ -5,6 +5,7 @@ import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.data.fonts.FontSource
 import io.github.seijikohara.femto.data.fonts.GoogleFontFamily
 import io.github.seijikohara.femto.data.fonts.SystemFontFamily
+import io.github.seijikohara.femto.ui.common.matchesQuery
 
 /** Catalog load state for the picker list. */
 internal enum class PickerStatus {
@@ -59,9 +60,7 @@ internal fun filterCatalog(
         is CatalogState.Loaded -> {
             val trimmed = currentQuery.trim()
             val families =
-                catalog.families.filter { family ->
-                    family.fits(slot) && (trimmed.isEmpty() || family.family.contains(trimmed, ignoreCase = true))
-                }
+                catalog.families.filter { family -> family.fits(slot) && family.family.matchesQuery(trimmed) }
             families to PickerStatus.READY
         }
     }
@@ -72,7 +71,5 @@ internal fun filterSystemFonts(
     currentQuery: String,
 ): List<SystemFontFamily> {
     val trimmed = currentQuery.trim()
-    return all.filter { family ->
-        family.fits(slot) && (trimmed.isEmpty() || family.familyName.contains(trimmed, ignoreCase = true))
-    }
+    return all.filter { family -> family.fits(slot) && family.familyName.matchesQuery(trimmed) }
 }

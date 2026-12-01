@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.drawer
 
 import io.github.seijikohara.femto.data.apps.DrawerLayout
+import io.github.seijikohara.femto.ui.common.matchesQuery
 
 /**
  * Filter [items] by [query] against [labelOf], ranking prefix matches before
@@ -17,7 +18,7 @@ internal fun <T> filterAndRank(
     if (trimmed.isEmpty()) return items
     val (prefix, substring) =
         items
-            .filter { labelOf(it).contains(trimmed, ignoreCase = true) }
+            .filter { labelOf(it).matchesQuery(trimmed) }
             .partition { labelOf(it).startsWith(trimmed, ignoreCase = true) }
     return prefix + substring
 }
