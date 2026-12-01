@@ -152,7 +152,7 @@ class WebMapViewOverviewTest {
                     location = Location("test"),
                     mapConfig = mapConfig.value,
                     onTap = {},
-                    routeOverview = request.value,
+                    route = MapRouteLayer(overview = request.value),
                     onOverviewChange = { shown += it },
                     onTakesOverviewChange = { takesOverview += it },
                 )

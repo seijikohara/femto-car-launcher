@@ -525,9 +525,13 @@ private fun DashboardContent(
         onOpenLicenses = { onAction(HomeAction.OpenLicenses) },
         mapSurface = mapSurface,
         attributionBottomInset = attributionBottomInset,
-        routeLine = uiState.activeRoute?.line,
-        alternativeLines = uiState.activeRoute?.alternativeLines.orEmpty(),
-        vehiclePosition = uiState.activeRoute?.vehicleOnLine,
+        route =
+            MapRouteLayer(
+                line = uiState.activeRoute?.line,
+                alternatives = uiState.activeRoute?.alternativeLines.orEmpty(),
+                vehicle = uiState.activeRoute?.vehicleOnLine,
+                overview = overviewHost.request,
+            ),
         // Where routing is offered, a long press on the map opens the
         // destination panel on the pressed point.
         onLongPress =
@@ -539,7 +543,6 @@ private fun DashboardContent(
             } else {
                 null
             },
-        routeOverview = overviewHost.request,
         onOverviewChange = overviewHost.onOverviewChange,
         onTakesOverviewChange = overviewHost.onTakesOverviewChange,
     )

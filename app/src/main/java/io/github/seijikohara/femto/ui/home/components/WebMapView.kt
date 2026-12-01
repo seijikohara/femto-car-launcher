@@ -162,22 +162,12 @@ internal fun WebMapView(
     onBearingChange: (Float) -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     attributionBottomInset: Dp = 0.dp,
-    // The route line, OSM backend only (see the route effect below); null draws none.
-    routeLine: List<RoutePoint>? = null,
-    // The other routes on the choice card, drawn thin and muted under the route
-    // while the card is open; OSM backend only, like the route.
-    alternativeLines: List<List<RoutePoint>> = emptyList(),
-    // The point of the route line the camera centres the vehicle on in place of
-    // the fix's position while it drives along the route, stamped with its fix;
-    // null keeps the fix's (cameraPosition, cameraKey). The heading stays the
-    // fix's course.
-    vehiclePosition: OnLinePoint? = null,
+    // Each field is pushed by its own effect below (the camera, the route, the
+    // alternatives, the overview), keyed on that field alone.
+    route: MapRouteLayer = MapRouteLayer(),
     // A point picked by a long press on the OSM map; null ignores long presses.
     // The Google page never reports one.
     onLongPress: ((RoutePoint) -> Unit)? = null,
-    // The route overview while the choice card is open (see the overview effect
-    // below); null shows none. OSM backend only, like the route.
-    routeOverview: RouteOverviewRequest? = null,
     // Whether the page on screen shows the overview the host asks for now, as
     // the page reports it: true when it comes on screen, false when the page
     // leaves it by itself (the driver pressed locate). What the page says of an
@@ -883,11 +873,11 @@ internal fun WebMapView(
     // stutter every second. The push comes when the follow's point arrives,
     // with that fix's bearing.
     val fix = RoutePoint(location.latitude, location.longitude)
-    val camera = cameraPosition(fix = fix, vehiclePosition = vehiclePosition)
+    val camera = cameraPosition(fix = fix, vehiclePosition = route.vehicle)
     LaunchedEffect(
         webView,
         pageReady.value,
-        cameraKey(fix = fix, vehiclePosition = vehiclePosition),
+        cameraKey(fix = fix, vehiclePosition = route.vehicle),
         mapConfig.zoom,
         mapConfig.tiltDeg,
         mapConfig.markerPos,
@@ -1025,7 +1015,7 @@ internal fun WebMapView(
     // block composes nothing. The page keeps the route through its own style
     // swaps (it re-injects it like the 3D buildings), so only a new route, a
     // colour change, and a (re)loaded page need a push.
-    if (mapConfig.backend == MapBackend.OSM && routeLine != null) {
+    if (mapConfig.backend == MapBackend.OSM && route.line != null) {
         // The primary / onPrimary pair: Material guarantees their contrast, so
         // whichever of the two the map ground is close to — white on the light
         // Standard map, near-black on the dark one, or the other way round when
@@ -1034,12 +1024,12 @@ internal fun WebMapView(
         // Primary also matches the self-location chevron that travels it.
         val routeColor = MaterialTheme.colorScheme.primary.toCssHex()
         val routeCasingColor = MaterialTheme.colorScheme.onPrimary.toCssHex()
-        LaunchedEffect(webView, pageReady.value, routeLine, routeColor, routeCasingColor) {
+        LaunchedEffect(webView, pageReady.value, route.line, routeColor, routeCasingColor) {
             if (!pageReady.value) return@LaunchedEffect
             // Same debounce as the style push: the theme cross-fade churns the
             // colours once per frame, and each push re-encodes the whole route.
             delay(STYLE_PUSH_DEBOUNCE_MS)
-            webView.evaluateJavascript(setRouteScript(routeLine, routeColor, routeCasingColor), null)
+            webView.evaluateJavascript(setRouteScript(route.line, routeColor, routeCasingColor), null)
         }
         // The route going away (null, or a backend switch) leaves this block,
         // and the page must drop its line. Declared after the lifecycle effect
@@ -1057,12 +1047,12 @@ internal fun WebMapView(
     // The other routes while the choice card is open, under the same terms and
     // lifecycle as the route above. Outline is the theme's muted line colour,
     // so the alternatives read as options next to the primary-coloured route.
-    if (mapConfig.backend == MapBackend.OSM && alternativeLines.isNotEmpty()) {
+    if (mapConfig.backend == MapBackend.OSM && route.alternatives.isNotEmpty()) {
         val alternativesColor = MaterialTheme.colorScheme.outline.toCssHex()
-        LaunchedEffect(webView, pageReady.value, alternativeLines, alternativesColor) {
+        LaunchedEffect(webView, pageReady.value, route.alternatives, alternativesColor) {
             if (!pageReady.value) return@LaunchedEffect
             delay(STYLE_PUSH_DEBOUNCE_MS)
-            webView.evaluateJavascript(setRouteAlternativesScript(alternativeLines, alternativesColor), null)
+            webView.evaluateJavascript(setRouteAlternativesScript(route.alternatives, alternativesColor), null)
         }
         DisposableEffect(webView) {
             onDispose {
@@ -1093,17 +1083,17 @@ internal fun WebMapView(
     // result callback runs behind all of them; what arrives after it answers a
     // request sent after it. A page whose renderer dies never calls back, and
     // its successor starts with nothing pending.
-    if (mapConfig.backend == MapBackend.OSM && routeOverview != null) {
-        LaunchedEffect(webView, pageReady.value, routeOverview) {
+    if (mapConfig.backend == MapBackend.OSM && route.overview != null) {
+        LaunchedEffect(webView, pageReady.value, route.overview) {
             if (!pageReady.value) return@LaunchedEffect
             // Waited for here, not keyed on: the clear a new choice sends is
             // counted as this effect's predecessor is disposed, after the
             // composition that would have read the count, and it can be back
             // at 0 by the next one.
             snapshotFlow { overviewClearsPending.intValue }.first { it == 0 }
-            webView.evaluateJavascript(setRouteOverviewScript(routeOverview), null)
+            webView.evaluateJavascript(setRouteOverviewScript(route.overview), null)
         }
-        DisposableEffect(webView, routeOverview.session) {
+        DisposableEffect(webView, route.overview.session) {
             onDispose {
                 if (livePage[0] === webView && webView !in crashedViews) {
                     overviewClearsPending.intValue++

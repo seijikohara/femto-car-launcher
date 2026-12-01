@@ -1,10 +1,13 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.runtime.Immutable
 import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.display.GoogleMapsRendering
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapColorScheme
 import io.github.seijikohara.femto.data.display.MapStyleSetting
+import io.github.seijikohara.femto.data.routing.OnLinePoint
+import io.github.seijikohara.femto.data.routing.RoutePoint
 
 // User-tunable map rendering config (derived from DisplaySettings): light/dark
 // style, oblique tilt, zoom, the user-picked backend, and the OSM-only feature
@@ -60,4 +63,26 @@ internal data class MapConfig(
     val leftSafeFraction: Float = 0f,
     val buildings3d: Boolean = false,
     val terrain: Boolean = false,
+)
+
+/**
+ * What the live map draws of the route, from the dashboard's active route and its overview: passed whole through
+ * [MapPanel] to [WebMapView], whose effects push each field on its own (see the route, alternatives and overview
+ * effects there). The line, the alternatives and the overview are drawn on the OSM backend only.
+ *
+ * Immutable because the dashboard builds a new layer on every recomposition: compared by instance, MapPanel and
+ * WebMapView would never skip. The lists are the route state's own, never mutated once emitted.
+ */
+@Immutable
+internal data class MapRouteLayer(
+    // The route line, in travel order; null draws none.
+    val line: List<RoutePoint>? = null,
+    // The other routes on the open choice card, drawn thin and muted under the route.
+    val alternatives: List<List<RoutePoint>> = emptyList(),
+    // Where the live map draws the vehicle instead of at the fix: the point of the route line it drives along,
+    // stamped with its fix, which the camera centres on in place of the fix's position (cameraPosition, cameraKey);
+    // null keeps the fix's. The heading stays the fix's course.
+    val vehicle: OnLinePoint? = null,
+    // The route overview while the choice card is open; null shows none.
+    val overview: RouteOverviewRequest? = null,
 )

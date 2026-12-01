@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.routing.OnLinePoint
 import io.github.seijikohara.femto.data.routing.RoutePoint
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -62,19 +61,10 @@ internal fun MapPanel(
     // bottom-hosted dock instead of sitting under its nav buttons. 0 when the dock
     // hosts another edge (see DashboardScaffold's attributionBottomInset).
     attributionBottomInset: Dp = 0.dp,
-    // The route line the OSM map draws, in travel order; null draws none.
-    routeLine: List<RoutePoint>? = null,
-    // The other routes on the open choice card, drawn thin under the route.
-    alternativeLines: List<List<RoutePoint>> = emptyList(),
-    // Where the live map draws the vehicle instead of at the fix: the point of
-    // the route line it drives along, stamped with its fix; null draws it at
-    // the fix.
-    vehiclePosition: OnLinePoint? = null,
+    route: MapRouteLayer = MapRouteLayer(),
     // A point picked by a long press on the OSM map; null ignores long presses.
     onLongPress: ((RoutePoint) -> Unit)? = null,
-    // The route overview the OSM map shows while the choice card is open, and
-    // whether the page reports it shown; null shows none.
-    routeOverview: RouteOverviewRequest? = null,
+    // Whether the page reports the route's overview shown (see WebMapView).
     onOverviewChange: (Boolean) -> Unit = {},
     // Whether the map on screen can be asked for an overview (see WebMapView).
     // Never reported by a [mapSurface] or without a fix: neither can show one.
@@ -109,11 +99,8 @@ internal fun MapPanel(
                 onBearingChange = onBearingChange,
                 onOpenLicenses = onOpenLicenses,
                 attributionBottomInset = attributionBottomInset,
-                routeLine = routeLine,
-                alternativeLines = alternativeLines,
-                vehiclePosition = vehiclePosition,
+                route = route,
                 onLongPress = onLongPress,
-                routeOverview = routeOverview,
                 onOverviewChange = onOverviewChange,
                 onTakesOverviewChange = onTakesOverviewChange,
             )
