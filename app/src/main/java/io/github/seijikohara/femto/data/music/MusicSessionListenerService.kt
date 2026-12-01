@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.data.music
 
 import android.app.NotificationManager
-import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
 import androidx.core.content.getSystemService
@@ -69,5 +68,5 @@ internal suspend fun forgetLastPlayedWithoutAccess(
 private fun listenerAccessGranted(context: Context): Boolean =
     runCatching {
         checkNotNull(context.getSystemService<NotificationManager>())
-            .isNotificationListenerAccessGranted(ComponentName(context, MusicSessionListenerService::class.java))
+            .isNotificationListenerAccessGranted(musicListenerComponent(context))
     }.getOrDefault(true)

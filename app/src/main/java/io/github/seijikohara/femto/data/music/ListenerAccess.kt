@@ -1,8 +1,13 @@
 package io.github.seijikohara.femto.data.music
 
+import android.content.ComponentName
 import android.content.Context
+import android.database.ContentObserver
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.app.NotificationManagerCompat
 
@@ -13,6 +18,30 @@ import androidx.core.app.NotificationManagerCompat
  * same setting, and the name has to be the one place it is spelled.
  */
 internal const val ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
+
+/**
+ * Return the launcher's notification-listener component: Android stores the grant under this name, and every
+ * media-session read and listener registration names it.
+ */
+internal fun musicListenerComponent(context: Context): ComponentName =
+    ComponentName(context, MusicSessionListenerService::class.java)
+
+/**
+ * Register an observer of [ENABLED_NOTIFICATION_LISTENERS] that calls [onChange] on the main looper each time the
+ * setting changes, so a grant or a revocation in Settings is heard without a restart. Return the observer for the
+ * caller to unregister from the content resolver.
+ */
+internal fun Context.registerListenerAccessObserver(onChange: () -> Unit): ContentObserver =
+    object : ContentObserver(Handler(Looper.getMainLooper())) {
+        // invoke() names the parameter: a bare onChange() here reads as this observer's own onChange.
+        override fun onChange(selfChange: Boolean) = onChange.invoke()
+    }.also { observer ->
+        contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(ENABLED_NOTIFICATION_LISTENERS),
+            false,
+            observer,
+        )
+    }
 
 /**
  * Return whether the user has enabled the launcher's notification listener, the grant every media-session read and

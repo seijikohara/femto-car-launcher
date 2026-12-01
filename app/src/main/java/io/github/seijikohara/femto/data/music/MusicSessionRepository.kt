@@ -1,17 +1,12 @@
 package io.github.seijikohara.femto.data.music
 
-import android.content.ComponentName
 import android.content.Context
-import android.database.ContentObserver
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,7 +41,7 @@ internal class MusicSessionRepository(
 ) {
     private val sessionManager: MediaSessionManager = checkNotNull(context.getSystemService())
     private val audioManager: AudioManager = checkNotNull(context.getSystemService())
-    private val componentName = ComponentName(context, MusicSessionListenerService::class.java)
+    private val componentName = musicListenerComponent(context)
 
     // Track identities of the sessions, for the trace, so a pass does not read
     // the metadata of every session. Filled by one read per session, marked
@@ -258,14 +253,7 @@ internal class MusicSessionRepository(
      */
     private fun permissionFlow(): Flow<Boolean> =
         callbackFlow {
-            val observer =
-                object : ContentObserver(Handler(Looper.getMainLooper())) {
-                    override fun onChange(selfChange: Boolean) {
-                        trySend(hasPermission())
-                    }
-                }
-            val uri = Settings.Secure.getUriFor(ENABLED_NOTIFICATION_LISTENERS)
-            context.contentResolver.registerContentObserver(uri, false, observer)
+            val observer = context.registerListenerAccessObserver { trySend(hasPermission()) }
             trySend(hasPermission())
             awaitClose { context.contentResolver.unregisterContentObserver(observer) }
         }

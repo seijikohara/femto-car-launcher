@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.database.ContentObserver
 import android.media.AudioManager
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
@@ -13,9 +12,6 @@ import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import android.service.media.MediaBrowserService
 import android.util.Log
 import androidx.core.content.getSystemService
@@ -38,7 +34,7 @@ internal class PlatformResumePort(
 ) : ResumePort {
     private val sessionManager: MediaSessionManager = checkNotNull(context.getSystemService())
     private val audioManager: AudioManager = checkNotNull(context.getSystemService())
-    private val listenerComponent = ComponentName(context, MusicSessionListenerService::class.java)
+    private val listenerComponent = musicListenerComponent(context)
 
     override fun isLaunchable(packageName: String): Boolean = apps.isLaunchable(packageName)
 
@@ -77,12 +73,10 @@ internal class PlatformResumePort(
 
             val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { rewatch(it.orEmpty()) }
             val accessObserver =
-                object : ContentObserver(Handler(Looper.getMainLooper())) {
-                    override fun onChange(selfChange: Boolean) {
-                        context
-                            .takeUnless(::hasNotificationListenerAccess)
-                            ?.let { close(SecurityException("notification access revoked")) }
-                    }
+                context.registerListenerAccessObserver {
+                    context
+                        .takeUnless(::hasNotificationListenerAccess)
+                        ?.let { close(SecurityException("notification access revoked")) }
                 }
 
             fun release() {
@@ -92,11 +86,6 @@ internal class PlatformResumePort(
                 watched = emptyMap()
             }
 
-            context.contentResolver.registerContentObserver(
-                Settings.Secure.getUriFor(ENABLED_NOTIFICATION_LISTENERS),
-                false,
-                accessObserver,
-            )
             // Both calls throw without the grant; the flow then fails, and the attempt ends.
             runCatching {
                 rewatch(sessionManager.getActiveSessions(listenerComponent))
