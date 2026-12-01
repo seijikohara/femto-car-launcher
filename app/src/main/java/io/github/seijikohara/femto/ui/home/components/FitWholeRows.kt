@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
  * stray dash remnant, the weather's label-less trailing icon row, and the
  * Now Playing panel's half-cut queue row happened
  * (both cards share the same capped-height cluster; see
- * `DashboardScaffold`'s `CardClusterMaxHeight`). This layout instead measures
+ * `CardClusterMaxHeight` in `DashboardLayout.kt`). This layout instead measures
  * every child against an unbounded height first, then accepts children in
  * order while the running total — each child's height plus the
  * [verticalGap] before it — still fits the available height; the first
