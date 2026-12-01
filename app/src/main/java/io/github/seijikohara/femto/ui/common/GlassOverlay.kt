@@ -28,8 +28,10 @@ import io.github.seijikohara.femto.ui.theme.dividerColor
 
 /**
  * Glass blur + tint, plus an optional outline and drop shadow, for the map
- * overlays and dashboard cards; threaded from [DisplaySettings] down to the clock
- * / speed overlays and the dock like [MapConfig]. The defaults mirror the
+ * overlays and dashboard cards; threaded from
+ * [io.github.seijikohara.femto.data.display.DisplaySettings] down to the clock
+ * / speed overlays and the dock like
+ * [io.github.seijikohara.femto.ui.home.components.MapConfig]. The defaults mirror the
  * persisted defaults so a config-less preview matches a fresh install. [tintScale]
  * is the absolute tint opacity percent (0 = clear glass, 100 = fully opaque
  * surface). [showBorder] defaults off (the frameless frosted-glass look);

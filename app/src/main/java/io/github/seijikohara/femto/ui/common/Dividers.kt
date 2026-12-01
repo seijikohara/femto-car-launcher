@@ -33,7 +33,8 @@ internal fun FemtoHorizontalDivider(
 
 /**
  * Shared cluster-divider length: the dock's nav/status seam dividers
- * ([DashboardDock]) size to this one constant so the chrome reads as the
- * same family across the dock's orientations.
+ * ([io.github.seijikohara.femto.ui.home.components.DashboardDock]) size to
+ * this one constant so the chrome reads as the same family across the dock's
+ * orientations.
  */
 internal val FemtoDividerLength: Dp = 48.dp
