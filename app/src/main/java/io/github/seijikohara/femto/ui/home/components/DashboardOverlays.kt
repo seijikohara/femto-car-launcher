@@ -41,8 +41,9 @@ import kotlinx.coroutines.flow.StateFlow
 import java.time.Clock
 
 // The dashboard's glass overlay tree that floats over the map — map controls, the
-// clock and speed overlays, the floating info cards, and the six maximize
-// panels. The caller keeps the map (the blur source), the dock, and every
+// clock and speed overlays, and the floating info cards; the seven maximize
+// panels are hosted beside it (DashboardPanelHosts). The caller keeps the map
+// (the blur source), the dock, and every
 // panel's expanded state composed one level up, outside this tree, and supplies
 // the dock-edge inset through [modifier] so the overlays never sit under the
 // dock's nav buttons while the map shows through behind it.
