@@ -1,8 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import io.github.seijikohara.femto.data.location.TripGeometry
-import io.github.seijikohara.femto.data.location.TripScenePalette
-import io.github.seijikohara.femto.data.location.lightSceneLineTone
 
 /**
  * Expands a [TripGeometry] into a flat GL_LINES vertex list — track polyline +
