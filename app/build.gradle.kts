@@ -132,7 +132,8 @@ android {
     }
 
     // Pinned NDK for the native Vulkan trip-flyover renderer (app/src/main/cpp).
-    // The version lives in the catalog (SSOT); CI provisions the same NDK.
+    // The version lives in the catalog (SSOT). No CI step provisions an NDK: AGP
+    // resolves ndkVersion from the SDK on the runner.
     ndkVersion = libs.versions.ndk.get()
 
     defaultConfig {
@@ -273,8 +274,8 @@ android {
             // Returning defaults lets the void Log calls no-op instead.
             isReturnDefaultValues = true
             // The screenshot-catalog generator (DashboardCatalogTest) renders
-            // 960 images; it belongs to the generateCatalog task below, never to
-            // `test` / verifyRoborazziStableDebug.
+            // the full matrix (CatalogMatrix.kt); it belongs to the generateCatalog
+            // task below, never to `test` / verifyRoborazziStableDebug.
             all { it.useJUnit { excludeCategories(catalogCategory) } }
         }
     }
