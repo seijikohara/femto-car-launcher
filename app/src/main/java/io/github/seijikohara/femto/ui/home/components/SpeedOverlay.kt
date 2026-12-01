@@ -333,10 +333,7 @@ private fun MetricRow(
     // The cell takes part in the readout's width vote, so it comes and goes by
     // fading only: its room comes at once and goes only once it has faded, and
     // the readout's width never moves during the fade.
-    val shownSince = Motion.rememberLastNonNull(sinceTimestamp)
-    Motion.Presence(visible = sinceTimestamp != null, fadeOnly = true) {
-        shownSince?.let { SinceCell(timestamp = it) }
-    }
+    Motion.PresenceOf(sinceTimestamp, fadeOnly = true) { SinceCell(timestamp = it) }
     RowEndButton(
         icon = Lucide.RotateCcw,
         description = stringResource(R.string.speed_reset_trip),
