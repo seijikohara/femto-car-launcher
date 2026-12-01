@@ -752,15 +752,17 @@ private const val WHOLE_DISTANCE_FROM = 10.0
 /**
  * Return the remaining distance [meters] in [speedUnit]'s distance unit (km
  * or mi): one decimal below [WHOLE_DISTANCE_FROM] units, whole units from
- * there. [locale] picks the decimal separator.
+ * there. The digits are ASCII whatever the locale ([cardNumber]); [locale]
+ * picks the decimal separator. The route row, the route choice tile and the
+ * turn card's kilometres and miles all write the distance through here.
  */
 internal fun remainingDistanceText(
     meters: Double,
     speedUnit: SpeedUnit,
     locale: Locale = Locale.getDefault(),
 ): String =
-    remainingDistanceTenthsOrNull(meters, speedUnit)?.let { String.format(locale, "%.1f", it) }
-        ?: "${speedUnit.tripDistanceFromMeters(meters).roundToInt()}"
+    remainingDistanceTenthsOrNull(meters, speedUnit)?.let { cardNumber(it, decimals = 1, locale) }
+        ?: cardNumber(speedUnit.tripDistanceFromMeters(meters), decimals = 0, locale)
 
 /**
  * Return the remaining distance [meters] in [speedUnit]'s distance unit rounded to tenths where it shows a decimal

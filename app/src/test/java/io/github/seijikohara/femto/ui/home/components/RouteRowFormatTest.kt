@@ -41,6 +41,15 @@ class RouteRowFormatTest {
         assertEquals("3,4", remainingDistanceText(3_420.0, SpeedUnit.KILOMETERS_PER_HOUR, Locale.GERMANY))
     }
 
+    // An Egyptian Arabic locale writes native digits by default (Arabic-Indic digits with the Arabic decimal
+    // separator U+066B); the distance keeps ASCII digits, as every card's number does, and so takes the separator the
+    // locale uses beside them, a dot.
+    @Test
+    fun `under a native-digit locale the distance uses ASCII digits`() {
+        assertEquals("3.4", remainingDistanceText(3_420.0, SpeedUnit.KILOMETERS_PER_HOUR, EGYPTIAN_ARABIC))
+        assertEquals("124", remainingDistanceText(123_600.0, SpeedUnit.KILOMETERS_PER_HOUR, EGYPTIAN_ARABIC))
+    }
+
     @Test
     fun `the arrival is now plus the time left on the 24-hour clock`() {
         assertEquals(
@@ -111,5 +120,7 @@ class RouteRowFormatTest {
 
     private companion object {
         val NOW: Instant = Instant.parse("2026-05-01T10:08:00Z")
+
+        val EGYPTIAN_ARABIC: Locale = Locale.forLanguageTag("ar-EG")
     }
 }
