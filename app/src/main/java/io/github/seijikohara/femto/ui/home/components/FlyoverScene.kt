@@ -4,8 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import io.github.seijikohara.femto.data.location.TripScenePalette
-import io.github.seijikohara.femto.data.location.lightSceneLineTone
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
 import io.github.seijikohara.femto.ui.theme.TripSceneBackground
 import io.github.seijikohara.femto.ui.theme.TripSceneBackgroundLight
@@ -64,6 +62,6 @@ internal fun rememberTripScenePalette(): TripScenePalette {
 /** This scene backdrop as a Compose [Color] for the in-window states to paint. */
 internal fun TripScenePalette.backgroundColor(): Color = Color(background[0], background[1], background[2])
 
-private fun Color.rgb(): FloatArray = floatArrayOf(red, green, blue)
+internal fun Color.rgb(): FloatArray = floatArrayOf(red, green, blue)
 
 private fun Color.scaledRgb(scale: Float): FloatArray = floatArrayOf(red * scale, green * scale, blue * scale)

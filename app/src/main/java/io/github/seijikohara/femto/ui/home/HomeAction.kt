@@ -18,7 +18,7 @@ internal sealed interface HomeAction {
 
     /**
      * The dock's Navigation button: open the destination panel. Handled at the
-     * dashboard overlay layer (DashboardContent intercepts it, as it does
+     * dashboard overlay layer (DashboardScaffold intercepts it, as it does
      * [OpenAppDrawer]); a no-op if it ever reaches the ViewModel.
      */
     data object OpenDestinations : HomeAction

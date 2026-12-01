@@ -39,13 +39,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.EllipsisVertical
@@ -59,8 +56,8 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
-import io.github.seijikohara.femto.data.apps.DrawerPreferences
 import io.github.seijikohara.femto.ui.common.ExpandedSearch
+import io.github.seijikohara.femto.ui.drawer.components.AppItemActions
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.PanelIconButton
 import io.github.seijikohara.femto.ui.home.components.glassChrome
@@ -94,25 +91,13 @@ internal const val APP_DRAWER_ICON_SIZE_TEST_TAG = "app-drawer-icon-size"
  * the query; the panel underneath stays unfiltered. The system back gesture
  * collapses the panel via [onClose].
  *
- * Pure UI — the caller ([AppDrawerPanelHost]) owns the view-model and preferences
- * so this composable stays previewable and golden-testable.
+ * Pure UI — the caller ([AppsPanelRoute]) owns the view-model, which holds
+ * the preferences, so this composable stays previewable and golden-testable.
  */
 @Composable
 internal fun AppsPanel(
-    uiState: AppDrawerUiState,
-    layout: DrawerLayout,
-    iconSize: DrawerIconSize,
-    pinned: List<String>,
-    hidden: Set<String>,
-    onLaunch: (ComponentName) -> Unit,
-    onTogglePin: (ComponentName) -> Unit,
-    onToggleHide: (ComponentName) -> Unit,
-    onOpenAppInfo: (ComponentName) -> Unit,
-    onRequestUninstall: (ComponentName) -> Unit,
-    onToggleLayout: () -> Unit,
-    onSelectIconSize: (DrawerIconSize) -> Unit,
-    onReorderPins: (List<String>) -> Unit,
-    onRetry: () -> Unit,
+    uiState: AppsPanelUiState,
+    onAction: (AppDrawerAction) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
@@ -121,6 +106,19 @@ internal fun AppsPanel(
     fullscreen: Boolean = false,
 ) {
     BackHandler(onBack = onClose)
+    val (layout, iconSize, pinned, hidden) = uiState.options
+    val actions =
+        remember(onAction) {
+            AppItemActions(
+                launch = { onAction(AppDrawerAction.Launch(it)) },
+                togglePin = { onAction(AppDrawerAction.TogglePin(it)) },
+                toggleHide = { onAction(AppDrawerAction.ToggleHide(it)) },
+                openAppInfo = { onAction(AppDrawerAction.OpenAppInfo(it)) },
+                requestUninstall = { onAction(AppDrawerAction.RequestUninstall(it)) },
+            )
+        }
+    val onReorderPins: (List<String>) -> Unit = { onAction(AppDrawerAction.ReorderPins(it)) }
+    val onRetry = { onAction(AppDrawerAction.Refresh) }
     // Reset per open: the panel leaves composition on collapse, which drops even
     // saveable state, so each open starts with search closed, an empty query,
     // and hidden apps tucked away. The search state is saveable so a rotation
@@ -130,6 +128,16 @@ internal fun AppsPanel(
     val query = rememberTextFieldState()
     var showHidden by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // A launch from the search results also collapses the search view.
+    val searchActions =
+        remember(actions, searchBarState, scope) {
+            actions.copy(
+                launch = { component ->
+                    actions.launch(component)
+                    scope.launch { searchBarState.animateToCollapsed() }
+                },
+            )
+        }
     // The header shows the collapsed search bar only while a search runs: the
     // expanded view grows out of it and shrinks back into it, then the header
     // returns to the eyebrow and its buttons.
@@ -154,9 +162,9 @@ internal fun AppsPanel(
                 searchActive = searchActive,
                 onOpenSearch = { searchActive = true },
                 layout = layout,
-                onToggleLayout = onToggleLayout,
+                onToggleLayout = { onAction(AppDrawerAction.ToggleLayout) },
                 iconSize = iconSize,
-                onSelectIconSize = onSelectIconSize,
+                onSelectIconSize = { onAction(AppDrawerAction.SelectIconSize(it)) },
                 showHidden = showHidden,
                 onShowHiddenChange = { showHidden = it },
                 onClose = onClose,
@@ -174,21 +182,14 @@ internal fun AppsPanel(
                         textStyle = MaterialTheme.typography.drawerBody(),
                     ) {
                         AppDrawerContent(
-                            uiState = uiState,
+                            uiState = uiState.apps,
                             layout = layout,
                             iconSize = iconSize,
                             pinned = pinned,
                             hidden = hidden,
                             showHidden = showHidden,
                             query = query.text.toString(),
-                            onLaunch = { component ->
-                                onLaunch(component)
-                                scope.launch { searchBarState.animateToCollapsed() }
-                            },
-                            onTogglePin = onTogglePin,
-                            onToggleHide = onToggleHide,
-                            onOpenAppInfo = onOpenAppInfo,
-                            onRequestUninstall = onRequestUninstall,
+                            actions = searchActions,
                             onReorderPins = onReorderPins,
                             onRetry = onRetry,
                             modifier =
@@ -201,18 +202,14 @@ internal fun AppsPanel(
                 },
             )
             AppDrawerContent(
-                uiState = uiState,
+                uiState = uiState.apps,
                 layout = layout,
                 iconSize = iconSize,
                 pinned = pinned,
                 hidden = hidden,
                 showHidden = showHidden,
                 query = "",
-                onLaunch = onLaunch,
-                onTogglePin = onTogglePin,
-                onToggleHide = onToggleHide,
-                onOpenAppInfo = onOpenAppInfo,
-                onRequestUninstall = onRequestUninstall,
+                actions = actions,
                 onReorderPins = onReorderPins,
                 onRetry = onRetry,
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -386,75 +383,6 @@ private val IconSizeOptions =
             }
     }
 
-/**
- * Route wrapper for [AppsPanel]: obtains the activity-scoped [AppDrawerViewModel]
- * (self-contained — it launches apps and records the launch in the recent
- * history) and the persisted [DrawerPreferences], and wires their writes.
- *
- * Dispatched from [DashboardOverlays] inside the maximize-panel AnimatedVisibility.
- * A [AppDrawerAction.Refresh] runs on every open because the view-model outlives
- * collapse, so installs/uninstalls since the last open appear. A launch collapses
- * the panel via [onClose] so returning to the launcher shows the dashboard.
- */
-@Composable
-internal fun AppDrawerPanelHost(
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    hazeState: HazeState = rememberHazeState(),
-    glassConfig: GlassConfig = GlassConfig(),
-    fullscreen: Boolean = false,
-) {
-    val context = LocalContext.current
-    val viewModel: AppDrawerViewModel = viewModel(factory = AppDrawerViewModelFactory)
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.onAction(AppDrawerAction.Refresh) }
-
-    val drawerPreferences = remember { DrawerPreferences(context) }
-    val layout by drawerPreferences.layout.collectAsStateWithLifecycle(initialValue = DrawerLayout.GRID)
-    val iconSize by drawerPreferences.iconSize.collectAsStateWithLifecycle(initialValue = DrawerIconSize.MEDIUM)
-    // The compact-vs-full decision that once needed a null "not loaded yet" sentinel
-    // is gone with the compact view, so the empty-list default is safe: the pinned
-    // dock simply stays hidden until the persisted pins land, then appears.
-    val pinned by drawerPreferences.pinned.collectAsStateWithLifecycle(initialValue = emptyList())
-    val hidden by drawerPreferences.hidden.collectAsStateWithLifecycle(initialValue = emptySet())
-    val scope = rememberCoroutineScope()
-
-    AppsPanel(
-        uiState = uiState,
-        layout = layout,
-        iconSize = iconSize,
-        pinned = pinned,
-        hidden = hidden,
-        onLaunch = { component ->
-            viewModel.onAction(AppDrawerAction.Launch(component))
-            onClose()
-        },
-        onTogglePin = { component ->
-            scope.launch { drawerPreferences.togglePinned(component.flattenToString()) }
-        },
-        onToggleHide = { component ->
-            scope.launch { drawerPreferences.toggleHidden(component.flattenToString()) }
-        },
-        onOpenAppInfo = { component -> viewModel.onAction(AppDrawerAction.OpenAppInfo(component)) },
-        onRequestUninstall = { component -> viewModel.onAction(AppDrawerAction.RequestUninstall(component)) },
-        onToggleLayout = {
-            scope.launch {
-                drawerPreferences.setLayout(
-                    if (layout == DrawerLayout.GRID) DrawerLayout.LIST else DrawerLayout.GRID,
-                )
-            }
-        },
-        onSelectIconSize = { size -> scope.launch { drawerPreferences.setIconSize(size) } },
-        onReorderPins = { order -> scope.launch { drawerPreferences.setPinnedOrder(order) } },
-        onRetry = { viewModel.onAction(AppDrawerAction.Refresh) },
-        onClose = onClose,
-        modifier = modifier,
-        hazeState = hazeState,
-        glassConfig = glassConfig,
-        fullscreen = fullscreen,
-    )
-}
-
 @PreviewLightDark
 @Composable
 private fun AppsPanelPreview() {
@@ -467,23 +395,21 @@ private fun AppsPanelPreview() {
     FemtoTheme {
         AppsPanel(
             uiState =
-                AppDrawerUiState.Content(
-                    apps = apps,
-                    recentApps = apps.take(4),
+                AppsPanelUiState(
+                    apps =
+                        AppDrawerUiState.Content(
+                            apps = apps,
+                            recentApps = apps.take(4),
+                        ),
+                    options =
+                        DrawerOptions(
+                            layout = DrawerLayout.GRID,
+                            iconSize = DrawerIconSize.MEDIUM,
+                            pinned = listOf("com.example.maps/.Main", "com.example.phone/.Main"),
+                            hidden = emptySet(),
+                        ),
                 ),
-            layout = DrawerLayout.GRID,
-            iconSize = DrawerIconSize.MEDIUM,
-            pinned = listOf("com.example.maps/.Main", "com.example.phone/.Main"),
-            hidden = emptySet(),
-            onLaunch = {},
-            onTogglePin = {},
-            onToggleHide = {},
-            onOpenAppInfo = {},
-            onRequestUninstall = {},
-            onToggleLayout = {},
-            onSelectIconSize = {},
-            onReorderPins = {},
-            onRetry = {},
+            onAction = {},
             onClose = {},
         )
     }

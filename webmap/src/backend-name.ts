@@ -1,5 +1,5 @@
 // Backend selection for the single map entry page: the host loads
-// index.html?backend=<name> (see mapPageUrl in WebMapView.kt — the value set
+// index.html?backend=<name> (see mapPageUrl in LiveMapWebView.kt — the value set
 // is a compatibility contract with the MapBackend enum). Pure and
 // DOM-independent so it is unit-testable.
 const MAP_BACKENDS = ["osm", "googlemaps"] as const;

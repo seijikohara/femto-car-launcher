@@ -16,6 +16,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.routingOfferedSettingsState
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
+import io.github.seijikohara.femto.ui.settings.SettingsDestinations
 import io.github.seijikohara.femto.ui.settings.SettingsScreen
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.visibleSettingsCategories
@@ -165,14 +166,7 @@ class SettingsCategoryListTest {
                     uiState = uiState,
                     onAction = {},
                     onBack = {},
-                    onOpenNotificationAccess = {},
-                    onOpenSystemSettings = {},
-                    onOpenFontPicker = {},
-                    onOpenOfflineRegions = {},
-                    onOpenRoutingData = {},
-                    onOpenDiagnostics = {},
-                    onOpenLicenses = {},
-                    onOpenDocument = {},
+                    destinations = SettingsDestinations.None,
                     initialCategory = SettingsCategoryId.NAVIGATION,
                 )
             }

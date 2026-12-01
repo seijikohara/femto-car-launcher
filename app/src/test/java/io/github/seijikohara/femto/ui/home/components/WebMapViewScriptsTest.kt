@@ -151,7 +151,7 @@ class WebMapViewScriptsTest {
                         mapConfig = mapConfig.value,
                         onTap = {},
                         recenterNonce = recenterNonce.intValue,
-                        routeOverview = overview.value,
+                        route = MapRouteLayer(overview = overview.value),
                     )
                 }
             }

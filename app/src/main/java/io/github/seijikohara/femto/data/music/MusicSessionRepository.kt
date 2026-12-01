@@ -1,26 +1,15 @@
 package io.github.seijikohara.femto.data.music
 
-import android.content.ComponentName
 import android.content.Context
-import android.database.ContentObserver
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
-import android.view.KeyEvent
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
-import androidx.core.graphics.drawable.toBitmap
 import androidx.media3.common.Player
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -37,14 +26,6 @@ import androidx.media3.session.MediaController as Media3Controller
 
 private const val TAG = "MusicSessionRepo"
 
-/**
- * The Secure setting listing every enabled notification-listener component,
- * which is where [NotificationManagerCompat.getEnabledListenerPackages] reads
- * the grant from. `internal` because the session tests grant it by writing the
- * same setting, and the name has to be the one place it is spelled.
- */
-internal const val ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
-
 internal class MusicSessionRepository(
     private val context: Context,
     // Remembers the track each session plays, for the card to offer after a
@@ -57,7 +38,7 @@ internal class MusicSessionRepository(
 ) {
     private val sessionManager: MediaSessionManager = checkNotNull(context.getSystemService())
     private val audioManager: AudioManager = checkNotNull(context.getSystemService())
-    private val componentName = ComponentName(context, MusicSessionListenerService::class.java)
+    private val componentName = musicListenerComponent(context)
 
     // Track identities of the sessions, for the trace, so a pass does not read
     // the metadata of every session. Filled by one read per session, marked
@@ -71,14 +52,7 @@ internal class MusicSessionRepository(
     // because the session pass writes on Main and the card on Default.
     private val traceFailureLogged = AtomicBoolean(false)
 
-    // Source-app icons keyed by package. Resolved once per package: the icon is
-    // stable for the process lifetime, while the session flow re-emits on every
-    // playback tick. The icon-resolution map runs on the Default pool, where a
-    // collector restart can land on a different thread mid-resolution, so all
-    // access is synchronized (see sourceIconOf). A plain map under a monitor is
-    // used instead of ConcurrentHashMap because a failed resolution stores null
-    // and ConcurrentHashMap forbids null values.
-    private val sourceIconCache = mutableMapOf<String, ImageBitmap?>()
+    private val sourceIcons = SourceIcons(context)
 
     // media3 controller over the watched primary session's platform token.
     // Shuffle / repeat have no platform-API surface (verified via javap against
@@ -269,14 +243,7 @@ internal class MusicSessionRepository(
      */
     private fun permissionFlow(): Flow<Boolean> =
         callbackFlow {
-            val observer =
-                object : ContentObserver(Handler(Looper.getMainLooper())) {
-                    override fun onChange(selfChange: Boolean) {
-                        trySend(hasPermission())
-                    }
-                }
-            val uri = Settings.Secure.getUriFor(ENABLED_NOTIFICATION_LISTENERS)
-            context.contentResolver.registerContentObserver(uri, false, observer)
+            val observer = context.registerListenerAccessObserver { trySend(hasPermission()) }
             trySend(hasPermission())
             awaitClose { context.contentResolver.unregisterContentObserver(observer) }
         }
@@ -466,7 +433,7 @@ internal class MusicSessionRepository(
 
     /**
      * Build one pass of the reading, and the trace's record of it, from one read of each session. Only called with
-     * notification access: without it the card inspects no session (see musicCardStateOf).
+     * notification access: without it the card inspects no session (see [stateFlow]).
      *
      * A pass runs on Main on every playback tick, and [MediaController.getPlaybackState], [MediaController.getMetadata]
      * and [MediaController.getQueue] are binder calls (the packageName and the token are held locally). For N sessions,
@@ -583,11 +550,11 @@ internal class MusicSessionRepository(
     private fun MusicCardState.withSourceIcon(): MusicCardState =
         when (this) {
             is MusicCardState.Playing -> {
-                MusicCardState.Playing(nowPlaying.copy(sourceIcon = sourceIconOf(nowPlaying.packageName)))
+                MusicCardState.Playing(nowPlaying.copy(sourceIcon = sourceIcons.sourceIconOf(nowPlaying.packageName)))
             }
 
             is MusicCardState.LastPlayed -> {
-                copy(appIcon = sourceIconOf(track.packageName))
+                copy(appIcon = sourceIcons.sourceIconOf(track.packageName))
             }
 
             else -> {
@@ -595,32 +562,7 @@ internal class MusicSessionRepository(
             }
         }
 
-    /**
-     * Resolve a source package's launcher icon, cached because it is stable for
-     * the process lifetime and the session flow re-emits on every playback tick.
-     * Returns null when the package has no resolvable icon (uninstalled /
-     * restricted), in which case the card shows a generic launch glyph.
-     */
-    private fun sourceIconOf(packageName: String): ImageBitmap? =
-        // The monitor spans the decode so two concurrent first lookups of the
-        // same package resolve once; the decode is small (96 px) and runs at
-        // most once per package, so the hold time is negligible.
-        synchronized(sourceIconCache) {
-            sourceIconCache.getOrPut(packageName) {
-                runCatching {
-                    context.packageManager
-                        .getApplicationIcon(packageName)
-                        .toBitmap(width = SOURCE_ICON_PIXELS, height = SOURCE_ICON_PIXELS)
-                        .asImageBitmap()
-                }.getOrNull()
-            }
-        }
-
     private companion object {
-        // The card draws the source icon small (~28 dp); 96 px keeps it crisp on
-        // high-density head units without decoding a full-size adaptive icon.
-        const val SOURCE_ICON_PIXELS = 96
-
         /**
          * Pick the highest-priority controller that is playing or paused.
          * [MediaSessionManager.getActiveSessions] is priority-ordered, so the
@@ -630,170 +572,3 @@ internal class MusicSessionRepository(
             selectPrimarySession(controllers) { it.playbackState }
     }
 }
-
-/**
- * Return whether the user has enabled the launcher's notification listener, the grant every media-session read and
- * control rests on. Shared by the card's session watch and the resume attempt's.
- */
-internal fun hasNotificationListenerAccess(context: Context): Boolean =
-    context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
-
-/**
- * Press and release KEYCODE_MEDIA_PLAY through [AudioManager.dispatchMediaKeyEvent], the path a physical or Bluetooth
- * media button takes, so the session that last held playback (or the app whose media button receiver the platform
- * remembers) resumes. Shared by the empty card's Play tap and the resume attempt's second step.
- */
-internal fun AudioManager.dispatchPlayMediaKey() {
-    val eventTime = SystemClock.uptimeMillis()
-    listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { action ->
-        dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, action, KeyEvent.KEYCODE_MEDIA_PLAY, 0))
-    }
-}
-
-/**
- * Return `true` when the state is PLAYING or PAUSED. A paused session is
- * still resumable and must stay on the card, so the plain [PlaybackState.isActive]
- * check (which excludes STATE_PAUSED) is not enough here.
- */
-internal fun PlaybackState?.isPlayingOrPaused(): Boolean =
-    this != null && (isActive() || state == PlaybackState.STATE_PAUSED)
-
-/**
- * Return `true` when the state is PLAYING. The other half of the pair the card
- * reasons in, beside [isPlayingOrPaused]: this one answers "is playback running
- * right now", which decides the transport toggle, the Play / Pause affordance,
- * and whether a session push is worth re-reading the session priority order for.
- */
-internal fun PlaybackState?.isPlaying(): Boolean = this?.state == PlaybackState.STATE_PLAYING
-
-/**
- * Pick the first session whose playback state is playing or paused; the caller
- * passes sessions in priority order. Generic over the session type so the
- * selection policy is unit-testable with plain value holders instead of
- * [MediaController] instances, which cannot be constructed in JVM tests.
- */
-internal fun <T> selectPrimarySession(
-    sessions: List<T>,
-    playbackStateOf: (T) -> PlaybackState?,
-): T? = sessions.firstOrNull { playbackStateOf(it).isPlayingOrPaused() }
-
-/**
- * The outcome of [reconcileWatchSet]: the sessions to keep watching, in
- * enumeration order, plus the registrations to add and drop to get there.
- */
-internal data class WatchSetUpdate<K, T>(
-    val watched: Map<K, T>,
-    val added: List<T>,
-    val removed: List<T>,
-)
-
-/**
- * Reconcile the watched sessions against a fresh enumeration, keyed by [keyOf]
- * instead of by instance identity: the platform mints a new [MediaController]
- * per session on every enumeration, so an identity-keyed diff reports the whole
- * set as replaced each pass. A session that survives keeps the instance that
- * already carries its callback registration.
- *
- * Every enumerated session is watched, not only the one the display policy
- * selects: [selectPrimarySession] skips sessions that are neither playing nor
- * paused, and one of those starting playback is exactly the change the card has
- * to notice.
- *
- * Generic over the session type so the policy is unit-testable with plain value
- * holders instead of [MediaController] instances, which cannot be constructed
- * in JVM tests.
- */
-internal fun <K, T> reconcileWatchSet(
-    watched: Map<K, T>,
-    sessions: List<T>,
-    keyOf: (T) -> K,
-): WatchSetUpdate<K, T> =
-    sessions.associateBy(keyOf).let { enumerated ->
-        WatchSetUpdate(
-            watched = enumerated.mapValues { (key, session) -> watched[key] ?: session },
-            added = enumerated.filterKeys { it !in watched }.values.toList(),
-            removed = watched.filterKeys { it !in enumerated }.values.toList(),
-        )
-    }
-
-/**
- * Collapse the permission gate and the resolved session into the card state.
- * [nowPlaying] is a lambda so session inspection is skipped while the
- * notification-listener permission is missing.
- */
-internal fun musicCardStateOf(
-    hasPermission: Boolean,
-    nowPlaying: () -> NowPlaying?,
-): MusicCardState =
-    if (hasPermission) {
-        nowPlaying()?.let(MusicCardState::Playing) ?: MusicCardState.NoActiveSession
-    } else {
-        MusicCardState.NeedsPermission
-    }
-
-/**
- * Return the title the card shows for this metadata: METADATA_KEY_TITLE if not blank, else METADATA_KEY_DISPLAY_TITLE
- * if not blank, else null (the card then falls back to the source label). The one home of the rule, shared by the card
- * and the session trace, so both name the same track.
- */
-internal fun MediaMetadata.cardTitleOrNull(): String? =
-    getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
-        ?: getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }
-
-/**
- * Map one session's extracted fields to the card's [NowPlaying]. Operates on
- * plain values so the fallback branches are unit-testable without a
- * [MediaController]; [fallbackTitle] is a lambda so the source-label lookup
- * runs only when both metadata titles are blank. [canShuffle], [canRepeat],
- * [shuffleOn], [repeatMode], and [queue] pass through: shuffle/repeat state and
- * capability arrive as plain values from the media3 controller, which has no
- * platform getter.
- */
-internal fun nowPlayingOf(
-    metadata: MediaMetadata,
-    playbackState: PlaybackState?,
-    packageName: String,
-    fallbackTitle: () -> String,
-    canShuffle: Boolean = false,
-    canRepeat: Boolean = false,
-    shuffleOn: Boolean = false,
-    repeatMode: RepeatMode = RepeatMode.NONE,
-    queue: List<QueueEntry> = emptyList(),
-): NowPlaying =
-    (playbackState?.actions ?: 0L).let { actions ->
-        NowPlaying(
-            // METADATA_KEY_TITLE is empty for many podcast / radio / stream
-            // sessions; fall back to the display title and finally the source
-            // label so the 23sp title line is never blank.
-            title = metadata.cardTitleOrNull() ?: fallbackTitle(),
-            artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
-            album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM),
-            // Prefer METADATA_KEY_ART — the full-size artwork some apps publish
-            // beside the album thumb — so the expanded panel gets the sharpest
-            // bitmap available; the small card scales it down regardless.
-            albumArt =
-                (
-                    metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                        ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                )?.asImageBitmap(),
-            // sourceIcon is resolved downstream off Main (see stateFlow).
-            // A paused controller renders with isPlaying=false (Play icon,
-            // resumable), but stays on screen via selectPrimaryController.
-            isPlaying = playbackState.isPlaying(),
-            positionMs = playbackState?.position ?: 0L,
-            durationMs = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION),
-            packageName = packageName,
-            playbackSpeed = playbackState?.playbackSpeed ?: 1f,
-            positionUpdateTimeMs = playbackState?.lastPositionUpdateTime ?: 0L,
-            canSeek = (actions and PlaybackState.ACTION_SEEK_TO) != 0L,
-            // Shuffle / repeat capability is a media3-controller fact (command
-            // availability), not an action bit — supplied by the repository once
-            // the async controller connects; false until then.
-            canShuffle = canShuffle,
-            canRepeat = canRepeat,
-            canSkipToQueueItem = (actions and PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM) != 0L,
-            shuffleOn = shuffleOn,
-            repeatMode = repeatMode,
-            queue = queue,
-        )
-    }

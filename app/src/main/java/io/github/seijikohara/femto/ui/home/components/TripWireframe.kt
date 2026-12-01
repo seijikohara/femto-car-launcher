@@ -1,4 +1,4 @@
-package io.github.seijikohara.femto.data.location
+package io.github.seijikohara.femto.ui.home.components
 
 /**
  * Expands a [TripGeometry] into a flat GL_LINES vertex list — track polyline +

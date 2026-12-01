@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,7 +31,6 @@ import com.composables.icons.lucide.Plus
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -197,10 +195,7 @@ private fun GroupSegment(
 // dashboard divider opacity with the speed overlay and dock.
 @Composable
 private fun GroupDivider(modifier: Modifier = Modifier) =
-    HorizontalDivider(
-        modifier = modifier.padding(horizontal = GROUP_DIVIDER_INSET),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha),
-    )
+    FemtoHorizontalDivider(modifier = modifier.padding(horizontal = GROUP_DIVIDER_INSET))
 
 @Composable
 private fun ControlIcon(

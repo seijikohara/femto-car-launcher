@@ -3,7 +3,6 @@ package io.github.seijikohara.femto.data.music
 import android.graphics.Bitmap
 import android.media.session.PlaybackState
 import io.github.seijikohara.femto.testfixtures.fakeMediaMetadata
-import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.fakePlaybackState
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -167,41 +166,6 @@ class MusicSessionMappingTest {
         val update = reconcile(watched = mapOf("second" to second), sessions = listOf(first, second))
 
         assertEquals(listOf("first", "second"), update.watched.values.map { it.name })
-    }
-
-    // -- musicCardStateOf ----------------------------------------------------
-
-    @Test
-    fun `musicCardStateOf reports NeedsPermission while the listener grant is missing`() {
-        assertEquals(
-            MusicCardState.NeedsPermission,
-            musicCardStateOf(hasPermission = false) { fakeNowPlaying() },
-        )
-    }
-
-    @Test
-    fun `musicCardStateOf does not inspect sessions while the grant is missing`() {
-        // Session enumeration throws SecurityException before the grant, so the
-        // lambda must stay unevaluated on the NeedsPermission path.
-        musicCardStateOf(hasPermission = false) { error("session inspected without permission") }
-    }
-
-    @Test
-    fun `musicCardStateOf wraps a resolved session in Playing`() {
-        val nowPlaying = fakeNowPlaying()
-
-        assertEquals(
-            MusicCardState.Playing(nowPlaying),
-            musicCardStateOf(hasPermission = true) { nowPlaying },
-        )
-    }
-
-    @Test
-    fun `musicCardStateOf falls back to NoActiveSession when nothing resolves`() {
-        assertEquals(
-            MusicCardState.NoActiveSession,
-            musicCardStateOf(hasPermission = true) { null },
-        )
     }
 
     // -- nowPlayingOf --------------------------------------------------------

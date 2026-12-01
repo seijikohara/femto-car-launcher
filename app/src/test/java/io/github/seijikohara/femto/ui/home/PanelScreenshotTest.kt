@@ -34,6 +34,8 @@ import io.github.seijikohara.femto.ui.destination.RenameDraft
 import io.github.seijikohara.femto.ui.destination.RouteStep
 import io.github.seijikohara.femto.ui.drawer.AppDrawerUiState
 import io.github.seijikohara.femto.ui.drawer.AppsPanel
+import io.github.seijikohara.femto.ui.drawer.AppsPanelUiState
+import io.github.seijikohara.femto.ui.drawer.DrawerOptions
 import io.github.seijikohara.femto.ui.home.components.CalendarCard
 import io.github.seijikohara.femto.ui.home.components.CalendarPanel
 import io.github.seijikohara.femto.ui.home.components.WeatherPanel
@@ -312,20 +314,18 @@ class PanelScreenshotTest {
         // Recents are recency-ordered (not alphabetical), a distinct signal.
         val recentLabels = setOf("Maps", "Weather", "Phone", "Music")
         AppsPanel(
-            uiState = AppDrawerUiState.Content(apps = apps, recentApps = apps.filter { it.label in recentLabels }),
-            layout = DrawerLayout.GRID,
-            iconSize = DrawerIconSize.MEDIUM,
-            pinned = listOf("com.example.maps/.Main", "com.example.phone/.Main"),
-            hidden = emptySet(),
-            onLaunch = {},
-            onTogglePin = {},
-            onToggleHide = {},
-            onOpenAppInfo = {},
-            onRequestUninstall = {},
-            onToggleLayout = {},
-            onSelectIconSize = {},
-            onReorderPins = {},
-            onRetry = {},
+            uiState =
+                AppsPanelUiState(
+                    apps = AppDrawerUiState.Content(apps = apps, recentApps = apps.filter { it.label in recentLabels }),
+                    options =
+                        DrawerOptions(
+                            layout = DrawerLayout.GRID,
+                            iconSize = DrawerIconSize.MEDIUM,
+                            pinned = listOf("com.example.maps/.Main", "com.example.phone/.Main"),
+                            hidden = emptySet(),
+                        ),
+                ),
+            onAction = {},
             onClose = {},
             modifier = Modifier.fillMaxSize(),
         )

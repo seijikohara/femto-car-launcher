@@ -61,7 +61,7 @@ internal class WebViewFactsCollector(
         withContext(Dispatchers.IO) {
             val webViewPackage = WebView.getCurrentWebViewPackage()
             // Report what the hosts actually see: the map WebView appends the
-            // launcher's identifying token to the platform agent (WebMapView).
+            // launcher's identifying token to the platform agent (createLiveMapWebView).
             val userAgent =
                 runCatching { WebSettings.getDefaultUserAgent(context) }
                     .getOrNull()

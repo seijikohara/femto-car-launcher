@@ -24,6 +24,7 @@ import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHADOW_SIZE_DP
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_TINT_SCALE
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
+import io.github.seijikohara.femto.ui.theme.dividerColor
 
 /**
  * Glass blur + tint, plus an optional outline and drop shadow, for the map
@@ -131,7 +132,7 @@ internal fun Modifier.glassChrome(
                 // shared DividerAlpha, so the opt-in panel outline reads as one family.
                 Modifier.border(
                     GlassBorderWidth,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha),
+                    dividerColor(),
                     shape,
                 )
             } else {

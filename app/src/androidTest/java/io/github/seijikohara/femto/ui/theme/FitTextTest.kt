@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 /**
  * FitText contract: the font shrinks within `minFontSize .. style.fontSize` to
  * fit the available width, and never drops below the floor — it ellipsizes at the
- * floor instead of shrinking past it. Uses [calendarWeekday] (20sp, floor 18sp)
+ * floor instead of shrinking past it. Uses [calendarWeekday] (20sp, floor 16sp)
  * as the exemplar style.
  */
 class FitTextTest {

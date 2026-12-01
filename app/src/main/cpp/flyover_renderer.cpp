@@ -698,7 +698,7 @@ struct FlyoverRenderer {
         VkClearValue clear{};
         // The scene backdrop, pushed from Kotlin via flyover_set_theme so the
         // clear colour follows the light/dark palette (TripScenePalette). The
-        // Kotlin TripScenePalette is the single backdrop SSOT.
+        // Kotlin theme colours in ui/theme/Color.kt are the single backdrop SSOT.
         clear.color = {{theme.clear[0], theme.clear[1], theme.clear[2], 1.0f}};
         VkRenderPassBeginInfo rp{};
         rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;

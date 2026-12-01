@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
@@ -177,8 +176,9 @@ private fun SearchIconButton(
     shapes = IconButtonDefaults.shapes(),
     modifier = modifier.size(FemtoDimens.MinTouchTarget),
 ) {
-    FemtoIcon(imageVector = icon, contentDescription = description, modifier = Modifier.size(SearchIconSize))
+    FemtoIcon(
+        imageVector = icon,
+        contentDescription = description,
+        modifier = Modifier.size(FemtoDimens.ControlIconSize),
+    )
 }
-
-// Matches the settings back arrow and the panel bar icons.
-private val SearchIconSize = 28.dp

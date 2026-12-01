@@ -42,13 +42,25 @@ internal class LocationGraph private constructor(
 
     private val locationRepository = LocationRepository(context, preferences.settings)
 
-    /** Track recorder; Settings reaches it for delete / GPX export. */
-    val trackLog: TrackLogRepository =
-        TrackLogRepository(
-            dao = TrackLogDatabase.get(context).trackPointDao(),
+    private val trackPointDao = TrackLogDatabase.get(context).trackPointDao()
+
+    private val trackRecorder =
+        TrackRecorder(
+            dao = trackPointDao,
             settings = preferences.settings,
             scope = scope,
         )
+
+    // Held only so the graph owns it; its prune loop runs on the graph scope.
+    private val trackRetention =
+        TrackRetention(
+            dao = trackPointDao,
+            settings = preferences.settings,
+            scope = scope,
+        )
+
+    /** Track log reader; Settings reaches it for delete / GPX export. */
+    val trackLog: TrackLogRepository = TrackLogRepository(dao = trackPointDao)
 
     private val tripRepository =
         TripRepository(
@@ -57,7 +69,7 @@ internal class LocationGraph private constructor(
             // The tap runs on the trip chain's single sequence, so the recorder
             // sees exactly the fixes trip math accepts — same lifecycle, no
             // second collector on the shared location flow.
-            trackTap = TripFixTap { location, tripId -> trackLog.offer(location, tripId) },
+            trackTap = TripFixTap { location, tripId -> trackRecorder.offer(location, tripId) },
             autoReset = preferences.settings.map { it.tripAutoReset }.distinctUntilChanged(),
         )
 

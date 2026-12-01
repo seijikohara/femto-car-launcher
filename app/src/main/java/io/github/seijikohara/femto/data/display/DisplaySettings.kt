@@ -292,7 +292,7 @@ internal data class DisplaySettings(
      * User-supplied OSM tile host (an origin such as `https://tiles.example.org`)
      * that replaces the build's default for every tile, style, sprite and glyph
      * request; blank means the default. The host rotates back to the default on
-     * a failed load — see WebMapView.mapTileHosts.
+     * a failed load — see LiveMapReloadPolicy.mapTileHosts.
      */
     val mapTileHost: String = "",
     /**

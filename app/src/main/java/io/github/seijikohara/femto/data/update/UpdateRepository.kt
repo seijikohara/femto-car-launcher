@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest in autoCheckEvaluations.
-
 package io.github.seijikohara.femto.data.update
 
 import android.content.Context
@@ -15,20 +13,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -41,23 +33,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
-import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 
-private const val TAG = "UpdateRepository"
-
-// The automatic check runs at most once a day: the manifest read is cheap, but
-// a launcher that phones home every tick would be one nobody asked for.
-private const val AUTO_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
-
-// The staged download: the APK and the manifest it was verified against, side
-// by side so the system reclaims them together. Fixed names — the manifest's
-// asset name is remote input and never becomes a path.
-private const val STAGED_APK = "update.apk"
-private const val STAGED_MANIFEST = "update.json"
+internal const val UPDATE_REPOSITORY_TAG = "UpdateRepository"
 
 // Two confirmations for one session must never stack. A tap on "show again"
 // while the dialog is still coming up, a double tap on a head unit's touch
@@ -68,115 +49,6 @@ private const val STAGED_MANIFEST = "update.json"
 // while the vehicle moved) shows at once. Internal so tests probe both sides
 // of it.
 internal const val CONFIRMATION_RESHOW_GUARD_MS = 10_000L
-
-/** Why the last update action failed, for the UI to phrase. */
-internal enum class UpdateFailure {
-    /** The feed or the download could not be reached. */
-    NETWORK,
-
-    /** The feed asked this client to wait (HTTP 403 / 429). */
-    RATE_LIMITED,
-
-    /**
-     * The device could not store the update: a full disk or an unwritable
-     * directory for the download, or too little space for the platform to
-     * install it.
-     */
-    STORAGE,
-
-    /** The downloaded file does not match the manifest's size or SHA-256. */
-    VERIFY,
-
-    /** The platform refused the APK as signed with a different key. */
-    INSTALL_CONFLICT,
-
-    /**
-     * The device blocks the install: a policy, a verifier, or a system that
-     * cannot show the install confirmation (its package installer disabled).
-     */
-    INSTALL_BLOCKED,
-
-    /**
-     * Android's developer verification needed a connection it did not have,
-     * so the install did not go ahead; a retry online may pass.
-     */
-    DEVELOPER_VERIFICATION_OFFLINE,
-
-    /**
-     * Android's developer verification blocked the install: the developer
-     * could not be verified, or the verifier failed for a reason it did not
-     * name.
-     */
-    DEVELOPER_VERIFICATION_BLOCKED,
-
-    /** Anything else, e.g. the platform could not take the file at all. */
-    OTHER,
-}
-
-/** The updater's lifecycle, as the Settings section and the dock badge render it. */
-internal sealed interface UpdateState {
-    /** This build never checks: a local build, or a flavor without a feed. */
-    data object Disabled : UpdateState
-
-    /**
-     * No result in this process yet. [lastAttemptAt] is the last recorded
-     * check attempt — failed and uninformative ones included — or null if none.
-     */
-    data class Idle(
-        val lastAttemptAt: Instant?,
-    ) : UpdateState
-
-    data object Checking : UpdateState
-
-    data object UpToDate : UpdateState
-
-    data class Available(
-        val manifest: UpdateManifest,
-    ) : UpdateState
-
-    /** [fraction] runs 0..1 over the manifest's APK size. */
-    data class Downloading(
-        val manifest: UpdateManifest,
-        val fraction: Float,
-    ) : UpdateState
-
-    /**
-     * [file] matched the manifest's size and SHA-256 when it was downloaded.
-     * The hash is checked again right before the hand-off, so only a matching
-     * file is ever installed.
-     */
-    data class Ready(
-        val manifest: UpdateManifest,
-        val file: File,
-    ) : UpdateState
-
-    /**
-     * Handed to the platform, which may be waiting for the user to confirm.
-     * [sessionId] is the platform's install session once the file is staged
-     * in one. [confirmation] is the platform's request for the user's
-     * confirmation once it has arrived; [UpdateRepository.install] shows it
-     * again, because a confirmation dismissed with Home sends no verdict, or
-     * for the first time, when it arrived while the vehicle moved.
-     */
-    data class Installing(
-        val manifest: UpdateManifest,
-        val sessionId: Int? = null,
-        val confirmation: InstallConfirmation? = null,
-    ) : UpdateState
-
-    /**
-     * [manifest] is set when the failure concerns a known offer, which
-     * [UpdateRepository.download] can retry; null means only a new check helps.
-     * [staged] says the offer's verified download is still staged (an install
-     * the platform refused keeps it), so a retry needs no transfer and
-     * [UpdateRepository.discard] can delete it.
-     */
-    data class Failed(
-        val reason: UpdateFailure,
-        val manifest: UpdateManifest?,
-        val staged: Boolean = false,
-    ) : UpdateState
-}
 
 /** A claim that won: the state it was made from and the successor it published. */
 private data class Claim<out T : UpdateState>(
@@ -221,12 +93,11 @@ internal class UpdateRepository internal constructor(
     private val scope: CoroutineScope,
     // The updater's own directory, deleted wholesale whenever the staged
     // download goes: never one that other files share.
-    private val stagingDir: File,
+    stagingDir: File,
     // Hashing and file IO run here; tests inject their scheduler's dispatcher.
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : InstallVerdicts {
-    private val stagedApk = File(stagingDir, STAGED_APK)
-    private val stagedManifest = File(stagingDir, STAGED_MANIFEST)
+    private val staging = StagedUpdate(stagingDir)
 
     private val _state =
         MutableStateFlow<UpdateState>(if (enabled) UpdateState.Idle(lastAttemptAt = null) else UpdateState.Disabled)
@@ -363,14 +234,14 @@ internal class UpdateRepository internal constructor(
         return if (kept != null) {
             scope.launch { presentUnlessMoving(sessionId, confirmation) }
         } else {
-            Log.w(TAG, "ignored a confirmation for session $sessionId")
+            Log.w(UPDATE_REPOSITORY_TAG, "ignored a confirmation for session $sessionId")
             null
         }
     }
 
     /** The user declined session [sessionId]'s install, or it was abandoned: offer the same verified file again. */
     override fun onInstallCancelled(sessionId: Int): Job? =
-        settleInstall(sessionId) { UpdateState.Ready(it, stagedApk) }
+        settleInstall(sessionId) { UpdateState.Ready(it, staging.apk) }
 
     /**
      * The platform refused session [sessionId]'s install for [reason]. The
@@ -474,19 +345,19 @@ internal class UpdateRepository internal constructor(
     // when the system trimmed the APK. Anything else staged is deleted, the APK
     // of an install that has since landed included.
     private fun restoreStaged(): UpdateState? {
-        val manifest = stagedManifestOrNull()?.takeIf { it.isOffer() }
+        val manifest = staging.manifestOrNull()?.takeIf { it.isOffer() }
         return when {
             manifest == null -> {
-                clearStaged()
+                staging.clear()
                 null
             }
 
-            stagedApk.hasSizeOf(manifest) -> {
-                UpdateState.Ready(manifest, stagedApk)
+            staging.hasApkSizedFor(manifest) -> {
+                UpdateState.Ready(manifest, staging.apk)
             }
 
             else -> {
-                clearStagedApk()
+                staging.clearApk()
                 UpdateState.Available(manifest)
             }
         }
@@ -542,9 +413,13 @@ internal class UpdateRepository internal constructor(
     // test that pins the gate relies on it, and with the store read first the
     // in-memory check alone would mask a missing gate.
     private suspend fun claimAutoCheck(): Pair<UpdateState, Instant>? {
-        if (!isDue(lastAttemptAtMs)) return null
+        if (!isAutoCheckDue(clock.millis(), lastAttemptAtMs)) return null
         val settings = store.settings.first()
-        if (!settings.autoCheck || !(recheckAtOnce || isDue(settings.lastCheckAttemptAt))) return null
+        if (!settings.autoCheck ||
+            !(recheckAtOnce || isAutoCheckDue(clock.millis(), settings.lastCheckAttemptAt))
+        ) {
+            return null
+        }
         // Behind an offer (a verified download, an available build, or a
         // failure that still names one) the check runs without claiming the
         // state. The offer stays on screen, so the dock's dot and the step row
@@ -564,10 +439,6 @@ internal class UpdateRepository internal constructor(
             recheckAtOnce = false
             store.setLastCheckAttemptAt(now.toEpochMilli())
         }
-
-    private fun isDue(lastAttemptAt: Long?): Boolean =
-        lastAttemptAt == null ||
-            (clock.millis() - lastAttemptAt).let { elapsed -> elapsed < 0 || elapsed >= AUTO_CHECK_INTERVAL_MS }
 
     // No other action leaves Checking, so the claimed check publishes plainly.
     private suspend fun publishCheck(
@@ -665,7 +536,7 @@ internal class UpdateRepository internal constructor(
     private fun usableManifestOrNull(result: FeedResult): UpdateManifest? =
         (result as? FeedResult.Found)?.manifest?.takeIf { manifest ->
             manifest.isUsableFor(channel, feedBase).also { usable ->
-                if (!usable) Log.w(TAG, "ignored an unusable manifest: $manifest")
+                if (!usable) Log.w(UPDATE_REPOSITORY_TAG, "ignored an unusable manifest: $manifest")
             }
         }
 
@@ -702,10 +573,12 @@ internal class UpdateRepository internal constructor(
         stagingLock.withLock {
             // A copy already staged for this very manifest — kept after a refused
             // install — needs no second transfer; the hand-off checks its hash.
-            if (withContext(ioDispatcher) { isStaged(manifest) }) return@withLock UpdateState.Ready(manifest, stagedApk)
-            withContext(ioDispatcher) { clearStaged() }
+            if (withContext(ioDispatcher) { staging.holds(manifest) }) {
+                return@withLock UpdateState.Ready(manifest, staging.apk)
+            }
+            withContext(ioDispatcher) { staging.clear() }
             val result =
-                feed.download(manifest.apk.url, stagedApk, manifest.apk.size) { fraction ->
+                feed.download(manifest.apk.url, staging.apk, manifest.apk.size) { fraction ->
                     reportProgress(manifest, fraction)
                 }
             when (result) {
@@ -721,12 +594,12 @@ internal class UpdateRepository internal constructor(
     // the moments since the manifest was read (its APK URL never changes), and
     // only a new check can tell which.
     private fun verifyStaged(manifest: UpdateManifest): UpdateState =
-        if (stagedApk.matches(manifest)) {
-            writeStagedManifest(manifest)
-            UpdateState.Ready(manifest, stagedApk)
+        if (staging.apkMatches(manifest)) {
+            staging.writeManifest(manifest)
+            UpdateState.Ready(manifest, staging.apk)
         } else {
-            Log.w(TAG, "download of ${manifest.versionName} does not match its manifest; deleted")
-            clearStaged()
+            Log.w(UPDATE_REPOSITORY_TAG, "download of ${manifest.versionName} does not match its manifest; deleted")
+            staging.clear()
             UpdateState.Failed(UpdateFailure.VERIFY, manifest = null)
         }
 
@@ -748,9 +621,9 @@ internal class UpdateRepository internal constructor(
     // went bad — so a retry downloads it afresh.
     private suspend fun handOff(installing: UpdateState.Installing) {
         val manifest = installing.manifest
-        if (!withContext(ioDispatcher) { stagedApk.matches(manifest) }) {
-            Log.w(TAG, "staged ${manifest.versionName} no longer matches its manifest; deleted")
-            withContext(ioDispatcher) { clearStagedApk() }
+        if (!withContext(ioDispatcher) { staging.apkMatches(manifest) }) {
+            Log.w(UPDATE_REPOSITORY_TAG, "staged ${manifest.versionName} no longer matches its manifest; deleted")
+            withContext(ioDispatcher) { staging.clearApk() }
             claim { current -> UpdateState.Failed(UpdateFailure.VERIFY, manifest).takeIf { current == installing } }
             return
         }
@@ -777,7 +650,7 @@ internal class UpdateRepository internal constructor(
     // alone), so the attach is written plainly. Null when the platform took no
     // session.
     private suspend fun stageSession(installing: UpdateState.Installing): UpdateState.Installing? =
-        platformCall("staging the update") { installer.stage(stagedApk) }
+        platformCall("staging the update") { installer.stage(staging.apk) }
             ?.let { sessionId -> installing.copy(sessionId = sessionId).also { _state.value = it } }
 
     // A confirmation left unanswered (dismissed with Home, or held while the
@@ -792,7 +665,7 @@ internal class UpdateRepository internal constructor(
             installing.confirmation?.let { present(sessionId, it) }
             return
         }
-        claim { current -> UpdateState.Ready(installing.manifest, stagedApk).takeIf { current == installing } }
+        claim { current -> UpdateState.Ready(installing.manifest, staging.apk).takeIf { current == installing } }
             ?: return
         syncPendingRecord()
     }
@@ -807,7 +680,7 @@ internal class UpdateRepository internal constructor(
         runCatching { call() }
             .onFailure {
                 if (it is CancellationException) throw it
-                Log.w(TAG, "$step failed", it)
+                Log.w(UPDATE_REPOSITORY_TAG, "$step failed", it)
             }.getOrNull()
 
     // Only a fix that shows the vehicle moving holds the arriving confirmation
@@ -824,7 +697,7 @@ internal class UpdateRepository internal constructor(
     ) {
         when {
             motion.currentOrUnknown() == VehicleMotion.MOVING -> {
-                Log.i(TAG, "session $sessionId: confirmation held while the vehicle moves")
+                Log.i(UPDATE_REPOSITORY_TAG, "session $sessionId: confirmation held while the vehicle moves")
             }
 
             _state.value.installingOrNull(sessionId)?.confirmation === confirmation -> {
@@ -902,7 +775,7 @@ internal class UpdateRepository internal constructor(
     // of finding the file about to go.
     private fun launchDroppingStaged(offer: UpdateState.Available) =
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            stagingLock.withLock { withContext(ioDispatcher) { clearStaged() } }
+            stagingLock.withLock { withContext(ioDispatcher) { staging.clear() } }
             recordOffer(offer)
             syncPendingRecord()
         }
@@ -915,7 +788,7 @@ internal class UpdateRepository internal constructor(
     // A build signed with another key, already noted in memory (noteRefused):
     // its file goes, and the refusal is persisted for later processes.
     private suspend fun refuse() {
-        clearStaged()
+        staging.clear()
         store.setRefusedVersionCode(refusedVersionCode)
     }
 
@@ -927,36 +800,6 @@ internal class UpdateRepository internal constructor(
         pendingRecordLock.withLock {
             store.setPendingInstallVersionCode((_state.value as? UpdateState.Installing)?.manifest?.versionCode)
         }
-
-    private fun isStaged(manifest: UpdateManifest): Boolean =
-        stagedManifestOrNull() == manifest && stagedApk.hasSizeOf(manifest)
-
-    private fun stagedManifestOrNull(): UpdateManifest? =
-        stagedManifest.takeIf { it.isFile }?.let { file ->
-            runCatching { parseUpdateManifest(file.readText()) }
-                .onFailure { Log.w(TAG, "staged manifest unreadable", it) }
-                .getOrNull()
-        }
-
-    // Written only once the APK verified: while the APK stays it vouches for
-    // it, and if the system trims the APK it still carries the offer across a
-    // restart. A failed write costs only that restore.
-    private fun writeStagedManifest(manifest: UpdateManifest) {
-        runCatching { stagedManifest.writeText(manifest.toJson()) }
-            .onFailure { Log.w(TAG, "staging the manifest failed", it) }
-    }
-
-    // Everything under [stagingDir] belongs to the staged download, a
-    // transfer's leftover part file included.
-    private fun clearStaged() {
-        stagingDir.deleteRecursively()
-    }
-
-    // The staged APK and any transfer leftover go; the manifest stays, so the
-    // offer outlives the file.
-    private fun clearStagedApk() {
-        stagingDir.listFiles()?.filterNot { it == stagedManifest }?.forEach { it.deleteRecursively() }
-    }
 
     companion object {
         @Volatile
@@ -1030,96 +873,6 @@ internal class UpdateRepository internal constructor(
     }
 }
 
-/**
- * The evaluations behind [UpdateRepository.maybeAutoCheck]: the [online] state
- * on every clock tick and every online edge. They are collected only while
- * automatic checks are on, so turning the checks off also releases the clock
- * receiver and the network callback behind [ticks] and [online].
- *
- * A source that fails (the platform refusing the network callback, for one)
- * ends the evaluations for the life of the process, logged. The driver runs
- * in the updater's own scope, which has no exception handler, so an escape
- * would take down the HOME process; manual checks keep working without it.
- */
-internal fun autoCheckEvaluations(
-    autoCheck: Flow<Boolean>,
-    online: Flow<Boolean>,
-    ticks: Flow<*>,
-): Flow<Boolean> =
-    autoCheck
-        .distinctUntilChanged()
-        .flatMapLatest { on ->
-            if (on) combine(online, ticks) { isOnline, _ -> isOnline } else emptyFlow()
-        }.catch { e ->
-            if (e is CancellationException) throw e
-            Log.w(TAG, "automatic checks stopped", e)
-        }
-
-/**
- * Whether a check may start from this state ([UpdateRepository.checkNow]
- * ignores every other one). Internal so the Settings check row is tappable
- * exactly when a tap would do something.
- */
-internal fun UpdateState.isResting(): Boolean =
-    this is UpdateState.Idle ||
-        this == UpdateState.UpToDate ||
-        this is UpdateState.Available ||
-        this is UpdateState.Failed
-
-/**
- * The newer build this state names that is not installed yet: offered,
- * downloading, verified, handed to the installer, or failed while the offer is
- * still known; null otherwise. The dock's badge, the Updates entry's dot in
- * the Settings category list and the section's "Available version" row all
- * read this one rule, so they cannot disagree, and none blinks off between
- * steps.
- */
-internal fun UpdateState.offeredManifestOrNull(): UpdateManifest? =
-    when (this) {
-        is UpdateState.Available -> manifest
-        is UpdateState.Downloading -> manifest
-        is UpdateState.Ready -> manifest
-        is UpdateState.Installing -> manifest
-        is UpdateState.Failed -> manifest
-        UpdateState.Disabled, is UpdateState.Idle, UpdateState.Checking, UpdateState.UpToDate -> null
-    }
-
-/**
- * The build whose verified download is staged and waits for the user: one
- * ready to install, or one an install failure kept. Null otherwise, a
- * download under way and one in the installer's hands included. What
- * [UpdateRepository.discard] deletes, and when Settings offers to.
- */
-internal fun UpdateState.discardableOrNull(): UpdateManifest? =
-    when (this) {
-        is UpdateState.Ready -> manifest
-        is UpdateState.Failed -> manifest?.takeIf { staged }
-        else -> null
-    }
-
-/**
- * The offered build waiting for the user's next step: available, verified, or
- * failed while still known. Null otherwise: a download under way, or an
- * install in the installer's hands, has a step of its own to finish first.
- * What [UpdateRepository.skip] skips, and when Settings offers to.
- */
-internal fun UpdateState.skippableOrNull(): UpdateManifest? =
-    when (this) {
-        is UpdateState.Available -> manifest
-        is UpdateState.Ready -> manifest
-        is UpdateState.Failed -> manifest
-        else -> null
-    }
-
-/**
- * Whether this state names a newer build that is not installed yet
- * ([offeredManifestOrNull]) and that the user has not skipped
- * ([UpdateSettings.skipped]): the dock's dot and the Updates entry's dot in the
- * Settings category list.
- */
-internal fun UpdateState.offersUpdate(settings: UpdateSettings): Boolean =
-    offeredManifestOrNull()?.let { !settings.skipped(it.versionCode) } == true
-
 // The install attempt this state is, if it is the one on [sessionId].
 private fun UpdateState.installingOrNull(sessionId: Int): UpdateState.Installing? =
     (this as? UpdateState.Installing)?.takeIf { it.sessionId == sessionId }
@@ -1136,21 +889,3 @@ private fun UpdateState.offerOrNull(): UpdateManifest? =
         is UpdateState.Failed -> manifest
         else -> null
     }
-
-private fun File.hasSizeOf(manifest: UpdateManifest): Boolean = isFile && length() == manifest.apk.size
-
-// Size first: a mismatch there settles it without reading ~45 MB. A file that
-// cannot be read counts as a mismatch, so the gate fails closed.
-private fun File.matches(manifest: UpdateManifest): Boolean =
-    hasSizeOf(manifest) && runCatching { sha256Hex() }.getOrNull() == manifest.apk.sha256
-
-private fun File.sha256Hex(): String =
-    MessageDigest
-        .getInstance("SHA-256")
-        .apply {
-            inputStream().use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                generateSequence { input.read(buffer).takeIf { it != -1 } }.forEach { update(buffer, 0, it) }
-            }
-        }.digest()
-        .toHexString()

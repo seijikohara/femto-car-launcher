@@ -13,8 +13,7 @@ import androidx.compose.ui.unit.dp
  * Reads the window content size from [LocalWindowInfo] (`containerSize`, in
  * pixels) rather than the lint-flagged `LocalConfiguration.screenHeightDp`,
  * converting to [Dp] through the current density. The shared helper is the SSOT
- * for the launcher's bottom-sheet heights (drawer, settings, assistant,
- * diagnostics, licenses, font picker).
+ * for the launcher's bottom-sheet heights.
  */
 @Composable
 internal fun rememberSheetHeight(fraction: Float): Dp {

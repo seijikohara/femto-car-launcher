@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.drawer
 
-import android.content.ComponentName
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,8 +17,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
-import io.github.seijikohara.femto.data.apps.DrawerIconSize
-import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -47,26 +44,18 @@ class AppsPanelSearchTest {
     private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
     private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
 
-    private val launched = mutableListOf<ComponentName>()
+    private val actions = mutableListOf<AppDrawerAction>()
 
     private fun setPanel() =
         rule.setContent {
             FemtoTheme {
                 AppsPanel(
-                    uiState = AppDrawerUiState.Content(apps = listOf(maps, music)),
-                    layout = DrawerLayout.GRID,
-                    iconSize = DrawerIconSize.MEDIUM,
-                    pinned = emptyList(),
-                    hidden = emptySet(),
-                    onLaunch = { launched += it },
-                    onTogglePin = {},
-                    onToggleHide = {},
-                    onOpenAppInfo = {},
-                    onRequestUninstall = {},
-                    onToggleLayout = {},
-                    onSelectIconSize = {},
-                    onReorderPins = {},
-                    onRetry = {},
+                    uiState =
+                        AppsPanelUiState(
+                            apps = AppDrawerUiState.Content(apps = listOf(maps, music)),
+                            options = DrawerOptions.Default,
+                        ),
+                    onAction = { actions += it },
                     onClose = {},
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -98,7 +87,7 @@ class AppsPanelSearchTest {
         inResults(hasText("Maps")).assertDoesNotExist()
         inResults(hasText("Music")).assertIsDisplayed().performClick()
         rule.waitForIdle()
-        assertEquals(listOf(music.componentName), launched)
+        assertEquals(listOf(AppDrawerAction.Launch(music.componentName)), actions)
         assertSearchCollapsed()
     }
 

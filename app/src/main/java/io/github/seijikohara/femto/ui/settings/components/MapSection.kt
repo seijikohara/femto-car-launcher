@@ -71,7 +71,7 @@ internal fun MapSection(
         // blank, selecting also opens its entry dialog so the user can supply one
         // right away — MapSection owns this interception because the dialog lives
         // here.
-        val google = uiState.mapBackend == MapBackend.GOOGLEMAPS
+        val google = uiState.display.mapBackend == MapBackend.GOOGLEMAPS
         SettingsGroup {
             item { shapes ->
                 ChoiceRow(
@@ -81,10 +81,10 @@ internal fun MapSection(
                             MapBackend.OSM to stringResource(R.string.settings_map_backend_osm),
                             MapBackend.GOOGLEMAPS to stringResource(R.string.settings_map_backend_googlemaps),
                         ),
-                    selected = uiState.mapBackend,
+                    selected = uiState.display.mapBackend,
                     onSelect = { backend ->
                         onAction(SettingsAction.SetMapBackend(backend))
-                        if (backend == MapBackend.GOOGLEMAPS && uiState.googleMapsApiKey.isBlank()) {
+                        if (backend == MapBackend.GOOGLEMAPS && uiState.display.googleMapsApiKey.isBlank()) {
                             showGoogleKeyDialog = true
                         }
                     },
@@ -105,7 +105,7 @@ internal fun MapSection(
                             GoogleMapsRendering.VECTOR to
                                 stringResource(R.string.settings_google_maps_rendering_vector),
                         ),
-                    selected = uiState.googleMapsRendering,
+                    selected = uiState.display.googleMapsRendering,
                     onSelect = { onAction(SettingsAction.SetGoogleMapsRendering(it)) },
                     shapes = shapes,
                     summary = stringResource(R.string.settings_google_maps_rendering_note),
@@ -121,7 +121,7 @@ internal fun MapSection(
                             GoogleMapType.HYBRID to stringResource(R.string.settings_google_maps_type_hybrid),
                             GoogleMapType.TERRAIN to stringResource(R.string.settings_google_maps_type_terrain),
                         ),
-                    selected = uiState.googleMapsMapType,
+                    selected = uiState.display.googleMapsMapType,
                     onSelect = { onAction(SettingsAction.SetGoogleMapsMapType(it)) },
                     shapes = shapes,
                 )
@@ -129,7 +129,7 @@ internal fun MapSection(
             animatedItem(visible = google) { shapes ->
                 SwitchRow(
                     title = stringResource(R.string.settings_google_maps_traffic),
-                    checked = uiState.googleMapsTraffic,
+                    checked = uiState.display.googleMapsTraffic,
                     onCheckedChange = { onAction(SettingsAction.SetGoogleMapsTraffic(it)) },
                     shapes = shapes,
                 )
@@ -138,7 +138,7 @@ internal fun MapSection(
                 SettingsListItem(
                     title = stringResource(R.string.settings_google_maps_key),
                     shapes = shapes,
-                    summary = googleMapsKeySummary(uiState.googleMapsApiKey),
+                    summary = googleMapsKeySummary(uiState.display.googleMapsApiKey),
                     onClick = { showGoogleKeyDialog = true },
                 ) {
                     TrailingIcon(Lucide.ChevronRight)
@@ -148,7 +148,7 @@ internal fun MapSection(
                 SettingsListItem(
                     title = stringResource(R.string.settings_google_maps_map_id),
                     shapes = shapes,
-                    summary = googleMapsMapIdSummary(uiState.googleMapsMapId),
+                    summary = googleMapsMapIdSummary(uiState.display.googleMapsMapId),
                     onClick = { showGoogleMapIdDialog = true },
                 ) {
                     TrailingIcon(Lucide.ChevronRight)
@@ -171,12 +171,12 @@ internal fun MapSection(
         AnimatedVisibility(visible = google) {
             SettingsGroupNote(text = stringResource(R.string.settings_map_scheme_osm_only_note))
         }
-        AnimatedVisibility(visible = uiState.mapBackend == MapBackend.OSM) {
+        AnimatedVisibility(visible = uiState.display.mapBackend == MapBackend.OSM) {
             SettingsGroup(header = stringResource(R.string.settings_subheader_map_rendering)) {
                 item { shapes ->
                     SwitchRow(
                         title = stringResource(R.string.settings_group_map_3d),
-                        checked = uiState.map3dBuildings,
+                        checked = uiState.display.map3dBuildings,
                         onCheckedChange = { onAction(SettingsAction.SetMap3dBuildings(it)) },
                         shapes = shapes,
                     )
@@ -184,7 +184,7 @@ internal fun MapSection(
                 item { shapes ->
                     SwitchRow(
                         title = stringResource(R.string.settings_group_map_terrain),
-                        checked = uiState.mapTerrain,
+                        checked = uiState.display.mapTerrain,
                         onCheckedChange = { onAction(SettingsAction.SetMapTerrain(it)) },
                         shapes = shapes,
                         summary = stringResource(R.string.settings_map_terrain_desc),
@@ -197,7 +197,7 @@ internal fun MapSection(
                     SettingsListItem(
                         title = stringResource(R.string.settings_map_tile_host),
                         shapes = shapes,
-                        summary = mapTileHostSummary(uiState.mapTileHost),
+                        summary = mapTileHostSummary(uiState.display.mapTileHost),
                         onClick = { showTileHostDialog = true },
                     ) {
                         TrailingIcon(Lucide.ChevronRight)
@@ -237,8 +237,8 @@ internal fun MapSection(
             item { shapes ->
                 SliderRow(
                     title = stringResource(R.string.settings_group_map_tilt),
-                    valueLabel = stringResource(R.string.settings_map_tilt_value, uiState.mapTiltDeg),
-                    value = uiState.mapTiltDeg,
+                    valueLabel = stringResource(R.string.settings_map_tilt_value, uiState.display.mapTiltDeg),
+                    value = uiState.display.mapTiltDeg,
                     range = MIN_MAP_TILT..MAX_MAP_TILT,
                     onValueChange = { onAction(SettingsAction.SetMapTilt(it)) },
                     shapes = shapes,
@@ -247,8 +247,8 @@ internal fun MapSection(
             item { shapes ->
                 SliderRow(
                     title = stringResource(R.string.settings_group_map_zoom),
-                    valueLabel = stringResource(R.string.settings_map_zoom_value, uiState.mapZoom),
-                    value = uiState.mapZoom,
+                    valueLabel = stringResource(R.string.settings_map_zoom_value, uiState.display.mapZoom),
+                    value = uiState.display.mapZoom,
                     range = MIN_MAP_ZOOM..MAX_MAP_ZOOM,
                     onValueChange = { onAction(SettingsAction.SetMapZoom(it)) },
                     shapes = shapes,
@@ -257,7 +257,7 @@ internal fun MapSection(
             item { shapes ->
                 SwitchRow(
                     title = stringResource(R.string.settings_group_map_north_up),
-                    checked = uiState.mapNorthUp,
+                    checked = uiState.display.mapNorthUp,
                     onCheckedChange = { onAction(SettingsAction.SetMapNorthUp(it)) },
                     shapes = shapes,
                     summary = stringResource(R.string.settings_map_north_up_desc),
@@ -266,8 +266,8 @@ internal fun MapSection(
             item { shapes ->
                 SliderRow(
                     title = stringResource(R.string.settings_group_map_marker_pos),
-                    valueLabel = stringResource(R.string.settings_map_marker_pos_value, uiState.mapMarkerPos),
-                    value = uiState.mapMarkerPos,
+                    valueLabel = stringResource(R.string.settings_map_marker_pos_value, uiState.display.mapMarkerPos),
+                    value = uiState.display.mapMarkerPos,
                     range = MIN_MAP_MARKER_POS..MAX_MAP_MARKER_POS,
                     onValueChange = { onAction(SettingsAction.SetMapMarkerPos(it)) },
                     shapes = shapes,
@@ -276,7 +276,7 @@ internal fun MapSection(
         }
     }
     if (showGoogleKeyDialog) {
-        var draft by remember { mutableStateOf(uiState.googleMapsApiKey) }
+        var draft by remember { mutableStateOf(uiState.display.googleMapsApiKey) }
         AlertDialog(
             onDismissRequest = { showGoogleKeyDialog = false },
             title = { Text(stringResource(R.string.settings_google_maps_key)) },
@@ -320,7 +320,7 @@ internal fun MapSection(
         )
     }
     if (showGoogleMapIdDialog) {
-        var draft by remember { mutableStateOf(uiState.googleMapsMapId) }
+        var draft by remember { mutableStateOf(uiState.display.googleMapsMapId) }
         AlertDialog(
             onDismissRequest = { showGoogleMapIdDialog = false },
             title = { Text(stringResource(R.string.settings_google_maps_map_id)) },
@@ -367,7 +367,7 @@ internal fun MapSection(
         HttpsUrlDialog(
             title = stringResource(R.string.settings_map_tile_host),
             hint = stringResource(R.string.settings_map_tile_host_hint),
-            initialValue = uiState.mapTileHost,
+            initialValue = uiState.display.mapTileHost,
             saveLabel = stringResource(R.string.settings_map_tile_host_save),
             clearLabel = stringResource(R.string.settings_map_tile_host_clear),
             onSave = {

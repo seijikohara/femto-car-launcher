@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.drawer.components
 
-import android.content.ComponentName
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.sizeIn
@@ -49,10 +48,7 @@ internal fun AppItemMenu(
     isHidden: Boolean,
     expanded: Boolean,
     onDismiss: () -> Unit,
-    onTogglePin: (ComponentName) -> Unit,
-    onToggleHide: (ComponentName) -> Unit,
-    onOpenAppInfo: (ComponentName) -> Unit,
-    onRequestUninstall: (ComponentName) -> Unit,
+    actions: AppItemActions,
     modifier: Modifier = Modifier,
     leadingItems: (@Composable () -> Unit)? = null,
 ) = DropdownMenuPopup(
@@ -74,7 +70,7 @@ internal fun AppItemMenu(
             icon = if (isPinned) Lucide.PinOff else Lucide.Pin,
             shape = MenuDefaults.itemShape(index = 0, count = 2).shape,
             onClick = {
-                onTogglePin(entry.componentName)
+                actions.togglePin(entry.componentName)
                 onDismiss()
             },
         )
@@ -86,7 +82,7 @@ internal fun AppItemMenu(
             icon = if (isHidden) Lucide.Eye else Lucide.EyeOff,
             shape = MenuDefaults.itemShape(index = 1, count = 2).shape,
             onClick = {
-                onToggleHide(entry.componentName)
+                actions.toggleHide(entry.componentName)
                 onDismiss()
             },
         )
@@ -101,7 +97,7 @@ internal fun AppItemMenu(
             icon = Lucide.Info,
             shape = MenuDefaults.itemShape(index = 0, count = handOffCount).shape,
             onClick = {
-                onOpenAppInfo(entry.componentName)
+                actions.openAppInfo(entry.componentName)
                 onDismiss()
             },
         )
@@ -111,7 +107,7 @@ internal fun AppItemMenu(
                 icon = Lucide.Trash2,
                 shape = MenuDefaults.itemShape(index = 1, count = handOffCount).shape,
                 onClick = {
-                    onRequestUninstall(entry.componentName)
+                    actions.requestUninstall(entry.componentName)
                     onDismiss()
                 },
             )

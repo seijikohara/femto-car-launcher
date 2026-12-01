@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -25,6 +26,15 @@ private const val TAG = "AudioSpectrumRepo"
 // Probe window: at the typical 20 Hz capture rate this sees ~40 frames —
 // plenty to tell sustained silence from intermittent signal.
 private const val DIAGNOSIS_WINDOW_MS = 2_000L
+
+// The band edges every capture shares; read only, never written.
+private val SpectrumEdgesHz = spectrumBandEdgesHz()
+
+/** One FFT capture as the Visualizer delivered it: a copy of its bytes and the sampling rate in Hz. */
+private class FftFrame(
+    val fft: ByteArray,
+    val samplingRateHz: Int,
+)
 
 /**
  * Streams per-band spectrum levels of whatever audio the device is playing,
@@ -73,7 +83,7 @@ internal class AudioSpectrumRepository(
     }
 
     private fun captureFlow(): Flow<FloatArray?> =
-        callbackFlow {
+        callbackFlow<FftFrame?> {
             val visualizer = visualizerOrNull()
             if (visualizer == null) {
                 // Degrade to the flat render, never crash; one log line above
@@ -83,7 +93,6 @@ internal class AudioSpectrumRepository(
                 awaitClose {}
                 return@callbackFlow
             }
-            val edges = spectrumBandEdgesHz()
             runCatching {
                 visualizer.captureSize = Visualizer.getCaptureSizeRange()[1]
                 visualizer.setDataCaptureListener(
@@ -99,8 +108,10 @@ internal class AudioSpectrumRepository(
                             fft: ByteArray,
                             samplingRate: Int,
                         ) {
-                            // The Visualizer contract reports the rate in mHz.
-                            trySend(spectrumBandLevels(fft, samplingRate / 1000, edges))
+                            // The Visualizer reuses fft once the callback
+                            // returns, so the frame leaves as a copy. The
+                            // Visualizer contract reports the rate in mHz.
+                            trySend(FftFrame(fft.copyOf(), samplingRate / 1000))
                         }
                     },
                     Visualizer.getMaxCaptureRate(),
@@ -121,9 +132,16 @@ internal class AudioSpectrumRepository(
                 runCatching { visualizer.enabled = false }
                 visualizer.release()
             }
-        }.conflate()
-            // Band math off Main; capture callbacks arrive on the
-            // Visualizer's own thread either way.
+        }
+            // The capture callbacks land on Main: setDataCaptureListener posts
+            // them to the registering thread's looper, else the main one, and
+            // the Default worker that registers it has none. So the callback
+            // only copies the frame, and the band math runs in the map, on
+            // Default. The first conflate drops raw frames while the math is
+            // busy; the second keeps the hand-off to the collector conflated.
+            .conflate()
+            .map { frame -> frame?.let { spectrumBandLevels(it.fft, it.samplingRateHz, SpectrumEdgesHz) } }
+            .conflate()
             .flowOn(Dispatchers.Default)
 
     /**

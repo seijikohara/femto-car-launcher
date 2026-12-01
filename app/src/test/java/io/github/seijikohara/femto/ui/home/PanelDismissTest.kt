@@ -1,16 +1,22 @@
 package io.github.seijikohara.femto.ui.home
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TestDashboard
+import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.fakeAddress
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
@@ -42,9 +48,9 @@ class PanelDismissTest {
 
     private val actions = mutableListOf<HomeAction>()
 
-    private fun setDashboard() {
+    private fun setDashboard(setContent: (@Composable () -> Unit) -> Unit = rule::setContent) {
         actions.clear()
-        rule.setContent {
+        setContent {
             FemtoTheme {
                 TestDashboard(
                     uiState = State,
@@ -160,6 +166,42 @@ class PanelDismissTest {
         // launching an external app from a "close the panel" gesture is the
         // failure this pins.
         kotlin.test.assertTrue(actions.none { it is HomeAction.OpenMaps })
+    }
+
+    // The open panel is saved state (DashboardPanelsState.Saver): a rotation
+    // keeps the panel the driver opened.
+    @Test
+    fun an_open_panel_stays_open_when_the_activity_is_recreated() {
+        val restoration = StateRestorationTester(rule)
+        setDashboard(setContent = restoration::setContent)
+        openPanel("Open full-screen calendar")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        rule.onNodeWithContentDescription("Collapse").assertIsDisplayed()
+    }
+
+    // An accessibility service can still activate a card's expand action under
+    // an open panel (the catcher over the cards takes touches only). The card's
+    // panel replaces the open one instead of stacking over it.
+    // Ends idle: a test that ends on an action leaves its transitions to the next test in the JVM.
+    @Test
+    fun a_card_panel_opened_under_an_open_panel_replaces_it() {
+        setDashboard()
+        openPanel("Open full-screen calendar")
+
+        rule.onNodeWithContentDescription("Open full-screen weather").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+
+        // One panel, and it is the weather panel: each panel's header names its own app.
+        kotlin.test.assertEquals(
+            Triple(1, 1, 0),
+            Triple(
+                rule.countOf(hasContentDescription("Collapse")),
+                rule.countOf(hasContentDescription("Open weather")),
+                rule.countOf(hasContentDescription("Open calendar")),
+            ),
+        )
     }
 
     private companion object {

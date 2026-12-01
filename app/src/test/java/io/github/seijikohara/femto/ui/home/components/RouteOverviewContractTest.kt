@@ -36,7 +36,7 @@ class RouteOverviewContractTest {
             ?.groupValues
             ?.get(1)
             .orEmpty()
-        assertTrue("MapEventKind lacks \"$OVERVIEW_EVENT_KIND\": $kinds", "\"$OVERVIEW_EVENT_KIND\"" in kinds)
+        assertTrue("MapEventKind lacks \"${MapEventKinds.OVERVIEW}\": $kinds", "\"${MapEventKinds.OVERVIEW}\"" in kinds)
     }
 
     @Test fun `the host's shortest side is the page's minimum with its margin on both sides`() {
