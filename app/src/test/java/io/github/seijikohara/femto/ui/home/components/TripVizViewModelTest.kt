@@ -30,6 +30,8 @@ class TripVizViewModelTest {
                     currentTripId = { TRIP_ID },
                     computeDispatcher = StandardTestDispatcher(testScheduler),
                 )
+            // The first open (the panel sends Refresh every time it opens).
+            viewModel.onAction(TripVizAction.Refresh)
             advanceUntilIdle()
 
             val firstOpen = viewModel.uiState.value.selection

@@ -91,10 +91,6 @@ internal class TripVizViewModel(
     // geometry cache to fall out of sync. Touched only from viewModelScope (main).
     private var palette: TripScenePalette = TripScenePalette.Dark
 
-    init {
-        refresh()
-    }
-
     fun onAction(action: TripVizAction) {
         when (action) {
             is TripVizAction.Select -> select(action.tripId)
