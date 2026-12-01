@@ -29,7 +29,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -39,7 +38,6 @@ import kotlin.test.assertTrue
 // getLastKnownLocation seed synchronously, so the seeded fix is observable without
 // advancing a clock and no explicit scheduler linkage is required.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class LocationRepositoryTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
 

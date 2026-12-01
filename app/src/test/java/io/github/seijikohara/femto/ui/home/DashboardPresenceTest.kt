@@ -40,7 +40,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w1280dp-h720dp-mdpi")
+@Config(qualifiers = "w1280dp-h720dp-mdpi")
 class DashboardPresenceTest {
     @get:Rule
     val rule = createComposeRule()

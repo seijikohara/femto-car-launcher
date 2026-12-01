@@ -35,7 +35,7 @@ import kotlin.test.assertNotNull
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w412dp-h915dp-mdpi")
+@Config(qualifiers = "w412dp-h915dp-mdpi")
 class NowPlayingPanelMarqueeTest {
     @get:Rule
     val rule = createComposeRule()

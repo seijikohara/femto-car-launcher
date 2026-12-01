@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
  * has no engine or no English voice. Each row reports its own action.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h1600dp-mdpi")
+@Config(qualifiers = "w853dp-h1600dp-mdpi")
 class NavigationSectionTest {
     @get:Rule
     val rule = createComposeRule()

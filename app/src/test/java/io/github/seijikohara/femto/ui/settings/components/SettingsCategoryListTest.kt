@@ -38,7 +38,7 @@ import kotlin.test.assertEquals
  * pane alike.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class SettingsCategoryListTest {
     @get:Rule
     val rule = createComposeRule()

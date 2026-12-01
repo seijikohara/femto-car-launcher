@@ -30,7 +30,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import kotlin.test.assertEquals
@@ -49,7 +48,6 @@ import kotlin.test.assertSame
  * replaces the WebView, and a reload shows as a new WebView instance.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class WebMapViewReloadTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
  * a switch row stays a switch to accessibility services.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class SettingsRowsTest {
     @get:Rule
     val rule = createComposeRule()

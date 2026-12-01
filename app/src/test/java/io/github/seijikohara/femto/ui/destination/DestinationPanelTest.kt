@@ -49,7 +49,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class DestinationPanelTest {
     // The activity rule's form, so a test can recreate the activity as a
     // configuration change does.

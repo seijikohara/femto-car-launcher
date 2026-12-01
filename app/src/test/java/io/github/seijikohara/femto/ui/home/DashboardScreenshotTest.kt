@@ -36,8 +36,8 @@ import org.robolectric.annotation.GraphicsMode
  * The geometries are [DashboardGeometries] — see its KDoc for the selection
  * rationale; the catalog generator renders the same list.
  *
- * Pinned to `sdk = 33` like the other Robolectric tests (sidesteps the compileSdk
- * gap). `location = null` keeps the map on its static fallback (no MapLibre GL).
+ * Runs on API 33 like the other Robolectric tests, pinned in the test resources'
+ * `robolectric.properties` (sidesteps the compileSdk gap). `location = null` keeps the map on its static fallback (no MapLibre GL).
  * Caveats baked into the goldens: the glass overlays render without Haze's noise
  * grain ([RobolectricHaze] explains why), and downloadable Google Fonts fall back
  * to the system face — both deterministic.
@@ -46,7 +46,6 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class DashboardScreenshotTest {
     // --- Landscape head units (right-column layout) ---
 

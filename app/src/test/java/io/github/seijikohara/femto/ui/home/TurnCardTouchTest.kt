@@ -45,7 +45,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w2000dp-h1920dp-mdpi")
+@Config(qualifiers = "w2000dp-h1920dp-mdpi")
 class TurnCardTouchTest {
     @get:Rule
     val rule = createComposeRule()

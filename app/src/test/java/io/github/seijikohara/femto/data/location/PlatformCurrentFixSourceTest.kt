@@ -17,14 +17,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 // The source hands the platform a direct executor, so a simulated fix resumes the request inside simulateLocation and
 // the test scheduler only has to run the continuation.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class PlatformCurrentFixSourceTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val locationManager: LocationManager = checkNotNull(application.getSystemService())

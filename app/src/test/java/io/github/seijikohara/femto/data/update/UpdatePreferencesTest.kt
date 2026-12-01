@@ -10,7 +10,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -20,7 +19,6 @@ import kotlin.test.assertNull
 // Application (mirrors DisplayPreferencesTest). resetToDefaults() keeps the
 // bookkeeping keys on purpose, so every test clears the raw store first.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class UpdatePreferencesTest {
     @Test
     fun `an empty store reads the defaults`() =

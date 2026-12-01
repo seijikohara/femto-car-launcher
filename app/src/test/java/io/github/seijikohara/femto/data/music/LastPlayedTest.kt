@@ -21,7 +21,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -31,7 +30,6 @@ import kotlin.test.assertNull
  * session, and pass through the same recorder the repository's session flow runs.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class LastPlayedTest {
     private val store = FakeLastPlayedStore()
     private val apps = FakeMediaApps()

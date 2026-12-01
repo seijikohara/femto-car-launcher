@@ -32,7 +32,6 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class NowPlayingPanelMarqueeScreenshotTest {
     @get:Rule
     val rule = createComposeRule()

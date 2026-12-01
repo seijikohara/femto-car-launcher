@@ -9,7 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -39,7 +38,6 @@ private fun reconcile(
 ): WatchSetUpdate<String, FakeSession> = reconcileWatchSet(watched, sessions) { it.name }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class MusicSessionMappingTest {
     // -- selectPrimarySession ------------------------------------------------
 
@@ -466,7 +464,6 @@ class MusicSessionMappingTest {
  * is worth re-reading the session priority order for.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
-@Config(sdk = [33])
 class PlaybackStatePredicateTest(
     private val state: Int,
     private val keepsCard: Boolean,

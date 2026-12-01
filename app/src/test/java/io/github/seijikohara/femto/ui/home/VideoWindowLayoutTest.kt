@@ -50,7 +50,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w2000dp-h1920dp-mdpi")
+@Config(qualifiers = "w2000dp-h1920dp-mdpi")
 class VideoWindowLayoutTest {
     @get:Rule
     val rule = createComposeRule()

@@ -26,7 +26,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowMediaSessionManager
@@ -47,7 +46,6 @@ import kotlin.test.assertTrue
  * and leaves the test thread free to drive the sessions.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 @LooperMode(LooperMode.Mode.INSTRUMENTATION_TEST)
 class MusicSessionRepositoryTest {
     private val application: Application = ApplicationProvider.getApplicationContext()

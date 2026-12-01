@@ -38,7 +38,6 @@ import kotlin.test.assertNotNull
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class WeatherMetricFitTest {
     @get:Rule
     val rule = createComposeRule()

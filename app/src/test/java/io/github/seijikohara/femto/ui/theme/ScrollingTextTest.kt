@@ -11,7 +11,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
@@ -30,7 +29,6 @@ import kotlin.test.assertNotNull
  * the clock to capture it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class ScrollingTextTest {
     @get:Rule
     val rule = createComposeRule()

@@ -44,7 +44,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w2000dp-h1920dp-mdpi")
+@Config(qualifiers = "w2000dp-h1920dp-mdpi")
 internal class DestinationPanelGeometryTest(
     private val geometry: DashboardGeometry,
 ) {

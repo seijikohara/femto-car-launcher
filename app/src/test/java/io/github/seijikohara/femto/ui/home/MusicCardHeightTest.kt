@@ -44,7 +44,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class MusicCardHeightTest {
     @get:Rule
     val composeTestRule = createComposeRule()

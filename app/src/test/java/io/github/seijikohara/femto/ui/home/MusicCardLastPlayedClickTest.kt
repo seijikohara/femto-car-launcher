@@ -38,7 +38,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w360dp-h640dp-mdpi")
+@Config(qualifiers = "w360dp-h640dp-mdpi")
 class MusicCardLastPlayedClickTest {
     @get:Rule
     val rule = createComposeRule()

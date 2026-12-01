@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 // Native graphics, so text measures with real font metrics: the travel time's units follow its measured width.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class RouteChoiceCardTest {
     @get:Rule
     val rule = createComposeRule()

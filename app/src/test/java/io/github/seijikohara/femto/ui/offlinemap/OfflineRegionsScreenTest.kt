@@ -47,7 +47,7 @@ import kotlin.test.assertFalse
  * pins these.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h1600dp")
+@Config(qualifiers = "w853dp-h1600dp")
 class OfflineRegionsScreenTest {
     @get:Rule
     val rule = createComposeRule()

@@ -61,7 +61,7 @@ import kotlin.test.assertTrue
  * stores, the path a tap on Reset takes.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h1600dp-mdpi")
+@Config(qualifiers = "w853dp-h1600dp-mdpi")
 class ResetSettingsDialogTest {
     @get:Rule
     val rule = createComposeRule()

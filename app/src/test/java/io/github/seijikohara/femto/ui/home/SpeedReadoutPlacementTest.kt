@@ -45,7 +45,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w3000dp-h2880dp-mdpi")
+@Config(qualifiers = "w3000dp-h2880dp-mdpi")
 class SpeedReadoutPlacementTest {
     @get:Rule
     val rule = createComposeRule()

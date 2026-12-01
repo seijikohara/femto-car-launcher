@@ -6,7 +6,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 // The dockDataStore delegate is a process-wide singleton bound to the first
@@ -15,7 +14,6 @@ import kotlin.test.assertEquals
 // test below starts with resetToDefaults() so it never sees a prior test's
 // writes.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class DockPreferencesTest {
     @Test
     fun `setNavOrder replaces the persisted nav order wholesale`() =

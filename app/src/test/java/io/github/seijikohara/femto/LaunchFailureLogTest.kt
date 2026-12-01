@@ -8,7 +8,6 @@ import io.github.seijikohara.femto.data.places.geoHandoffUri
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
@@ -20,7 +19,6 @@ import kotlin.test.assertFalse
  * only the target and the exception class.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class LaunchFailureLogTest {
     private val intent =
         Intent(

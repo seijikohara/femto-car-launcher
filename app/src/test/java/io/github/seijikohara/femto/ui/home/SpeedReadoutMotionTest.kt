@@ -53,7 +53,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class SpeedReadoutMotionTest {
     @get:Rule
     val rule = createComposeRule()

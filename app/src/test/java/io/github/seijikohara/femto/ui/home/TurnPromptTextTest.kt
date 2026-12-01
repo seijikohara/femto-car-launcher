@@ -13,7 +13,6 @@ import kotlin.test.assertEquals
 
 /** The sentence each prompt speaks, in English whatever the device's language. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class TurnPromptTextTest {
     private val resources: Resources = ApplicationProvider.getApplicationContext<Context>().resources
 

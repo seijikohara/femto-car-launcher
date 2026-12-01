@@ -14,7 +14,6 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.util.concurrent.Executor
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -23,7 +22,6 @@ import kotlin.test.assertTrue
 /** Read-side coverage for the trip selector queries and their repository wrappers. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class TrackLogTripReadsTest {
     // Direct executors make every insert land before the read that follows it,
     // so aggregates are asserted deterministically.

@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
  * the query.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w412dp-h915dp-mdpi")
+@Config(qualifiers = "w412dp-h915dp-mdpi")
 class FontPickerSearchTest {
     @get:Rule
     val rule = createComposeRule()

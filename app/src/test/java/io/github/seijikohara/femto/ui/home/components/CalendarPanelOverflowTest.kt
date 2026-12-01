@@ -32,7 +32,7 @@ import java.time.LocalTime
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class CalendarPanelOverflowTest {
     @get:Rule
     val rule = createComposeRule()

@@ -44,7 +44,6 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class InfoCardScrollLayoutTest {
     @get:Rule
     val rule = createComposeRule()

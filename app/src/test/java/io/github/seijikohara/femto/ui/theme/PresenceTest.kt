@@ -18,7 +18,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
@@ -28,7 +27,6 @@ import kotlin.test.assertEquals
  * The transitions themselves are [Motion.panelEnter] / [Motion.panelExit], which [MotionTest] pins.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class PresenceTest {
     @get:Rule
     val rule = createComposeRule()

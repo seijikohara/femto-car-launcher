@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w880dp-h480dp-xhdpi")
+@Config(qualifiers = "w880dp-h480dp-xhdpi")
 class TurnArrowScreenshotTest {
     @get:Rule
     val rule = createComposeRule()

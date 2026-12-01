@@ -16,7 +16,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -28,7 +27,6 @@ import kotlin.test.assertIs
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class AppDrawerViewModelRecentAppsTest {
     private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
     private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")

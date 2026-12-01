@@ -32,7 +32,6 @@ import kotlin.math.sin
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class NowPlayingPanelScreenshotTest {
     @Test
     @Config(qualifiers = "w853dp-h512dp-mdpi")

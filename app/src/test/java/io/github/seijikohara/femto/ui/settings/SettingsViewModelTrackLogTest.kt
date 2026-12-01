@@ -18,14 +18,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 // Robolectric (unlike the sibling pure-JVM SettingsViewModelTest) because
 // SettingsAction.ExportTrackLog carries a real android.net.Uri.
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class SettingsViewModelTrackLogTest {
     private val locationStore = FakeLocationSettingsStore()
     private val trackLog = FakeTrackLogPort()

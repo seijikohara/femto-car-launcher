@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
  * has no screenshot goldens, so nothing else pins these.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h1600dp-mdpi")
+@Config(qualifiers = "w853dp-h1600dp-mdpi")
 class PanelsSectionVideoTest {
     @get:Rule
     val rule = createComposeRule()

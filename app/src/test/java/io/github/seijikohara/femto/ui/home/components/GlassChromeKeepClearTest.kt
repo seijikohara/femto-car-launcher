@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
  * the cards, the overlays and the dock (#390).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class GlassChromeKeepClearTest {
     @get:Rule
     val rule = createComposeRule()

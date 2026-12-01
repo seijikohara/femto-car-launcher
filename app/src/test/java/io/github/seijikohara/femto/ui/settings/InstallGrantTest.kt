@@ -27,7 +27,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -43,7 +42,6 @@ import kotlin.test.assertTrue
  * are Robolectric's shadows of the platform's own checks.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class InstallGrantTest {
     @get:Rule
     val rule = createComposeRule()

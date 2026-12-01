@@ -30,7 +30,7 @@ import kotlin.test.assertEquals
  * drag keeps going while the store takes each step.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class SliderRowTest {
     @get:Rule
     val rule = createComposeRule()

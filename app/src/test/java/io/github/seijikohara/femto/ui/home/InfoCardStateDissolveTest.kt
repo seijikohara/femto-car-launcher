@@ -53,7 +53,7 @@ import kotlin.test.assertNotEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = "w853dp-h512dp-mdpi")
 class InfoCardStateDissolveTest {
     @get:Rule
     val rule = createComposeRule()

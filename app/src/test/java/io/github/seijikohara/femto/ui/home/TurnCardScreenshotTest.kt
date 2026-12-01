@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w400dp-h360dp-xhdpi")
+@Config(qualifiers = "w400dp-h360dp-xhdpi")
 class TurnCardScreenshotTest {
     @Test
     fun turn_card_light() = capture("turn-card-light", darkTheme = false)

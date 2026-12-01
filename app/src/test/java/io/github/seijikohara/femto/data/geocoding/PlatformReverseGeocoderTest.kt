@@ -4,13 +4,11 @@ import android.location.Address
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class PlatformReverseGeocoderTest {
     @Test
     fun `maps locality, region, and the formatted line`() {

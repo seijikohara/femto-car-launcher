@@ -9,7 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -19,7 +18,6 @@ import kotlin.test.assertNull
  * unknown future code must land on the generic message rather than crash.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
-@Config(sdk = [33])
 class VoiceRecognizerMessageTest(
     private val errorCode: Int,
     private val expectedMessageRes: Int,
@@ -57,7 +55,6 @@ class VoiceRecognizerMessageTest(
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class VoiceRecognizerFirstTextTest {
     private val recognizer = VoiceRecognizer(ApplicationProvider.getApplicationContext<Application>())
 
