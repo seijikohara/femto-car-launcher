@@ -26,8 +26,8 @@ internal fun ScreenSection(
     item { shapes ->
         SliderRow(
             title = stringResource(R.string.settings_group_ui_scale),
-            valueLabel = stringResource(uiState.uiScale.labelRes()),
-            value = UiScale.entries.indexOf(uiState.uiScale),
+            valueLabel = stringResource(uiState.display.uiScale.labelRes()),
+            value = UiScale.entries.indexOf(uiState.display.uiScale),
             range = 0..UiScale.entries.lastIndex,
             onValueChange = { onAction(SettingsAction.SetUiScale(UiScale.entries[it])) },
             shapes = shapes,
@@ -42,7 +42,7 @@ internal fun ScreenSection(
                     OrientationSetting.LANDSCAPE to stringResource(R.string.settings_orientation_landscape),
                     OrientationSetting.PORTRAIT to stringResource(R.string.settings_orientation_portrait),
                 ),
-            selected = uiState.orientation,
+            selected = uiState.display.orientation,
             onSelect = { onAction(SettingsAction.SetOrientation(it)) },
             shapes = shapes,
         )
@@ -58,7 +58,7 @@ internal fun ScreenSection(
                     DriverSide.RIGHT to stringResource(R.string.settings_driver_side_right),
                     DriverSide.LEFT to stringResource(R.string.settings_driver_side_left),
                 ),
-            selected = uiState.driverSide,
+            selected = uiState.display.driverSide,
             onSelect = { onAction(SettingsAction.SetDriverSide(it)) },
             shapes = shapes,
         )
@@ -66,7 +66,7 @@ internal fun ScreenSection(
     item { shapes ->
         SwitchRow(
             title = stringResource(R.string.settings_group_fullscreen),
-            checked = uiState.fullscreen == FullscreenSetting.ON,
+            checked = uiState.display.fullscreen == FullscreenSetting.ON,
             onCheckedChange = { onAction(SettingsAction.SetFullscreen(it.toFullscreen())) },
             shapes = shapes,
         )
@@ -74,7 +74,7 @@ internal fun ScreenSection(
     item { shapes ->
         SwitchRow(
             title = stringResource(R.string.settings_keep_screen_on),
-            checked = uiState.keepScreenOn,
+            checked = uiState.display.keepScreenOn,
             onCheckedChange = { onAction(SettingsAction.SetKeepScreenOn(it)) },
             shapes = shapes,
         )
@@ -89,7 +89,7 @@ internal fun ScreenSection(
                     DockPosition.LEFT to stringResource(R.string.settings_dock_left),
                     DockPosition.RIGHT to stringResource(R.string.settings_dock_right),
                 ),
-            selected = uiState.dockPosition,
+            selected = uiState.display.dockPosition,
             onSelect = { onAction(SettingsAction.SetDockPosition(it)) },
             shapes = shapes,
         )
@@ -102,7 +102,7 @@ internal fun ScreenSection(
     //
     // Compact means "pill where it fits" — a bar too narrow for the pill still
     // draws extended, since the pill would clip its end buttons (see DockWidth).
-    animatedItem(visible = uiState.dockPosition.hostsHorizontalBar) { shapes ->
+    animatedItem(visible = uiState.display.dockPosition.hostsHorizontalBar) { shapes ->
         ChoiceRow(
             title = stringResource(R.string.settings_group_dock_width),
             options =
@@ -110,7 +110,7 @@ internal fun ScreenSection(
                     DockWidth.COMPACT to stringResource(R.string.settings_dock_width_compact),
                     DockWidth.EXTENDED to stringResource(R.string.settings_dock_width_extended),
                 ),
-            selected = uiState.dockWidth,
+            selected = uiState.display.dockWidth,
             onSelect = { onAction(SettingsAction.SetDockWidth(it)) },
             shapes = shapes,
         )
@@ -150,7 +150,7 @@ internal fun ScreenSection(
                     AssistantLaunchSetting.SYSTEM to stringResource(R.string.settings_assistant_system),
                     AssistantLaunchSetting.IN_APP to stringResource(R.string.settings_assistant_in_app),
                 ),
-            selected = uiState.assistantLaunch,
+            selected = uiState.display.assistantLaunch,
             onSelect = { onAction(SettingsAction.SetAssistantLaunch(it)) },
             shapes = shapes,
         )
@@ -164,7 +164,7 @@ internal fun ScreenSection(
                     MotionTier.REDUCED to stringResource(R.string.settings_motion_reduced),
                     MotionTier.OFF to stringResource(R.string.settings_motion_off),
                 ),
-            selected = uiState.motionTier,
+            selected = uiState.display.motionTier,
             onSelect = { onAction(SettingsAction.SetMotionTier(it)) },
             shapes = shapes,
         )

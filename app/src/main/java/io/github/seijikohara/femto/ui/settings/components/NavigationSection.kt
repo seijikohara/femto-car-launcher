@@ -28,7 +28,7 @@ internal fun NavigationSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_reroute),
-                checked = uiState.navigation.rerouteAutomatically,
+                checked = uiState.navigation.settings.rerouteAutomatically,
                 onCheckedChange = { onAction(SettingsAction.SetRerouteAutomatically(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_reroute_desc),
@@ -37,7 +37,7 @@ internal fun NavigationSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_other_routes),
-                checked = uiState.navigation.suggestOtherRoutes,
+                checked = uiState.navigation.settings.suggestOtherRoutes,
                 onCheckedChange = { onAction(SettingsAction.SetSuggestOtherRoutes(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_other_routes_desc),
@@ -46,7 +46,7 @@ internal fun NavigationSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_restore),
-                checked = uiState.navigation.restoreRouteAfterRestart,
+                checked = uiState.navigation.settings.restoreRouteAfterRestart,
                 onCheckedChange = { onAction(SettingsAction.SetRestoreRouteAfterRestart(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_restore_desc),
@@ -60,7 +60,7 @@ internal fun NavigationSection(
                         RouteRowTime.ARRIVAL to stringResource(R.string.settings_navigation_row_time_arrival),
                         RouteRowTime.REMAINING to stringResource(R.string.settings_navigation_row_time_remaining),
                     ),
-                selected = uiState.navigation.routeRowTime,
+                selected = uiState.navigation.settings.routeRowTime,
                 onSelect = { onAction(SettingsAction.SetRouteRowTime(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_row_time_desc),
@@ -71,37 +71,37 @@ internal fun NavigationSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_turn_card),
-                checked = uiState.navigation.turnCard,
+                checked = uiState.navigation.settings.turnCard,
                 onCheckedChange = { onAction(SettingsAction.SetTurnCard(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_turn_card_desc),
             )
         }
-        animatedItem(visible = uiState.navigation.turnCard) { shapes ->
+        animatedItem(visible = uiState.navigation.settings.turnCard) { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_turn_card_next_after),
-                checked = uiState.navigation.turnCardNextAfter,
+                checked = uiState.navigation.settings.turnCardNextAfter,
                 onCheckedChange = { onAction(SettingsAction.SetTurnCardNextAfter(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_turn_card_next_after_desc),
             )
         }
-        animatedItem(visible = uiState.navigation.turnCard) { shapes ->
+        animatedItem(visible = uiState.navigation.settings.turnCard) { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_turn_card_straight),
-                checked = uiState.navigation.turnCardStraight,
+                checked = uiState.navigation.settings.turnCardStraight,
                 onCheckedChange = { onAction(SettingsAction.SetTurnCardStraight(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_turn_card_straight_desc),
             )
         }
-        animatedItem(visible = uiState.navigation.turnCard) { shapes ->
+        animatedItem(visible = uiState.navigation.settings.turnCard) { shapes ->
             // Without a usable voice the switch stays off whatever is stored, so it never promises prompts that
             // cannot come; the stored value returns when a voice does.
             val speaks = uiState.navigation.speech.canSpeak
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_spoken_prompts),
-                checked = uiState.navigation.spokenPrompts && speaks,
+                checked = uiState.navigation.settings.spokenPrompts && speaks,
                 onCheckedChange = { onAction(SettingsAction.SetSpokenPrompts(it)) },
                 shapes = shapes,
                 summary = stringResource(uiState.navigation.speech.summaryRes),
@@ -111,7 +111,7 @@ internal fun NavigationSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_navigation_vehicle_on_line),
-                checked = uiState.navigation.vehicleOnRouteLine,
+                checked = uiState.navigation.settings.vehicleOnRouteLine,
                 onCheckedChange = { onAction(SettingsAction.SetVehicleOnRouteLine(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_navigation_vehicle_on_line_desc),
