@@ -112,7 +112,7 @@ class DestinationViewModelTest {
             placeLocator = placeLocator,
             conditionsStore = conditionsStore,
             routeRunFactory = { scope ->
-                RouteRun(
+                DestinationRouteRun(
                     scope = scope,
                     placeLocator = placeLocator,
                     planner = routing.planner(),

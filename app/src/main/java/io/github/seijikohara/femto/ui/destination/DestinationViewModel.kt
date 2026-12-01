@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
  * [DestinationAction.CheckHandOff] asks [hasHandOffTarget] again.
  *
  * A route on the launcher's own map (issue #389 phase 3) runs here too, while
- * [routingAvailable] says so, in the [RouteRun] that [routeRunFactory] builds
+ * [routingAvailable] says so, in the [DestinationRouteRun] that [routeRunFactory] builds
  * on this ViewModel's scope; [DestinationAction.DismissRoute] stops it. The
  * panel shares [placeLocator] (whether text can be routed) and
  * [conditionsStore] (the chips) with the run.
@@ -85,7 +85,7 @@ internal class DestinationViewModel(
     private val conditionsStore: RouteConditionsStore,
     // A factory rather than the run itself: the run launches in viewModelScope, which exists only once this ViewModel
     // does.
-    routeRunFactory: (CoroutineScope) -> RouteRun,
+    routeRunFactory: (CoroutineScope) -> DestinationRouteRun,
 ) : ViewModel() {
     private val query = MutableStateFlow("")
 
@@ -403,7 +403,7 @@ internal val DestinationViewModelFactory =
                 placeLocator = placeLocator,
                 conditionsStore = conditionsStore,
                 routeRunFactory = { scope ->
-                    RouteRun(
+                    DestinationRouteRun(
                         scope = scope,
                         placeLocator = placeLocator,
                         planner = RoutePlanner.get(application),

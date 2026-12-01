@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
  * with only newer data on offer, the driver may route with the stored data
  * ([useStoredData]). Nothing is checked in the background.
  */
-internal class RouteRun(
+internal class DestinationRouteRun(
     private val scope: CoroutineScope,
     private val placeLocator: PlaceLocator,
     private val planner: RoutePlanner,
