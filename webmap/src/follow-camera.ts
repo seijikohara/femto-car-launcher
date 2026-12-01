@@ -41,7 +41,13 @@ import {
 } from "./chevron";
 import { createFixIntake, followPushOf } from "./fix-intake";
 import { createMarkerTransition } from "./marker-motion";
-import { markerPadLeft, markerPadRight, markerPadVertical, markerSpot } from "./style";
+import {
+    type MarkerLayout,
+    markerPadLeft,
+    markerPadRight,
+    markerPadVertical,
+    markerSpot,
+} from "./style";
 
 // The camera-option shape this engine passes to easeTo/jumpTo — a structural
 // subset of maplibre-gl's camera options.
@@ -216,6 +222,21 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         setChevronTransform(markerEl, tilt, turn, true);
     }
 
+    // The camera padding that lands the fix under the chevron at its spot
+    // (markerSpot), for the map's current size: the per-fix push and the
+    // re-follow must agree on it.
+    function followPadding(layout: MarkerLayout): NonNullable<FollowCameraOpts["padding"]> {
+        return {
+            ...markerPadVertical(
+                layout.markerPos,
+                layout.bottomSafe,
+                map.getContainer().clientHeight || 0,
+            ),
+            left: markerPadLeft(layout.leftSafe, map.getContainer().clientWidth || 0),
+            right: markerPadRight(layout.rightSafe, map.getContainer().clientWidth || 0),
+        };
+    }
+
     function easeHome(motion: CameraMotion): void {
         const fix = fixIntake.lastFix();
         if (!fix) return;
@@ -224,15 +245,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             bearing: orientationFor(fix.heading).mapBearing,
             zoom: fix.zoom,
             pitch: fix.tilt,
-            padding: {
-                ...markerPadVertical(
-                    fix.markerPos,
-                    fix.bottomSafe,
-                    map.getContainer().clientHeight || 0,
-                ),
-                left: markerPadLeft(fix.leftSafe, map.getContainer().clientWidth || 0),
-                right: markerPadRight(fix.rightSafe, map.getContainer().clientWidth || 0),
-            },
+            padding: followPadding(fix),
             duration: motion.durationMs,
             easing: motion.easing,
             essential: true,
@@ -483,15 +496,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 bearing: orientation.mapBearing,
                 zoom: fix.zoom,
                 pitch: fix.tilt,
-                padding: {
-                    ...markerPadVertical(
-                        fix.markerPos,
-                        fix.bottomSafe,
-                        map.getContainer().clientHeight || 0,
-                    ),
-                    left: markerPadLeft(fix.leftSafe, map.getContainer().clientWidth || 0),
-                    right: markerPadRight(fix.rightSafe, map.getContainer().clientWidth || 0),
-                },
+                padding: followPadding(fix),
             };
             if (motion === null) {
                 map.jumpTo(opts);
