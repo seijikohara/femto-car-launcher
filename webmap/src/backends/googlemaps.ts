@@ -53,7 +53,7 @@
 // lockstep, and the camera.ts / style.ts pure math.
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import type { PageReporter, PendingBridgeCalls } from "../bridge";
-import { createBearingReporter, webglRenderer, webglSupport } from "../bridge";
+import { createBearingReporter, errorMessage, webglRenderer, webglSupport } from "../bridge";
 import {
     AUTO_REFOLLOW_MS,
     type CameraMotion,
@@ -478,7 +478,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // a cast: the real library satisfies them).
     setOptions({ key, v: "weekly" });
     const mapsLib: GMMapsLibrary = await importLibrary("maps").catch((e: unknown) => {
-        throw new ScriptLoadError(e instanceof Error ? e.message : String(e));
+        throw new ScriptLoadError(errorMessage(e));
     });
 
     const mapEl = document.getElementById("map");

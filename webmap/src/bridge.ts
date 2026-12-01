@@ -156,6 +156,15 @@ export function redactSecrets(detail: string): string {
     return detail.replace(SECRET_QUERY_PARAM, "$1<redacted>");
 }
 
+// The longest error or fatal detail the page sends the host: an error message
+// can be any length.
+export const MAX_DETAIL_CHARS = 200;
+
+// The message of anything thrown or rejected; a non-Error value as its string.
+export function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
 // Module-scoped (it captures nothing per reporter): the one funnel for every
 // JS -> Android event.
 function reportToHost(kind: MapEventKind, detail: string | boolean): void {
@@ -185,7 +194,7 @@ export function createReporter(prefix: string): PageReporter {
             const now = Date.now();
             if (now - throttle.lastMs >= ERROR_REPORT_INTERVAL_MS) {
                 throttle.lastMs = now;
-                reportToHost("error", detail.slice(0, 200));
+                reportToHost("error", detail.slice(0, MAX_DETAIL_CHARS));
             }
         },
     };
@@ -275,7 +284,7 @@ export function installGlobalErrorHooks(reporter: PageReporter): void {
         reporter.reportErrorThrottled(e.message || "uncaught error");
     });
     window.addEventListener("unhandledrejection", (e) => {
-        const reason = e.reason instanceof Error ? e.reason.message : String(e.reason);
+        const reason = errorMessage(e.reason);
         reporter.log(`unhandledrejection: ${reason}`);
         reporter.reportErrorThrottled(reason);
     });

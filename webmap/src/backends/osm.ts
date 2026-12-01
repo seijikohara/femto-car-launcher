@@ -18,7 +18,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // stays blank. Neither tsc nor the lint/test pass can catch it.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { PageReporter, PendingBridgeCalls } from "../bridge";
-import { webglRenderer, webglSupport } from "../bridge";
+import { errorMessage, webglRenderer, webglSupport } from "../bridge";
 import { chevronHandles } from "../chevron";
 import { createFollowEngine } from "../follow-camera";
 import { createNoTileWatchdog, createStyleLoadWatchdog, initFailureDetail } from "../load-outcome";
@@ -246,7 +246,7 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
                     el.style.opacity = "1";
                     el.style.display = "block";
                 } catch (e) {
-                    log(`style-fade capture failed: ${e instanceof Error ? e.message : String(e)}`);
+                    log(`style-fade capture failed: ${errorMessage(e)}`);
                 }
                 setTimeout(() => {
                     if (gen !== state.styleFadeGen) return;
@@ -420,9 +420,7 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
                 // page-ready setStyleUrl push, whose transformStyle
                 // (applyStyle) reads state.route when its style arrives —
                 // as does every later setStyleUrl / setFeatures swap.
-                log(
-                    `route deferred to the style load: ${e instanceof Error ? e.message : String(e)}`,
-                );
+                log(`route deferred to the style load: ${errorMessage(e)}`);
             }
         }
         // The lines a route overview fits are the ones the state holds, drawn
@@ -452,9 +450,7 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
             } catch (e) {
                 // As syncRoute: the next style push's transformStyle reads
                 // state.routeAlternatives.
-                log(
-                    `route alternatives deferred to the style load: ${e instanceof Error ? e.message : String(e)}`,
-                );
+                log(`route alternatives deferred to the style load: ${errorMessage(e)}`);
             }
         }
         window.setRouteAlternatives = (latLonsList, color) => {
@@ -485,7 +481,7 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
         if (pending.setRouteOverview) window.setRouteOverview(...pending.setRouteOverview);
         if (pending.onHostResume) window.onHostResume();
     } catch (e) {
-        log(`exception:${e instanceof Error ? e.message : String(e)}`);
+        log(`exception:${errorMessage(e)}`);
         // The map object never came up; this page will stay blank forever.
         report("fatal", initFailureDetail(e));
     }

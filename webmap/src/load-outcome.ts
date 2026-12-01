@@ -15,6 +15,7 @@
 // loaded — on Google, every reload after the map object exists is a billed
 // map load on the user's key.
 import type { PageReporter } from "./bridge";
+import { errorMessage, MAX_DETAIL_CHARS } from "./bridge";
 
 // Whether a failed request's HTTP status (MapLibre's AJAXError `status`) says
 // the data could not be reached: 0 is fetch failing without any response
@@ -126,7 +127,10 @@ export function createNoTileWatchdog(deps: {
                 if (state.tileArrived || !deps.styleLoaded()) return;
                 const kind = evidence.network ? "tile-host-unreachable" : "tile-host-rejected";
                 deps.reporter.log(`no tile arrived (${kind}): ${evidence.detail}`);
-                deps.reporter.report("fatal", `${kind}: ${evidence.detail}`.slice(0, 200));
+                deps.reporter.report(
+                    "fatal",
+                    `${kind}: ${evidence.detail}`.slice(0, MAX_DETAIL_CHARS),
+                );
             }, deps.graceMs);
         },
         onTile(sourceId: string): void {
@@ -200,7 +204,10 @@ export function createStyleLoadWatchdog(deps: {
                 if (generation !== state.generation || state.styleLoaded) return;
                 const kind = evidence.network ? "style-load-failed" : "style-load-rejected";
                 deps.reporter.log(`style never loaded (${kind}): ${evidence.detail}`);
-                deps.reporter.report("fatal", `${kind}: ${evidence.detail}`.slice(0, 200));
+                deps.reporter.report(
+                    "fatal",
+                    `${kind}: ${evidence.detail}`.slice(0, MAX_DETAIL_CHARS),
+                );
             }, deps.graceMs);
         },
         onStyleLoaded(): void {
@@ -225,7 +232,7 @@ export class ScriptLoadError extends Error {}
 // of the page's own chunk, which is a local asset — is map-init-exception,
 // which the host retries only within its budget.
 export function initFailureDetail(error: unknown): string {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     const kind = error instanceof ScriptLoadError ? "backend-load-failed" : "map-init-exception";
-    return `${kind}: ${message}`.slice(0, 200);
+    return `${kind}: ${message}`.slice(0, MAX_DETAIL_CHARS);
 }
