@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -185,60 +183,31 @@ private fun CalendarContent(
     snapshot: CalendarSnapshot,
     is24Hour: Boolean,
     onExpand: () -> Unit,
-) {
-    // The expand tap covers the whole card (not just the head) so tapping
-    // anywhere opens the full-screen panel; the scrollable agenda below has no
-    // other clickable children, so Compose routes a tap to this maximize click
-    // and a vertical drag to the agenda's scroll without a nested-gesture
-    // conflict.
-    val calendarExpandLabel = stringResource(R.string.calendar_expand)
-    // Remembered at the content level (not keyed on the snapshot) so a data refresh
-    // re-emitting the agenda keeps the user's scroll position rather than snapping
-    // back to today.
-    val agendaScroll = rememberScrollState()
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .expandOnClick(calendarExpandLabel, onExpand)
-                // Tighter than the shared card padding/gap: the head-unit info-pane
-                // card is short, so pack the head and the list to avoid a clip.
-                .padding(FemtoDimens.CardPaddingCompact),
-        verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
-    ) {
+) = ExpandableCardBody(
+    expandLabel = stringResource(R.string.calendar_expand),
+    onExpand = onExpand,
+    head = {
         // The head's fade is keyed on the head's data, so it stops above the
         // scrollable agenda: wrapping the agenda in it would recreate the agenda,
         // and reset the user's scroll, on every refresh (see
         // Motion.ContentCrossfade). The card's dissolve around this content may
         // wrap it, because its key, the kind, holds still through a refresh.
         FadingHead(snapshot)
-        // Free days are dropped rather than rendered as placeholder rows: the glance
-        // question is "what is coming up". Today is the one exception — it stays
-        // visible even when free.
-        val visibleDays = remember(snapshot) { snapshot.visibleDays }
-        // The head above stays fixed; the agenda scrolls beneath it. weight(1f)
-        // bounds this Column to the card's leftover height so verticalScroll has a
-        // real viewport, and every visible day renders — overflow scrolls instead of
-        // being dropped whole (contrast FitWholeRows, still used by the maximize
-        // panels). A plain scrollable Column, not a LazyColumn: the day list is
-        // short, and a plain Column coexists cleanly with the parent maximize click.
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(agendaScroll),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            visibleDays.forEach { day ->
-                DayRow(
-                    day = day,
-                    isToday = day.date == snapshot.today,
-                    is24Hour = is24Hour,
-                    showColorBars = snapshot.multipleCalendarsVisible,
-                )
-            }
-        }
+    },
+) {
+    // Free days are dropped rather than rendered as placeholder rows: the glance
+    // question is "what is coming up". Today is the one exception — it stays
+    // visible even when free.
+    val visibleDays = remember(snapshot) { snapshot.visibleDays }
+    // A plain scrollable Column, not a LazyColumn: the day list is short, and a
+    // plain Column coexists cleanly with the parent maximize click.
+    visibleDays.forEach { day ->
+        DayRow(
+            day = day,
+            isToday = day.date == snapshot.today,
+            is24Hour = is24Hour,
+            showColorBars = snapshot.multipleCalendarsVisible,
+        )
     }
 }
 
