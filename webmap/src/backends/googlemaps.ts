@@ -84,7 +84,13 @@ import {
     cameraCenterFor,
     createCameraGlide,
 } from "../camera-glide";
-import { chevronHandles, setChevronStyle, setChevronTransform, startStaleTicker } from "../chevron";
+import {
+    chevronHandles,
+    setChevronSpot,
+    setChevronStyle,
+    setChevronTransform,
+    startStaleTicker,
+} from "../chevron";
 import { createFixIntake, followPushOf } from "../fix-intake";
 import { ScriptLoadError } from "../load-outcome";
 import {
@@ -995,8 +1001,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const plan = spotMotion(state.spotShown ? state.spot : null, spot, pushMotion);
         if (plan.snapAt) glide.jump(poseAt(plan.snapAt));
         markerTransition.apply(markerTransitionStep(plan.motion, reflowRemainingMs));
-        setChevronStyle(markerEl, "left", `${(0.5 + spot.x) * 100}%`);
-        setChevronStyle(markerEl, "top", `${(0.5 + spot.y) * 100}%`);
+        setChevronSpot(markerEl, spot);
         // Before the glide below reads the map back against it.
         state.spot = spot;
         state.spotShown = state.following;

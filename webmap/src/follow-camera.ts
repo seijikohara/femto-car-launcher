@@ -35,6 +35,7 @@ import { createBearingReporter, type PageReporter } from "./bridge";
 import {
     type ChevronHandles,
     geoMarkerElement,
+    setChevronSpot,
     setChevronStyle,
     setChevronTransform,
     startStaleTicker,
@@ -486,8 +487,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // ground underneath it.
             markerTransition.apply(markerTransitionStep(motion, reflowRemainingMs));
             const spot = markerSpot(fix);
-            setChevronStyle(markerEl, "left", `${(0.5 + spot.x) * 100}%`);
-            setChevronStyle(markerEl, "top", `${(0.5 + spot.y) * 100}%`);
+            setChevronSpot(markerEl, spot);
             const orientation = orientationFor(fix.heading);
             syncChevron(fix.tilt, orientation.chevronTurn);
             setChevronStyle(markerEl, "display", "block");
