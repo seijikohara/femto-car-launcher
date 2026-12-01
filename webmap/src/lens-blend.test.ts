@@ -112,11 +112,14 @@ describe("createLensBlend", () => {
     it("after a resize blends only the yaw and takes the new offset at once", () => {
         const blend = createLensBlend();
         blend.blendTo(LENS_A, false, 0);
-        blend.recordSent({ yawDeg: 45, x: 600, y: 0 });
+        // Unlike lens A's own correction (45°, 600 px), so the start shows
+        // which of the two the blend took.
+        blend.recordSent({ yawDeg: 40, x: 550, y: 0 });
         // Reached, yet a resize starts from the correction last sent.
         blend.blendTo(LENS_B, true, 1);
-        expectEffect(effectAt(blend, 1), { yawDeg: 45, x: 400, y: 0 });
-        expectEffect(effectAt(blend, 1.5), { yawDeg: 37.5, x: 400, y: 0 });
+        expectEffect(effectAt(blend, 1), { yawDeg: 40, x: 400, y: 0 });
+        // Half way from 40° to 30°; the offset is lens B's at once.
+        expectEffect(effectAt(blend, 1.5), { yawDeg: 35, x: 400, y: 0 });
         expectEffect(effectAt(blend, 2), EFFECT_B);
     });
 
