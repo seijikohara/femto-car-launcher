@@ -39,7 +39,7 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 
-private const val TAG = "UpdateRepository"
+internal const val UPDATE_REPOSITORY_TAG = "UpdateRepository"
 
 // The staged download: the APK and the manifest it was verified against, side
 // by side so the system reclaims them together. Fixed names — the manifest's
@@ -242,7 +242,7 @@ internal class UpdateRepository internal constructor(
         return if (kept != null) {
             scope.launch { presentUnlessMoving(sessionId, confirmation) }
         } else {
-            Log.w(TAG, "ignored a confirmation for session $sessionId")
+            Log.w(UPDATE_REPOSITORY_TAG, "ignored a confirmation for session $sessionId")
             null
         }
     }
@@ -544,7 +544,7 @@ internal class UpdateRepository internal constructor(
     private fun usableManifestOrNull(result: FeedResult): UpdateManifest? =
         (result as? FeedResult.Found)?.manifest?.takeIf { manifest ->
             manifest.isUsableFor(channel, feedBase).also { usable ->
-                if (!usable) Log.w(TAG, "ignored an unusable manifest: $manifest")
+                if (!usable) Log.w(UPDATE_REPOSITORY_TAG, "ignored an unusable manifest: $manifest")
             }
         }
 
@@ -604,7 +604,7 @@ internal class UpdateRepository internal constructor(
             writeStagedManifest(manifest)
             UpdateState.Ready(manifest, stagedApk)
         } else {
-            Log.w(TAG, "download of ${manifest.versionName} does not match its manifest; deleted")
+            Log.w(UPDATE_REPOSITORY_TAG, "download of ${manifest.versionName} does not match its manifest; deleted")
             clearStaged()
             UpdateState.Failed(UpdateFailure.VERIFY, manifest = null)
         }
@@ -628,7 +628,7 @@ internal class UpdateRepository internal constructor(
     private suspend fun handOff(installing: UpdateState.Installing) {
         val manifest = installing.manifest
         if (!withContext(ioDispatcher) { stagedApk.matches(manifest) }) {
-            Log.w(TAG, "staged ${manifest.versionName} no longer matches its manifest; deleted")
+            Log.w(UPDATE_REPOSITORY_TAG, "staged ${manifest.versionName} no longer matches its manifest; deleted")
             withContext(ioDispatcher) { clearStagedApk() }
             claim { current -> UpdateState.Failed(UpdateFailure.VERIFY, manifest).takeIf { current == installing } }
             return
@@ -686,7 +686,7 @@ internal class UpdateRepository internal constructor(
         runCatching { call() }
             .onFailure {
                 if (it is CancellationException) throw it
-                Log.w(TAG, "$step failed", it)
+                Log.w(UPDATE_REPOSITORY_TAG, "$step failed", it)
             }.getOrNull()
 
     // Only a fix that shows the vehicle moving holds the arriving confirmation
@@ -703,7 +703,7 @@ internal class UpdateRepository internal constructor(
     ) {
         when {
             motion.currentOrUnknown() == VehicleMotion.MOVING -> {
-                Log.i(TAG, "session $sessionId: confirmation held while the vehicle moves")
+                Log.i(UPDATE_REPOSITORY_TAG, "session $sessionId: confirmation held while the vehicle moves")
             }
 
             _state.value.installingOrNull(sessionId)?.confirmation === confirmation -> {
@@ -813,7 +813,7 @@ internal class UpdateRepository internal constructor(
     private fun stagedManifestOrNull(): UpdateManifest? =
         stagedManifest.takeIf { it.isFile }?.let { file ->
             runCatching { parseUpdateManifest(file.readText()) }
-                .onFailure { Log.w(TAG, "staged manifest unreadable", it) }
+                .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staged manifest unreadable", it) }
                 .getOrNull()
         }
 
@@ -822,7 +822,7 @@ internal class UpdateRepository internal constructor(
     // restart. A failed write costs only that restore.
     private fun writeStagedManifest(manifest: UpdateManifest) {
         runCatching { stagedManifest.writeText(manifest.toJson()) }
-            .onFailure { Log.w(TAG, "staging the manifest failed", it) }
+            .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staging the manifest failed", it) }
     }
 
     // Everything under [stagingDir] belongs to the staged download, a

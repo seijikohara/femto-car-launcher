@@ -12,8 +12,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlin.coroutines.cancellation.CancellationException
 
-private const val TAG = "UpdateRepository"
-
 // The automatic check runs at most once a day: the manifest read is cheap, but
 // a launcher that phones home every tick would be one nobody asked for.
 private const val AUTO_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
@@ -47,5 +45,5 @@ internal fun autoCheckEvaluations(
             if (on) combine(online, ticks) { isOnline, _ -> isOnline } else emptyFlow()
         }.catch { e ->
             if (e is CancellationException) throw e
-            Log.w(TAG, "automatic checks stopped", e)
+            Log.w(UPDATE_REPOSITORY_TAG, "automatic checks stopped", e)
         }
