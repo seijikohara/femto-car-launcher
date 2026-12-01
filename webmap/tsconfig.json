@@ -1,9 +1,8 @@
 {
   "compilerOptions": {
-    // ES2022 is fully supported by Chromium 109, the factory WebView of the
-    // Android 13 floor (aftermarket AI boxes without Play may never update it).
-    // The actual syntax floor is enforced by Vite's build.target ("chrome109");
-    // this target only governs type-checking.
+    // ES2022 is within Chromium 101, the floor build.target enforces
+    // (vite.config.ts); that target, not this one, decides the shipped syntax.
+    // This target only governs type-checking.
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",

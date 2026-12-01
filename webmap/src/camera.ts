@@ -1,5 +1,6 @@
 // Pure camera-follow math, kept free of MapLibre runtime and DOM state so it is
-// unit-testable (see camera.test.ts); main.ts owns the page wiring.
+// unit-testable (see camera.test.ts); the backends and follow-camera.ts own the
+// page wiring.
 import type { MarkerSpot } from "./style";
 
 // How long after the last camera push the position counts as lost (a tunnel):

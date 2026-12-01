@@ -1,5 +1,6 @@
 // Pure style-transformation logic, kept free of MapLibre runtime and DOM state
-// so it is unit-testable (see style.test.ts); main.ts owns the page wiring.
+// so it is unit-testable (see style.test.ts); the backends and follow-camera.ts
+// own the page wiring.
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 // Recolour rule data — layer group names and the marker-drop cap live here so
 // accent blending and the chevron geometry share one authoritative source.
