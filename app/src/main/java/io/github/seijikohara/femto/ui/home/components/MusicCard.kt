@@ -155,7 +155,11 @@ private fun PlayingState(
     showArt: Boolean,
     stationary: Boolean,
 ) = MusicCardLayout(
-    openLabel = stringResource(R.string.music_open_source, sourceLabel(nowPlaying.packageName)),
+    openLabel =
+        stringResource(
+            R.string.music_open_source,
+            sourceLabel(nowPlaying.packageName) ?: stringResource(R.string.music_now_playing),
+        ),
     onOpen = { onLaunchSource(nowPlaying.packageName) },
     art =
         if (showArt) {
@@ -171,7 +175,7 @@ private fun PlayingState(
         },
     meta = { metaModifier ->
         MusicMetaAndProgress(
-            source = sourceLabel(nowPlaying.packageName),
+            source = sourceLabel(nowPlaying.packageName) ?: stringResource(R.string.music_now_playing),
             sourceIcon = nowPlaying.sourceIcon,
             title = nowPlaying.title,
             artist = nowPlaying.artist,

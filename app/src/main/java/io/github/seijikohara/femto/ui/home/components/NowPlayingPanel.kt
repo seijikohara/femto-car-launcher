@@ -116,7 +116,7 @@ internal fun NowPlayingPanel(
                 verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
             ) {
                 // The eyebrow mirrors the card's: the source app's icon and name.
-                val source = sourceLabel(nowPlaying.packageName)
+                val source = sourceLabel(nowPlaying.packageName) ?: stringResource(R.string.music_now_playing)
                 PanelTopBar(
                     title = source,
                     collapseLabel = stringResource(R.string.music_collapse_player),
