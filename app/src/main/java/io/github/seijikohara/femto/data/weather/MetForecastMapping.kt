@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.weather
 
 import android.location.Location
+import io.github.seijikohara.femto.data.common.KMH_PER_MPS
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
@@ -11,8 +12,6 @@ import kotlin.math.roundToInt
 private const val FORECAST_DAYS = 7
 private const val HOURLY_SLICE_LENGTH = 24
 private const val NOON_HOUR = 12
-
-private const val MS_TO_KMH = 3.6
 
 /**
  * Map this Locationforecast response to the weather card's snapshot, or return
@@ -33,7 +32,7 @@ internal fun MetForecast.toSnapshot(
     return WeatherSnapshot(
         tempC = temp,
         code = WeatherCode.fromMetSymbol(symbol),
-        windKmh = (instant.windSpeed ?: 0.0) * MS_TO_KMH,
+        windKmh = (instant.windSpeed ?: 0.0) * KMH_PER_MPS,
         windDirectionDeg = instant.windFromDirection,
         humidityPercent = instant.relativeHumidity?.roundToInt(),
         precipitationProbabilityPercent = first.data.oneHourProbability(),

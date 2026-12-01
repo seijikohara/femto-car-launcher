@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.locale
 
 import androidx.core.text.util.LocalePreferences
+import io.github.seijikohara.femto.data.common.KMH_PER_MPS
 import io.github.seijikohara.femto.data.display.SpeedUnitSetting
 import io.github.seijikohara.femto.data.display.TemperatureUnitSetting
 import java.util.Locale
@@ -10,7 +11,12 @@ private const val METERS_PER_MILE = 1609.344
 
 private const val METERS_PER_FOOT = 0.3048
 
-private const val SECONDS_PER_HOUR = 3.6
+// Each mile factor keeps the value it has always had: one derived from another
+// (or from METERS_PER_MILE) differs in its last digits and could flip a rounded
+// reading.
+private const val MPH_PER_KMH = 0.6213712
+
+private const val MPH_PER_MPS = 2.2369363f
 
 private const val MM_PER_INCH = 25.4
 
@@ -97,8 +103,8 @@ internal fun TemperatureUnitSetting.resolved(locale: Locale = Locale.getDefault(
 
 internal fun SpeedUnit.fromMetersPerSecond(mps: Float): Float =
     when (this) {
-        SpeedUnit.KILOMETERS_PER_HOUR -> mps * 3.6f
-        SpeedUnit.MILES_PER_HOUR -> mps * 2.2369363f
+        SpeedUnit.KILOMETERS_PER_HOUR -> mps * KMH_PER_MPS.toFloat()
+        SpeedUnit.MILES_PER_HOUR -> mps * MPH_PER_MPS
     }
 
 /** Return a speed as the whole number every speed readout shows, in this unit. */
@@ -107,7 +113,7 @@ internal fun SpeedUnit.speedValue(metersPerSecond: Float): Int = fromMetersPerSe
 internal fun SpeedUnit.fromKilometersPerHour(kmh: Double): Double =
     when (this) {
         SpeedUnit.KILOMETERS_PER_HOUR -> kmh
-        SpeedUnit.MILES_PER_HOUR -> kmh * 0.6213712
+        SpeedUnit.MILES_PER_HOUR -> kmh * MPH_PER_KMH
     }
 
 /** Convert a metre distance to the odometer unit paired with this speed unit (km or miles). */
@@ -169,7 +175,7 @@ internal fun windValue(
 ): Int =
     when (speedUnit) {
         SpeedUnit.MILES_PER_HOUR -> speedUnit.fromKilometersPerHour(windKmh).roundToInt()
-        SpeedUnit.KILOMETERS_PER_HOUR -> (windKmh / SECONDS_PER_HOUR).roundToInt()
+        SpeedUnit.KILOMETERS_PER_HOUR -> (windKmh / KMH_PER_MPS).roundToInt()
     }
 
 /**
