@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -298,7 +299,9 @@ private fun AgendaEvent(
 private fun eventTimeRange(
     event: EventItem,
     is24Hour: Boolean,
-): String = eventTimeRangeOrNull(event, clockTimeFormatter(is24Hour)) ?: stringResource(R.string.calendar_all_day)
+): String =
+    eventTimeRangeOrNull(event, clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale))
+        ?: stringResource(R.string.calendar_all_day)
 
 // The time range without the all-day words, which need a composition to resolve:
 // null when neither bound falls on the event's day.

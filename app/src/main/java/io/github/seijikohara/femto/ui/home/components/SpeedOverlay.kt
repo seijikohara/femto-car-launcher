@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
@@ -435,11 +436,13 @@ private fun tripStartTimestamp(
     startedAtEpochMs: Long,
     is24Hour: Boolean,
 ): String =
-    remember(startedAtEpochMs, is24Hour) {
-        Instant
-            .ofEpochMilli(startedAtEpochMs)
-            .atZone(ZoneId.systemDefault())
-            .format(clockTimeFormatter(is24Hour))
+    LocalLocale.current.platformLocale.let { locale ->
+        remember(startedAtEpochMs, is24Hour, locale) {
+            Instant
+                .ofEpochMilli(startedAtEpochMs)
+                .atZone(ZoneId.systemDefault())
+                .format(clockTimeFormatter(is24Hour, locale))
+        }
     }
 
 // "Since / 8:04" — when the current reset-to-reset trip began (the wall-clock
@@ -646,11 +649,12 @@ private fun RouteRow(
             value++
         }
     }
+    val locale = LocalLocale.current.platformLocale
     val timeText =
-        remember(minute, progress.remainingSeconds, is24Hour, clock, time) {
+        remember(minute, progress.remainingSeconds, is24Hour, locale, clock, time) {
             val seconds = progress.remainingSeconds
             when (time) {
-                RouteRowTime.ARRIVAL -> routeArrivalText(clock.instant(), clock.zone, seconds, is24Hour)
+                RouteRowTime.ARRIVAL -> routeArrivalText(clock.instant(), clock.zone, seconds, is24Hour, locale)
                 RouteRowTime.REMAINING -> travelTimeText(seconds.roundToInt())
             }
         }
@@ -771,19 +775,20 @@ internal fun remainingDistanceTenthsOrNull(
 /**
  * Return the arrival clock time [remainingSeconds] after [now] in [zone], on
  * the user's 12/24-hour format, rounded to the nearest minute as the clock
- * shows minutes.
+ * shows minutes. [locale] picks the 12-hour clock's AM/PM word.
  */
 internal fun routeArrivalText(
     now: Instant,
     zone: ZoneId,
     remainingSeconds: Double,
     is24Hour: Boolean,
+    locale: Locale,
 ): String =
     now
         .plusSeconds(remainingSeconds.roundToLong() + HALF_MINUTE_SECONDS)
         .truncatedTo(ChronoUnit.MINUTES)
         .atZone(zone)
-        .format(clockTimeFormatter(is24Hour))
+        .format(clockTimeFormatter(is24Hour, locale))
 
 private const val HALF_MINUTE_SECONDS = 30L
 

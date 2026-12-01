@@ -16,6 +16,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,6 +64,7 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 
 // The card's surface, whatever its state: the layout tests measure what the
 // state dissolve's layer hands the content against it.
@@ -119,7 +121,10 @@ internal fun WeatherCard(
                 if (rememberWeatherFresh(shown)) {
                     null
                 } else {
-                    stringResource(R.string.weather_as_of, asOfTimeLabel(shown.fetchedAt, is24Hour))
+                    stringResource(
+                        R.string.weather_as_of,
+                        asOfTimeLabel(shown.fetchedAt, is24Hour, LocalLocale.current.platformLocale),
+                    )
                 }
             // In the data layer, which the card's dissolve keys on there being data,
             // not on the snapshot: a refresh keeps the user's forecast scroll
@@ -220,11 +225,12 @@ internal fun precipReading(
 private fun asOfTimeLabel(
     fetchedAt: Instant,
     is24Hour: Boolean,
+    locale: Locale,
 ): String =
     fetchedAt
         .atZone(ZoneId.systemDefault())
         .toLocalTime()
-        .format(clockTimeFormatter(is24Hour))
+        .format(clockTimeFormatter(is24Hour, locale))
 
 @Composable
 private fun Head(
@@ -454,7 +460,7 @@ private fun ForecastChip(
             // A chip gets a third of the narrow card; shrink the hour label
             // (widest as the 12-hour "12 PM" form, or under a raised font
             // scale) instead of letting the centered text clip at both edges.
-            text = forecastHourLabel(forecast.time, is24Hour),
+            text = forecastHourLabel(forecast.time, is24Hour, LocalLocale.current.platformLocale),
             style = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             minFontSize = FemtoDimens.TextXs,

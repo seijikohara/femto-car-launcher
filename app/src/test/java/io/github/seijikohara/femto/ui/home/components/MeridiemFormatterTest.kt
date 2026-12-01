@@ -1,0 +1,36 @@
+package io.github.seijikohara.femto.ui.home.components
+
+import org.junit.Test
+import java.time.LocalTime
+import java.util.Locale
+import kotlin.test.assertEquals
+
+/**
+ * The 12-hour formatters print the AM/PM word of the locale they are asked for,
+ * within one process: a formatter built once per process kept the language the
+ * process started in after the user changed it. The digits stay ASCII whatever
+ * the locale.
+ */
+class MeridiemFormatterTest {
+    @Test
+    fun `the meridiem word follows the locale while the digits stay ascii`() {
+        val time = LocalTime.of(13, 8)
+
+        assertEquals(
+            listOf("1:08 PM", "1:08 午後", "1:08 م", "1 PM", "1 午後", "1 م"),
+            listOf(
+                time.format(clockTimeFormatter(is24Hour = false, locale = Locale.US)),
+                time.format(clockTimeFormatter(is24Hour = false, locale = Locale.JAPAN)),
+                time.format(clockTimeFormatter(is24Hour = false, locale = ARABIC_EGYPT)),
+                forecastHourLabel(time, is24Hour = false, locale = Locale.US),
+                forecastHourLabel(time, is24Hour = false, locale = Locale.JAPAN),
+                forecastHourLabel(time, is24Hour = false, locale = ARABIC_EGYPT),
+            ),
+        )
+    }
+
+    private companion object {
+        // A locale whose own digits are not ASCII: the formatters keep ASCII.
+        val ARABIC_EGYPT: Locale = Locale.forLanguageTag("ar-EG")
+    }
+}

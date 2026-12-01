@@ -20,6 +20,7 @@ import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.ui.theme.WeatherGlyphColors
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 // Shared weather-glyph mapping used by both the compact WeatherCard and the
 // WeatherPanel: WeatherCode (+ daylight) -> icon / accent tint / condition
@@ -155,9 +156,10 @@ internal fun isDaylight(
 // calendar ("12:00" / "12 PM" via the locale's meridiem word), so the
 // 12/24-hour setting is visibly honoured.
 private val ForecastHourFormatter24: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private val ForecastHourFormatter12: DateTimeFormatter = DateTimeFormatter.ofPattern("h a")
+private val ForecastHourFormatter12 = MeridiemFormatter("h a")
 
 internal fun forecastHourLabel(
     time: LocalTime,
     is24Hour: Boolean,
-): String = time.format(if (is24Hour) ForecastHourFormatter24 else ForecastHourFormatter12)
+    locale: Locale,
+): String = time.format(if (is24Hour) ForecastHourFormatter24 else ForecastHourFormatter12.forLocale(locale))

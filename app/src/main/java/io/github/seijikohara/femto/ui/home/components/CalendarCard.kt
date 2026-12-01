@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -343,7 +344,7 @@ private fun DayRow(
                     // the dashboard clock rather than always printing 24-hour; "All
                     // day" in the same slot marks the untimed events.
                     time =
-                        event.time?.format(clockTimeFormatter(is24Hour))
+                        event.time?.format(clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale))
                             ?: stringResource(R.string.calendar_all_day),
                     title = event.title,
                     color = event.color,

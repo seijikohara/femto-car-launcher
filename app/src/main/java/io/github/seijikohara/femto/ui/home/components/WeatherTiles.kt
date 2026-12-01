@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
@@ -155,7 +156,7 @@ private fun SunTile(
     // the left) regardless of layout direction, so the time labels pin to the
     // arc's physical feet instead of RTL-swapping against it.
     Box(modifier = Modifier.fillMaxWidth()) {
-        val formatter = clockTimeFormatter(is24Hour)
+        val formatter = clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale)
         Text(
             text = sunrise.format(formatter),
             style = MaterialTheme.typography.cardMeta(),

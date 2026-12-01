@@ -43,7 +43,16 @@ class RouteRowFormatTest {
 
     @Test
     fun `the arrival is now plus the time left on the 24-hour clock`() {
-        assertEquals("10:38", routeArrivalText(NOW, ZoneOffset.UTC, remainingSeconds = 1_800.0, is24Hour = true))
+        assertEquals(
+            "10:38",
+            routeArrivalText(
+                NOW,
+                ZoneOffset.UTC,
+                remainingSeconds = 1_800.0,
+                is24Hour = true,
+                locale = Locale.getDefault(),
+            ),
+        )
     }
 
     // The day-period marker follows the JVM's locale, so the expectation goes
@@ -51,22 +60,52 @@ class RouteRowFormatTest {
     @Test
     fun `the arrival follows the 12-hour clock`() {
         assertEquals(
-            LocalTime.of(13, 8).format(clockTimeFormatter(is24Hour = false)),
-            routeArrivalText(NOW, ZoneOffset.UTC, remainingSeconds = 3 * 3_600.0, is24Hour = false),
+            LocalTime.of(13, 8).format(clockTimeFormatter(is24Hour = false, locale = Locale.getDefault())),
+            routeArrivalText(
+                NOW,
+                ZoneOffset.UTC,
+                remainingSeconds = 3 * 3_600.0,
+                is24Hour = false,
+                locale = Locale.getDefault(),
+            ),
         )
     }
 
     @Test
     fun `the arrival rounds to the nearest minute`() {
-        assertEquals("10:09", routeArrivalText(NOW, ZoneOffset.UTC, remainingSeconds = 31.0, is24Hour = true))
-        assertEquals("10:08", routeArrivalText(NOW, ZoneOffset.UTC, remainingSeconds = 29.0, is24Hour = true))
+        assertEquals(
+            "10:09",
+            routeArrivalText(
+                NOW,
+                ZoneOffset.UTC,
+                remainingSeconds = 31.0,
+                is24Hour = true,
+                locale = Locale.getDefault(),
+            ),
+        )
+        assertEquals(
+            "10:08",
+            routeArrivalText(
+                NOW,
+                ZoneOffset.UTC,
+                remainingSeconds = 29.0,
+                is24Hour = true,
+                locale = Locale.getDefault(),
+            ),
+        )
     }
 
     @Test
     fun `the arrival is on the clock's zone`() {
         assertEquals(
             "19:38",
-            routeArrivalText(NOW, ZoneId.of("Asia/Tokyo"), remainingSeconds = 1_800.0, is24Hour = true),
+            routeArrivalText(
+                NOW,
+                ZoneId.of("Asia/Tokyo"),
+                remainingSeconds = 1_800.0,
+                is24Hour = true,
+                locale = Locale.getDefault(),
+            ),
         )
     }
 

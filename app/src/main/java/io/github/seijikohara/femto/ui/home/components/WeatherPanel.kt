@@ -270,7 +270,7 @@ private fun NowcastLine(
             is PrecipOutlook.Upcoming -> {
                 stringResource(
                     if (outlook.snow) R.string.weather_nowcast_snow_at else R.string.weather_nowcast_rain_at,
-                    forecastHourLabel(outlook.at, is24Hour),
+                    forecastHourLabel(outlook.at, is24Hour, LocalLocale.current.platformLocale),
                 )
             }
         }
