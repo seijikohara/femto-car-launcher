@@ -466,7 +466,7 @@ internal class MusicSessionRepository(
 
     /**
      * Build one pass of the reading, and the trace's record of it, from one read of each session. Only called with
-     * notification access: without it the card inspects no session (see musicCardStateOf).
+     * notification access: without it the card inspects no session (see [stateFlow]).
      *
      * A pass runs on Main on every playback tick, and [MediaController.getPlaybackState], [MediaController.getMetadata]
      * and [MediaController.getQueue] are binder calls (the packageName and the token are held locally). For N sessions,
@@ -714,21 +714,6 @@ internal fun <K, T> reconcileWatchSet(
             added = enumerated.filterKeys { it !in watched }.values.toList(),
             removed = watched.filterKeys { it !in enumerated }.values.toList(),
         )
-    }
-
-/**
- * Collapse the permission gate and the resolved session into the card state.
- * [nowPlaying] is a lambda so session inspection is skipped while the
- * notification-listener permission is missing.
- */
-internal fun musicCardStateOf(
-    hasPermission: Boolean,
-    nowPlaying: () -> NowPlaying?,
-): MusicCardState =
-    if (hasPermission) {
-        nowPlaying()?.let(MusicCardState::Playing) ?: MusicCardState.NoActiveSession
-    } else {
-        MusicCardState.NeedsPermission
     }
 
 /**
