@@ -229,11 +229,7 @@ private fun PanelControls(
         showAlbum = showAlbum,
     )
     PlaybackSeekBar(
-        positionMs = nowPlaying.positionMs,
-        durationMs = nowPlaying.durationMs,
-        positionUpdateTimeMs = nowPlaying.positionUpdateTimeMs,
-        isPlaying = nowPlaying.isPlaying,
-        playbackSpeed = nowPlaying.playbackSpeed,
+        timeline = nowPlaying.timeline,
         canSeek = nowPlaying.canSeek,
         onSeek = { targetMs -> onCommand(MusicCommand.SeekTo(targetMs)) },
     )

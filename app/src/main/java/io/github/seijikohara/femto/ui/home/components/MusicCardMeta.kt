@@ -200,11 +200,7 @@ internal fun MusicMetaAndProgress(
     title: String,
     artist: String?,
     album: String?,
-    positionMs: Long,
-    durationMs: Long,
-    positionUpdateTimeMs: Long,
-    isPlaying: Boolean,
-    playbackSpeed: Float,
+    timeline: PlaybackTimeline,
     modifier: Modifier = Modifier,
     showAlbum: Boolean = true,
     // When non-null, the source eyebrow row becomes a tap-to-expand affordance —
@@ -270,11 +266,7 @@ internal fun MusicMetaAndProgress(
             }
             val progress = @Composable { progressModifier: Modifier ->
                 Progress(
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    positionUpdateTimeMs = positionUpdateTimeMs,
-                    isPlaying = isPlaying,
-                    playbackSpeed = playbackSpeed,
+                    timeline = timeline,
                     modifier = progressModifier,
                 )
             }
