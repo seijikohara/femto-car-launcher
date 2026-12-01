@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.licenses
 
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,7 +11,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
  * settings, mirroring the diagnostics sheet. Starts expanded — the point is
  * reading the notices, not peeking at them.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LicensesSheet(
     onDismiss: () -> Unit,

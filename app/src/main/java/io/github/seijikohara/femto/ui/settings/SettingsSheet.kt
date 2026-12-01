@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.settings
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -55,7 +54,6 @@ internal fun SettingsSheet(
  * update, the "Update to" row the user just triggered, and its progress,
  * would sit below the fold.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsSheetFrame(
     onDismiss: () -> Unit,

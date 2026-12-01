@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.assistant
 
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,7 +21,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
  * Compose previews do not capture, so [AssistantScreen]'s own @PreviewLightDark
  * covers the sheet content.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AssistantSheet(
     onLaunchOption: (AssistantOption) -> Unit,

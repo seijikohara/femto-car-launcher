@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package io.github.seijikohara.femto.data.fonts
 
 import android.content.Context
@@ -89,7 +91,6 @@ internal interface FontSelectionStore {
  * constructor stays injectable for JVM tests; production wiring goes through
  * [get].
  */
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 internal class FontRepository internal constructor(
     private val api: FontCatalogSource,
     private val cache: FontFaceStore,

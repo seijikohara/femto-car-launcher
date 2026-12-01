@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package io.github.seijikohara.femto.ui.common
 
 import androidx.compose.foundation.layout.Box
@@ -24,7 +26,6 @@ import androidx.compose.ui.unit.Dp
  * state of its own: [SheetState] is experimental, and a parameter of that
  * type would carry the opt-in to every sheet that calls the frame.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FemtoModalSheet(
     onDismiss: () -> Unit,
