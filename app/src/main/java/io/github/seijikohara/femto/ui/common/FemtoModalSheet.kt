@@ -18,9 +18,11 @@ import androidx.compose.ui.unit.Dp
  * window tall ([rememberSheetHeight]). One frame, so a fix to how a sheet is
  * hosted reaches every sheet at once.
  *
- * [skipPartiallyExpanded] picks the rests of the default [sheetState] (see
+ * [skipPartiallyExpanded] picks the rests of the sheet state (see
  * [rememberModalSheetState]); [sheetMaxWidth] keeps Material 3's width cap
- * unless a sheet needs the window's full width.
+ * unless a sheet needs the window's full width. The frame takes no sheet
+ * state of its own: [SheetState] is experimental, and a parameter of that
+ * type would carry the opt-in to every sheet that calls the frame.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,7 +32,6 @@ internal fun FemtoModalSheet(
     heightFraction: Float,
     modifier: Modifier = Modifier,
     skipPartiallyExpanded: Boolean = true,
-    sheetState: SheetState = rememberModalSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
     sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
     content: @Composable () -> Unit,
 ) {
@@ -38,7 +39,7 @@ internal fun FemtoModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        sheetState = sheetState,
+        sheetState = rememberModalSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
         sheetMaxWidth = sheetMaxWidth,
     ) {
         ImmersiveSheetEffect(fullscreen)
