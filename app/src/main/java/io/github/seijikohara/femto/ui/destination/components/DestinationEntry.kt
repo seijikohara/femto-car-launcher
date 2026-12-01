@@ -107,22 +107,10 @@ internal fun DestinationEntry(
     val queryTarget = PlaceTarget.Query(query)
     // One action to a row: side by side, half a row cuts "Open in maps app" at
     // the body text floor on a head unit and on a phone.
-    Button(
-        onClick = navigate,
-        enabled = canNavigate,
-        modifier = Modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
-    ) {
-        ButtonLabel(icon = Lucide.ExternalLink, text = stringResource(R.string.destination_navigate))
-    }
+    HandOffButton(enabled = canNavigate, onClick = navigate)
     // Needs no app to hand off to: the route is drawn on the launcher's own map.
     if (uiState.canRoute(queryTarget)) {
-        FilledTonalButton(
-            onClick = { onRoute(queryTarget) },
-            enabled = query.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
-        ) {
-            ButtonLabel(icon = Lucide.Route, text = stringResource(R.string.destination_route))
-        }
+        RouteButton(onClick = { onRoute(queryTarget) }, enabled = query.isNotEmpty())
     }
     // Shown wherever routing is, not only under Show route: without a geocoder the
     // saved points still route, under these conditions.
@@ -200,6 +188,34 @@ private fun StatusLine(
             modifier = modifier,
         )
     }
+}
+
+// Open in maps app across the entry's width, for the search entry and the picked point alike.
+@Composable
+internal fun HandOffButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = Button(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
+) {
+    ButtonLabel(icon = Lucide.ExternalLink, text = stringResource(R.string.destination_navigate))
+}
+
+// Show route under Open in maps app. The picked point's is always enabled: a point needs no text to route to.
+@Composable
+internal fun RouteButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) = FilledTonalButton(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
+) {
+    ButtonLabel(icon = Lucide.Route, text = stringResource(R.string.destination_route))
 }
 
 @Composable

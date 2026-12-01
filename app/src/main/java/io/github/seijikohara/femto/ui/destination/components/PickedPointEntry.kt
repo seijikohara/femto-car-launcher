@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,10 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPin
-import com.composables.icons.lucide.Route
 import com.composables.icons.lucide.Search
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.places.PlaceTarget
@@ -92,20 +89,9 @@ internal fun PickedPointEntry(
         )
     }
     // One action to a row, as in the search entry.
-    Button(
-        onClick = { onNavigate(point, uiState.pickedLabel) },
-        enabled = uiState.handOffAvailable,
-        modifier = Modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
-    ) {
-        ButtonLabel(icon = Lucide.ExternalLink, text = stringResource(R.string.destination_navigate))
-    }
+    HandOffButton(enabled = uiState.handOffAvailable, onClick = { onNavigate(point, uiState.pickedLabel) })
     if (uiState.canRoute(point)) {
-        FilledTonalButton(
-            onClick = { onRoute(point) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
-        ) {
-            ButtonLabel(icon = Lucide.Route, text = stringResource(R.string.destination_route))
-        }
+        RouteButton(onClick = { onRoute(point) })
         RouteConditionChips(conditions = uiState.conditions, onAction = onAction)
     }
     Row(
