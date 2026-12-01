@@ -320,6 +320,19 @@ private fun HorizontalDock(
         // exits (no room for a Done chip without widening past the pill).
         var editing by remember { mutableStateOf(false) }
         BackHandler(enabled = editing) { editing = false }
+        // The edit strip's status side, built here once: the strip draws the same
+        // divider + cluster as the normal bar without carrying the cluster's inputs.
+        val statusSide: @Composable () -> Unit = {
+            if (showStatusCluster) {
+                HorizontalDockDivider()
+                StatusCluster(
+                    status = systemStatus,
+                    vertical = false,
+                    order = dockConfig.visibleStatus,
+                    onAction = onAction,
+                )
+            }
+        }
 
         Surface(
             // Floating rounded glass bar: transparent + glassChrome (rounded clip +
@@ -346,13 +359,10 @@ private fun HorizontalDock(
             Motion.ContentCrossfade(targetState = editing, label = "dockEdit") { editStrip ->
                 if (editStrip) {
                     DockNavEditStrip(
-                        navOrder = dockConfig.navOrder,
-                        navHidden = dockConfig.navHidden,
+                        dockConfig = dockConfig,
                         vertical = false,
-                        systemStatus = systemStatus,
-                        visibleStatus = dockConfig.visibleStatus,
-                        showStatusCluster = showStatusCluster,
                         onAction = onAction,
+                        statusSide = statusSide,
                         modifier =
                             Modifier
                                 .fillMaxHeight()
@@ -452,21 +462,12 @@ private fun HorizontalDock(
                 }
             }
         }
-        // Floating edit-mode toolbar above the bar (Reset + Done) as a Popup, so
-        // it never widens the bar or shifts the buttons. focusable=false so the
-        // drag / badges below keep receiving input.
         if (editing) {
-            val toolbarOffsetY = with(LocalDensity.current) { -(FemtoDimens.MinTouchTarget + 24.dp).roundToPx() }
-            Popup(
-                alignment = Alignment.TopCenter,
-                offset = IntOffset(0, toolbarOffsetY),
-                properties = PopupProperties(focusable = false),
-            ) {
-                DockEditToolbar(
-                    onReset = { onAction(HomeAction.ResetDock) },
-                    onDone = { editing = false },
-                )
-            }
+            DockEditToolbarPopup(
+                vertical = false,
+                onReset = { onAction(HomeAction.ResetDock) },
+                onDone = { editing = false },
+            )
         }
     }
 }
@@ -504,18 +505,27 @@ private fun VerticalDock(
     // measured is the height the content gets.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) {
         val showStatusCluster = dockShowsStatus(maxHeight, visibleNav.size, dockConfig.visibleStatus.size)
+        // The edit strip's status side, built here once (see HorizontalDock's).
+        val statusSide: @Composable () -> Unit = {
+            if (showStatusCluster) {
+                VerticalDockDivider()
+                StatusCluster(
+                    status = systemStatus,
+                    vertical = true,
+                    order = dockConfig.visibleStatus,
+                    onAction = onAction,
+                )
+            }
+        }
         // Entering and leaving edit mode dissolves the rail's content in place;
         // the toolbar below comes and goes at once.
         Motion.ContentCrossfade(targetState = editing, label = "dockEdit") { editStrip ->
             if (editStrip) {
                 DockNavEditStrip(
-                    navOrder = dockConfig.navOrder,
-                    navHidden = dockConfig.navHidden,
+                    dockConfig = dockConfig,
                     vertical = true,
-                    systemStatus = systemStatus,
-                    visibleStatus = dockConfig.visibleStatus,
-                    showStatusCluster = showStatusCluster,
                     onAction = onAction,
+                    statusSide = statusSide,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -570,19 +580,11 @@ private fun VerticalDock(
             }
         }
         if (editing) {
-            // Floating Reset + Done toolbar beside the rail (a Popup, so the rail
-            // width is untouched). Back also exits.
-            val toolbarOffsetX = with(LocalDensity.current) { FemtoDimens.MinTouchTarget.roundToPx() }
-            Popup(
-                alignment = Alignment.CenterEnd,
-                offset = IntOffset(toolbarOffsetX, 0),
-                properties = PopupProperties(focusable = false),
-            ) {
-                DockEditToolbar(
-                    onReset = { onAction(HomeAction.ResetDock) },
-                    onDone = { editing = false },
-                )
-            }
+            DockEditToolbarPopup(
+                vertical = true,
+                onReset = { onAction(HomeAction.ResetDock) },
+                onDone = { editing = false },
+            )
         }
     }
 }
@@ -708,19 +710,17 @@ private val DockEditTileGap: Dp = FemtoDimens.DockButtonMargin * 2
  * The tile pitch matches the pill's per-button pitch so nothing shifts. The
  * drag / × primitives ([reorderByDrag] / [RemoveBadge]) are the drawer pinned
  * dock's. [vertical] lays it out down the rail instead of across the bar.
+ * [statusSide] is the caller's divider + status cluster, drawn after the tiles.
  */
 @Composable
 private fun DockNavEditStrip(
-    navOrder: List<DockNavId>,
-    navHidden: Set<DockNavId>,
+    dockConfig: DockConfig,
     vertical: Boolean,
-    systemStatus: SystemStatus,
-    visibleStatus: List<DockStatusId>,
-    showStatusCluster: Boolean,
     onAction: (HomeAction) -> Unit,
+    statusSide: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visible = remember(navOrder, navHidden) { navOrder.filterNot { it in navHidden } }
+    val visible = remember(dockConfig.navOrder, dockConfig.navHidden) { dockConfig.visibleNav }
     val order = remember(visible) { visible.toMutableStateList() }
     var draggingKey by remember { mutableStateOf<DockNavId?>(null) }
     var dragDelta by remember { mutableFloatStateOf(0f) }
@@ -773,7 +773,11 @@ private fun DockNavEditStrip(
                                         if (dragTravelled) {
                                             onAction(
                                                 HomeAction.SetDockNavOrder(
-                                                    mergeVisibleOrder(navOrder, navHidden, order.toList()),
+                                                    mergeVisibleOrder(
+                                                        dockConfig.navOrder,
+                                                        dockConfig.navHidden,
+                                                        order.toList(),
+                                                    ),
                                                 ),
                                             )
                                         }
@@ -796,15 +800,7 @@ private fun DockNavEditStrip(
         // The read-only status cluster stays put (same divider + cluster as the
         // normal bar) so entering edit mode neither hides the status icons nor
         // shifts the nav buttons. It keeps its own long-press DockEditMenu.
-        if (showStatusCluster) {
-            if (vertical) VerticalDockDivider() else HorizontalDockDivider()
-            StatusCluster(
-                status = systemStatus,
-                vertical = vertical,
-                order = visibleStatus,
-                onAction = onAction,
-            )
-        }
+        statusSide()
     }
     if (vertical) {
         Column(
@@ -843,6 +839,33 @@ private fun DockNavEditTile(
         )
     }
     RemoveBadge(label = removeLabel, onClick = onHide, modifier = Modifier.align(Alignment.TopEnd))
+}
+
+// The edit-mode toolbar (Reset + Done) as a Popup anchored to the dock: above the
+// horizontal bar, beside the [vertical] rail, so it never widens the dock or
+// shifts the buttons. focusable=false so the drag / badges below keep receiving
+// input; the back gesture also exits.
+@Composable
+private fun DockEditToolbarPopup(
+    vertical: Boolean,
+    onReset: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val offset =
+        with(LocalDensity.current) {
+            if (vertical) {
+                IntOffset(FemtoDimens.MinTouchTarget.roundToPx(), 0)
+            } else {
+                IntOffset(0, -(FemtoDimens.MinTouchTarget + 24.dp).roundToPx())
+            }
+        }
+    Popup(
+        alignment = if (vertical) Alignment.CenterEnd else Alignment.TopCenter,
+        offset = offset,
+        properties = PopupProperties(focusable = false),
+    ) {
+        DockEditToolbar(onReset = onReset, onDone = onDone)
+    }
 }
 
 // Floating edit-mode toolbar, shown as a Popup just outside the dock so it never
