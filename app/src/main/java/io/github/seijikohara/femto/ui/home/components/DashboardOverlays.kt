@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
-import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteRowTime
@@ -72,15 +71,14 @@ internal fun DashboardOverlays(
     chevronReach: Dp,
     floatingCardWidth: Dp,
     hazeState: HazeState,
-    following: Boolean,
-    // Deferred read forwarded straight to MapCompass (see the call site in the
-    // parent for why it is a lambda, not a Float).
-    bearingDeg: () -> Float,
+    // The live map's camera (held by DashboardScaffold): the control column
+    // reads whether it follows and bumps its recentre nonce, the compass reads
+    // its bearing.
+    camera: MapCameraBridge,
     // Which side the info-dense dashboard anchors to: RIGHT (default) keeps today's
     // layout; LEFT mirrors every alignment/padding site (start <-> end) so the cards,
     // clock, map controls, and speed reserve all flip to the driver's side.
     driverSide: DriverSide,
-    onRecenter: () -> Unit,
     // The zoom buttons' press, +1 or −1: the persisted zoom, or the route
     // overview's own steps while it shows (see DashboardScaffold).
     onZoom: (Int) -> Unit,
@@ -98,39 +96,16 @@ internal fun DashboardOverlays(
     onAction: (HomeAction) -> Unit,
     // Every panel's expanded state is owned by the parent (see DashboardScaffold:
     // the hoist lets one dismiss definition drive catchers on both sides of the
-    // dock inset); this tree renders the panels and raises the expand/close
-    // events.
-    nowPlayingExpanded: Boolean,
-    onExpandNowPlaying: () -> Unit,
-    onCloseNowPlaying: () -> Unit,
-    calendarExpanded: Boolean,
-    onExpandCalendar: () -> Unit,
-    onCloseCalendar: () -> Unit,
-    weatherExpanded: Boolean,
-    onExpandWeather: () -> Unit,
-    onCloseWeather: () -> Unit,
-    tripExpanded: Boolean,
-    onExpandTrip: () -> Unit,
-    onCloseTrip: () -> Unit,
+    // dock inset); this tree renders the panels, opens and closes them, and
+    // hands the destination panel the point a long press on the map picked.
+    panelsState: DashboardPanelsState,
     video: VideoUiState,
     videoPictureVisible: Boolean,
     onVideoAction: (VideoAction) -> Unit,
     videoSurface: @Composable (Modifier) -> Unit,
     fullscreen: Boolean,
-    videoExpanded: Boolean,
-    onExpandVideo: () -> Unit,
-    onCloseVideo: () -> Unit,
-    appsExpanded: Boolean,
-    onCloseApps: () -> Unit,
-    destinationExpanded: Boolean,
-    onCloseDestination: () -> Unit,
-    // A point a long press on the map picked, for the destination panel to take.
-    mapPick: PlaceTarget.Point?,
-    onConsumeMapPick: () -> Unit,
     // A place another app sent, for the destination panel to take.
     receivedPlace: ReceivedPlace?,
-    // Non-null while any panel is open: the inner outside-tap catcher's action.
-    dismissOpenPanel: (() -> Unit)?,
     modifier: Modifier = Modifier,
     spectrum: StateFlow<FloatArray?>? = null,
     calendarDateOnly: Boolean = false,
@@ -169,7 +144,12 @@ internal fun DashboardOverlays(
                     .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.COMPASS),
         ) {
             MapCompass(
-                bearingDeg = bearingDeg,
+                // Bearing flows down as a deferred read (a lambda), not a Float: it updates
+                // at up to ~6.7 Hz while turning in heading-up mode, and reading it here
+                // would recompose this whole overlay body and re-run the layout math on
+                // every event. MapCompass invokes it inside its graphicsLayer instead,
+                // confining the churn to the layer phase.
+                bearingDeg = { camera.bearingDeg },
                 onTap = { onAction(HomeAction.ToggleMapNorthUp) },
                 hazeState = hazeState,
                 glassConfig = glassConfig,
@@ -186,8 +166,8 @@ internal fun DashboardOverlays(
         ) {
             MapControlColumn(
                 showLocate = true,
-                following = following,
-                onLocate = onRecenter,
+                following = camera.following,
+                onLocate = { camera.recenterNonce++ },
                 onZoomIn = { onZoom(1) },
                 onZoomOut = { onZoom(-1) },
                 hazeState = hazeState,
@@ -270,7 +250,7 @@ internal fun DashboardOverlays(
                 onReset = { onAction(HomeAction.ResetTrip) },
                 hazeState = hazeState,
                 glassConfig = glassConfig,
-                onExpand = onExpandTrip,
+                onExpand = { panelsState.open(DashboardPanel.TRIP) },
                 route = uiState.activeRoute?.progress,
                 reroute = uiState.activeRoute?.reroute ?: RerouteStatus.NONE,
                 onClearRoute = { onAction(HomeAction.ClearRoute) },
@@ -348,9 +328,9 @@ internal fun DashboardOverlays(
                     hazeState = hazeState,
                     glassConfig = glassConfig,
                     onAction = onAction,
-                    onExpandNowPlaying = onExpandNowPlaying,
-                    onExpandCalendar = onExpandCalendar,
-                    onExpandWeather = onExpandWeather,
+                    onExpandNowPlaying = { panelsState.open(DashboardPanel.NOW_PLAYING) },
+                    onExpandCalendar = { panelsState.open(DashboardPanel.CALENDAR) },
+                    onExpandWeather = { panelsState.open(DashboardPanel.WEATHER) },
                     spectrum = spectrum,
                     calendarDateOnly = calendarDateOnly,
                     musicShowAlbum = musicShowAlbum,
@@ -400,7 +380,7 @@ internal fun DashboardOverlays(
         // the top. The open panel stands in for it, so one surface at a time
         // draws the picture.
         val videoPlacement =
-            if (video.windowEnabled && !videoExpanded) {
+            if (video.windowEnabled && !panelsState.isOpen(DashboardPanel.VIDEO)) {
                 with(density) {
                     videoWindowPlacement(
                         overlayWidth = maxWidth,
@@ -481,7 +461,7 @@ internal fun DashboardOverlays(
                     state = lastVideo,
                     pictureVisible = videoPictureVisible,
                     onAction = onVideoAction,
-                    onExpand = onExpandVideo,
+                    onExpand = { panelsState.open(DashboardPanel.VIDEO) },
                     surface = videoSurface,
                     hazeState = hazeState,
                     glassConfig = glassConfig,
@@ -565,14 +545,15 @@ internal fun DashboardOverlays(
         // visible) and no semantics node (the back gesture and the collapse
         // button remain the accessible dismiss paths). The dock-margin sliver
         // outside this Box is covered by the outer catcher in DashboardScaffold,
-        // driven by this same [dismissOpenPanel].
-        if (dismissOpenPanel != null) {
+        // driven by the same first open panel ([DashboardPanelsState.firstOpen]).
+        val firstOpenPanel = panelsState.firstOpen
+        if (firstOpenPanel != null) {
             Box(
                 modifier =
                     Modifier
                         .matchParentSize()
-                        .pointerInput(dismissOpenPanel) {
-                            detectTapGestures { dismissOpenPanel() }
+                        .pointerInput(firstOpenPanel) {
+                            detectTapGestures { panelsState.close(firstOpenPanel) }
                         },
             )
         }
@@ -586,28 +567,28 @@ internal fun DashboardOverlays(
             outerPad = outerPad,
             hazeState = hazeState,
             onAction = onAction,
-            nowPlayingExpanded = nowPlayingExpanded,
-            onCloseNowPlaying = onCloseNowPlaying,
-            calendarExpanded = calendarExpanded,
-            onCloseCalendar = onCloseCalendar,
-            weatherExpanded = weatherExpanded,
-            onCloseWeather = onCloseWeather,
-            tripExpanded = tripExpanded,
-            onCloseTrip = onCloseTrip,
+            nowPlayingExpanded = panelsState.isOpen(DashboardPanel.NOW_PLAYING),
+            onCloseNowPlaying = { panelsState.close(DashboardPanel.NOW_PLAYING) },
+            calendarExpanded = panelsState.isOpen(DashboardPanel.CALENDAR),
+            onCloseCalendar = { panelsState.close(DashboardPanel.CALENDAR) },
+            weatherExpanded = panelsState.isOpen(DashboardPanel.WEATHER),
+            onCloseWeather = { panelsState.close(DashboardPanel.WEATHER) },
+            tripExpanded = panelsState.isOpen(DashboardPanel.TRIP),
+            onCloseTrip = { panelsState.close(DashboardPanel.TRIP) },
             video = video,
             lastVideo = lastVideo,
             videoPictureVisible = videoPictureVisible,
             onVideoAction = onVideoAction,
             videoSurface = videoSurface,
             fullscreen = fullscreen,
-            videoExpanded = videoExpanded,
-            onCloseVideo = onCloseVideo,
-            appsExpanded = appsExpanded,
-            onCloseApps = onCloseApps,
-            destinationExpanded = destinationExpanded,
-            onCloseDestination = onCloseDestination,
-            mapPick = mapPick,
-            onConsumeMapPick = onConsumeMapPick,
+            videoExpanded = panelsState.isOpen(DashboardPanel.VIDEO),
+            onCloseVideo = { panelsState.close(DashboardPanel.VIDEO) },
+            appsExpanded = panelsState.isOpen(DashboardPanel.APPS),
+            onCloseApps = { panelsState.close(DashboardPanel.APPS) },
+            destinationExpanded = panelsState.isOpen(DashboardPanel.DESTINATION),
+            onCloseDestination = { panelsState.close(DashboardPanel.DESTINATION) },
+            mapPick = panelsState.mapPick,
+            onConsumeMapPick = { panelsState.mapPick = null },
             receivedPlace = receivedPlace,
             spectrum = spectrum,
             musicShowAlbum = musicShowAlbum,

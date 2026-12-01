@@ -13,11 +13,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -148,9 +145,7 @@ internal fun DashboardScaffold(
     // source, so the live map WebView draws through its own hardware layer (see
     // createLiveMapWebView) rather than once per overlay.
     val hazeState = rememberHazeState()
-    var following by remember { mutableStateOf(true) }
-    var bearingDeg by remember { mutableFloatStateOf(0f) }
-    var recenterNonce by remember { mutableIntStateOf(0) }
+    val camera = remember { MapCameraBridge() }
     // The speed readout's measured height, which DashboardOverlays reports: the
     // marker reserve (bottomSafeFraction) and the route cards' bound read it.
     var speedHeightPx by remember { mutableIntStateOf(0) }
@@ -163,23 +158,15 @@ internal fun DashboardScaffold(
     // (APPS, NAVIGATION) — siblings of the overlays — so their OpenAppDrawer /
     // OpenDestinations actions are intercepted here rather than routed to the
     // ViewModel. rememberSaveable keeps an open panel open across rotation.
-    var appsExpanded by rememberSaveable { mutableStateOf(false) }
-    var destinationExpanded by rememberSaveable { mutableStateOf(false) }
-    // A point a long press on the map picked, until the destination panel's
-    // ViewModel has taken it (DestinationPanelHost); the ViewModel keeps it
-    // from then on, across a rotation too.
-    var mapPick by remember { mutableStateOf<PlaceTarget.Point?>(null) }
+    // The holder also keeps a point a long press on the map picked, until the
+    // destination panel's ViewModel has taken it (DestinationPanelHost).
+    val panelsState = rememberDashboardPanelsState()
     // A place another app sent opens the destination panel, in any motion
     // state: the driver chose it in that app. The panel's host hands the place
     // to its ViewModel and empties the inbox (see DestinationPanelHost).
     LaunchedEffect(receivedPlace) {
-        if (receivedPlace != null) destinationExpanded = true
+        if (receivedPlace != null) panelsState.open(DashboardPanel.DESTINATION)
     }
-    var nowPlayingExpanded by rememberSaveable { mutableStateOf(false) }
-    var calendarExpanded by rememberSaveable { mutableStateOf(false) }
-    var weatherExpanded by rememberSaveable { mutableStateOf(false) }
-    var tripExpanded by rememberSaveable { mutableStateOf(false) }
-    var videoExpanded by rememberSaveable { mutableStateOf(false) }
     // Auto-collapse when a panel's backing data disappears (session ended,
     // permission revoked mid-session, cold cache) so a dead panel never strands
     // over the map. The trip panel needs no gate: its ViewModel always has
@@ -187,64 +174,44 @@ internal fun DashboardScaffold(
     // DashboardOverlays.
     val hasNowPlaying = (uiState.musicState as? MusicCardState.Playing)?.nowPlaying != null
     LaunchedEffect(hasNowPlaying) {
-        if (!hasNowPlaying) nowPlayingExpanded = false
+        if (!hasNowPlaying) panelsState.close(DashboardPanel.NOW_PLAYING)
     }
     val hasCalendar = uiState.calendar?.hasAgenda == true
     LaunchedEffect(hasCalendar) {
-        if (!hasCalendar) calendarExpanded = false
+        if (!hasCalendar) panelsState.close(DashboardPanel.CALENDAR)
     }
     val hasWeather = uiState.weather != null
     LaunchedEffect(hasWeather) {
-        if (!hasWeather) weatherExpanded = false
+        if (!hasWeather) panelsState.close(DashboardPanel.WEATHER)
     }
     // The video panel stands in for the window, so it goes when the window
     // does (turned off in Settings, or closed).
     LaunchedEffect(video.windowEnabled) {
-        if (!video.windowEnabled) videoExpanded = false
+        if (!video.windowEnabled) panelsState.close(DashboardPanel.VIDEO)
     }
     // The dock-opened panels (apps, destination) are the only ones reachable
     // while another panel is open — the dock stays operable — so opening one
     // collapses whatever is underneath, mirroring how the old drawer sheet
-    // covered everything.
-    LaunchedEffect(appsExpanded) {
-        if (appsExpanded) {
-            nowPlayingExpanded = false
-            calendarExpanded = false
-            weatherExpanded = false
-            tripExpanded = false
-            videoExpanded = false
-            destinationExpanded = false
-        }
+    // covered everything. Keyed on the flag, not the holder, so each effect
+    // restarts when its panel opens or closes.
+    val appsOpen = panelsState.isOpen(DashboardPanel.APPS)
+    LaunchedEffect(appsOpen) {
+        if (appsOpen) panelsState.closeAllBut(DashboardPanel.APPS)
     }
-    LaunchedEffect(destinationExpanded) {
-        if (destinationExpanded) {
-            nowPlayingExpanded = false
-            calendarExpanded = false
-            weatherExpanded = false
-            tripExpanded = false
-            videoExpanded = false
-            appsExpanded = false
-        }
+    val destinationOpen = panelsState.isOpen(DashboardPanel.DESTINATION)
+    LaunchedEffect(destinationOpen) {
+        if (destinationOpen) panelsState.closeAllBut(DashboardPanel.DESTINATION)
     }
     // A tap outside an open panel's body dismisses it, matching the modal
-    // sheets' scrim-tap behavior. One definition shared by both catchers.
-    val dismissOpenPanel: (() -> Unit)? =
-        when {
-            nowPlayingExpanded -> ({ nowPlayingExpanded = false })
-            calendarExpanded -> ({ calendarExpanded = false })
-            weatherExpanded -> ({ weatherExpanded = false })
-            tripExpanded -> ({ tripExpanded = false })
-            videoExpanded -> ({ videoExpanded = false })
-            appsExpanded -> ({ appsExpanded = false })
-            destinationExpanded -> ({ destinationExpanded = false })
-            else -> null
-        }
+    // sheets' scrim-tap behavior. One definition shared by both catchers: the
+    // first open panel, which also keys their gesture detectors.
+    val firstOpenPanel = panelsState.firstOpen
     val overlayAction =
         remember(onAction) {
             { action: HomeAction ->
                 when (action) {
-                    HomeAction.OpenAppDrawer -> appsExpanded = true
-                    HomeAction.OpenDestinations -> destinationExpanded = true
+                    HomeAction.OpenAppDrawer -> panelsState.open(DashboardPanel.APPS)
+                    HomeAction.OpenDestinations -> panelsState.open(DashboardPanel.DESTINATION)
                     else -> onAction(action)
                 }
             }
@@ -362,10 +329,10 @@ internal fun DashboardScaffold(
                 .fillMaxSize()
                 .hazeSource(hazeState)
                 .routeOverviewPart(overviewHost.partBounds, RouteOverviewPart.MAP),
-        recenterNonce = recenterNonce,
+        recenterNonce = camera.recenterNonce,
         online = online,
-        onFollowChange = { following = it },
-        onBearingChange = { bearingDeg = it },
+        onFollowChange = { camera.following = it },
+        onBearingChange = { camera.bearingDeg = it },
         onOpenLicenses = { onAction(HomeAction.OpenLicenses) },
         mapSurface = mapSurface,
         attributionBottomInset = attributionBottomInset,
@@ -381,8 +348,8 @@ internal fun DashboardScaffold(
         onLongPress =
             if (uiState.routingAvailable) {
                 { point ->
-                    mapPick = PlaceTarget.Point(point.latitude, point.longitude)
-                    destinationExpanded = true
+                    panelsState.mapPick = PlaceTarget.Point(point.latitude, point.longitude)
+                    panelsState.open(DashboardPanel.DESTINATION)
                 }
             } else {
                 null
@@ -396,13 +363,13 @@ internal fun DashboardScaffold(
     // map's own tap (OpenMaps) can no longer fire underneath an open panel.
     // Composed under DashboardOverlays so panel bodies and overlay content keep
     // winning hit-testing; the dock, a later sibling, stays operable above.
-    if (dismissOpenPanel != null) {
+    if (firstOpenPanel != null) {
         Box(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .pointerInput(dismissOpenPanel) {
-                        detectTapGestures { dismissOpenPanel() }
+                    .pointerInput(firstOpenPanel) {
+                        detectTapGestures { panelsState.close(firstOpenPanel) }
                     },
         )
     }
@@ -428,49 +395,21 @@ internal fun DashboardScaffold(
         chevronReach = chevronReach(mapConfig),
         floatingCardWidth = floatingCardWidth,
         hazeState = hazeState,
-        following = following,
-        // Bearing flows down as a deferred read (a lambda), not a Float: it updates
-        // at up to ~6.7 Hz while turning in heading-up mode, and reading it here
-        // would recompose this whole overlay body and re-run the layout math on
-        // every event. MapCompass invokes it inside its graphicsLayer instead,
-        // confining the churn to the layer phase.
-        bearingDeg = { bearingDeg },
+        camera = camera,
         driverSide = driverSide,
-        onRecenter = { recenterNonce++ },
         onZoom = overviewHost.onZoom,
         overviewBounds = overviewHost.partBounds,
         infoCardsAside = overviewHost.infoCardsAside,
         speedHeightPx = speedHeightPx,
         onSpeedHeightChange = { speedHeightPx = it },
         onAction = overlayAction,
-        nowPlayingExpanded = nowPlayingExpanded,
-        onExpandNowPlaying = { nowPlayingExpanded = true },
-        onCloseNowPlaying = { nowPlayingExpanded = false },
-        calendarExpanded = calendarExpanded,
-        onExpandCalendar = { calendarExpanded = true },
-        onCloseCalendar = { calendarExpanded = false },
-        weatherExpanded = weatherExpanded,
-        onExpandWeather = { weatherExpanded = true },
-        onCloseWeather = { weatherExpanded = false },
-        tripExpanded = tripExpanded,
-        onExpandTrip = { tripExpanded = true },
-        onCloseTrip = { tripExpanded = false },
+        panelsState = panelsState,
         video = video,
         videoPictureVisible = videoPictureVisible,
         onVideoAction = onVideoAction,
         videoSurface = videoSurface,
         fullscreen = fullscreen,
-        videoExpanded = videoExpanded,
-        onExpandVideo = { videoExpanded = true },
-        onCloseVideo = { videoExpanded = false },
-        appsExpanded = appsExpanded,
-        onCloseApps = { appsExpanded = false },
-        destinationExpanded = destinationExpanded,
-        onCloseDestination = { destinationExpanded = false },
-        mapPick = mapPick,
-        onConsumeMapPick = { mapPick = null },
         receivedPlace = receivedPlace,
-        dismissOpenPanel = dismissOpenPanel,
         modifier = Modifier.fillMaxSize().padding(dockEdgePadding(dockPosition, dockExtent)),
         spectrum = spectrum,
         calendarDateOnly = calendarDateOnly,

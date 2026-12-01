@@ -1,8 +1,10 @@
 package io.github.seijikohara.femto.ui.home
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
@@ -42,9 +44,9 @@ class PanelDismissTest {
 
     private val actions = mutableListOf<HomeAction>()
 
-    private fun setDashboard() {
+    private fun setDashboard(setContent: (@Composable () -> Unit) -> Unit = rule::setContent) {
         actions.clear()
-        rule.setContent {
+        setContent {
             FemtoTheme {
                 TestDashboard(
                     uiState = State,
@@ -160,6 +162,19 @@ class PanelDismissTest {
         // launching an external app from a "close the panel" gesture is the
         // failure this pins.
         kotlin.test.assertTrue(actions.none { it is HomeAction.OpenMaps })
+    }
+
+    // The open flags are saved state (DashboardPanelsState.Saver): a rotation
+    // keeps the panel the driver opened.
+    @Test
+    fun an_open_panel_stays_open_when_the_activity_is_recreated() {
+        val restoration = StateRestorationTester(rule)
+        setDashboard(setContent = restoration::setContent)
+        openPanel("Open full-screen calendar")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        rule.onNodeWithContentDescription("Collapse").assertIsDisplayed()
     }
 
     private companion object {
