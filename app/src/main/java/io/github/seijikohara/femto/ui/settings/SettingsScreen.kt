@@ -86,6 +86,7 @@ internal fun SettingsScreen(
         val entries =
             settingsCategoryEntries(
                 uiState = uiState,
+                categories = categories,
                 onAction = onAction,
                 destinations = destinations,
             ).filter { it.id in categories }
@@ -160,11 +161,9 @@ private fun SettingsWidePane(
         modifier = Modifier.fillMaxHeight(),
         badged = badged,
     )
-    val selected = entries.first { it.id == selectedId }
-    SettingsCategoryDetail(
-        title = stringResource(selected.id.titleRes),
-        onReset = selected.id.sectionId?.let { sectionId -> { onAction(SettingsAction.ResetSection(sectionId)) } },
-        content = selected.content,
+    SelectedCategoryDetail(
+        entry = entries.first { it.id == selectedId },
+        onAction = onAction,
         modifier = Modifier.weight(1f).fillMaxHeight(),
     )
 }
@@ -185,13 +184,11 @@ private fun SettingsNarrowPane(
     badged: Set<SettingsCategoryId> = emptySet(),
 ) = Box(modifier = modifier.fillMaxSize()) {
     if (showDetail) {
-        val selected = entries.first { it.id == selectedId }
-        SettingsCategoryDetail(
-            title = stringResource(selected.id.titleRes),
-            onBack = onBack,
-            onReset = selected.id.sectionId?.let { sectionId -> { onAction(SettingsAction.ResetSection(sectionId)) } },
-            content = selected.content,
+        SelectedCategoryDetail(
+            entry = entries.first { it.id == selectedId },
+            onAction = onAction,
             modifier = Modifier.fillMaxSize(),
+            onBack = onBack,
         )
     } else {
         SettingsCategoryList(
@@ -203,6 +200,23 @@ private fun SettingsNarrowPane(
         )
     }
 }
+
+// The selected category's detail, shared by both panes so the header's reset
+// sends the same action whatever the window width; only the narrow pane passes
+// [onBack], for the arrow that returns to the category list.
+@Composable
+private fun SelectedCategoryDetail(
+    entry: SettingsCategoryEntry,
+    onAction: (SettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) = SettingsCategoryDetail(
+    title = stringResource(entry.id.titleRes),
+    onBack = onBack,
+    onReset = entry.id.sectionId?.let { sectionId -> { onAction(SettingsAction.ResetSection(sectionId)) } },
+    content = entry.content,
+    modifier = modifier,
+)
 
 // One entry per Settings category: pairs a [SettingsCategoryId] with the rows
 // composable it drives. Built once per SettingsScreen composition so the wide
@@ -219,6 +233,7 @@ private data class SettingsCategoryEntry(
 @Composable
 private fun settingsCategoryEntries(
     uiState: SettingsUiState,
+    categories: List<SettingsCategoryId>,
     onAction: (SettingsAction) -> Unit,
     destinations: SettingsDestinations,
 ): List<SettingsCategoryEntry> =
@@ -259,7 +274,7 @@ private fun settingsCategoryEntries(
         },
         SettingsCategoryEntry(SettingsCategoryId.SYSTEM) {
             SystemSection(
-                categories = visibleSettingsCategories(uiState),
+                categories = categories,
                 onAction = onAction,
                 onOpenNotificationAccess = destinations.openNotificationAccess,
                 onOpenSystemSettings = destinations.openSystemSettings,
