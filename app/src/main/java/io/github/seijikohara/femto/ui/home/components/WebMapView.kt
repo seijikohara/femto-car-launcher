@@ -885,13 +885,7 @@ internal fun WebMapView(
     ) {
         if (!pageReady.value) return@LaunchedEffect
         val bearing = location.carriedBearing(bearingHolder)
-        webView.evaluateJavascript(
-            "window.updateCamera && updateCamera(" +
-                "${camera.latitude}, ${camera.longitude}, $bearing, ${mapConfig.zoom}, ${mapConfig.tiltDeg}, " +
-                "${mapConfig.markerPos}, ${mapConfig.bottomSafeFraction}, ${mapConfig.rightSafeFraction}, " +
-                "${mapConfig.leftSafeFraction}, '$markerColor')",
-            null,
-        )
+        webView.evaluateJavascript(updateCameraScript(camera, bearing, mapConfig, markerColor), null)
     }
     // OSM backend: push the MapLibre style URL + optional accent recolor palette.
     // The Google Maps backend picks its style through setGoogleMapsOptions below
@@ -923,7 +917,7 @@ internal fun WebMapView(
         LaunchedEffect(webView, pageReady.value, mapConfig.googleMapsMapType, mapConfig.googleMapsTraffic) {
             if (!pageReady.value) return@LaunchedEffect
             webView.evaluateJavascript(
-                "window.setGoogleMapsOptions && setGoogleMapsOptions('${mapConfig.googleMapsMapType.name}', ${mapConfig.googleMapsTraffic})",
+                setGoogleMapsOptionsScript(mapConfig.googleMapsMapType, mapConfig.googleMapsTraffic),
                 null,
             )
         }
@@ -932,7 +926,7 @@ internal fun WebMapView(
     // compass tap or the settings switch) and re-pushed to a rebuilt page.
     LaunchedEffect(webView, pageReady.value, mapConfig.northUp) {
         if (!pageReady.value) return@LaunchedEffect
-        webView.evaluateJavascript("window.setNorthUp && setNorthUp(${mapConfig.northUp})", null)
+        webView.evaluateJavascript(setNorthUpScript(mapConfig.northUp), null)
     }
     // One-shot recenter: each locate-button tap bumps the nonce and re-attaches
     // the follow camera. Nonce 0 (no tap yet) is skipped — a fresh page already
@@ -941,7 +935,7 @@ internal fun WebMapView(
         if (!pageReady.value) return@LaunchedEffect
         currentOnFollowChange(true)
         if (recenterNonce > 0) {
-            webView.evaluateJavascript("window.setFollow && setFollow(true)", null)
+            webView.evaluateJavascript(SET_FOLLOW_SCRIPT, null)
         }
     }
     // OSM-only feature toggles (3D buildings / terrain) plus the theme-tracked
@@ -960,8 +954,7 @@ internal fun WebMapView(
             // building colour once per frame after a theme change.
             delay(STYLE_PUSH_DEBOUNCE_MS)
             webView.evaluateJavascript(
-                "window.setFeatures && setFeatures(" +
-                    "${mapConfig.buildings3d}, ${mapConfig.terrain}, '${accentColors.building}')",
+                setFeaturesScript(mapConfig.buildings3d, mapConfig.terrain, accentColors.building),
                 null,
             )
         }
@@ -988,7 +981,7 @@ internal fun WebMapView(
                     // to re-measure / repaint after a possible surface loss.
                     Lifecycle.Event.ON_START -> {
                         webView.onResume()
-                        webView.evaluateJavascript("window.onHostResume && onHostResume()", null)
+                        webView.evaluateJavascript(ON_HOST_RESUME_SCRIPT, null)
                     }
 
                     Lifecycle.Event.ON_STOP -> {

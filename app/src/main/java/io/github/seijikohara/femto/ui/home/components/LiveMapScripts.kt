@@ -1,9 +1,44 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.routing.RoutePoint
 import java.math.RoundingMode
 import kotlin.math.abs
 import kotlin.math.roundToLong
+
+// The updateCamera bridge call: the camera position, the bearing, the camera
+// settings of [config] and the marker colour, in the page's argument order.
+// The numbers go out as Kotlin's toString writes them; an exponent form such
+// as 1.0E-5 is a JS number literal too.
+internal fun updateCameraScript(
+    camera: RoutePoint,
+    bearing: Float,
+    config: MapConfig,
+    markerColor: String,
+): String =
+    "window.updateCamera && updateCamera(" +
+        "${camera.latitude}, ${camera.longitude}, $bearing, ${config.zoom}, ${config.tiltDeg}, " +
+        "${config.markerPos}, ${config.bottomSafeFraction}, ${config.rightSafeFraction}, " +
+        "${config.leftSafeFraction}, '$markerColor')"
+
+// The Google page's map type, by its enum name, and the traffic layer flag.
+internal fun setGoogleMapsOptionsScript(
+    mapType: GoogleMapType,
+    traffic: Boolean,
+): String = "window.setGoogleMapsOptions && setGoogleMapsOptions('${mapType.name}', $traffic)"
+
+internal fun setNorthUpScript(northUp: Boolean): String = "window.setNorthUp && setNorthUp($northUp)"
+
+internal const val SET_FOLLOW_SCRIPT = "window.setFollow && setFollow(true)"
+
+// The OSM page's 3D buildings and terrain flags and the buildings' colour.
+internal fun setFeaturesScript(
+    buildings: Boolean,
+    terrain: Boolean,
+    buildingColor: String,
+): String = "window.setFeatures && setFeatures($buildings, $terrain, '$buildingColor')"
+
+internal const val ON_HOST_RESUME_SCRIPT = "window.onHostResume && onHostResume()"
 
 // The setStyleUrl bridge call for a resolved style: the URL the page loads
 // plus the accent palette (empty = no recolour) and the attribution flag. The
