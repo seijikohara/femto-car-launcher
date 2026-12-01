@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupScope
 import androidx.compose.material3.IconButton
@@ -40,7 +39,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.progressCaption
 
-private val PlayButtonShape = RoundedCornerShape(16.dp)
 private val PlayIconSize = 40.dp
 private val SkipIconSize = 32.dp
 
@@ -235,7 +233,11 @@ private fun PlayPauseButton(
 ) = IconToggleButton(
     checked = isPlaying,
     onCheckedChange = { onClick() },
-    shapes = IconButtonDefaults.toggleableShapes(shape = PlayButtonShape, checkedShape = PlayButtonShape),
+    shapes =
+        IconButtonDefaults.toggleableShapes(
+            shape = MaterialTheme.shapes.large,
+            checkedShape = MaterialTheme.shapes.large,
+        ),
     modifier =
         modifier
             .size(width = FemtoDimens.MusicPlayButton, height = FemtoDimens.MusicTransportButton)
@@ -279,7 +281,7 @@ internal fun ResumeButton(
 ) = IconButton(
     onClick = onClick,
     enabled = !resuming,
-    shapes = IconButtonDefaults.shapes(shape = PlayButtonShape),
+    shapes = IconButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
     modifier =
         modifier
             .size(width = FemtoDimens.MusicPlayButton, height = FemtoDimens.MusicTransportButton)

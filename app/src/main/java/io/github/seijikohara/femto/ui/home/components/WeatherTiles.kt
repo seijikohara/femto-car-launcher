@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +45,6 @@ import kotlin.math.sin
 // Tile chrome: a quiet onSurface fill a step below the trip chips' 0.10f, so a
 // 2x2 block reads as one grid on the glass rather than four nested cards.
 private const val TILE_FILL_ALPHA = 0.06f
-private val TileCorner = 12.dp
 private val TileMinHeight = 92.dp
 private val TileCanvasHeight = 40.dp
 
@@ -93,7 +91,7 @@ private fun Tile(
     modifier =
         modifier
             .heightIn(min = TileMinHeight)
-            .clip(RoundedCornerShape(TileCorner))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = TILE_FILL_ALPHA))
             .padding(10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,

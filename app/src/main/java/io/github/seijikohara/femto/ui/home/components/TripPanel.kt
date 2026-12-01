@@ -358,7 +358,7 @@ private fun TripChip(
         // Hold the automotive tap floor even though the chip's content is
         // shorter (AGENTS.md#automotive-overrides).
         modifier = modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         colors =
             FilterChipDefaults.filterChipColors(
                 containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA),

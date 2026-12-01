@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -391,7 +390,7 @@ internal fun SourceIcon(
         Image(
             bitmap = icon,
             contentDescription = null,
-            modifier = modifier.size(14.dp).clip(RoundedCornerShape(4.dp)),
+            modifier = modifier.size(14.dp).clip(MaterialTheme.shapes.extraSmall),
         )
     } else {
         FemtoIcon(
