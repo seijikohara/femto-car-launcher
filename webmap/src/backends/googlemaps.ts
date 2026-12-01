@@ -107,6 +107,16 @@ import { createMarkerTransition } from "../marker-motion";
 // backend): where the chevron sits to clear the side cards and the bottom
 // overlay.
 import { type MarkerSpot, markerSpot } from "../style";
+import type {
+    GMCameraOptions,
+    GMLatLng,
+    GMLatLngObj,
+    GMMapsLibrary,
+    GMOverlayView,
+    GMWebGLDrawOptions,
+    GMWebGLOverlayView,
+} from "./googlemaps-types";
+import { MAP_TYPE_IDS } from "./googlemaps-types";
 
 // The Google Maps getters on the femtoBridge (see bridge.ts), present only
 // when the host has wired up the Google Maps backend — hence optional, and
@@ -132,90 +142,6 @@ declare global {
         googleMapsColorScheme?(): string;
     }
 }
-
-// Minimal type stubs for the Google Maps JS API (CDN-loaded at runtime,
-// never bundled). These cover only the surface this module exercises — kept
-// narrow and local on purpose, decoupled from the full weekly-channel
-// @types/google.maps global surface the loader package pulls in; the
-// importLibrary call assigns the loader's typing to them, which type-checks
-// because the real library satisfies every stub.
-interface GMLatLng {
-    lat: number;
-    lng: number;
-}
-// heading/tilt are sent only for a VECTOR map (Cloud Map ID present); a
-// RASTER map rejects them (passing either stops moveCamera from positioning).
-interface GMCameraOptions {
-    center?: GMLatLng;
-    zoom?: number;
-    heading?: number;
-    tilt?: number;
-}
-interface GMMapsEventListener {
-    remove(): void;
-}
-// google.maps.LatLng (method accessors), as returned by Map.getCenter —
-// distinct from the GMLatLng literal we pass into moveCamera.
-interface GMLatLngObj {
-    lat(): number;
-    lng(): number;
-}
-interface GMMap {
-    moveCamera(opts: GMCameraOptions): void;
-    setMapTypeId(id: string): void;
-    // The camera the map shows now — where every glide starts from.
-    getCenter(): GMLatLngObj | undefined;
-    getZoom(): number | undefined;
-    getHeading(): number | undefined;
-    getTilt(): number | undefined;
-    // "VECTOR" | "RASTER" | "UNINITIALIZED". Google may silently downgrade a
-    // VECTOR map to RASTER when the device's WebGL cannot host it.
-    getRenderingType(): string;
-    addListener(event: string, handler: () => void): GMMapsEventListener;
-}
-interface GMTrafficLayer {
-    setMap(map: GMMap | null): void;
-}
-// google.maps.MapCanvasProjection, as an OverlayView exposes it from draw()
-// on: where a location lands in the map's container, in px. On a tilted
-// vector map this is the perspective the map renders with (its visible
-// region is a trapezoid there), which is what the lens measures.
-interface GMMapCanvasProjection {
-    fromLatLngToContainerPixel(latLng: GMLatLng): { x: number; y: number } | null;
-}
-// google.maps.OverlayView: subclassed for its draw() hook and projection
-// only — the lens probe draws nothing.
-interface GMOverlayView {
-    setMap(map: GMMap | null): void;
-    getProjection(): GMMapCanvasProjection | null | undefined;
-}
-// google.maps.WebGLOverlayView's draw options: only the transformer is read.
-// fromLatLngAltitude returns the column-major MVP matrix of a frame at the
-// point; getCameraParams the camera that matrix was built for.
-interface GMWebGLDrawOptions {
-    transformer: {
-        fromLatLngAltitude(at: GMLatLng & { altitude: number }): Float64Array;
-        getCameraParams(): { center: GMLatLngObj; heading: number; tilt: number; zoom: number };
-    };
-}
-interface GMWebGLOverlayView {
-    setMap(map: GMMap | null): void;
-}
-interface GMMapsLibrary {
-    Map: new (el: HTMLElement, opts: Record<string, unknown>) => GMMap;
-    OverlayView: new () => GMOverlayView;
-    WebGLOverlayView: new () => GMWebGLOverlayView;
-    TrafficLayer: new () => GMTrafficLayer;
-}
-
-// Maps the GoogleMapType enum name strings from the Android bridge to the
-// Google Maps JS API map type id strings.
-const MAP_TYPE_IDS: Record<string, string> = {
-    ROADMAP: "roadmap",
-    SATELLITE: "satellite",
-    HYBRID: "hybrid",
-    TERRAIN: "terrain",
-};
 
 // Suppression window after a programmatic camera change: Google Maps fires
 // camera-change events for BOTH programmatic moves and user gestures, with no
