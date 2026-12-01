@@ -53,6 +53,7 @@ import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteProgress
 import io.github.seijikohara.femto.data.routing.RouteRowTime
+import io.github.seijikohara.femto.ui.home.ActiveRouteState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.fromMetersPerSecond
@@ -134,16 +135,14 @@ internal fun SpeedOverlay(
     // consumes its own taps) maximizes into the trip flyover — the same
     // whole-card idiom the calendar and weather cards use to expand.
     onExpand: (() -> Unit)? = null,
-    // What is left of the active route (issue #389 phase 3); null hides the
-    // route row. [reroute] is where an automatic reroute of it stands,
-    // [onClearRoute] its clear button, and [clock] the "now" its arrival time
-    // counts from (the dashboard's injected clock). [routeTime] picks the
-    // arrival time or the time remaining (Settings → Navigation).
-    route: RouteProgress? = null,
-    reroute: RerouteStatus = RerouteStatus.NONE,
+    // The active route (issue #389 phase 3): what is left of it, where an
+    // automatic reroute of it stands, and whether its row shows the arrival
+    // time or the time remaining (Settings → Navigation); null hides the
+    // route row. [onClearRoute] is its clear button, and [clock] the "now" its
+    // arrival time counts from (the dashboard's injected clock).
+    route: ActiveRouteState? = null,
     onClearRoute: () -> Unit = {},
     clock: Clock = Clock.systemDefaultZone(),
-    routeTime: RouteRowTime = RouteRowTime.ARRIVAL,
 ) {
     val expandLabel = stringResource(R.string.speed_expand_trip)
     // Source the hero numeral from the trip's effective speed, not
@@ -269,30 +268,29 @@ internal fun SpeedOverlay(
         // the vehicle marker and fits the turn card, so the group takes its room
         // at once and gives it back only once it has faded, and a height that
         // animated would move both on every frame. A leaving group draws the
-        // last [RouteRowContent] it had and takes no taps, so its clear button
-        // cannot clear again.
-        val shownRoute = Motion.rememberLastNonNull(route?.let { RouteRowContent(it, reroute, routeTime) })
-        Motion.Presence(
-            visible = route != null,
+        // last route it had and takes no taps, so its clear button cannot
+        // clear again. The group keeps the route without its lines, which it
+        // never draws, so a leaving readout does not hold an ended route's
+        // coordinates until the next route.
+        Motion.PresenceOf(
+            value = remember(route) { route?.copy(line = emptyList(), alternativeLines = emptyList()) },
             modifier = if (route == null) Modifier.consumePointerInput() else Modifier,
             fadeOnly = true,
-        ) {
-            shownRoute?.let { shown ->
-                Column {
-                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-                    FemtoHorizontalDivider()
-                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-                    ZeroIntrinsicWidth {
-                        RouteRow(
-                            progress = shown.progress,
-                            reroute = shown.reroute,
-                            speedUnit = speedUnit,
-                            is24Hour = is24Hour,
-                            clock = clock,
-                            time = shown.time,
-                            onClear = onClearRoute,
-                        )
-                    }
+        ) { shown ->
+            Column {
+                Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                FemtoHorizontalDivider()
+                Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                ZeroIntrinsicWidth {
+                    RouteRow(
+                        progress = shown.progress,
+                        reroute = shown.reroute,
+                        speedUnit = speedUnit,
+                        is24Hour = is24Hour,
+                        clock = clock,
+                        time = shown.rowTime,
+                        onClear = onClearRoute,
+                    )
                 }
             }
         }
@@ -641,17 +639,6 @@ private fun RowEndButton(
     )
 }
 
-// What the route rows draw of a route: what is left of it, where a reroute of
-// it stands and which time the row shows. The three are held as one value
-// because the dashboard hands the readout the defaults of the last two in the
-// frame the route ends: a leaving group that read them live would dissolve to
-// an arrival time on its way out.
-private data class RouteRowContent(
-    val progress: RouteProgress,
-    val reroute: RerouteStatus,
-    val time: RouteRowTime,
-)
-
 /**
  * The route row under the address: the remaining distance in the speed
  * unit's family, the arrival time on the user's clock format or the travel
@@ -959,7 +946,11 @@ private fun SpeedOverlayRoutePreview() {
             speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
             is24Hour = true,
             onReset = {},
-            route = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0),
+            route =
+                ActiveRouteState(
+                    line = emptyList(),
+                    progress = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0),
+                ),
         )
     }
 }

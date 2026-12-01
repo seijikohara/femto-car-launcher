@@ -27,8 +27,6 @@ import androidx.compose.ui.unit.IntSize
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.places.ReceivedPlace
-import io.github.seijikohara.femto.data.routing.RerouteStatus
-import io.github.seijikohara.femto.data.routing.RouteRowTime
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -235,11 +233,9 @@ internal fun DashboardOverlays(
                 hazeState = hazeState,
                 glassConfig = glassConfig,
                 onExpand = { panelsState.open(DashboardPanel.TRIP) },
-                route = uiState.activeRoute?.progress,
-                reroute = uiState.activeRoute?.reroute ?: RerouteStatus.NONE,
+                route = uiState.activeRoute,
                 onClearRoute = { onAction(HomeAction.ClearRoute) },
                 clock = clock,
-                routeTime = uiState.activeRoute?.rowTime ?: RouteRowTime.ARRIVAL,
                 modifier =
                     Modifier
                         .onSizeChanged { onSpeedHeightChange(it.height) }
