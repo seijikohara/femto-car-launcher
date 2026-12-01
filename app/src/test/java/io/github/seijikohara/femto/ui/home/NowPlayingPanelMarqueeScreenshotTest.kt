@@ -8,6 +8,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeOverflowingNowPlaying
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.NowPlayingPanel
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -72,7 +73,7 @@ class NowPlayingPanelMarqueeScreenshotTest {
         }
         rule.mainClock.advanceTimeByFrame()
         rule.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/nowplaying-marquee-$name.png",
+            filePath = goldenPath("nowplaying-marquee-$name"),
             roborazziOptions = ScreenshotCompareOptions,
         )
     }

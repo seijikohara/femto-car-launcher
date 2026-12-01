@@ -24,6 +24,7 @@ import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.destination.DestinationPanel
 import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.LastFix
@@ -383,7 +384,7 @@ class PanelScreenshotTest {
         darkTheme: Boolean = false,
         content: @Composable () -> Unit,
     ) {
-        captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+        captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             FemtoTheme(darkTheme = darkTheme) {
                 if (darkTheme) {
                     // The glass panel is translucent; the light captures read fine

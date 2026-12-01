@@ -11,6 +11,7 @@ import io.github.seijikohara.femto.testfixtures.MapBackdrop
 import io.github.seijikohara.femto.testfixtures.RobolectricHaze
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
@@ -255,7 +256,7 @@ class DashboardScreenshotTest {
         uiState: HomeUiState = DashboardFixtures.state,
     ) {
         captureRoboImage(
-            filePath = "src/test/screenshots/dashboard-$name.png",
+            filePath = goldenPath("dashboard-$name"),
             roborazziOptions = ScreenshotCompareOptions,
         ) {
             RobolectricHaze {

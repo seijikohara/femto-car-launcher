@@ -11,6 +11,7 @@ import io.github.seijikohara.femto.data.location.TripWireframe
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.TripFlyoverFallback
 import io.github.seijikohara.femto.ui.home.components.backgroundColor
 import io.github.seijikohara.femto.ui.home.components.rememberTripScenePalette
@@ -47,7 +48,7 @@ class TripFlyoverScreenshotTest {
         name: String,
         darkTheme: Boolean,
     ) {
-        captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+        captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             FemtoTheme(darkTheme = darkTheme) {
                 FlyoverScene()
             }

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,7 +106,7 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.onAllNodesWithTag("second").assertCountEquals(1)
 
         composeTestRule.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/dissolve-mid-transition.png",
+            filePath = goldenPath("dissolve-mid-transition"),
             roborazziOptions = ScreenshotCompareOptions,
         )
     }
@@ -119,7 +120,7 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/dissolve-settled.png",
+            filePath = goldenPath("dissolve-settled"),
             roborazziOptions = ScreenshotCompareOptions,
         )
     }

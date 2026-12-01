@@ -7,6 +7,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeDiagnosticSections
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,7 +53,7 @@ class DiagnosticsScreenshotTest {
         name: String,
         content: @Composable () -> Unit,
     ) {
-        captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+        captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             FemtoTheme { content() }
         }
     }

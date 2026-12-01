@@ -12,6 +12,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.SettingsForCapture
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +46,6 @@ class SettingsResetDialogScreenshotTest {
         rule.onNodeWithText("Reset to defaults").performScrollTo().performClick()
         // Without the dialog the capture would record the screen alone; fail here instead.
         rule.onNodeWithText("Reset settings").assertIsDisplayed()
-        captureScreenRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions)
+        captureScreenRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions)
     }
 }

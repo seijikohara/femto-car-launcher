@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.TurnArrowGrid
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -67,7 +68,7 @@ class TurnArrowScreenshotTest {
     private fun capture(
         name: String,
         darkTheme: Boolean,
-    ) = captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+    ) = captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
         FemtoTheme(darkTheme = darkTheme) {
             // The grid's own backdrop carried to the window's edges, so the dark capture has no white band.
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) { TurnArrowGrid() }

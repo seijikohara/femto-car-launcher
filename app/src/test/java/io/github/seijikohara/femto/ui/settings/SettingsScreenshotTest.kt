@@ -4,6 +4,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.SettingsForCapture
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.testfixtures.routingOfferedSettingsState
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,7 +113,7 @@ class SettingsScreenshotTest {
         darkTheme: Boolean = false,
         uiState: SettingsUiState = SettingsUiState.Initial,
     ) {
-        captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+        captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             SettingsForCapture(initialCategory = initialCategory, darkTheme = darkTheme, uiState = uiState)
         }
     }

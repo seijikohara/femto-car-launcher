@@ -14,6 +14,7 @@ import io.github.seijikohara.femto.data.music.SPECTRUM_BAND_COUNT
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.NowPlayingPanel
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,7 +88,7 @@ class NowPlayingPanelScreenshotTest {
         darkTheme: Boolean = false,
     ) {
         captureRoboImage(
-            filePath = "src/test/screenshots/nowplaying-$name.png",
+            filePath = goldenPath("nowplaying-$name"),
             roborazziOptions = ScreenshotCompareOptions,
         ) {
             FemtoTheme(darkTheme = darkTheme) {

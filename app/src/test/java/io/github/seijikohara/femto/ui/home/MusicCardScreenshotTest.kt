@@ -15,6 +15,7 @@ import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeOverflowingNowPlaying
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.MusicCard
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -127,7 +128,7 @@ class MusicCardScreenshotTest {
         }
         rule.mainClock.advanceTimeByFrame()
         rule.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/$name.png",
+            filePath = goldenPath(name),
             roborazziOptions = ScreenshotCompareOptions,
         )
     }
