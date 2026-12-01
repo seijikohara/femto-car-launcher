@@ -6,17 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,15 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.graphics.createBitmap
 import io.github.seijikohara.femto.R
@@ -50,10 +38,6 @@ import io.github.seijikohara.femto.ui.drawer.dimensions
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import io.github.seijikohara.femto.ui.theme.tileLabel
-
-private val DockIconLabelGap = 4.dp
-private val DockVerticalPadding = 8.dp
 
 /**
  * Pinned-apps dock fixed at the bottom of the drawer sheet: a horizontally
@@ -96,7 +80,7 @@ internal fun PinnedDock(
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding =
-            PaddingValues(horizontal = FemtoDimens.ScreenPadding, vertical = DockVerticalPadding),
+            PaddingValues(horizontal = FemtoDimens.ScreenPadding, vertical = TileRowVerticalPadding),
         horizontalArrangement = Arrangement.spacedBy(FemtoDimens.GridGutter),
         // Centre the taller "Done" chip (added as a trailing item in edit mode)
         // against the icon+label tiles rather than top-aligning it.
@@ -164,7 +148,9 @@ private fun DockTile(
     onEnterEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) = Box(modifier = modifier) {
-    Column(
+    AppIconLabel(
+        entry = entry,
+        iconSize = dimensions.gridIconSize,
         modifier =
             Modifier
                 .width(dimensions.tileWidth)
@@ -183,27 +169,7 @@ private fun DockTile(
                         )
                     },
                 ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            painter = BitmapPainter(entry.icon.asImageBitmap()),
-            contentDescription = entry.label,
-            tint = Color.Unspecified,
-            modifier = Modifier.size(dimensions.gridIconSize),
-        )
-        Spacer(Modifier.height(DockIconLabelGap))
-        // Same deterministic line box as the grid tiles (see tileLabel), so
-        // dock tiles measure identically across scripts and fallbacks.
-        Text(
-            text = entry.label,
-            style = MaterialTheme.typography.tileLabel(),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    )
     if (editing) {
         RemoveBadge(
             label = stringResource(R.string.drawer_remove_pin),
