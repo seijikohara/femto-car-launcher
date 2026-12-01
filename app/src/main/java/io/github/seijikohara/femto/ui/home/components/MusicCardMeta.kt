@@ -145,12 +145,12 @@ internal fun AlbumArtPlaceholder(modifier: Modifier = Modifier) =
     }
 
 // Slot indices into MusicMetaAndProgress's Layout children — see the fit
-// algorithm below.
-private const val EYEBROW_SLOT = 0
-private const val TITLE_SLOT = 1
-private const val ARTIST_SLOT = 2
-private const val ALBUM_SLOT = 3
-private const val PROGRESS_SLOT = 4
+// algorithm in musicMetaSlotsThatFit.
+internal const val EYEBROW_SLOT = 0
+internal const val TITLE_SLOT = 1
+internal const val ARTIST_SLOT = 2
+internal const val ALBUM_SLOT = 3
+internal const val PROGRESS_SLOT = 4
 
 // Gap between the source eyebrow / title / artist / album lines — a little air
 // between the lines so the metadata block reads cleanly rather than cramped.
@@ -294,45 +294,69 @@ internal fun MusicMetaAndProgress(
     ) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
         val placeables = measurables.map { it.measure(loose) }
-
-        fun gapBefore(slot: Int) = if (slot == PROGRESS_SLOT) progressGapPx else lineGapPx
-
-        fun heightOf(slots: List<Int>): Int {
-            val sorted = slots.sorted()
-            var total = 0
-            sorted.forEachIndexed { position, slot ->
-                if (position > 0) total += gapBefore(slot)
-                total += placeables[slot].height
-            }
-            return total
-        }
-
+        val heights = IntArray(placeables.size) { placeables[it].height }
         val budget = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
-        val included = mutableListOf(TITLE_SLOT, PROGRESS_SLOT)
-        val optionalPriority =
-            buildList {
-                add(ARTIST_SLOT)
-                add(EYEBROW_SLOT)
-                if (showAlbum) add(ALBUM_SLOT)
-            }
-        for (candidate in optionalPriority) {
-            if (heightOf(included + candidate) <= budget) {
-                included += candidate
-            }
-        }
-
-        val orderedIncluded = included.sorted()
-        val naturalHeight = heightOf(orderedIncluded)
+        val orderedIncluded = musicMetaSlotsThatFit(heights, lineGapPx, progressGapPx, budget, showAlbum)
+        val naturalHeight = musicMetaHeightOf(orderedIncluded, heights, lineGapPx, progressGapPx)
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeables.maxOf { it.width }
         layout(width, naturalHeight) {
             var y = 0
             orderedIncluded.forEachIndexed { position, slot ->
-                if (position > 0) y += gapBefore(slot)
+                if (position > 0) y += musicMetaGapBefore(slot, lineGapPx, progressGapPx)
                 placeables[slot].placeRelative(0, y)
                 y += placeables[slot].height
             }
         }
     }
+}
+
+/**
+ * Return the meta block's slots that fit [budgetPx], sorted top to bottom: the title and the progress row always, then
+ * the artist, the source eyebrow and (with [showAlbum]) the album, each kept when the block with it still fits.
+ * [heights] holds each slot's natural height by slot index; [progressGapPx] sits above the progress row and
+ * [lineGapPx] between the other lines.
+ */
+internal fun musicMetaSlotsThatFit(
+    heights: IntArray,
+    lineGapPx: Int,
+    progressGapPx: Int,
+    budgetPx: Int,
+    showAlbum: Boolean,
+): List<Int> {
+    val included = mutableListOf(TITLE_SLOT, PROGRESS_SLOT)
+    val optionalPriority =
+        buildList {
+            add(ARTIST_SLOT)
+            add(EYEBROW_SLOT)
+            if (showAlbum) add(ALBUM_SLOT)
+        }
+    for (candidate in optionalPriority) {
+        if (musicMetaHeightOf(included + candidate, heights, lineGapPx, progressGapPx) <= budgetPx) {
+            included += candidate
+        }
+    }
+    return included.sorted()
+}
+
+private fun musicMetaGapBefore(
+    slot: Int,
+    lineGapPx: Int,
+    progressGapPx: Int,
+) = if (slot == PROGRESS_SLOT) progressGapPx else lineGapPx
+
+private fun musicMetaHeightOf(
+    slots: List<Int>,
+    heights: IntArray,
+    lineGapPx: Int,
+    progressGapPx: Int,
+): Int {
+    val sorted = slots.sorted()
+    var total = 0
+    sorted.forEachIndexed { position, slot ->
+        if (position > 0) total += musicMetaGapBefore(slot, lineGapPx, progressGapPx)
+        total += heights[slot]
+    }
+    return total
 }
 
 // The source eyebrow row: the source app's own icon precedes its name; falls
