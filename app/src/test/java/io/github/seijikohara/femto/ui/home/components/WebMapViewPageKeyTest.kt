@@ -8,9 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import io.github.seijikohara.femto.data.display.GoogleMapsRendering
 import io.github.seijikohara.femto.data.display.MapBackend
-import io.github.seijikohara.femto.data.display.MapColorScheme
 import io.github.seijikohara.femto.data.display.MapStyleSetting
+import io.github.seijikohara.femto.testfixtures.FIRST_STYLE_URL
+import io.github.seijikohara.femto.testfixtures.OVERRIDE_TILE_HOST
+import io.github.seijikohara.femto.testfixtures.SECOND_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.ScriptRecordingWebView
+import io.github.seijikohara.femto.testfixtures.customStyleConfig
 import io.github.seijikohara.femto.testfixtures.endIdle
 import io.github.seijikohara.femto.testfixtures.evaluatedScripts
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
@@ -189,14 +192,7 @@ private fun movedFix() =
 private const val MOVED_LATITUDE = 35.6895
 private const val MOVED_LONGITUDE = 139.6917
 private const val GOOGLE_KEY = "test-key"
-private const val OVERRIDE_TILE_HOST = "https://tiles.example.test"
-private const val FIRST_STYLE_URL = "https://styles.example.test/first/style.json"
-private const val SECOND_STYLE_URL = "https://styles.example.test/second/style.json"
 
 // The light context throughout, so only the googleDark row flips the Google page's colour scheme.
 private val OsmMap = MapConfig(style = MapStyleSetting.LIGHT)
 private val GoogleMap = OsmMap.copy(backend = MapBackend.GOOGLEMAPS, googleMapsApiKey = GOOGLE_KEY)
-
-// Both schemes on the user's hosted style, in the light context.
-private fun customStyleConfig(url: String) =
-    OsmMap.copy(schemeLight = MapColorScheme.CUSTOM, schemeDark = MapColorScheme.CUSTOM, customStyleUrl = url)
