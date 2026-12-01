@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.ui.home
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,12 +12,7 @@ import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -51,15 +47,10 @@ class ReceivedPlaceDashboardTest {
     private fun setDashboard() =
         rule.setContent {
             FemtoTheme {
-                DashboardScaffold(
+                TestDashboard(
+                    modifier = Modifier,
                     uiState = DashboardFixtures.state.copy(location = null),
                     is24Hour = is24Hour,
-                    showClockSeconds = true,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(),
-                    glassConfig = GlassConfig(),
                     onAction = { actions += it },
                     clock = DashboardFixtures.fixedClock,
                     receivedPlace = received,

@@ -17,13 +17,8 @@ import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.ui.home.HomeAction
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -57,15 +52,9 @@ internal class DestinationPanelGeometryTest(
         rule.setContent {
             FemtoTheme {
                 Box(modifier = Modifier.requiredSize(geometry.widthDp.dp, geometry.heightDp.dp)) {
-                    DashboardScaffold(
+                    TestDashboard(
+                        modifier = Modifier,
                         uiState = DashboardFixtures.state.copy(location = null),
-                        is24Hour = true,
-                        showClockSeconds = true,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        temperatureUnit = TemperatureUnit.CELSIUS,
-                        mapConfig = MapConfig(),
-                        panels = PanelVisibility(),
-                        glassConfig = GlassConfig(),
                         onAction = { actions += it },
                         clock = DashboardFixtures.fixedClock,
                     )

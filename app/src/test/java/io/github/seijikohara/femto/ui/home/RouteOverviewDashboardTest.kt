@@ -3,12 +3,10 @@ package io.github.seijikohara.femto.ui.home
 import android.os.Looper
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.hasTestTag
@@ -27,21 +25,17 @@ import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.MapPageOverviewRule
 import io.github.seijikohara.femto.testfixtures.ScriptRecordingWebView
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.evaluatedScripts
 import io.github.seijikohara.femto.testfixtures.recording
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.webViews
 import io.github.seijikohara.femto.ui.home.components.CLEAR_ROUTE_OVERVIEW_SCRIPT
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
 import io.github.seijikohara.femto.ui.home.components.OVERVIEW_EVENT_KIND
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.home.components.ROUTE_OVERVIEW_MIN_SIDE_CSS_PX
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -388,17 +382,10 @@ class RouteOverviewDashboardTest {
     ) {
         setContent {
             FemtoTheme(uiScale = uiScale, motionTier = motionTier) {
-                DashboardScaffold(
+                TestDashboard(
                     uiState = uiState,
-                    is24Hour = true,
-                    showClockSeconds = true,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
                     panels = panels,
-                    glassConfig = GlassConfig(),
                     onAction = { actions += it },
-                    modifier = Modifier.fillMaxSize(),
                     calendarDateOnly = calendarDateOnly,
                     clock = DashboardFixtures.fixedClock,
                 )

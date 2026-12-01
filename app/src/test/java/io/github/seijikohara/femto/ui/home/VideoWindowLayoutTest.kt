@@ -19,15 +19,11 @@ import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
 import io.github.seijikohara.femto.testfixtures.selfMarkerChevronBounds
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -67,17 +63,8 @@ class VideoWindowLayoutTest {
         rule.setContent {
             FemtoTheme {
                 Box(modifier = Modifier.size(geometry.widthDp.dp, geometry.heightDp.dp)) {
-                    DashboardScaffold(
-                        uiState = DashboardFixtures.state,
-                        is24Hour = true,
-                        showClockSeconds = true,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        temperatureUnit = TemperatureUnit.CELSIUS,
+                    TestDashboard(
                         mapConfig = MapConfig(markerPos = markerPos),
-                        panels = PanelVisibility(),
-                        glassConfig = GlassConfig(),
-                        onAction = {},
-                        modifier = Modifier.fillMaxSize(),
                         driverSide = driverSide,
                         clock = DashboardFixtures.fixedClock,
                         mapSurface = { _, config ->

@@ -1,17 +1,15 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeHomeUiState
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -109,7 +107,7 @@ class WeatherMetricFitTest {
     ) {
         rule.setContent {
             FemtoTheme(fontBaseSizeSp = fontBaseSizeSp) {
-                DashboardScaffold(
+                TestDashboard(
                     // No published probability: MET carries one only inside its Nordic
                     // domain, and the amount is what the rest of the world reads.
                     uiState =
@@ -120,15 +118,7 @@ class WeatherMetricFitTest {
                                     precipitationMm = mm,
                                 ),
                         ),
-                    is24Hour = true,
-                    showClockSeconds = true,
                     speedUnit = speedUnit,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(),
-                    glassConfig = GlassConfig(),
-                    onAction = {},
-                    modifier = Modifier.fillMaxSize(),
                     // Nothing behind the glass: the card geometry under test is
                     // unaffected by the map, and an empty surface keeps Robolectric
                     // away from the WebView shadow.

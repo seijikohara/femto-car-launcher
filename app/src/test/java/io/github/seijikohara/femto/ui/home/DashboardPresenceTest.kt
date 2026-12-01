@@ -14,14 +14,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoUiState
 import org.junit.Rule
@@ -53,17 +48,8 @@ class DashboardPresenceTest {
     private fun setDashboard(motionTier: MotionTier = MotionTier.STANDARD) {
         rule.setContent {
             FemtoTheme(motionTier = motionTier) {
-                DashboardScaffold(
+                TestDashboard(
                     uiState = uiState,
-                    is24Hour = true,
-                    showClockSeconds = true,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(),
-                    glassConfig = GlassConfig(),
-                    onAction = {},
-                    modifier = Modifier.fillMaxSize(),
                     clock = DashboardFixtures.fixedClock,
                     mapSurface = { _, _ -> Box(Modifier.fillMaxSize()) },
                     video = video,

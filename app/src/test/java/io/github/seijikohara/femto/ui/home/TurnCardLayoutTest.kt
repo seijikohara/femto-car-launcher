@@ -33,18 +33,14 @@ import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
 import io.github.seijikohara.femto.testfixtures.selfMarkerChevronBounds
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.home.components.TurnCardForm
 import io.github.seijikohara.femto.ui.home.components.TurnCardMinWidth
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoUiState
 import org.junit.Rule
@@ -302,17 +298,9 @@ class TurnCardLayoutTest {
             Box(modifier = Modifier.size(geometry.widthDp.dp, geometry.heightDp.dp)) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     FemtoTheme(uiScale = uiScale) {
-                        DashboardScaffold(
+                        TestDashboard(
                             uiState = uiState,
-                            is24Hour = true,
-                            showClockSeconds = true,
-                            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                            temperatureUnit = TemperatureUnit.CELSIUS,
                             mapConfig = MapConfig(markerPos = markerPos),
-                            panels = PanelVisibility(),
-                            glassConfig = GlassConfig(),
-                            onAction = {},
-                            modifier = Modifier.fillMaxSize(),
                             driverSide = driverSide,
                             clock = DashboardFixtures.fixedClock,
                             mapSurface = { _, config ->
