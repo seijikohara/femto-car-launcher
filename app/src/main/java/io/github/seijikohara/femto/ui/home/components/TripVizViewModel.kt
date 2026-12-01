@@ -12,7 +12,6 @@ import io.github.seijikohara.femto.data.location.TripScenePalette
 import io.github.seijikohara.femto.data.location.TripStatePreferences
 import io.github.seijikohara.femto.data.location.TripStats
 import io.github.seijikohara.femto.data.location.TripSummaryRow
-import io.github.seijikohara.femto.data.location.TripWireframe
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

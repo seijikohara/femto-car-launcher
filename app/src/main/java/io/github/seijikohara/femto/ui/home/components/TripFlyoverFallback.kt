@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import io.github.seijikohara.femto.data.location.TrackPointEntity
 import io.github.seijikohara.femto.data.location.TripGeometry
 import io.github.seijikohara.femto.data.location.TripScenePalette
-import io.github.seijikohara.femto.data.location.TripWireframe
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import kotlin.math.cos

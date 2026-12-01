@@ -7,12 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.location.TripGeometry
-import io.github.seijikohara.femto.data.location.TripWireframe
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
 import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.TripFlyoverFallback
+import io.github.seijikohara.femto.ui.home.components.TripWireframe
 import io.github.seijikohara.femto.ui.home.components.backgroundColor
 import io.github.seijikohara.femto.ui.home.components.rememberTripScenePalette
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
