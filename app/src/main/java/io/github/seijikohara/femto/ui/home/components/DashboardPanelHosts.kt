@@ -155,7 +155,7 @@ internal fun DashboardPanelHosts(
         val settled =
             transition.currentState == EnterExitState.Visible &&
                 transition.targetState == EnterExitState.Visible
-        TripPanel(
+        TripPanelRoute(
             onClose = onCloseTrip,
             speedUnit = speedUnit,
             settled = settled,

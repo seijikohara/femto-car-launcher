@@ -78,21 +78,9 @@ import kotlin.math.roundToInt
 
 private const val PLAY_SECONDS = 22f
 
-/**
- * The maximized trip view: a full-bleed sci-fi wireframe flyover of the selected
- * trip (native Vulkan where available, 2D Compose fallback otherwise) with a
- * glass HUD layered on top — collapse control, a horizontal trip selector, the
- * trip's headline stats, and play / replay / scrub. Unlike the calendar and
- * weather maximize panels this is not the shared glass [MaximizePanel]: the
- * renderer *is* the background, so the HUD floats over it instead of inside a
- * blurred sheet.
- *
- * The draw-on playhead is driven here by a frame clock and handed to whichever
- * renderer is active, so both paths animate identically; the camera orbit is
- * self-driven inside each renderer.
- */
+/** Binds [TripPanel] to the trip ViewModel: obtains it, collects its state and sends the panel's actions. */
 @Composable
-internal fun TripPanel(
+internal fun TripPanelRoute(
     onClose: () -> Unit,
     speedUnit: SpeedUnit,
     settled: Boolean,
@@ -111,6 +99,41 @@ internal fun TripPanel(
     // palette to the VM so the wireframe colours are rebuilt when it changes.
     val palette = rememberTripScenePalette()
     LaunchedEffect(palette) { viewModel.onAction(TripVizAction.SetPalette(palette)) }
+
+    TripPanel(
+        uiState = uiState,
+        onAction = viewModel::onAction,
+        onClose = onClose,
+        palette = palette,
+        speedUnit = speedUnit,
+        settled = settled,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The maximized trip view: a full-bleed sci-fi wireframe flyover of the selected
+ * trip (native Vulkan where available, 2D Compose fallback otherwise) with a
+ * glass HUD layered on top — collapse control, a horizontal trip selector, the
+ * trip's headline stats, and play / replay / scrub. Unlike the calendar and
+ * weather maximize panels this is not the shared glass [MaximizePanel]: the
+ * renderer *is* the background, so the HUD floats over it instead of inside a
+ * blurred sheet.
+ *
+ * The draw-on playhead is driven here by a frame clock and handed to whichever
+ * renderer is active, so both paths animate identically; the camera orbit is
+ * self-driven inside each renderer.
+ */
+@Composable
+internal fun TripPanel(
+    uiState: TripVizUiState,
+    onAction: (TripVizAction) -> Unit,
+    onClose: () -> Unit,
+    palette: TripScenePalette,
+    speedUnit: SpeedUnit,
+    settled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val backdrop = palette.backgroundColor()
 
     val selection = uiState.selection
@@ -185,7 +208,7 @@ internal fun TripPanel(
                     TripSelectorRow(
                         trips = uiState.trips,
                         selectedTripId = uiState.selectedTripId,
-                        onSelect = { viewModel.onAction(TripVizAction.Select(it)) },
+                        onSelect = { onAction(TripVizAction.Select(it)) },
                     )
                 }
                 selection?.let { current ->
