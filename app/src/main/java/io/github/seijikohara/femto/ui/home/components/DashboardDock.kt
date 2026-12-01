@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +23,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -74,16 +71,17 @@ import io.github.seijikohara.femto.ui.common.FemtoVerticalDivider
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.PanelIconButtonShape
 import io.github.seijikohara.femto.ui.common.RemoveBadge
+import io.github.seijikohara.femto.ui.common.ReorderDragState
 import io.github.seijikohara.femto.ui.common.UpdateBadge
 import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.common.reorderByDrag
+import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import kotlin.math.abs
 
 /**
  * The dock's data-driven layout: which nav buttons and status indicators show,
@@ -717,7 +715,7 @@ private val DockEditTileGap: Dp = FemtoDimens.DockButtonMargin * 2
  * the × hides ([HomeAction.HideDockNav]); the back gesture exits (the bar has no
  * room for a Done chip without widening — see the BackHandler in the caller).
  * The tile pitch matches the pill's per-button pitch so nothing shifts. The
- * drag / × primitives ([reorderByDrag] / [RemoveBadge]) are the drawer pinned
+ * drag / × primitives ([reorderDrag] / [RemoveBadge]) are the drawer pinned
  * dock's. [vertical] lays it out down the rail instead of across the bar.
  * [statusSide] is the caller's divider + status cluster, drawn after the tiles.
  */
@@ -731,9 +729,7 @@ private fun DockNavEditStrip(
 ) {
     val visible = remember(dockConfig.navOrder, dockConfig.navHidden) { dockConfig.visibleNav }
     val order = remember(visible) { visible.toMutableStateList() }
-    var draggingKey by remember { mutableStateOf<DockNavId?>(null) }
-    var dragDelta by remember { mutableFloatStateOf(0f) }
-    var dragTravelled by remember { mutableStateOf(false) }
+    val drag = remember { ReorderDragState<DockNavId>() }
     val stepPx = with(LocalDensity.current) { (DockEditTileSize + DockEditTileGap).toPx() }
     val removeLabel = stringResource(R.string.dock_hide)
     val tiles: @Composable () -> Unit = {
@@ -743,7 +739,7 @@ private fun DockNavEditStrip(
             // the drag ends without onDragEnd — the reorder is never committed and
             // reverts on exit. Keying tracks the dragged tile across swaps.
             key(id) {
-                val dragging = draggingKey == id
+                val dragging = drag.draggingKey == id
                 DockNavEditTile(
                     id = id,
                     removeLabel = removeLabel,
@@ -752,57 +748,29 @@ private fun DockNavEditStrip(
                         Modifier
                             .zIndex(if (dragging) 1f else 0f)
                             .graphicsLayer {
-                                val offset = if (dragging) dragDelta else 0f
+                                val offset = if (dragging) drag.dragDelta else 0f
                                 if (vertical) translationY = offset else translationX = offset
-                            }.pointerInput(id, stepPx, vertical) {
-                                // Immediate drag (not after-long-press): the bar is
-                                // already in edit mode, so a plain press-drag on a tile
-                                // reorders — no second long-press. There is no scroll to
-                                // compete with (the strip wraps its content).
-                                detectDragGestures(
-                                    onDragStart = {
-                                        draggingKey = id
-                                        dragDelta = 0f
-                                        dragTravelled = false
-                                    },
-                                    onDrag = { change, amount ->
-                                        change.consume()
-                                        dragDelta += if (vertical) amount.y else amount.x
-                                        if (abs(dragDelta) > viewConfiguration.touchSlop) dragTravelled = true
-                                        val index = order.indexOf(id)
-                                        val (reordered, residual) =
-                                            reorderByDrag(order.toList(), index, dragDelta, stepPx)
-                                        if (reordered.size == order.size && reordered != order.toList()) {
-                                            order.clear()
-                                            order.addAll(reordered)
-                                        }
-                                        dragDelta = residual
-                                    },
-                                    onDragEnd = {
-                                        if (dragTravelled) {
-                                            onAction(
-                                                HomeAction.SetDockNavOrder(
-                                                    mergeVisibleOrder(
-                                                        dockConfig.navOrder,
-                                                        dockConfig.navHidden,
-                                                        order.toList(),
-                                                    ),
-                                                ),
-                                            )
-                                        }
-                                        draggingKey = null
-                                        dragDelta = 0f
-                                    },
-                                    onDragCancel = {
-                                        if (dragTravelled) {
-                                            order.clear()
-                                            order.addAll(visible)
-                                        }
-                                        draggingKey = null
-                                        dragDelta = 0f
-                                    },
-                                )
-                            },
+                            }
+                            // Immediate drag (not after-long-press): the bar is
+                            // already in edit mode, so a plain press-drag on a tile
+                            // reorders — no second long-press. There is no scroll to
+                            // compete with (the strip wraps its content).
+                            .reorderDrag(
+                                state = drag,
+                                key = id,
+                                order = order,
+                                keyOf = { it },
+                                stepPx = stepPx,
+                                vertical = vertical,
+                                revertTo = visible,
+                                onCommit = { ids ->
+                                    onAction(
+                                        HomeAction.SetDockNavOrder(
+                                            mergeVisibleOrder(dockConfig.navOrder, dockConfig.navHidden, ids),
+                                        ),
+                                    )
+                                },
+                            ),
                 )
             }
         }
