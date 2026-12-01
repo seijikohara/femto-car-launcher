@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * time across collection restarts.
  */
 internal class LastPlayedResume(
-    // The resume chain for the track that played last; see HomeViewModel's resumeLastPlayed.
+    // The resume chain for the track that played last; see MusicPort.resumeLastPlayed.
     private val resumeLastPlayed: suspend (packageName: String) -> Boolean,
     private val scope: CoroutineScope,
 ) {

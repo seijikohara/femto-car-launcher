@@ -20,7 +20,11 @@ import io.github.seijikohara.femto.data.update.UpdateSettings
 import io.github.seijikohara.femto.data.update.UpdateState
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.ui.home.HomeViewModel
+import io.github.seijikohara.femto.ui.home.MusicPort
+import io.github.seijikohara.femto.ui.home.RoutePort
 import io.github.seijikohara.femto.ui.home.TurnPrompt
+import io.github.seijikohara.femto.ui.home.TurnVoicePort
+import io.github.seijikohara.femto.ui.home.UpdatePort
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -104,35 +108,47 @@ internal fun homeViewModel(
         systemStatusFlow = systemStatusFlow,
         tripStateFlow = tripStateFlow,
         onlineFlow = onlineFlow,
-        updateStateFlow = updateStateFlow,
-        updateSettingsFlow = updateSettingsFlow,
-        recordUpdatePrompted = recordUpdatePrompted,
+        updatePort =
+            UpdatePort(
+                state = updateStateFlow,
+                settings = updateSettingsFlow,
+                record = recordUpdatePrompted,
+            ),
         nowElapsedRealtimeNanos = nowElapsedRealtimeNanos,
-        sendMusicCommand = sendMusicCommand,
-        resumeLastMusicSession = resumeLastMusicSession,
-        resumeLastPlayed = resumeLastPlayed,
+        musicPort =
+            MusicPort(
+                send = sendMusicCommand,
+                resumeLastSession = resumeLastMusicSession,
+                resumeLastPlayed = resumeLastPlayed,
+                resolveSource = resolveMusicSourceComponent,
+                spectrumEnabled = spectrumEnabledFlow,
+                spectrumBandsFor = spectrumBandsFor,
+            ),
         resetTrip = resetTrip,
-        resolveMusicSourceComponent = resolveMusicSourceComponent,
-        spectrumEnabledFlow = spectrumEnabledFlow,
-        spectrumBandsFor = spectrumBandsFor,
-        activeRouteFlow = activeRouteFlow,
-        routingAvailable = routingAvailable,
-        clearRoute = clearRoute,
-        onLeftRoute = onLeftRoute,
-        onBackOnRoute = onBackOnRoute,
-        selectRouteCandidate = selectRouteCandidate,
-        closeRouteChoice = closeRouteChoice,
+        routePort =
+            RoutePort(
+                active = activeRouteFlow,
+                available = routingAvailable,
+                clear = clearRoute,
+                onLeftRoute = onLeftRoute,
+                onBackOnRoute = onBackOnRoute,
+                select = selectRouteCandidate,
+                closeChoice = closeRouteChoice,
+                onGpsFix = onGpsFix,
+                navigationSettings = navigationSettingsFlow,
+                setSpokenPrompts = setSpokenPrompts,
+                voiceUnavailable = voiceUnavailableFlow,
+            ),
         routeDispatcher = routeDispatcher,
-        onGpsFix = onGpsFix,
         receivedPlaces = receivedPlaces,
-        navigationSettingsFlow = navigationSettingsFlow,
-        speedUnitFlow = speedUnitFlow,
-        turnPromptText = turnPromptText,
-        openTurnVoice = openTurnVoice,
-        speakTurnPrompt = speakTurnPrompt,
-        closeTurnVoice = closeTurnVoice,
-        voiceUnavailableFlow = voiceUnavailableFlow,
-        setSpokenPrompts = setSpokenPrompts,
+        turnVoicePort =
+            TurnVoicePort(
+                text = turnPromptText,
+                open = openTurnVoice,
+                speak = speakTurnPrompt,
+                close = closeTurnVoice,
+                speedUnit = speedUnitFlow,
+            ),
     )
 
 /**

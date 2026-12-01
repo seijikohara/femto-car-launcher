@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.Intent
 import android.location.Location
 import android.os.SystemClock
@@ -38,18 +37,14 @@ import io.github.seijikohara.femto.data.music.AudioSpectrumRepository
 import io.github.seijikohara.femto.data.music.LastPlayedKeeper
 import io.github.seijikohara.femto.data.music.MediaResumer
 import io.github.seijikohara.femto.data.music.MusicCardState
-import io.github.seijikohara.femto.data.music.MusicCommand
 import io.github.seijikohara.femto.data.music.MusicSessionRepository
 import io.github.seijikohara.femto.data.music.PlatformResumePort
 import io.github.seijikohara.femto.data.music.ResumeOutcome
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.places.ReceivedPlaceInbox
-import io.github.seijikohara.femto.data.routing.ActiveRoute
 import io.github.seijikohara.femto.data.routing.ActiveRouteStore
 import io.github.seijikohara.femto.data.routing.NavigationPreferences
-import io.github.seijikohara.femto.data.routing.NavigationSettings
 import io.github.seijikohara.femto.data.routing.Rerouter
-import io.github.seijikohara.femto.data.routing.RouteFix
 import io.github.seijikohara.femto.data.routing.RoutePersistence
 import io.github.seijikohara.femto.data.routing.routingAvailableFlow
 import io.github.seijikohara.femto.data.system.SystemStatus
@@ -57,14 +52,11 @@ import io.github.seijikohara.femto.data.system.SystemStatusRepository
 import io.github.seijikohara.femto.data.update.UpdateManifest
 import io.github.seijikohara.femto.data.update.UpdatePreferences
 import io.github.seijikohara.femto.data.update.UpdateRepository
-import io.github.seijikohara.femto.data.update.UpdateSettings
-import io.github.seijikohara.femto.data.update.UpdateState
 import io.github.seijikohara.femto.data.voice.TurnSpeaker
 import io.github.seijikohara.femto.data.weather.MetNorwayApi
 import io.github.seijikohara.femto.data.weather.WeatherRepository
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.ui.home.components.AppsBarShortcut
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.resolved
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -105,81 +97,23 @@ internal class HomeViewModel(
     // always-online so previews and tests that do not exercise recovery are
     // unaffected.
     private val onlineFlow: Flow<Boolean> = flowOf(ASSUMED_ONLINE),
-    // The updater's state; drives the dock's update badge and the update prompt.
-    // Defaults to a build that never checks, so previews and tests that do not
-    // exercise either are unaffected.
-    private val updateStateFlow: Flow<UpdateState> = flowOf(UpdateState.Disabled),
-    // The updater's store: the prompt reads which build it has asked about
-    // (UpdateSettings.promptedVersionCode) and records each answer, and both
-    // the prompt and the dock's dot leave a skipped build alone.
-    private val updateSettingsFlow: Flow<UpdateSettings> = flowOf(UpdateSettings.Default),
-    private val recordUpdatePrompted: suspend (Int) -> Unit = {},
+    updatePort: UpdatePort = UpdatePort(),
     // The boot clock the motion gate judges a fix's age against; tests pin it,
     // because Robolectric's clock starts at zero.
     private val nowElapsedRealtimeNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
-    private val sendMusicCommand: (MusicCommand) -> Unit = {},
-    private val resumeLastMusicSession: () -> Unit = {},
-    // The resume chain for the track that played last (MediaResumer.resume),
-    // true when it started playback. Run in viewModelScope so clearing the
-    // dashboard cancels it and its browser connection goes with it.
-    private val resumeLastPlayed: suspend (packageName: String) -> Boolean = { false },
+    private val musicPort: MusicPort = MusicPort(),
     private val resetTrip: () -> Unit = {},
-    private val resolveMusicSourceComponent: (String) -> ComponentName? = { null },
-    private val spectrumEnabledFlow: Flow<Boolean> = flowOf(false),
-    private val spectrumBandsFor: (Flow<Boolean>) -> Flow<FloatArray?> = { flowOf(null) },
-    // The active route (ActiveRouteStore) and whether this build and map backend
-    // offer routing (routingAvailableFlow). Default to none and off, so previews
-    // and tests that do not exercise routing show none of it.
-    private val activeRouteFlow: Flow<ActiveRoute?> = flowOf(null),
-    routingAvailable: Flow<Boolean> = flowOf(false),
-    private val clearRoute: () -> Unit = {},
-    // Where the follow reports that the vehicle left the route of a session, and
-    // that it is back on it (the Rerouter).
-    onLeftRoute: (session: Long, fix: RouteFix) -> Unit = { _, _ -> },
-    onBackOnRoute: (session: Long) -> Unit = {},
-    // The route choice card's two actions on the store: a candidate becomes the
-    // route followed, and the card closes keeping the route chosen.
-    private val selectRouteCandidate: (session: Long, index: Int) -> Unit = { _, _ -> },
-    private val closeRouteChoice: (session: Long) -> Unit = {},
+    private val routePort: RoutePort = RoutePort(),
     // Where the active route's progress is worked out; tests pin it to their
     // scheduler.
     routeDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    // The time of each live GPS fix, taken as the trip meter takes fixes, for
-    // the route kept across a restart (RoutePersistence): its last-driven
-    // stamp and its check at the first fix, which also runs with no route on
-    // the map. Defaults to nowhere, so previews and tests are unaffected.
-    private val onGpsFix: (timeEpochMs: Long) -> Unit = {},
     // Where a place another app sent waits for the dashboard. Defaults to an
     // inbox of its own, so previews and tests receive nothing.
     private val receivedPlaces: ReceivedPlaceInbox = ReceivedPlaceInbox(),
-    // The Navigation settings the dashboard reads (Settings → Navigation):
-    // which time the speed readout's route row shows, whether the map draws
-    // the vehicle on the route line while it drives along it, and what the
-    // turn card shows. Defaults to the settings' defaults.
-    navigationSettingsFlow: Flow<NavigationSettings> = flowOf(NavigationSettings.Default),
-    // The speed unit the spoken distances use, resolved from the display
-    // settings the way the dashboard resolves it.
-    speedUnitFlow: Flow<SpeedUnit> = flowOf(SpeedUnit.KILOMETERS_PER_HOUR),
-    // The sentence a turn prompt speaks, in the unit it is spoken in; the
-    // factory reads the app's string resources. The default is empty, as the
-    // default callbacks below never speak it.
-    private val turnPromptText: (TurnPrompt, SpeedUnit) -> String = { _, _ -> "" },
-    // The spoken turn prompts (TurnSpeaker): open the engine for the route
-    // now followed, speak a prompt (with the label diagnostics keep of it),
-    // and close it again. Default to nothing, so previews and tests that do
-    // not exercise voice never reach an engine.
-    private val openTurnVoice: () -> Unit = {},
-    private val speakTurnPrompt: (text: String, label: String) -> Unit = { _, _ -> },
-    private val closeTurnVoice: () -> Unit = {},
-    // True while the speaker cannot speak (TurnSpeaker's status is Unavailable), which takes the control for the
-    // spoken prompts off the turn card; the default speaks. Where routing is off the factory passes the default, so
-    // the speaker is never created there.
-    voiceUnavailableFlow: Flow<Boolean> = flowOf(false),
-    // The write behind the turn card's control: the Spoken prompts setting.
-    private val setSpokenPrompts: suspend (Boolean) -> Unit = {},
+    turnVoicePort: TurnVoicePort = TurnVoicePort(),
 ) : ViewModel() {
     // The music card's resume of the track that played last (in coreSignals below, and the card's tap).
-    private val lastPlayedResume = LastPlayedResume(resumeLastPlayed, viewModelScope)
+    private val lastPlayedResume = LastPlayedResume(musicPort.resumeLastPlayed, viewModelScope)
 
     // The motion verdict as each fix or trip update arrives (vehicleMotionFlow),
     // for the update dot, the update prompt and the route choice card; each
@@ -190,10 +124,10 @@ internal class HomeViewModel(
     // The update dot (in coreSignals below), the update prompt, and the prompt's answer.
     private val updateOffer =
         DashboardUpdateOffer(
-            updateStateFlow = updateStateFlow,
-            updateSettingsFlow = updateSettingsFlow,
+            updateStateFlow = updatePort.state,
+            updateSettingsFlow = updatePort.settings,
             vehicleMotion = vehicleMotion,
-            recordUpdatePrompted = recordUpdatePrompted,
+            recordUpdatePrompted = updatePort.record,
             scope = viewModelScope,
         )
 
@@ -216,7 +150,7 @@ internal class HomeViewModel(
                 .onEach { fix ->
                     fix
                         ?.takeIf { it.isGpsFix() && !it.arrivedStale(nowElapsedRealtimeNanos()) }
-                        ?.let { onGpsFix(it.time) }
+                        ?.let { routePort.onGpsFix(it.time) }
                 }.catchAsDefault(HOME_VIEW_MODEL_TAG, "location", HomeUiState.Initial.location),
             addressFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "address", HomeUiState.Initial.address),
             weatherFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "weather", HomeUiState.Initial.weather),
@@ -234,21 +168,21 @@ internal class HomeViewModel(
         DashboardRouteFollow(
             locationFlow = locationFlow,
             tripStateFlow = tripStateFlow,
-            activeRouteFlow = activeRouteFlow,
-            routingAvailable = routingAvailable,
-            onLeftRoute = onLeftRoute,
-            onBackOnRoute = onBackOnRoute,
-            closeRouteChoice = closeRouteChoice,
+            activeRouteFlow = routePort.active,
+            routingAvailable = routePort.available,
+            onLeftRoute = routePort.onLeftRoute,
+            onBackOnRoute = routePort.onBackOnRoute,
+            closeRouteChoice = routePort.closeChoice,
             routeDispatcher = routeDispatcher,
-            navigationSettingsFlow = navigationSettingsFlow,
-            voiceUnavailableFlow = voiceUnavailableFlow,
-            speedUnitFlow = speedUnitFlow,
+            navigationSettingsFlow = routePort.navigationSettings,
+            voiceUnavailableFlow = routePort.voiceUnavailable,
+            speedUnitFlow = turnVoicePort.speedUnit,
             vehicleMotion = vehicleMotion,
         )
 
     // Voice rides on the one collection of the route follow below, the one uiState makes: a second collection of
     // activeRoute would run the follow twice and report every off-route event twice.
-    private val turnVoice = TurnVoice(openTurnVoice, speakTurnPrompt, closeTurnVoice, turnPromptText)
+    private val turnVoice = TurnVoice(turnVoicePort.open, turnVoicePort.speak, turnVoicePort.close, turnVoicePort.text)
 
     val uiState: StateFlow<HomeUiState> =
         combine(
@@ -325,11 +259,12 @@ internal class HomeViewModel(
     // cold MusicSessionRepository flow, which would double-register its
     // MediaSessionManager listeners.
     val audioSpectrum: StateFlow<FloatArray?> =
-        spectrumBandsFor(
-            combine(spectrumEnabledFlow, uiState) { enabled, state ->
-                enabled && (state.musicState as? MusicCardState.Playing)?.nowPlaying?.isPlaying == true
-            }.distinctUntilChanged(),
-        ).stateIn(viewModelScope, WhileUiSubscribed, null)
+        musicPort
+            .spectrumBandsFor(
+                combine(musicPort.spectrumEnabled, uiState) { enabled, state ->
+                    enabled && (state.musicState as? MusicCardState.Playing)?.nowPlaying?.isPlaying == true
+                }.distinctUntilChanged(),
+            ).stateIn(viewModelScope, WhileUiSubscribed, null)
 
     /**
      * A place another app sent (the share sheet or a `geo:` link), waiting for
@@ -399,13 +334,14 @@ internal class HomeViewModel(
                 // grid's launch path. A package with no launchable activity (a
                 // background-only media service) resolves to null and no-ops —
                 // logged so the deliberate dead tap stays diagnosable in the field.
-                resolveMusicSourceComponent(action.packageName)
+                musicPort
+                    .resolveSource(action.packageName)
                     ?.let { mutableEvents.tryEmit(HomeEvent.LaunchComponent(it)) }
                     ?: Log.d(HOME_VIEW_MODEL_TAG, "no launcher activity for ${action.packageName}; ignoring tap")
             }
 
             is HomeAction.Music -> {
-                sendMusicCommand(action.command)
+                musicPort.send(action.command)
             }
 
             HomeAction.PlayDefaultMusic -> {
@@ -413,7 +349,7 @@ internal class HomeViewModel(
                 // default music app: there is no callback confirming whether the
                 // media key actually resumed a session, so the launch fallback
                 // always fires too, guaranteeing the tap visibly responds.
-                resumeLastMusicSession()
+                musicPort.resumeLastSession()
                 mutableEvents.tryEmit(HomeEvent.LaunchAppCategory(Intent.CATEGORY_APP_MUSIC))
             }
 
@@ -470,7 +406,7 @@ internal class HomeViewModel(
             }
 
             HomeAction.ClearRoute -> {
-                clearRoute()
+                routePort.clear()
             }
 
             // The opposite of what the card shows now, and nothing where it shows no control.
@@ -478,7 +414,7 @@ internal class HomeViewModel(
                 uiState.value.activeRoute
                     ?.turnCard
                     ?.spoken
-                    ?.let { shown -> viewModelScope.launch { setSpokenPrompts(!shown) } }
+                    ?.let { shown -> viewModelScope.launch { routePort.setSpokenPrompts(!shown) } }
             }
 
             // The card on screen names its session, so a tap that lands after a
@@ -486,13 +422,13 @@ internal class HomeViewModel(
             is HomeAction.SelectRouteCandidate -> {
                 uiState.value.activeRoute
                     ?.choice
-                    ?.let { selectRouteCandidate(it.session, action.index) }
+                    ?.let { routePort.select(it.session, action.index) }
             }
 
             HomeAction.CloseRouteChoice -> {
                 uiState.value.activeRoute
                     ?.choice
-                    ?.let { closeRouteChoice(it.session) }
+                    ?.let { routePort.closeChoice(it.session) }
             }
 
             is HomeAction.SetDockNavOrder -> {
@@ -616,55 +552,67 @@ internal class HomeViewModelFactory(
             systemStatusFlow = systemStatus.statusFlow(),
             tripStateFlow = locationGraph.tripState,
             onlineFlow = systemStatus.onlineFlow(),
-            // The first collection here is what starts the updater and its daily
-            // check: the dashboard subscribes once onCreate has returned, and
-            // observe() resolves the updater off the main thread, so neither the
-            // cold start nor the first frame waits for it.
-            updateStateFlow = UpdateRepository.observe(application) { it.state },
-            updateSettingsFlow = updatePreferences.settings,
-            recordUpdatePrompted = updatePreferences::recordPrompted,
-            sendMusicCommand = music::send,
-            resumeLastMusicSession = music::dispatchPlayMediaKey,
-            resumeLastPlayed = { packageName -> resumer.resume(packageName) is ResumeOutcome.Started },
-            resetTrip = locationGraph::resetTrip,
-            resolveMusicSourceComponent = apps::launcherComponentFor,
-            spectrumEnabledFlow =
-                displayPreferences.settings
-                    .map { it.musicSpectrum }
-                    .distinctUntilChanged(),
-            spectrumBandsFor = audioSpectrum::bandsFlow,
-            activeRouteFlow = ActiveRouteStore.shared.active,
-            routingAvailable =
-                routingAvailableFlow(
-                    enabled = routingEnabled,
-                    settings = displayPreferences.settings,
+            updatePort =
+                UpdatePort(
+                    // The first collection here is what starts the updater and its daily
+                    // check: the dashboard subscribes once onCreate has returned, and
+                    // observe() resolves the updater off the main thread, so neither the
+                    // cold start nor the first frame waits for it.
+                    state = UpdateRepository.observe(application) { it.state },
+                    settings = updatePreferences.settings,
+                    record = updatePreferences::recordPrompted,
                 ),
-            clearRoute = ActiveRouteStore.shared::clear,
-            // Resolved at the first report, which only an active route can make,
-            // so a build without routing never creates the rerouter or the
-            // routing stack behind it.
-            onLeftRoute = { session, fix -> Rerouter.get(application).onLeftRoute(session, fix) },
-            onBackOnRoute = { session -> Rerouter.get(application).onBackOnRoute(session) },
-            selectRouteCandidate = { session, index -> ActiveRouteStore.shared.select(session, index) },
-            closeRouteChoice = { session -> ActiveRouteStore.shared.closeChoice(session) },
-            onGpsFix = routeKeeper::onGpsFix,
+            musicPort =
+                MusicPort(
+                    send = music::send,
+                    resumeLastSession = music::dispatchPlayMediaKey,
+                    resumeLastPlayed = { packageName -> resumer.resume(packageName) is ResumeOutcome.Started },
+                    resolveSource = apps::launcherComponentFor,
+                    spectrumEnabled =
+                        displayPreferences.settings
+                            .map { it.musicSpectrum }
+                            .distinctUntilChanged(),
+                    spectrumBandsFor = audioSpectrum::bandsFlow,
+                ),
+            resetTrip = locationGraph::resetTrip,
+            routePort =
+                RoutePort(
+                    active = ActiveRouteStore.shared.active,
+                    available =
+                        routingAvailableFlow(
+                            enabled = routingEnabled,
+                            settings = displayPreferences.settings,
+                        ),
+                    clear = ActiveRouteStore.shared::clear,
+                    // Resolved at the first report, which only an active route can make,
+                    // so a build without routing never creates the rerouter or the
+                    // routing stack behind it.
+                    onLeftRoute = { session, fix -> Rerouter.get(application).onLeftRoute(session, fix) },
+                    onBackOnRoute = { session -> Rerouter.get(application).onBackOnRoute(session) },
+                    select = { session, index -> ActiveRouteStore.shared.select(session, index) },
+                    closeChoice = { session -> ActiveRouteStore.shared.closeChoice(session) },
+                    onGpsFix = routeKeeper::onGpsFix,
+                    navigationSettings = navigationSettings,
+                    setSpokenPrompts = navigationPreferences::setSpokenPrompts,
+                    // Only in a build with routing, so any other never creates the speaker.
+                    voiceUnavailable =
+                        if (routingEnabled) {
+                            TurnSpeaker.get(application).cannotSpeak
+                        } else {
+                            flowOf(false)
+                        },
+                ),
             receivedPlaces = ReceivedPlaceInbox.shared,
-            navigationSettingsFlow = navigationSettings,
-            speedUnitFlow = displayPreferences.settings.map { it.speedUnit.resolved() }.distinctUntilChanged(),
-            turnPromptText = { prompt, unit -> prompt.text(application.resources, unit) },
-            // Resolved at the first call, which only a followed route with voice on can make, so a build without
-            // routing never creates the speaker.
-            openTurnVoice = { TurnSpeaker.get(application).open() },
-            speakTurnPrompt = { text, label -> TurnSpeaker.get(application).say(text, label) },
-            closeTurnVoice = { TurnSpeaker.get(application).close() },
-            // Only in a build with routing, so any other never creates the speaker.
-            voiceUnavailableFlow =
-                if (routingEnabled) {
-                    TurnSpeaker.get(application).cannotSpeak
-                } else {
-                    flowOf(false)
-                },
-            setSpokenPrompts = navigationPreferences::setSpokenPrompts,
+            turnVoicePort =
+                TurnVoicePort(
+                    text = { prompt, unit -> prompt.text(application.resources, unit) },
+                    // Resolved at the first call, which only a followed route with voice on can make, so a build
+                    // without routing never creates the speaker.
+                    open = { TurnSpeaker.get(application).open() },
+                    speak = { text, label -> TurnSpeaker.get(application).say(text, label) },
+                    close = { TurnSpeaker.get(application).close() },
+                    speedUnit = displayPreferences.settings.map { it.speedUnit.resolved() }.distinctUntilChanged(),
+                ),
         ) as T
     }
 }
