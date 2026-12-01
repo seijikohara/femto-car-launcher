@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
@@ -55,7 +53,6 @@ import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteRowTime
-import io.github.seijikohara.femto.ui.common.platformDensity
 import io.github.seijikohara.femto.ui.destination.DestinationPanelHost
 import io.github.seijikohara.femto.ui.destination.LastFix
 import io.github.seijikohara.femto.ui.drawer.AppDrawerPanelHost
@@ -494,56 +491,13 @@ private fun DashboardContent(
     // instead of the persisted zoom while the page reports it shown, counting
     // from 0 for each choice.
     val choiceSession = uiState.activeRoute?.choice?.session
-    val overviewBounds = remember { RouteOverviewBounds() }
-    // Whether the map on screen is a page that can be asked for an overview, as
-    // it reports it (WebMapView.onTakesOverviewChange). Without one nothing is
-    // measured or asked for and the cards keep their place: a map that shows a
-    // notice instead of its page, or is still loading it, would take the cards
-    // away for an overview that never comes, and with the vehicle at a
-    // standstill nothing would bring them back before the choice ends.
-    var mapTakesOverview by remember { mutableStateOf(false) }
-    val measuringOverview =
-        choiceSession != null && mapTakesOverview && mapConfig.backend == MapBackend.OSM && uiState.location != null
-    val overviewPartBounds = overviewBounds.takeIf { measuringOverview }
-    // The floor in the pixels the page judges by: its CSS px are dp of the
-    // platform's density, not of LocalDensity, which the Display size scales.
-    val context = LocalContext.current
-    val overviewMinSidePx = remember(context) { ROUTE_OVERVIEW_MIN_SIDE_CSS_PX * platformDensity(context).density }
-    // Derived, so a part that moves without moving the rectangle (the clock's
-    // seconds, say) recomposes nothing.
-    val measuredOverviewPlan by remember(overviewBounds, overviewMinSidePx) {
-        derivedStateOf { routeOverviewPlanOrNull(overviewBounds.bounds, overviewMinSidePx) }
-    }
-    // The page left the overview it was showing for this choice while the host
-    // still asked for it: the driver pressed locate to follow again. Nothing
-    // more is asked for this choice, so the request goes, the cards come back,
-    // and no later change of the layout takes the map out of the follow again.
-    // Saved, because the choice outlives the activity (ActiveRouteStore keeps it
-    // with its session): a rotation or a font-scale change must not ask again.
-    var overviewDismissed by rememberSaveable(choiceSession) { mutableStateOf(false) }
-    val overviewPlan = measuredOverviewPlan.takeIf { measuringOverview && !overviewDismissed }
-    // Aside as soon as the plan says so, not once the page shows the overview:
-    // the page can only fit the routes into room that is already free.
-    val infoCardsAside = rememberInfoCardsAside(overviewPlan)
-    var overviewZoomSteps by remember(choiceSession) { mutableIntStateOf(0) }
-    val routeOverview =
-        choiceSession?.let { session ->
-            overviewPlan?.request?.copy(zoomSteps = overviewZoomSteps, session = session)
-        }
-    // What the page reports for the request it holds now. A request withdrawn
-    // or replaced by a new choice's starts unshown, and so does one made again
-    // once a reloaded page takes it. The map passes on nothing the page says of
-    // an overview the host cleared (WebMapView's overview effect), so a `false`
-    // that finds this true is the page leaving the overview by itself.
-    var overviewShown by remember(routeOverview?.session) { mutableStateOf(false) }
-    val steppingOverview = overviewShown && routeOverview != null
-    val onZoom: (Int) -> Unit = { delta ->
-        if (steppingOverview) {
-            overviewZoomSteps = steppedOverviewZoom(overviewZoomSteps, delta)
-        } else {
-            onAction(HomeAction.AdjustMapZoom(delta))
-        }
-    }
+    val overviewHost =
+        rememberRouteOverviewHost(
+            choiceSession = choiceSession,
+            osmMap = mapConfig.backend == MapBackend.OSM,
+            hasFix = uiState.location != null,
+            onAdjustZoom = { onAction(HomeAction.AdjustMapZoom(it)) },
+        )
 
     // The map fills the whole viewport, behind the dock and every overlay; it stays
     // composed as a single instance so the WebView is never torn down and rebuilt.
@@ -563,7 +517,7 @@ private fun DashboardContent(
             Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState)
-                .routeOverviewPart(overviewPartBounds, RouteOverviewPart.MAP),
+                .routeOverviewPart(overviewHost.partBounds, RouteOverviewPart.MAP),
         recenterNonce = recenterNonce,
         online = online,
         onFollowChange = { following = it },
@@ -585,12 +539,9 @@ private fun DashboardContent(
             } else {
                 null
             },
-        routeOverview = routeOverview,
-        onOverviewChange = { shown ->
-            if (overviewShown && !shown) overviewDismissed = true
-            overviewShown = shown
-        },
-        onTakesOverviewChange = { mapTakesOverview = it },
+        routeOverview = overviewHost.request,
+        onOverviewChange = overviewHost.onOverviewChange,
+        onTakesOverviewChange = overviewHost.onTakesOverviewChange,
     )
 
     // While a panel is open, the sliver of viewport outside the overlay box —
@@ -640,9 +591,9 @@ private fun DashboardContent(
         bearingDeg = { bearingDeg },
         driverSide = driverSide,
         onRecenter = { recenterNonce++ },
-        onZoom = onZoom,
-        overviewBounds = overviewPartBounds,
-        infoCardsAside = infoCardsAside,
+        onZoom = overviewHost.onZoom,
+        overviewBounds = overviewHost.partBounds,
+        infoCardsAside = overviewHost.infoCardsAside,
         onOverlayHeightChange = { overlayHeightPx = it },
         onAction = overlayAction,
         nowPlayingExpanded = nowPlayingExpanded,
@@ -710,7 +661,7 @@ private fun DashboardContent(
                         .fillMaxHeight()
                         .padding(dockFloatPadding(dockPosition, outerPad))
                 }
-            }.routeOverviewPart(overviewPartBounds, RouteOverviewPart.DOCK)
+            }.routeOverviewPart(overviewHost.partBounds, RouteOverviewPart.DOCK)
                 .testTag(DashboardTags.DOCK),
     )
 }
