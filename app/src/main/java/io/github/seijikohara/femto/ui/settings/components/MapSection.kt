@@ -10,8 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.GoogleMapType
@@ -124,24 +122,20 @@ internal fun MapSection(
                 )
             }
             animatedItem(visible = google) { shapes ->
-                SettingsListItem(
+                DrillInRow(
                     title = stringResource(R.string.settings_google_maps_key),
-                    shapes = shapes,
                     summary = googleMapsKeySummary(uiState.display.googleMapsApiKey),
                     onClick = { showGoogleKeyDialog = true },
-                ) {
-                    TrailingIcon(Lucide.ChevronRight)
-                }
+                    shapes = shapes,
+                )
             }
             animatedItem(visible = google) { shapes ->
-                SettingsListItem(
+                DrillInRow(
                     title = stringResource(R.string.settings_google_maps_map_id),
-                    shapes = shapes,
                     summary = googleMapsMapIdSummary(uiState.display.googleMapsMapId),
                     onClick = { showGoogleMapIdDialog = true },
-                ) {
-                    TrailingIcon(Lucide.ChevronRight)
-                }
+                    shapes = shapes,
+                )
             }
             // The key hint says in-vehicle use is subject to these terms; the
             // row makes them readable before a billing account is attached,
@@ -183,41 +177,35 @@ internal fun MapSection(
                 // commitment; a self-hosted mirror must be reachable without a new
                 // build, so the host is a setting rather than only a build field.
                 item { shapes ->
-                    SettingsListItem(
+                    DrillInRow(
                         title = stringResource(R.string.settings_map_tile_host),
-                        shapes = shapes,
                         summary = mapTileHostSummary(uiState.display.mapTileHost),
                         onClick = { showTileHostDialog = true },
-                    ) {
-                        TrailingIcon(Lucide.ChevronRight)
-                    }
+                        shapes = shapes,
+                    )
                 }
                 // Saved regions are OpenStreetMap data, so the row sits with the
                 // OpenStreetMap rows, and only in a build that carries the sheet.
                 if (uiState.offlineRegionsAvailable) {
                     item(key = OFFLINE_REGIONS_ROW_KEY) { shapes ->
-                        SettingsListItem(
+                        DrillInRow(
                             title = stringResource(R.string.settings_map_offline_regions),
-                            shapes = shapes,
                             summary = stringResource(R.string.settings_map_offline_regions_summary),
                             onClick = onOpenOfflineRegions,
-                        ) {
-                            TrailingIcon(Lucide.ChevronRight)
-                        }
+                            shapes = shapes,
+                        )
                     }
                 }
                 // Routing data is OpenStreetMap data too, and routes run on this
                 // backend only; the row shows only where routing is offered.
                 uiState.routingData?.let { routing ->
                     item(key = ROUTING_DATA_ROW_KEY) { shapes ->
-                        SettingsListItem(
+                        DrillInRow(
                             title = stringResource(R.string.settings_map_routing_data),
-                            shapes = shapes,
                             summary = routingDataSummary(routing),
                             onClick = onOpenRoutingData,
-                        ) {
-                            TrailingIcon(Lucide.ChevronRight)
-                        }
+                            shapes = shapes,
+                        )
                     }
                 }
             }

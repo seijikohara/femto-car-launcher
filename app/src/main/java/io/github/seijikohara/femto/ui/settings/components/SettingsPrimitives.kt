@@ -514,15 +514,13 @@ internal fun <T> ChoiceRow(
         )
     } else {
         var dialogOpen by remember { mutableStateOf(false) }
-        SettingsListItem(
+        DrillInRow(
             title = title,
-            shapes = shapes,
-            modifier = modifier,
             summary = options.firstOrNull { it.first == selected }?.second,
             onClick = { dialogOpen = true },
-        ) {
-            TrailingIcon(Lucide.ChevronRight)
-        }
+            shapes = shapes,
+            modifier = modifier,
+        )
         if (dialogOpen) {
             ChoiceDialog(
                 title = title,
@@ -757,6 +755,25 @@ internal fun ActionRow(
     TrailingIcon(icon)
 }
 
+// A drill-in row: opens something in the app (an entry or choice dialog, a
+// sheet, the font picker), marked with a chevron rather than ActionRow's
+// external glyph.
+@Composable
+internal fun DrillInRow(
+    title: String,
+    summary: String?,
+    onClick: () -> Unit,
+    shapes: ListItemShapes,
+    modifier: Modifier = Modifier,
+) = ActionRow(
+    title = title,
+    onClick = onClick,
+    shapes = shapes,
+    modifier = modifier,
+    summary = summary,
+    icon = Lucide.ChevronRight,
+)
+
 // A destructive row: resetting or deleting one group of data (the dock, the
 // track history). Tapping opens a confirm dialog with the caller's copy, so a
 // stray tap on the head unit never wipes the user's configuration. The global
@@ -878,25 +895,6 @@ internal fun TrailingIcon(
     tint = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = modifier.size(FemtoDimens.InlineIconSize),
 )
-
-// A font-slot row: the current family (or "System default") under the title,
-// opening the full Google Fonts picker on tap.
-@Composable
-internal fun FontRow(
-    title: String,
-    family: String?,
-    onClick: () -> Unit,
-    shapes: ListItemShapes,
-    modifier: Modifier = Modifier,
-) = SettingsListItem(
-    title = title,
-    shapes = shapes,
-    modifier = modifier,
-    summary = family ?: stringResource(R.string.settings_font_system),
-    onClick = onClick,
-) {
-    TrailingIcon(Lucide.ChevronRight)
-}
 
 // Whether a typed value is a URL the map WebView can actually load. A bare
 // hostname would resolve against the page's own appassets origin and an http one

@@ -28,8 +28,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.AccentColor
 import io.github.seijikohara.femto.data.display.MapBackend
@@ -176,14 +174,12 @@ internal fun AppearanceSection(
             )
         }
         animatedItem(visible = customSelected) { shapes ->
-            SettingsListItem(
+            DrillInRow(
                 title = stringResource(R.string.settings_map_custom_style_url),
-                shapes = shapes,
                 summary = mapCustomStyleUrlSummary(uiState.display.mapCustomStyleUrl),
                 onClick = { showStyleUrlDialog = true },
-            ) {
-                TrailingIcon(Lucide.ChevronRight)
-            }
+                shapes = shapes,
+            )
         }
     }
     // A sibling of the rows, as in MapSection.
@@ -274,17 +270,17 @@ internal fun AppearanceSection(
     }
     SettingsGroup(header = stringResource(R.string.settings_subheader_fonts)) {
         item { shapes ->
-            FontRow(
+            DrillInRow(
                 title = stringResource(R.string.settings_group_font_latin),
-                family = uiState.latinFont,
+                summary = uiState.latinFont ?: stringResource(R.string.settings_font_system),
                 onClick = { onOpenFontPicker(FontSlot.LATIN) },
                 shapes = shapes,
             )
         }
         item { shapes ->
-            FontRow(
+            DrillInRow(
                 title = stringResource(R.string.settings_group_font_cjk),
-                family = uiState.cjkFont,
+                summary = uiState.cjkFont ?: stringResource(R.string.settings_font_system),
                 onClick = { onOpenFontPicker(FontSlot.CJK) },
                 shapes = shapes,
             )
