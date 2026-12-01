@@ -327,10 +327,12 @@ internal fun Typography.panelMetric(): TextStyle = titleLarge.copy(fontWeight = 
 internal fun Typography.glanceBody(): TextStyle =
     bodyMedium.copy(
         fontSize = FemtoDimens.GlanceTextSize,
-        // Caption leading for the 12sp GlanceTextSize (was 18sp, tied to the old
-        // 13sp glance size); a ~1.33 ratio keeps the dense metadata line readable.
-        lineHeight = 16.sp,
+        lineHeight = GlanceLineHeight,
     )
+
+// Caption leading for the 12sp GlanceTextSize: a ~1.33 ratio keeps the dense
+// metadata line readable.
+private val GlanceLineHeight = 16.sp
 
 /**
  * Return the shared [FemtoDimens.GlanceTextSize] glance-caption style for the
@@ -479,20 +481,18 @@ internal fun Typography.cardTitle(): TextStyle =
 
 /**
  * Return the dashboard-card secondary metadata line style (artist / album
- * rows). 12sp glance metadata — the [FemtoDimens.TextSm] scale step, one of the
- * sanctioned card relaxations of the [FemtoDimens.MinBodyTextSize] body floor
- * (AGENTS.md#automotive-overrides). Normal weight so it sits a clear step below
- * the SemiBold [cardTitle] above it (premium media cards subordinate the
- * artist / album through weight + dimmer colour, not just size). Fixed line box
- * as in [cardTitle], with the same caveat: height stability across font
- * fallbacks comes from the caller's [singleLineBox] clamp, not from the style
- * alone.
+ * rows): [glanceBody] — 12sp glance metadata at [FemtoDimens.GlanceTextSize], one
+ * of the sanctioned card relaxations of the [FemtoDimens.MinBodyTextSize] body
+ * floor (AGENTS.md#automotive-overrides) — on a fixed line box. Normal weight so
+ * it sits a clear step below the SemiBold [cardTitle] above it (premium media
+ * cards subordinate the artist / album through weight + dimmer colour, not just
+ * size). Fixed line box as in [cardTitle], with the same caveat: height
+ * stability across font fallbacks comes from the caller's [singleLineBox] clamp,
+ * not from the style alone.
  */
 internal fun Typography.cardMeta(): TextStyle =
-    bodyMedium.copy(
-        fontSize = FemtoDimens.TextSm,
+    glanceBody().copy(
         fontWeight = normalWeight,
-        lineHeight = 16.sp,
         lineHeightStyle = FixedLineBox,
         platformStyle = NoFontPadding,
     )
