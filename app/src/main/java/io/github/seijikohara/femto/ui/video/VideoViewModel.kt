@@ -73,10 +73,16 @@ internal class VideoViewModel(
     /** Where the UI attaches and detaches the player's surface; nothing more of the player. */
     val surfaceHost: VideoSurfaceHost get() = player
 
+    // The store's settings under one failure policy for every reader. A cold
+    // flow: each collector still runs its own read of the store. Declared
+    // above uiState, whose initializer reads it.
+    private val settings: Flow<VideoSettings> =
+        store.settings.catchAsDefault(TAG, "video settings", VideoSettings.Default)
+
     val uiState: StateFlow<VideoUiState> =
         combine(
             combine(
-                store.settings.catchAsDefault(TAG, "video settings", VideoSettings.Default),
+                settings,
                 closing,
             ) { settings, closed -> if (closed) settings.copy(windowEnabled = false) else settings },
             source,
@@ -109,9 +115,7 @@ internal class VideoViewModel(
     init {
         viewModelScope.launch { followStore() }
         viewModelScope.launch {
-            store.settings
-                .catchAsDefault(TAG, "video settings", VideoSettings.Default)
-                .collect { if (!it.windowEnabled) closing.value = false }
+            settings.collect { if (!it.windowEnabled) closing.value = false }
         }
     }
 
@@ -151,8 +155,7 @@ internal class VideoViewModel(
     // window says it cannot be opened and asks for a new one.
     private suspend fun followStore() =
         combine(
-            store.settings
-                .catchAsDefault(TAG, "video settings", VideoSettings.Default)
+            settings
                 .map { settings -> settings.sourceUri?.takeIf { settings.windowEnabled } }
                 .distinctUntilChanged(),
             picks,
