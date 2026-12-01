@@ -33,6 +33,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
@@ -83,7 +84,13 @@ internal fun SavedPlaceRenameRow(
     modifier: Modifier = Modifier,
 ) = BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     // Beside the field the two buttons take 128 dp; under it the field gets the whole row.
-    val stacked = maxWidth - FemtoDimens.MinTouchTarget * 2 < RenameFieldMinWidth
+    val stacked =
+        actionsStacked(
+            rowWidth = maxWidth,
+            actionCount = 2,
+            contentChrome = 0.dp,
+            minContent = RenameFieldMinWidth,
+        )
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val untouched = text == storedName.orEmpty()
         mutableStateOf(
@@ -165,8 +172,14 @@ internal fun SavedPlaceDisplayRow(
     modifier: Modifier = Modifier,
 ) = BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val buttonCount = (if (routable) 1 else 0) + (if (editable) 2 else 0)
-    val textWidth = maxWidth - FemtoDimens.MinTouchTarget * buttonCount - SavedPlaceTextChrome
-    val stacked = buttonCount > 0 && textWidth < SavedPlaceTextMinWidth
+    val stacked =
+        buttonCount > 0 &&
+            actionsStacked(
+                rowWidth = maxWidth,
+                actionCount = buttonCount,
+                contentChrome = SavedPlaceTextChrome,
+                minContent = SavedPlaceTextMinWidth,
+            )
     val info: @Composable (Modifier) -> Unit = { infoModifier ->
         SavedPlaceInfo(place = place, navigable = navigable, onNavigate = onNavigate, modifier = infoModifier)
     }
@@ -204,6 +217,17 @@ internal fun SavedPlaceDisplayRow(
         }
     }
 }
+
+/**
+ * Whether a row's [actionCount] buttons (one touch target each) go under its content: they do when, beside them,
+ * the content would be narrower than [minContent] after its own [contentChrome].
+ */
+internal fun actionsStacked(
+    rowWidth: Dp,
+    actionCount: Int,
+    contentChrome: Dp,
+    minContent: Dp,
+): Boolean = rowWidth - FemtoDimens.MinTouchTarget * actionCount - contentChrome < minContent
 
 // The pin, the title and the line under it: the part of the row a tap hands off.
 @Composable
