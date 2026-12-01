@@ -2,18 +2,15 @@ package io.github.seijikohara.femto.ui.routingdata
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
 import io.github.seijikohara.femto.R
@@ -33,6 +29,8 @@ import io.github.seijikohara.femto.ui.common.SettingRow
 import io.github.seijikohara.femto.ui.common.SettingRowHorizontalInset
 import io.github.seijikohara.femto.ui.common.SettingRowVerticalInset
 import io.github.seijikohara.femto.ui.common.SheetCard
+import io.github.seijikohara.femto.ui.common.SheetScreen
+import io.github.seijikohara.femto.ui.common.SheetTitleRow
 import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -52,32 +50,12 @@ internal fun RoutingDataScreen(
     uiState: RoutingDataUiState,
     onAction: (RoutingDataAction) -> Unit,
     modifier: Modifier = Modifier,
-) = Surface(
-    modifier = modifier.fillMaxSize(),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(FemtoDimens.ScreenPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // As tall as the Saved map regions sheet's title row, so the two sheets line up.
-        Box(
-            modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = stringResource(R.string.settings_map_routing_data),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-        SheetCard(modifier = Modifier.weight(1f)) {
-            TileList(uiState = uiState, onAction = onAction)
-        }
+) = SheetScreen(modifier = modifier) {
+    SheetTitleRow(text = stringResource(R.string.settings_map_routing_data))
+    SheetCard(modifier = Modifier.weight(1f)) {
+        TileList(uiState = uiState, onAction = onAction)
     }
+    // A dialog draws in its own window, so composing it inside the column adds no gap and moves nothing.
     uiState.dialog?.let { RoutingDataDialogHost(dialog = it, onAction = onAction) }
 }
 

@@ -58,7 +58,7 @@ internal fun RegionPicker(
     modifier: Modifier = Modifier,
 ) = Column(
     modifier = modifier.fillMaxSize(),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    verticalArrangement = Arrangement.spacedBy(FemtoDimens.SheetGap),
 ) {
     // A long region name ends in an ellipsis inside the width the back arrow leaves, instead of being clipped.
     ScreenHeader(

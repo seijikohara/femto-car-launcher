@@ -69,6 +69,12 @@ object FemtoDimens {
     /** Outer padding for top-level screens. */
     val ScreenPadding = 24.dp
 
+    /**
+     * Gap between a sheet screen's title row and its card: the Saved map regions and Routing data sheets, and the
+     * region picker, which must match the list so the card does not jump between the two.
+     */
+    val SheetGap = 12.dp
+
     /** Spacing between tiles in a launcher grid. */
     val GridGutter = 16.dp
 
