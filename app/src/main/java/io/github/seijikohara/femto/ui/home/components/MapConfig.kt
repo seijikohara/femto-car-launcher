@@ -32,7 +32,7 @@ internal data class MapConfig(
     val googleMapsApiKey: String = "",
     val googleMapsMapId: String = "",
     // Construction-time for the Maps JS API, so a change rebuilds the WebView
-    // (see WebMapView's effectiveGoogleRendering).
+    // (see liveMapPageKey).
     val googleMapsRendering: GoogleMapsRendering = GoogleMapsRendering.AUTO,
     val googleMapsMapType: GoogleMapType = GoogleMapType.ROADMAP,
     val googleMapsTraffic: Boolean = false,

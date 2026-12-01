@@ -61,7 +61,6 @@ import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.common.femtoUserAgent
-import io.github.seijikohara.femto.data.display.GoogleMapsRendering
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.map.MapRuntimeSignals
@@ -211,15 +210,6 @@ internal fun WebMapView(
     // bridge object was created.
     val currentStyleUrl by rememberUpdatedState(styleUrl(styleRef))
 
-    // Only the active backend's credential can affect the loaded page, so an edit
-    // to the inactive backend's stored key must not rebuild the WebView — editing a
-    // stored Google Maps key while OSM is active must not reload the OSM page.
-    val effectiveGoogleKey = if (mapConfig.backend == MapBackend.GOOGLEMAPS) mapConfig.googleMapsApiKey else ""
-    val effectiveGoogleMapId = if (mapConfig.backend == MapBackend.GOOGLEMAPS) mapConfig.googleMapsMapId else ""
-    // The Maps JS API fixes raster/vector at construction, so a change has to
-    // rebuild the WebView rather than push into the live page.
-    val effectiveGoogleRendering =
-        if (mapConfig.backend == MapBackend.GOOGLEMAPS) mapConfig.googleMapsRendering else GoogleMapsRendering.AUTO
     // Whether the launcher is on screen (the host lifecycle at STARTED or above).
     // The reloads and rebuilds below wait for it: a reload behind another app
     // rebuilds a WebView no one sees, and on Google every reload after the map
@@ -229,9 +219,10 @@ internal fun WebMapView(
     val started by remember(lifecycleState) {
         derivedStateOf { lifecycleState.value.isAtLeast(Lifecycle.State.STARTED) }
     }
-    // Google's colour scheme is likewise fixed at construction (MapOptions
-    // .colorScheme), so the map follows the light/dark context the way the OSM
-    // backend's style push does only by rebuilding the WebView on a flip. OSM
+    // Google's colour scheme (MapOptions.colorScheme) is fixed at construction
+    // like its rendering (see liveMapPageKey), so the map follows the
+    // light/dark context the way the OSM backend's style push does only by
+    // rebuilding the WebView on a flip. OSM
     // is excluded here so a theme change never reloads the OSM page. The
     // rebuild is a billed map load, so behind another app it waits: the page
     // keeps the context it was built for, and the return rebuilds it once,
@@ -241,27 +232,17 @@ internal fun WebMapView(
     val builtGoogleDark = remember { booleanArrayOf(effectiveGoogleDark) }
     val googleDark = if (started) effectiveGoogleDark else builtGoogleDark[0]
     SideEffect { builtGoogleDark[0] = googleDark }
-    // The tile host is OSM-only state by the same logic: an override typed while
-    // Google Maps is active must not reload the Google page.
-    val effectiveTileHostOverride = if (mapConfig.backend == MapBackend.OSM) mapConfig.tileHostOverride else ""
-    // A dead custom style is corrected in Settings (a new URL, or leaving CUSTOM),
-    // so the failure state below keys on the URL the CUSTOM scheme is actually
-    // loading, exactly like the tile-host override: the correction gets a fresh
-    // page at once instead of waiting out the retry ladder. Blank whenever no
-    // custom style is active, so nothing else is disturbed, and OSM-only like
-    // the override: on Google, a flip onto or off a scheme saved as CUSTOM would
-    // otherwise clear a failure and load a fresh, billed page.
-    val effectiveCustomStyleUrl =
-        if (mapConfig.backend == MapBackend.OSM) {
-            (styleRef as? MapStyleRef.Hosted)?.takeIf { it.custom }?.url.orEmpty()
-        } else {
-            ""
-        }
+    // The page's identity, each field scoped to the active backend: a change of
+    // any of them loads a fresh page (see LiveMapPageKey).
+    val pageKey = liveMapPageKey(mapConfig, googleDark)
+    // The URL the CUSTOM scheme is loading, blank when none is: the failure
+    // state below keys on it too (see activeCustomStyleUrl).
+    val customStyleUrl = activeCustomStyleUrl(mapConfig.backend, styleRef)
     // Keyed on the override alone: the build default cannot change at runtime, and
     // the bridge getter reads the list from a background thread, so it must not be
     // re-allocated on every recomposition (one per location fix).
     val tileHosts =
-        remember(effectiveTileHostOverride) { mapTileHosts(effectiveTileHostOverride, BuildConfig.MAP_TILE_HOST) }
+        remember(pageKey.tileHostOverride) { mapTileHosts(pageKey.tileHostOverride, BuildConfig.MAP_TILE_HOST) }
 
     // Renderer-death containment state (see the KDoc): bumping the generation
     // rebuilds the WebView after the renderer process dies; once deaths repeat
@@ -282,11 +263,12 @@ internal fun WebMapView(
     // network, so a page opened without data cannot render and cannot recover on its
     // own (a failed fetch is never repeated): both backends report a `fatal`, the OSM
     // page once no tile has arrived within its grace. Bumping this generation tears
-    // down and reloads the WebView — a key of the WebView, pageReady, AND
-    // liveInitFailed remembers below, exactly like rendererGeneration — so the
-    // resources re-fetch and a fatal gets a fresh init. Only the reload effect below
-    // bumps it: on the retry backoff, and at once for an offline->online edge, the
-    // fast path — both only while the launcher is visible.
+    // down and reloads the WebView — part of pageInstance, the key of the WebView
+    // and pageReady remembers below, exactly like rendererGeneration, and a key
+    // of the pageFatal remember — so the resources re-fetch and a fatal gets a
+    // fresh init. Only the reload effect below bumps it: on the retry backoff,
+    // and at once for an offline->online edge, the fast path — both only while
+    // the launcher is visible.
     //
     // The edge detector sits ABOVE the early-return notice branch on purpose: a `fatal`
     // takes that branch, so an effect placed below it would never compose while the
@@ -295,24 +277,14 @@ internal fun WebMapView(
     // recomposition — like bearingHolder above); a normal online start, an
     // online->offline drop, or the initial value never asks for a reload.
     var reloadGeneration by remember { mutableIntStateOf(0) }
-    // Auto-retry attempt count (see the reload effect below the failure
-    // remembers): it steps the backoff, and spends the bounded budget of the
-    // failures that have one. Deliberately NOT keyed on reloadGeneration — each
-    // retry bumps that — so the count survives its own reloads; a
-    // backend/credential change, a connectivity edge, or the page's first tile
-    // (its success signal, see onPageData) resets it.
-    val retryAttempts =
-        remember(
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-            effectiveCustomStyleUrl,
-        ) {
-            mutableIntStateOf(0)
-        }
+    // Auto-retry attempt count (see the reload effect below the pageFatal
+    // remember): it steps the backoff, and spends the bounded budget of the
+    // failures that have one. Keyed on the page key and the custom style URL,
+    // like pageFatal, but deliberately NOT on reloadGeneration — each retry
+    // bumps that — so the count survives its own reloads; a change of the page
+    // key or the custom style URL, a connectivity edge, or the page's first
+    // tile (its success signal, see onPageData) resets it.
+    val retryAttempts = remember(pageKey, customStyleUrl) { mutableIntStateOf(0) }
     // Which of [tileHosts] the next page loads from: `tileHost()` walks the
     // list by it. Its own count, apart from the backoff step, because the two
     // restart at different times: a success signal or a reconnect that reaches
@@ -342,57 +314,28 @@ internal fun WebMapView(
     // current camera / style / feature state is (re)applied as soon as the page is
     // ready — closing the race where an effect fires before the script registers
     // window.updateCamera / setStyleUrl / setFeatures and is silently dropped.
-    // Keyed on the SAME tuple as the WebView below so every rebuild — a backend
-    // switch, a corrected BYO credential, or a renderer-death / connectivity-recovery
-    // generation bump — resets readiness to false; without that the stale `true` would
-    // let an effect fire against a fresh page before its script has registered the bridge.
-    val pageReady =
-        remember(
-            rendererGeneration,
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-        ) { mutableStateOf(false) }
+    // The page instance on screen: its identity plus the two generations that
+    // reload it. The WebView below and pageReady both key on this one value, so
+    // every rebuild — a backend switch, a corrected BYO credential, or a
+    // renderer-death / connectivity-recovery generation bump — renews both.
+    val pageInstance = Triple(rendererGeneration, reloadGeneration, pageKey)
+    // Keyed on pageInstance like the WebView below so every rebuild resets
+    // readiness to false; without that the stale `true` would let an effect fire
+    // against a fresh page before its script has registered the bridge.
+    val pageReady = remember(pageInstance) { mutableStateOf(false) }
 
-    // Set by a `fatal` bridge event (see the KDoc), through onPageFatal: the page
-    // itself determined it can never render, so a blank "working" map would be a
-    // lie. Like the renderer-death notice, this only informs — the persisted
-    // backend is untouched.
-    // Keyed on backend AND the active backend's BYO credentials so a fatal from one
-    // backend does not suppress the other's page, and re-entering a corrected
-    // key / Map ID clears a prior failure. reloadGeneration is a key too, so a
-    // connectivity-recovery reload or a retry clears the fatal of a page opened
-    // without data (both backends report one) and the rebuilt page gets a fresh init.
-    var liveInitFailed by
-        remember(
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-            effectiveCustomStyleUrl,
-        ) {
-            mutableStateOf(false)
-        }
-    var lastFatalDetail by
-        remember(
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-            effectiveCustomStyleUrl,
-        ) {
-            mutableStateOf<String?>(null)
-        }
+    // The detail of a `fatal` bridge event (see the KDoc), set through
+    // onPageFatal, or null while the page has reported none: the page itself
+    // determined it can never render, so a blank "working" map would be a lie.
+    // Like the renderer-death notice, this only informs — the persisted backend
+    // is untouched.
+    // Keyed on the page key so a fatal from one backend does not suppress the
+    // other's page, and re-entering a corrected key / Map ID clears a prior
+    // failure; on the custom style URL so a corrected custom style clears it
+    // too. reloadGeneration is a key too, so a connectivity-recovery reload or a
+    // retry clears the fatal of a page opened without data (both backends report
+    // one) and the rebuilt page gets a fresh init.
+    var pageFatal by remember(reloadGeneration, pageKey, customStyleUrl) { mutableStateOf<String?>(null) }
     // Bridge callbacks arrive on a WebView-managed background thread; Compose
     // state writes must land on the main thread.
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -422,8 +365,8 @@ internal fun WebMapView(
     // (tileHostRotation), so an unreachable override falls back to the default
     // host on the next attempt instead of being reloaded forever.
     val retryDelayMs =
-        lastFatalDetail
-            ?.takeIf { liveInitFailed && !rendererGaveUp && !googleMapsKeyMissing }
+        pageFatal
+            ?.takeIf { !rendererGaveUp && !googleMapsKeyMissing }
             ?.let { liveReloadRetryDelayMsOrNull(it, retryAttempts.intValue, online) }
     // The one place that reloads the page, by [liveReloadStep]: nothing while
     // the launcher is hidden, and the reload that came due meanwhile once, at
@@ -437,7 +380,7 @@ internal fun WebMapView(
                 reconnectPending = reconnectPending,
                 retryDelayMs = retryDelayMs,
                 heldWhileHidden = reloadHeld[0],
-                pageLoading = !liveInitFailed && !pageReady.value,
+                pageLoading = pageFatal == null && !pageReady.value,
             )
         when (step) {
             LiveReloadStep.None -> {
@@ -521,7 +464,7 @@ internal fun WebMapView(
     // ran out a moment before) changes nothing: the notice already stands, and
     // the retry keeps its step and the diagnostics their failure.
     val onPageData by rememberUpdatedState {
-        if (!liveInitFailed) {
+        if (pageFatal == null) {
             Log.i(TAG, "LIVE map data arrived")
             retryAttempts.intValue = 0
             MapRuntimeSignals.recordDataArrived()
@@ -531,7 +474,7 @@ internal fun WebMapView(
     // diagnostics' last failure clears, unless the page has already reported
     // its fatal. The retry state stays: a Google page sends no success signal.
     val onGoogleData by rememberUpdatedState {
-        if (!liveInitFailed) MapRuntimeSignals.recordDataArrived()
+        if (pageFatal == null) MapRuntimeSignals.recordDataArrived()
     }
     // A page's `fatal`: the notice, and the retry the reload effect derives
     // from it. Re-bound on every composition like onPageData, and for the same
@@ -540,15 +483,14 @@ internal fun WebMapView(
     // off a custom scheme), so state captured when the page was built would
     // take the fatal where no one reads it.
     val onPageFatal by rememberUpdatedState { detail: String ->
-        lastFatalDetail = detail
-        liveInitFailed = true
+        pageFatal = detail
     }
 
     // A page that cannot render gives way to the notice. A dead page whose
     // rebuild waits for the launcher (the renderer effect) leaves an empty map
     // region instead: it must leave the composition at once, since any call on
     // it can crash.
-    val noticeShown = rendererGaveUp || liveInitFailed || googleMapsKeyMissing
+    val noticeShown = rendererGaveUp || pageFatal != null || googleMapsKeyMissing
     // Reported from here, above the return below, so the notice and the empty
     // region say it too: the dashboard makes room for an overview only on a map
     // that can show one, and takes the room back when the page goes.
@@ -566,15 +508,15 @@ internal fun WebMapView(
                         rendererGaveUp = rendererGaveUp,
                         googleMapsKeyMissing = googleMapsKeyMissing,
                         googleMapsBackend = googleMapsBackend,
-                        customStyleActive = effectiveCustomStyleUrl.isNotBlank(),
-                        fatalDetail = lastFatalDetail.takeIf { liveInitFailed },
+                        customStyleActive = customStyleUrl.isNotBlank(),
+                        fatalDetail = pageFatal,
                     )
                 ExposedMapRegion(mapConfig = mapConfig) {
                     LiveMapNotice(
                         titleRes = notice.title,
                         hintRes = notice.hint,
                         // Why it failed is debugging detail, not driver-facing content.
-                        reason = (if (rendererGaveUp) lastRendererDeath else lastFatalDetail).takeIf {
+                        reason = (if (rendererGaveUp) lastRendererDeath else pageFatal).takeIf {
                             BuildConfig.DEBUG
                         },
                     )
@@ -585,23 +527,15 @@ internal fun WebMapView(
     }
 
     val webView =
-        // Keyed on the active backend and its BYO credentials so a backend switch or
-        // a corrected key / Map ID tears down the old WebView and loads a
-        // fresh page — without these keys the old page keeps running while the new
-        // bridge effects fire against the wrong DOM. The credentials are backend-
-        // scoped (see above) so editing the inactive backend's key does not rebuild.
-        // rendererGeneration remains a key so renderer-death rebuilds still work;
-        // reloadGeneration reloads the page when connectivity returns.
-        remember(
-            rendererGeneration,
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-        ) {
+        // Keyed on pageInstance, as pageReady is: its page key holds the active
+        // backend and its BYO credentials so a backend switch or a corrected key /
+        // Map ID tears down the old WebView and loads a fresh page — without that
+        // the old page keeps running while the new bridge effects fire against the
+        // wrong DOM. The credentials are backend-scoped (see LiveMapPageKey) so
+        // editing the inactive backend's key does not rebuild. rendererGeneration
+        // rebuilds after a renderer death; reloadGeneration reloads the page when
+        // connectivity returns.
+        remember(pageInstance) {
             val assetLoader =
                 WebViewAssetLoader
                     .Builder()
