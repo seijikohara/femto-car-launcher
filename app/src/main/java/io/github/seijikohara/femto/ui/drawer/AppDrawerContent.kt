@@ -163,14 +163,9 @@ private fun ContentState(
     // "Show hidden" (the display-options toggle) to reach an Unhide — the dock's
     // pins are independent and stay put. Filter before ranking so a hidden app
     // never surfaces in search results either.
-    val visibleApps =
-        remember(apps, hidden, showHidden) {
-            if (showHidden) apps else apps.filterNot { it.key in hidden }
-        }
+    val visibleApps = remember(apps, hidden, showHidden) { withoutHidden(apps, hidden, showHidden) { it.key } }
     val visibleRecent =
-        remember(recentApps, hidden, showHidden) {
-            if (showHidden) recentApps else recentApps.filterNot { it.key in hidden }
-        }
+        remember(recentApps, hidden, showHidden) { withoutHidden(recentApps, hidden, showHidden) { it.key } }
     // Prefix matches rank before substring matches; an empty query shows everything.
     val matched = remember(visibleApps, query) { filterAndRank(visibleApps, query) { it.label } }
     // Both the Recent row and the A-Z index are browsing aids; they step
