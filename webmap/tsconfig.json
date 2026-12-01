@@ -10,6 +10,8 @@
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
     // Lets style.ts import the shared map-recolor-data.json (the recolour-rule
     // data SSOT; TypeScript is its only consumer). Vite bundles the JSON; this
     // types the import.
