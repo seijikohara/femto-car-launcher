@@ -171,6 +171,26 @@ class AppDrawerViewModelTest {
         }
 
     @Test
+    fun `a panel left open on an error re-queries the apps in place on its return`() =
+        runTest {
+            val appQuery = FakeAppQuery()
+            val viewModel = appDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
+            viewModel.uiState.test { showErrorAfterFirstQuery(viewModel, appQuery) }
+
+            // The launcher stays stopped past the grace, and the panel, still
+            // composed, sends no Refresh on its return.
+            advanceTimeBy(UI_SUBSCRIPTION_GRACE_MS + 1)
+            viewModel.uiState.test {
+                assertEquals(AppDrawerUiState.Error, awaitItem().apps)
+                assertEquals(2, appQuery.calls)
+                expectNoEvents()
+
+                appQuery.answer(emptyList())
+                assertEquals(AppDrawerUiState.Content(emptyList()), awaitItem().apps)
+            }
+        }
+
+    @Test
     fun `the state carries the stored layout, icon size, pins and hidden apps`() =
         runTest {
             val store =

@@ -60,8 +60,10 @@ private const val TAG = "AppDrawerViewModel"
  * list included. A list already showing is then re-queried in place, with no
  * Loading in between: on the [AppDrawerAction.Refresh] sent on every open, and
  * on every restart of the shared upstream, which also covers a panel left open
- * while the launcher was stopped past the grace. Either way the installs and
- * uninstalls made while no package change was collected appear.
+ * while the launcher was stopped past the grace. The restart re-queries an
+ * error in place too, so a panel left open on one recovers without a retry.
+ * Either way the installs and uninstalls made while no package change was
+ * collected appear.
  */
 internal class AppDrawerViewModel(
     private val queryApps: suspend () -> List<AppEntry>,
@@ -100,9 +102,11 @@ internal class AppDrawerViewModel(
         channelFlow {
             // Runs on every start of the shared upstream. Package changes went
             // uncollected while it was stopped, and a panel left open across
-            // the stop gets no Refresh on its return, so a list already showing
-            // is re-queried here.
-            if (appsState.value is AppDrawerUiState.Content) requestQuery(rerunIfRunning = false)
+            // the stop gets no Refresh on its return, so a list or an error
+            // already showing is re-queried here, in place. Over Loading a
+            // query is already running or the open's first Refresh is about
+            // to come, so nothing starts here.
+            if (appsState.value != AppDrawerUiState.Loading) requestQuery(rerunIfRunning = false)
             launch {
                 recentComponents.collect { recent ->
                     latestRecentComponents = recent
