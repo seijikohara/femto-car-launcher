@@ -4,7 +4,7 @@
 // createBearingReporter), so every decision is unit-tested; osm.ts,
 // googlemaps.ts and main.ts only wire events into it.
 //
-// The host (WebMapView.kt, liveReloadRetryDelayMsOrNull) keeps reloading the
+// The host (LiveMapReloadPolicy.kt, liveReloadRetryDelayMsOrNull) keeps reloading the
 // NETWORK kinds — tile-host-unreachable, style-load-failed and
 // backend-load-failed — for as long as the outage lasts, and every other kind
 // only within a small budget. A page therefore reports a network kind only

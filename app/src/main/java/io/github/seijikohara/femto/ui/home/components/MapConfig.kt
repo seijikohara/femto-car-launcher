@@ -38,7 +38,7 @@ internal data class MapConfig(
     val googleMapsTraffic: Boolean = false,
     // OSM-only: the user's tile-host override (blank = the build default). The
     // host resolves it into the ordered host list the page rotates through on
-    // retries — see WebMapView.mapTileHosts.
+    // retries — see LiveMapReloadPolicy.mapTileHosts.
     val tileHostOverride: String = "",
     // OSM-only: the hosted style the CUSTOM scheme loads (blank = CUSTOM renders
     // as STANDARD). May carry a provider key — see MapScheme.mapStyleRefFor.
