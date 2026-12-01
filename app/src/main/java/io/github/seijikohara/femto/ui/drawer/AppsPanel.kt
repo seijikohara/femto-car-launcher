@@ -389,7 +389,8 @@ private val IconSizeOptions =
 /**
  * Route wrapper for [AppsPanel]: obtains the activity-scoped [AppDrawerViewModel]
  * (self-contained — it launches apps and records the launch in the recent
- * history) and the persisted [DrawerPreferences], and wires their writes.
+ * history, and reads the persisted [DrawerPreferences]) and wires the
+ * preference writes.
  *
  * Dispatched from [DashboardOverlays] inside the maximize-panel AnimatedVisibility.
  * A [AppDrawerAction.Refresh] runs on every open because the view-model outlives
@@ -409,22 +410,16 @@ internal fun AppDrawerPanelHost(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.onAction(AppDrawerAction.Refresh) }
 
+    // Writes only: the ViewModel reads the options from the same store.
     val drawerPreferences = remember { DrawerPreferences(context) }
-    val layout by drawerPreferences.layout.collectAsStateWithLifecycle(initialValue = DrawerLayout.GRID)
-    val iconSize by drawerPreferences.iconSize.collectAsStateWithLifecycle(initialValue = DrawerIconSize.MEDIUM)
-    // The compact-vs-full decision that once needed a null "not loaded yet" sentinel
-    // is gone with the compact view, so the empty-list default is safe: the pinned
-    // dock simply stays hidden until the persisted pins land, then appears.
-    val pinned by drawerPreferences.pinned.collectAsStateWithLifecycle(initialValue = emptyList())
-    val hidden by drawerPreferences.hidden.collectAsStateWithLifecycle(initialValue = emptySet())
     val scope = rememberCoroutineScope()
 
     AppsPanel(
-        uiState = uiState,
-        layout = layout,
-        iconSize = iconSize,
-        pinned = pinned,
-        hidden = hidden,
+        uiState = uiState.apps,
+        layout = uiState.options.layout,
+        iconSize = uiState.options.iconSize,
+        pinned = uiState.options.pinned,
+        hidden = uiState.options.hidden,
         onLaunch = { component ->
             viewModel.onAction(AppDrawerAction.Launch(component))
             onClose()
@@ -440,7 +435,7 @@ internal fun AppDrawerPanelHost(
         onToggleLayout = {
             scope.launch {
                 drawerPreferences.setLayout(
-                    if (layout == DrawerLayout.GRID) DrawerLayout.LIST else DrawerLayout.GRID,
+                    if (uiState.options.layout == DrawerLayout.GRID) DrawerLayout.LIST else DrawerLayout.GRID,
                 )
             }
         },

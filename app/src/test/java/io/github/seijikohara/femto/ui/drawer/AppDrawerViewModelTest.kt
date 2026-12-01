@@ -1,8 +1,12 @@
 package io.github.seijikohara.femto.ui.drawer
 
 import app.cash.turbine.test
+import io.github.seijikohara.femto.data.apps.DrawerIconSize
+import io.github.seijikohara.femto.data.apps.DrawerLayout
+import io.github.seijikohara.femto.testfixtures.FakeDrawerSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -21,26 +25,27 @@ class AppDrawerViewModelTest {
     @Test
     fun `refresh emits content when the query succeeds`() =
         runTest {
-            val viewModel = AppDrawerViewModel(queryApps = { emptyList() })
+            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = FakeDrawerSettingsStore())
             viewModel.uiState.test {
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
                 viewModel.onAction(AppDrawerAction.Refresh)
 
-                assertEquals(AppDrawerUiState.Content(emptyList()), awaitItem())
+                assertEquals(AppDrawerUiState.Content(emptyList()), awaitItem().apps)
             }
         }
 
     @Test
     fun `refresh emits error when the query throws`() =
         runTest {
-            val viewModel = AppDrawerViewModel(queryApps = { error("pm died") })
+            val viewModel =
+                AppDrawerViewModel(queryApps = { error("pm died") }, drawerSettings = FakeDrawerSettingsStore())
             viewModel.uiState.test {
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
                 viewModel.onAction(AppDrawerAction.Refresh)
 
-                assertIs<AppDrawerUiState.Error>(awaitItem())
+                assertIs<AppDrawerUiState.Error>(awaitItem().apps)
             }
         }
 
@@ -58,16 +63,55 @@ class AppDrawerViewModelTest {
                             emptyList()
                         }
                     },
+                    drawerSettings = FakeDrawerSettingsStore(),
                 )
             viewModel.uiState.test {
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
                 viewModel.onAction(AppDrawerAction.Refresh)
-                assertIs<AppDrawerUiState.Error>(awaitItem())
+                assertIs<AppDrawerUiState.Error>(awaitItem().apps)
 
                 viewModel.onAction(AppDrawerAction.Refresh)
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
-                assertEquals(AppDrawerUiState.Content(emptyList()), awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
+                assertEquals(AppDrawerUiState.Content(emptyList()), awaitItem().apps)
+            }
+        }
+
+    @Test
+    fun `the state carries the stored layout, icon size, pins and hidden apps`() =
+        runTest {
+            val store =
+                FakeDrawerSettingsStore().apply {
+                    setLayout(DrawerLayout.LIST)
+                    setIconSize(DrawerIconSize.LARGE)
+                    setPinnedOrder(listOf("com.maps/.Main", "com.music/.Main"))
+                    toggleHidden("com.clock/.Main")
+                }
+            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            assertEquals(
+                DrawerOptions(
+                    layout = DrawerLayout.LIST,
+                    iconSize = DrawerIconSize.LARGE,
+                    pinned = listOf("com.maps/.Main", "com.music/.Main"),
+                    hidden = setOf("com.clock/.Main"),
+                ),
+                viewModel.uiState.value.options,
+            )
+        }
+
+    @Test
+    fun `a stored option change reaches the open panel`() =
+        runTest {
+            val store = FakeDrawerSettingsStore()
+            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            viewModel.uiState.test {
+                assertEquals(DrawerOptions.Default, awaitItem().options)
+
+                store.setIconSize(DrawerIconSize.SMALL)
+
+                assertEquals(DrawerOptions.Default.copy(iconSize = DrawerIconSize.SMALL), awaitItem().options)
             }
         }
 }

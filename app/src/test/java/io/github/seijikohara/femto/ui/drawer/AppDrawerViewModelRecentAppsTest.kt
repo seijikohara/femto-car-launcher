@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.ui.drawer
 
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.apps.AppEntry
+import io.github.seijikohara.femto.testfixtures.FakeDrawerSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,14 +36,18 @@ class AppDrawerViewModelRecentAppsTest {
     fun `content resolves recentApps in recency order and drops an uninstalled entry`() =
         runTest {
             val recent = MutableStateFlow(listOf("com.music/.Main", "com.stale/.Gone", "com.maps/.Main"))
-            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps, music) }, recentComponents = recent)
+            val viewModel = AppDrawerViewModel(
+                queryApps = { listOf(maps, music) },
+                drawerSettings = FakeDrawerSettingsStore(),
+                recentComponents = recent,
+            )
 
             viewModel.uiState.test {
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
                 viewModel.onAction(AppDrawerAction.Refresh)
 
-                val content = assertIs<AppDrawerUiState.Content>(awaitItem())
+                val content = assertIs<AppDrawerUiState.Content>(awaitItem().apps)
                 assertEquals(listOf(music, maps), content.recentApps)
             }
         }
@@ -58,20 +63,21 @@ class AppDrawerViewModelRecentAppsTest {
                         queryCount++
                         listOf(maps, music)
                     },
+                    drawerSettings = FakeDrawerSettingsStore(),
                     recentComponents = recent,
                 )
 
             viewModel.uiState.test {
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
                 viewModel.onAction(AppDrawerAction.Refresh)
-                val firstContent = assertIs<AppDrawerUiState.Content>(awaitItem())
+                val firstContent = assertIs<AppDrawerUiState.Content>(awaitItem().apps)
                 assertEquals(listOf(maps), firstContent.recentApps)
 
                 // Simulate a launch from the same open sheet: the store's flow
                 // emits a new order, and Content updates in place.
                 recent.value = listOf("com.music/.Main", "com.maps/.Main")
-                val secondContent = assertIs<AppDrawerUiState.Content>(awaitItem())
+                val secondContent = assertIs<AppDrawerUiState.Content>(awaitItem().apps)
                 assertEquals(listOf(music, maps), secondContent.recentApps)
                 assertEquals(listOf(maps, music), secondContent.apps)
             }
@@ -81,14 +87,15 @@ class AppDrawerViewModelRecentAppsTest {
     @Test
     fun `content starts with no recent apps when the launch history is empty`() =
         runTest {
-            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps, music) })
+            val viewModel =
+                AppDrawerViewModel(queryApps = { listOf(maps, music) }, drawerSettings = FakeDrawerSettingsStore())
 
             viewModel.uiState.test {
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
                 viewModel.onAction(AppDrawerAction.Refresh)
 
-                val content = assertIs<AppDrawerUiState.Content>(awaitItem())
+                val content = assertIs<AppDrawerUiState.Content>(awaitItem().apps)
                 assertEquals(emptyList(), content.recentApps)
             }
         }
@@ -100,6 +107,7 @@ class AppDrawerViewModelRecentAppsTest {
             val viewModel =
                 AppDrawerViewModel(
                     queryApps = { listOf(maps) },
+                    drawerSettings = FakeDrawerSettingsStore(),
                     launchApp = { true },
                     recordLaunch = { recorded += it },
                 )
@@ -113,7 +121,11 @@ class AppDrawerViewModelRecentAppsTest {
     fun `OpenAppInfo invokes the app-details seam`() =
         runTest {
             val opened = mutableListOf<android.content.ComponentName>()
-            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps) }, openAppInfo = opened::add)
+            val viewModel = AppDrawerViewModel(
+                queryApps = { listOf(maps) },
+                drawerSettings = FakeDrawerSettingsStore(),
+                openAppInfo = opened::add,
+            )
 
             viewModel.onAction(AppDrawerAction.OpenAppInfo(maps.componentName))
 
@@ -124,7 +136,11 @@ class AppDrawerViewModelRecentAppsTest {
     fun `RequestUninstall invokes the uninstall seam`() =
         runTest {
             val requested = mutableListOf<android.content.ComponentName>()
-            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps) }, requestUninstall = requested::add)
+            val viewModel = AppDrawerViewModel(
+                queryApps = { listOf(maps) },
+                drawerSettings = FakeDrawerSettingsStore(),
+                requestUninstall = requested::add,
+            )
 
             viewModel.onAction(AppDrawerAction.RequestUninstall(maps.componentName))
 
@@ -142,19 +158,22 @@ class AppDrawerViewModelRecentAppsTest {
                         queryCount++
                         if (queryCount == 1) listOf(maps) else listOf(maps, music)
                     },
+                    drawerSettings = FakeDrawerSettingsStore(),
                     packageChanges = packageChanges,
                 )
 
+            // Collect while asserting, as the open panel does: the ViewModel
+            // reads package changes only while its state has a subscriber.
             viewModel.uiState.test {
-                assertEquals(AppDrawerUiState.Loading, awaitItem())
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
                 viewModel.onAction(AppDrawerAction.Refresh)
-                assertEquals(listOf(maps), assertIs<AppDrawerUiState.Content>(awaitItem()).apps)
+                assertEquals(listOf(maps), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
 
                 // An uninstall (or install) landing while the panel is open:
                 // the next emission is the refreshed Content directly — a
                 // Loading flash here would blank the grid and reset scroll.
                 packageChanges.emit(Unit)
-                assertEquals(listOf(maps, music), assertIs<AppDrawerUiState.Content>(awaitItem()).apps)
+                assertEquals(listOf(maps, music), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
             }
             assertEquals(2, queryCount)
         }
@@ -167,6 +186,7 @@ class AppDrawerViewModelRecentAppsTest {
             val viewModel =
                 AppDrawerViewModel(
                     queryApps = { listOf(maps) },
+                    drawerSettings = FakeDrawerSettingsStore(),
                     launchApp = { component ->
                         attempted = component
                         false

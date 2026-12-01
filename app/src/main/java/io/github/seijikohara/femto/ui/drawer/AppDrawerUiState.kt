@@ -2,6 +2,40 @@ package io.github.seijikohara.femto.ui.drawer
 
 import android.content.ComponentName
 import io.github.seijikohara.femto.data.apps.AppEntry
+import io.github.seijikohara.femto.data.apps.DrawerIconSize
+import io.github.seijikohara.femto.data.apps.DrawerLayout
+import io.github.seijikohara.femto.data.apps.DrawerSettingsStore
+
+/** Render state for the apps panel: the app query's [apps] and the stored display [options]. */
+internal data class AppsPanelUiState(
+    val apps: AppDrawerUiState,
+    val options: DrawerOptions,
+)
+
+/** The apps panel's stored display options, as [DrawerSettingsStore] reads them. */
+internal data class DrawerOptions(
+    val layout: DrawerLayout,
+    val iconSize: DrawerIconSize,
+    /** Flattened component names in dock order. */
+    val pinned: List<String>,
+    /** Flattened component names left out of the list. */
+    val hidden: Set<String>,
+) {
+    companion object {
+        /**
+         * The store's own fallbacks. The first open after the process starts shows
+         * them until the stored values land (the pinned dock appears then); a later
+         * open starts from the values the panel last showed.
+         */
+        val Default =
+            DrawerOptions(
+                layout = DrawerLayout.GRID,
+                iconSize = DrawerIconSize.MEDIUM,
+                pinned = emptyList(),
+                hidden = emptySet(),
+            )
+    }
+}
 
 /**
  * Render state for the app drawer.
