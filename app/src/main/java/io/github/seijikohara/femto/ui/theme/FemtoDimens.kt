@@ -1,5 +1,9 @@
 package io.github.seijikohara.femto.ui.theme
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -244,12 +248,10 @@ object FemtoDimens {
     /**
      * Shared opacity for the dashboard's content dividers — the dock's nav /
      * status separator, the speed overlay's metric separators and metric /
-     * address rule, and the map-control pill's segment dividers — so every
-     * hairline reads at the same weight over the glass. The dock consumes this
-     * through the shared `FemtoVerticalDivider` / `FemtoHorizontalDivider`
-     * (`ui/home/components/Dividers.kt`); the speed overlay and the map
-     * control pill still build their own divider primitive but reference the
-     * same alpha. A plain `val`, not `const val`: ktlint reserves
+     * address rule, the map-control pill's segment dividers, the calendar
+     * panel's day rules and the opt-in glass border — so every hairline reads at
+     * the same weight over the glass. Every one of them takes its colour from
+     * [dividerColor]. A plain `val`, not `const val`: ktlint reserves
      * SCREAMING_SNAKE_CASE for compile-time constants.
      */
     val DividerAlpha = 0.5f
@@ -293,3 +295,12 @@ object FemtoDimens {
      */
     val NowPlayingQueueHeightFraction = 0.3f
 }
+
+/**
+ * Return the dashboard hairline colour: `outlineVariant` at
+ * [FemtoDimens.DividerAlpha]. The shared dividers, the speed overlay's metric
+ * separators and the opt-in glass border all read it, so they stay one family.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun dividerColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha)

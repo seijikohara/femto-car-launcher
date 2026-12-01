@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -206,7 +205,7 @@ private fun AgendaDay(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!isFirst) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha))
+            FemtoHorizontalDivider()
         }
         Row(
             modifier = Modifier.fillMaxWidth(),

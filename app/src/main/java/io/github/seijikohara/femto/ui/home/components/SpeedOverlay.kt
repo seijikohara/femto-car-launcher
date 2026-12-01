@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +66,7 @@ import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.TabularFigures
 import io.github.seijikohara.femto.ui.theme.consumePointerInput
+import io.github.seijikohara.femto.ui.theme.dividerColor
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.glanceMetric
 import io.github.seijikohara.femto.ui.theme.heroNumeral
@@ -254,7 +254,7 @@ internal fun SpeedOverlay(
         // the overlay keeps a stable height instead of collapsing then growing when
         // the address arrives.
         Box(modifier = Modifier.height(RowInkGap - MetricRowBottomAir))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha))
+        FemtoHorizontalDivider()
         Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
         ZeroIntrinsicWidth {
             AddressRow(
@@ -280,9 +280,7 @@ internal fun SpeedOverlay(
             shownRoute?.let { shown ->
                 Column {
                     Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha),
-                    )
+                    FemtoHorizontalDivider()
                     Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
                     ZeroIntrinsicWidth {
                         RouteRow(
@@ -415,7 +413,7 @@ private fun Separator() =
             Modifier
                 .width(1.dp)
                 .height(SeparatorHeight)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha)),
+                .background(dividerColor()),
     )
 
 @Composable
