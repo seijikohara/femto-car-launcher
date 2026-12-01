@@ -12,6 +12,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -584,11 +585,21 @@ internal fun Modifier.singleLineBox(style: TextStyle): Modifier =
  * line box so it tracks the user's font-size setting).
  */
 @Composable
-internal fun lineBoxHeight(style: TextStyle): Dp {
+internal fun lineBoxHeight(style: TextStyle): Dp = lineBoxHeight(style, LocalDensity.current)
+
+/**
+ * Return [style]'s nominal single-line box height in dp under [density]: the
+ * conversion of the composable [lineBoxHeight], for code that measures outside
+ * composition (the turn card's form sizes).
+ */
+internal fun lineBoxHeight(
+    style: TextStyle,
+    density: Density,
+): Dp {
     // toDp() would throw a unitless IllegalStateException for em/unspecified;
     // fail fast with the actual contract instead.
     require(style.lineHeight.isSp) {
         "lineBoxHeight needs a style with an sp lineHeight, got ${style.lineHeight}"
     }
-    return with(LocalDensity.current) { style.lineHeight.toDp() }
+    return with(density) { style.lineHeight.toDp() }
 }

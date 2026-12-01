@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
@@ -56,6 +55,7 @@ import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.heroNumeral
+import io.github.seijikohara.femto.ui.theme.lineBoxHeight
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import io.github.seijikohara.femto.ui.theme.unitLabel
 import kotlin.math.roundToInt
@@ -387,12 +387,6 @@ internal fun rememberTurnCardSizes(
 
 // The most digits a distance below 1,000 km or mi shows.
 private const val WIDEST_VALUE_DIGITS = 3
-
-// A style's line box in dp under [density]: lineBoxHeight's conversion, outside composition.
-private fun lineBoxHeight(
-    style: TextStyle,
-    density: Density,
-): Dp = with(density) { style.lineHeight.toDp() }
 
 // A form's content inside the chrome, filling the width the card is given. A change of what it shows dissolves: the
 // dissolve's container wraps the row at the row's own size and intrinsics, so the card measures as without it.
