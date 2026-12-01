@@ -589,7 +589,7 @@ internal class HomeViewModel(
         when (action) {
             HomeAction.OpenAppDrawer -> {
                 // Opens the apps maximize panel, handled at the dashboard overlay
-                // layer (DashboardContent intercepts this action before it reaches
+                // layer (DashboardScaffold intercepts this action before it reaches
                 // here). Kept in the sealed action so the dock's APPS nav spec can
                 // dispatch it; a no-op if it ever reaches the ViewModel.
             }
@@ -607,7 +607,7 @@ internal class HomeViewModel(
 
             HomeAction.OpenDestinations -> {
                 // Opens the destination panel at the dashboard overlay layer
-                // (DashboardContent intercepts it, like OpenAppDrawer); a no-op
+                // (DashboardScaffold intercepts it, like OpenAppDrawer); a no-op
                 // if it ever reaches the ViewModel.
             }
 

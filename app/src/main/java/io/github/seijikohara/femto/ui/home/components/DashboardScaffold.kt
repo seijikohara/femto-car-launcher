@@ -121,76 +121,7 @@ internal fun DashboardScaffold(
     // A place another app sent, waiting for the destination panel
     // (HomeViewModel.receivedPlace); it opens the panel on that place.
     receivedPlace: ReceivedPlace? = null,
-) = DashboardContent(
-    uiState = uiState,
-    is24Hour = is24Hour,
-    showClockSeconds = showClockSeconds,
-    speedUnit = speedUnit,
-    temperatureUnit = temperatureUnit,
-    mapConfig = mapConfig,
-    panels = panels,
-    glassConfig = glassConfig,
-    onAction = onAction,
-    dockPosition = dockPosition,
-    dockWidth = dockWidth,
-    dockConfig = dockConfig,
-    driverSide = driverSide,
-    modifier =
-        modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars),
-    spectrum = spectrum,
-    calendarDateOnly = calendarDateOnly,
-    musicShowAlbum = musicShowAlbum,
-    musicShowArt = musicShowArt,
-    clock = clock,
-    mapSurface = mapSurface,
-    online = online,
-    video = video,
-    videoPictureVisible = videoPictureVisible,
-    onVideoAction = onVideoAction,
-    videoSurface = videoSurface,
-    fullscreen = fullscreen,
-    receivedPlace = receivedPlace,
-)
-
-// The full-screen dashboard body: the map fills the viewport as the background
-// and every overlay — map controls, clock, speed, the floating cards, and the
-// dock — layers over it. Reads the viewport itself so the orientation and spacing
-// key off the available space, not the raw screen.
-@Composable
-private fun DashboardContent(
-    uiState: HomeUiState,
-    is24Hour: Boolean,
-    showClockSeconds: Boolean,
-    speedUnit: SpeedUnit,
-    temperatureUnit: TemperatureUnit,
-    mapConfig: MapConfig,
-    panels: PanelVisibility,
-    glassConfig: GlassConfig,
-    onAction: (HomeAction) -> Unit,
-    dockPosition: DockPosition,
-    dockWidth: DockWidth,
-    driverSide: DriverSide,
-    modifier: Modifier = Modifier,
-    dockConfig: DockConfig = DockConfig(),
-    spectrum: StateFlow<FloatArray?>? = null,
-    calendarDateOnly: Boolean = false,
-    musicShowAlbum: Boolean = true,
-    musicShowArt: Boolean = true,
-    clock: Clock = Clock.systemDefaultZone(),
-    // Forwarded to MapPanel; null means the real WebView map. Screenshot tests
-    // pass a still capture that also needs the MapConfig placement inputs, to
-    // draw the self-marker where the WebView would (see MapPanel.mapSurface).
-    mapSurface: (@Composable (Location, MapConfig) -> Unit)? = null,
-    online: Boolean = true,
-    video: VideoUiState = VideoUiState.Off,
-    videoPictureVisible: Boolean = false,
-    onVideoAction: (VideoAction) -> Unit = {},
-    videoSurface: @Composable (Modifier) -> Unit = {},
-    fullscreen: Boolean = false,
-    receivedPlace: ReceivedPlace? = null,
-) = BoxWithConstraints(modifier = modifier) {
+) = BoxWithConstraints(modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
     val compact = maxHeight < CompactHeightBreakpoint || maxWidth < CompactWidthBreakpoint
     val portrait = maxHeight > maxWidth
     val outerPad = if (compact) CompactScreenPadding else FemtoDimens.ScreenPadding

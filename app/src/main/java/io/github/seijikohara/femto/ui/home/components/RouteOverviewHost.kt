@@ -13,7 +13,7 @@ import io.github.seijikohara.femto.ui.common.platformDensity
 
 /**
  * The dashboard's side of the route overview, as [rememberRouteOverviewHost] holds it for one composition of
- * DashboardContent: [partBounds] for the overlays to report into while it measures, whether the [infoCardsAside], the
+ * DashboardScaffold: [partBounds] for the overlays to report into while it measures, whether the [infoCardsAside], the
  * [request] for the map, the zoom buttons' [onZoom], and the map's two reports back ([onOverviewChange],
  * [onTakesOverviewChange]).
  */
@@ -27,7 +27,7 @@ internal class RouteOverviewHost(
 )
 
 /**
- * Hold the route overview's state for the open choice [choiceSession] (see DashboardContent): asked only of an
+ * Hold the route overview's state for the open choice [choiceSession] (see DashboardScaffold): asked only of an
  * [osmMap] with a fix ([hasFix]); [onAdjustZoom] takes the zoom buttons' press whenever the overview is not shown.
  */
 @Composable

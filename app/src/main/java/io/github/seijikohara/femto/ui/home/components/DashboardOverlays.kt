@@ -62,13 +62,13 @@ internal fun DashboardOverlays(
     landscapeCards: Boolean,
     bottomCards: Boolean,
     // The portrait band's cap, and the height it actually takes (see
-    // DashboardContent), which the band reports back through
+    // DashboardScaffold), which the band reports back through
     // onWrappedBandHeightChange while it wraps its cards.
     bottomCardBand: Dp,
     bottomCardExtent: Dp,
     onWrappedBandHeightChange: (Int) -> Unit,
     // The middle of the map in this box's frame, and how far above its centre the chevron
-    // draws (see DashboardContent).
+    // draws (see DashboardScaffold).
     markerMiddle: Dp,
     chevronReach: Dp,
     floatingCardWidth: Dp,
@@ -84,17 +84,17 @@ internal fun DashboardOverlays(
     driverSide: DriverSide,
     onRecenter: () -> Unit,
     // The zoom buttons' press, +1 or −1: the persisted zoom, or the route
-    // overview's own steps while it shows (see DashboardContent).
+    // overview's own steps while it shows (see DashboardScaffold).
     onZoom: (Int) -> Unit,
     // Where each overlay reports its bounds while a route choice is open; null
-    // otherwise (see DashboardContent).
+    // otherwise (see DashboardScaffold).
     overviewBounds: RouteOverviewBounds?,
     // Whether the info cards are aside for the route overview (see
-    // DashboardContent).
+    // DashboardScaffold).
     infoCardsAside: Boolean,
     onOverlayHeightChange: (Int) -> Unit,
     onAction: (HomeAction) -> Unit,
-    // Every panel's expanded state is owned by the parent (see DashboardContent:
+    // Every panel's expanded state is owned by the parent (see DashboardScaffold:
     // the hoist lets one dismiss definition drive catchers on both sides of the
     // dock inset); this tree renders the panels and raises the expand/close
     // events.
@@ -567,7 +567,7 @@ internal fun DashboardOverlays(
         // pointerInput only — no visual scrim (the glass design keeps the map
         // visible) and no semantics node (the back gesture and the collapse
         // button remain the accessible dismiss paths). The dock-margin sliver
-        // outside this Box is covered by the outer catcher in DashboardContent,
+        // outside this Box is covered by the outer catcher in DashboardScaffold,
         // driven by this same [dismissOpenPanel].
         if (dismissOpenPanel != null) {
             Box(
