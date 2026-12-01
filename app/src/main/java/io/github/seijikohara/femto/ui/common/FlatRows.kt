@@ -1,17 +1,21 @@
 package io.github.seijikohara.femto.ui.common
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -101,3 +105,29 @@ internal fun TrailingIcon(
     tint = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = modifier.size(FemtoDimens.InlineIconSize),
 )
+
+// A row's trailing action that is an icon alone (the delete of a saved region or
+// a routing tile): a round MinTouchTarget tap target around an icon sized and
+// tinted like TrailingIcon, so the Saved map regions and Routing data sheets
+// keep the same button.
+@Composable
+internal fun SettingRowIconButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = Box(
+    modifier =
+        modifier
+            .size(FemtoDimens.MinTouchTarget)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+) {
+    FemtoIcon(
+        imageVector = icon,
+        contentDescription = description,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(FemtoDimens.InlineIconSize),
+    )
+}

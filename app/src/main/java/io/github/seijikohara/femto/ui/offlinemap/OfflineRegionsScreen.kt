@@ -2,22 +2,17 @@ package io.github.seijikohara.femto.ui.offlinemap
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +27,7 @@ import io.github.seijikohara.femto.data.map.offline.RegionDownloadPhase
 import io.github.seijikohara.femto.data.map.offline.SavedRegion
 import io.github.seijikohara.femto.ui.common.SettingRow
 import io.github.seijikohara.femto.ui.common.SettingRowHorizontalInset
+import io.github.seijikohara.femto.ui.common.SettingRowIconButton
 import io.github.seijikohara.femto.ui.common.SettingRowVerticalInset
 import io.github.seijikohara.femto.ui.common.SheetCard
 import io.github.seijikohara.femto.ui.common.SheetScreen
@@ -43,8 +39,6 @@ import io.github.seijikohara.femto.ui.offlinemap.components.RegionDownloadRow
 import io.github.seijikohara.femto.ui.offlinemap.components.RegionPicker
 import io.github.seijikohara.femto.ui.offlinemap.components.limitLabel
 import io.github.seijikohara.femto.ui.offlinemap.components.storageLimitLabel
-import io.github.seijikohara.femto.ui.theme.FemtoDimens
-import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import java.util.Date
@@ -140,21 +134,11 @@ private fun SavedRegionRow(
     summary = savedRegionSummary(region),
     modifier = modifier,
 ) {
-    Box(
-        modifier =
-            Modifier
-                .size(FemtoDimens.MinTouchTarget)
-                .clip(CircleShape)
-                .clickable(onClick = onDelete),
-        contentAlignment = Alignment.Center,
-    ) {
-        FemtoIcon(
-            imageVector = Lucide.Trash2,
-            contentDescription = stringResource(R.string.offline_regions_delete_region, region.name),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(FemtoDimens.InlineIconSize),
-        )
-    }
+    SettingRowIconButton(
+        icon = Lucide.Trash2,
+        description = stringResource(R.string.offline_regions_delete_region, region.name),
+        onClick = onDelete,
+    )
 }
 
 // A record without a Last-Modified has no data date to name, so its size stands alone.
