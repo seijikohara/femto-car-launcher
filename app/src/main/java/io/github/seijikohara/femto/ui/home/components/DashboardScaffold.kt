@@ -146,7 +146,7 @@ internal fun DashboardScaffold(
     // Shared Haze state: the map registers as the blur source, every glass overlay
     // (chrome, the floating cards, and the dock) samples it. Each overlay redraws the
     // source, so the live map WebView draws through its own hardware layer (see
-    // WebMapView) rather than once per overlay.
+    // createLiveMapWebView) rather than once per overlay.
     val hazeState = rememberHazeState()
     var following by remember { mutableStateOf(true) }
     var bearingDeg by remember { mutableFloatStateOf(0f) }

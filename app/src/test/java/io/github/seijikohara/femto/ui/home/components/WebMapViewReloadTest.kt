@@ -358,7 +358,7 @@ class WebMapViewReloadTest {
     }
 
     // Why the page needs the layer is documented at the setLayerType call in
-    // WebMapView (#456); a rebuilt page comes from the same factory and must keep it.
+    // createLiveMapWebView (#456); a rebuilt page comes from the same factory and must keep it.
     @Test fun `every page, a rebuilt one included, draws through its own hardware layer`() {
         showMap()
         val first = page()

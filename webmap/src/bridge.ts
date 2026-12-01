@@ -2,12 +2,13 @@
 // surface the host drives via evaluateJavascript, the femtoBridge event
 // channel back into Kotlin, per-page logging, error throttling, and the
 // pending-call stubs that buffer host pushes until the backend module has
-// loaded. WebMapView.kt is the host side of every contract in this file.
+// loaded. The host side of every contract in this file lives in
+// WebMapView.kt, LiveMapBridge.kt, LiveMapWebView.kt and LiveMapScripts.kt.
 
 // Android -> JS surface, called by the host through evaluateJavascript. Every
 // function is feature-detected on the Kotlin side (`window.updateCamera && ...`),
 // so the names below are a compatibility contract — never rename without
-// updating WebMapView.kt. The full surface is declared once here; each backend
+// updating LiveMapScripts.kt. The full surface is declared once here; each backend
 // module installs the subset it implements (the boot stubs install all of
 // them, so the host never calls into a hole).
 declare global {

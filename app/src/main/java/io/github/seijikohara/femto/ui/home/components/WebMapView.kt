@@ -1,19 +1,11 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.Intent
 import android.location.Location
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import android.view.View
-import android.view.ViewGroup
 import android.webkit.JavascriptInterface
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -55,12 +47,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewClientCompat
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.common.femtoUserAgent
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.map.MapRuntimeSignals
@@ -142,7 +132,6 @@ import kotlinx.coroutines.flow.first
  * nudges the map to re-measure/repaint; the WebView is paused only on ON_STOP (a
  * visible WebView paused on ON_PAUSE can drop its GL context).
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun WebMapView(
     location: Location,
@@ -539,26 +528,9 @@ internal fun WebMapView(
                     .Builder()
                     .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
                     .build()
-            WebView(context).apply {
-                // The map is the dashboard's Haze blur source, so every frame draws it
-                // once on screen and once more per glass panel. Without a layer each of
-                // those draws re-runs the WebView draw functor, and WebView 153+ under the
-                // Vulkan renderer aborts the process when one functor is drawn several
-                // times before HWUI submits the frame (#456). A hardware layer renders the
-                // page once per frame; the on-screen map and the glass sample its texture.
-                setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                // Keep rasterizing while attached but not yet visible (the Compose
-                // AndroidView attach window) so the GL surface is not evicted —
-                // surface eviction dropped the WebGL context a few seconds in on the
-                // head unit. Costs some memory; fine for the single foreground map.
-                settings.offscreenPreRaster = true
-                // Identify the launcher to the tile hosts the way the weather and
-                // geocoding clients already do — appended to the stock WebView
-                // agent, so hosts that sniff for Chrome keep serving.
-                settings.userAgentString = settings.userAgentString + " " + femtoUserAgent
-                webViewClient =
+            createLiveMapWebView(
+                context = context,
+                client =
                     LiveMapWebViewClient(
                         context = context,
                         assetLoader = assetLoader,
@@ -579,68 +551,61 @@ internal fun WebMapView(
                                 rendererRebuildDue = true
                             }
                         },
-                    )
-                // JS -> Kotlin error channel; registered per WebView instance so a
-                // post-crash rebuild (rendererGeneration bump) re-registers it on
-                // the fresh view. Kept minimal on purpose: one method, primitive
-                // params, and the only page that can call it is our bundled asset
-                // served through the WebViewAssetLoader above.
+                    ),
+                pageUrl = mapPageUrl(mapConfig.backend),
+            ) { page ->
                 // This page's token for the per-page diagnostics (see
                 // MapRuntimeSignals.recordMapPageLoad), taken before the page
                 // loads; the bridge below reports under it, so the previous
                 // WebView's late reports are dropped.
                 val mapPage = MapRuntimeSignals.recordMapPageLoad()
-                addJavascriptInterface(
-                    LiveMapBridge(
-                        tileHosts = tileHosts,
-                        tileHostRotation = tileHostRotation,
-                        currentStyleUrl = { currentStyleUrl },
-                        mapConfig = mapConfig,
-                        googleDark = googleDark,
-                        googleMapsBackend = googleMapsBackend,
-                        mapPage = mapPage,
-                        mainHandler = mainHandler,
-                        // Run on the main thread, posted by the bridge. The
-                        // checks against livePage drop a replaced page's late
-                        // report, read when the reaction runs.
-                        reactions =
-                            object : LiveMapBridge.Reactions {
-                                override fun googleDataArrived() {
-                                    if (livePage[0] === this@apply) onGoogleData()
-                                }
+                LiveMapBridge(
+                    tileHosts = tileHosts,
+                    tileHostRotation = tileHostRotation,
+                    currentStyleUrl = { currentStyleUrl },
+                    mapConfig = mapConfig,
+                    googleDark = googleDark,
+                    googleMapsBackend = googleMapsBackend,
+                    mapPage = mapPage,
+                    mainHandler = mainHandler,
+                    // Run on the main thread, posted by the bridge. The
+                    // checks against livePage drop a replaced page's late
+                    // report, read when the reaction runs.
+                    reactions =
+                        object : LiveMapBridge.Reactions {
+                            override fun googleDataArrived() {
+                                if (livePage[0] === page) onGoogleData()
+                            }
 
-                                override fun pageDataArrived() {
-                                    if (livePage[0] === this@apply) onPageData()
-                                }
+                            override fun pageDataArrived() {
+                                if (livePage[0] === page) onPageData()
+                            }
 
-                                override fun pageFailed(detail: String) {
-                                    if (livePage[0] === this@apply) onPageFatal(detail)
-                                }
+                            override fun pageFailed(detail: String) {
+                                if (livePage[0] === page) onPageFatal(detail)
+                            }
 
-                                override fun followChanged(on: Boolean) {
-                                    currentOnFollowChange(on)
-                                }
+                            override fun followChanged(on: Boolean) {
+                                currentOnFollowChange(on)
+                            }
 
-                                override fun overviewChanged(shown: Boolean) {
-                                    if (livePage[0] === this@apply && overviewClearsPending.intValue == 0) {
-                                        currentOnOverviewChange(shown)
-                                    }
+                            override fun overviewChanged(shown: Boolean) {
+                                if (livePage[0] === page && overviewClearsPending.intValue == 0) {
+                                    currentOnOverviewChange(shown)
                                 }
+                            }
 
-                                override fun pointLongPressed(point: RoutePoint) {
-                                    val onPick = currentOnLongPress
-                                    val live = livePage[0] === this@apply && !googleMapsBackend
-                                    if (live && onPick != null && pressArbiter.claimLongPress()) onPick(point)
-                                }
+                            override fun pointLongPressed(point: RoutePoint) {
+                                val onPick = currentOnLongPress
+                                val live = livePage[0] === page && !googleMapsBackend
+                                if (live && onPick != null && pressArbiter.claimLongPress()) onPick(point)
+                            }
 
-                                override fun bearingChanged(degrees: Float) {
-                                    currentOnBearingChange(degrees)
-                                }
-                            },
-                    ),
-                    "femtoBridge",
+                            override fun bearingChanged(degrees: Float) {
+                                currentOnBearingChange(degrees)
+                            }
+                        },
                 )
-                loadUrl(mapPageUrl(mapConfig.backend))
             }
         }
 
@@ -931,68 +896,6 @@ internal fun WebMapView(
     }
 }
 
-// The live map page's WebView client. [onPageLoaded] runs once the page script
-// has run (module scripts execute before the load event, so the bridge
-// functions are registered by then); [onRendererDeath] receives a renderer
-// death after the dead view has been detached and destroyed.
-internal class LiveMapWebViewClient(
-    private val context: Context,
-    private val assetLoader: WebViewAssetLoader,
-    private val onPageLoaded: () -> Unit,
-    private val onRendererDeath: (view: WebView, crashed: Boolean) -> Unit,
-) : WebViewClientCompat() {
-    // A tap on an attribution link (MapLibre's control under a custom style,
-    // or Google's in-page credits) must not navigate this WebView off the map
-    // page — it would sit on a web page until the next reload. Anything that
-    // is not the page's own appassets origin goes to the system browser; a
-    // device without one simply ignores the tap.
-    override fun shouldOverrideUrlLoading(
-        view: WebView,
-        request: WebResourceRequest,
-    ): Boolean {
-        if (request.url.host == APPASSETS_HOST) return false
-        // Only a person's tap on a web link in the main frame reaches the
-        // browser; a navigation a page script starts on its own, a subframe,
-        // or any other scheme is dropped.
-        if (request.isForMainFrame && request.hasGesture() && request.url.scheme in BROWSER_SCHEMES) {
-            runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { Log.w(TAG, "No activity for ${request.url.scheme}: link") }
-        }
-        return true
-    }
-
-    override fun shouldInterceptRequest(
-        view: WebView,
-        request: WebResourceRequest,
-    ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
-
-    override fun onPageFinished(
-        view: WebView,
-        url: String,
-    ) = onPageLoaded()
-
-    // Returning true claims the renderer death; the default kills the whole
-    // launcher process.
-    override fun onRenderProcessGone(
-        view: WebView,
-        detail: RenderProcessGoneDetail,
-    ): Boolean = onRendererGone(view, crashed = detail.didCrash())
-
-    // The containment itself, apart from the platform's detail object (which
-    // apps may not construct), so tests can report a death. The dead view must
-    // be detached and destroyed here — any other call on it can crash.
-    internal fun onRendererGone(
-        view: WebView,
-        crashed: Boolean,
-    ): Boolean {
-        (view.parent as? ViewGroup)?.removeView(view)
-        view.destroy()
-        onRendererDeath(view, crashed)
-        return true
-    }
-}
-
 // A failed LIVE-map state (repeated renderer deaths on screen, or a fatal bridge
 // event): a static notice pointing back at the Settings Map section until the
 // map comes back — through a retry, a corrected setting, or, after a renderer
@@ -1042,18 +945,6 @@ private fun LiveMapNotice(
     }
 }
 
-// Single origin literal for the WebViewAssetLoader https scheme. Both the map
-// page base URL and all asset references derive from this constant so the
-// origin string appears in exactly one place.
-private const val APPASSETS_HOST = "appassets.androidplatform.net"
-private val BROWSER_SCHEMES = setOf("http", "https")
-private const val APPASSETS_ORIGIN = "https://$APPASSETS_HOST"
-private const val WEB_BASE = "$APPASSETS_ORIGIN/assets/web/"
-
-// A bundled asset served to the WebView over the WebViewAssetLoader https origin so
-// MapLibre's tile Worker can fetch it (and the asset's OpenFreeMap sources) cross-origin.
-private fun appAssetsUrl(asset: String): String = "$APPASSETS_ORIGIN/assets/$asset"
-
 // The position updateCamera centres the map and the vehicle on: the point of the
 // route line the vehicle drives along ([vehiclePosition], which the dashboard
 // hands over only on a route the map draws, with the setting on and the fix
@@ -1071,26 +962,6 @@ internal fun cameraKey(
     fix: RoutePoint,
     vehiclePosition: OnLinePoint?,
 ): Any = vehiclePosition ?: fix
-
-// A scheme's style ref as a URL the page can load: hosted directly, or the
-// bundled base served over appassets. The page re-points the upstream tile
-// origin inside either at the configured host (see tileHost()).
-private fun styleUrl(styleRef: MapStyleRef): String =
-    when (styleRef) {
-        is MapStyleRef.Hosted -> styleRef.url
-        is MapStyleRef.Bundled -> appAssetsUrl(styleRef.asset)
-        is MapStyleRef.Accent -> appAssetsUrl(styleRef.baseAsset)
-    }
-
-// Page URL for the active map backend: one entry page, selected by the
-// ?backend= query parameter (the value set mirrors webmap/src/backend-name.ts,
-// a compatibility contract). Distinct URLs per backend keep a backend switch a
-// full page load.
-internal fun mapPageUrl(backend: MapBackend) =
-    WEB_BASE + "index.html?backend=" + when (backend) {
-        MapBackend.GOOGLEMAPS -> "googlemaps"
-        MapBackend.OSM -> "osm"
-    }
 
 @PreviewLightDark
 @Composable
