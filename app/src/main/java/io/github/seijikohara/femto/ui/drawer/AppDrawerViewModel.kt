@@ -13,6 +13,8 @@ import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.data.apps.DrawerPreferences
 import io.github.seijikohara.femto.data.apps.DrawerSettingsStore
 import io.github.seijikohara.femto.data.apps.RecentAppsPreferences
+import io.github.seijikohara.femto.data.apps.appKey
+import io.github.seijikohara.femto.data.apps.key
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -115,7 +117,7 @@ internal class AppDrawerViewModel(
                             is AppDrawerUiState.Content -> {
                                 state.copy(
                                     recentApps =
-                                        resolveByOrder(state.apps, recent) { it.componentName.flattenToString() },
+                                        resolveByOrder(state.apps, recent) { it.key },
                                 )
                             }
 
@@ -150,8 +152,8 @@ internal class AppDrawerViewModel(
             is AppDrawerAction.Launch -> launchAndRecord(action.componentName)
             is AppDrawerAction.OpenAppInfo -> openAppInfo(action.componentName)
             is AppDrawerAction.RequestUninstall -> requestUninstall(action.componentName)
-            is AppDrawerAction.TogglePin -> writeSettings { togglePinned(action.componentName.flattenToString()) }
-            is AppDrawerAction.ToggleHide -> writeSettings { toggleHidden(action.componentName.flattenToString()) }
+            is AppDrawerAction.TogglePin -> writeSettings { togglePinned(action.componentName.appKey) }
+            is AppDrawerAction.ToggleHide -> writeSettings { toggleHidden(action.componentName.appKey) }
             AppDrawerAction.ToggleLayout -> toggleLayout()
             is AppDrawerAction.SelectIconSize -> writeSettings { setIconSize(action.iconSize) }
             is AppDrawerAction.ReorderPins -> writeSettings { setPinnedOrder(action.order) }
@@ -175,7 +177,7 @@ internal class AppDrawerViewModel(
     // DataStore write always completes even as the launched app foregrounds.
     private fun launchAndRecord(componentName: ComponentName) {
         if (launchApp(componentName)) {
-            viewModelScope.launch { recordLaunch(componentName.flattenToString()) }
+            viewModelScope.launch { recordLaunch(componentName.appKey) }
         }
     }
 
@@ -214,7 +216,7 @@ internal class AppDrawerViewModel(
                     AppDrawerUiState.Content(
                         apps = apps,
                         recentApps =
-                            resolveByOrder(apps, latestRecentComponents) { it.componentName.flattenToString() },
+                            resolveByOrder(apps, latestRecentComponents) { it.key },
                     )
             }.onFailure {
                 // runCatching also traps cancellation; rethrow so it never

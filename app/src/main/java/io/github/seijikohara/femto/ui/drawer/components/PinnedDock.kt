@@ -39,6 +39,7 @@ import androidx.core.graphics.createBitmap
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
+import io.github.seijikohara.femto.data.apps.key
 import io.github.seijikohara.femto.ui.common.EditDoneButton
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.RemoveBadge
@@ -105,8 +106,8 @@ internal fun PinnedDock(
         // the same reason the dashboard dock's edit strip does not scroll.
         userScrollEnabled = !editing,
     ) {
-        items(items = order, key = { it.componentName.flattenToString() }) { entry ->
-            val key = entry.componentName.flattenToString()
+        items(items = order, key = { it.key }) { entry ->
+            val key = entry.key
             val dragging = drag.draggingKey == key
             DockTile(
                 entry = entry,
@@ -131,7 +132,7 @@ internal fun PinnedDock(
                                     state = drag,
                                     key = key,
                                     order = order,
-                                    keyOf = { it.componentName.flattenToString() },
+                                    keyOf = { it.key },
                                     stepPx = stepPx,
                                     vertical = false,
                                     revertTo = apps,

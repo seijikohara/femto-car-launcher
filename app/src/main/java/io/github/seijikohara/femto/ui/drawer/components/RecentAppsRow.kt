@@ -37,6 +37,7 @@ import androidx.core.graphics.createBitmap
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
+import io.github.seijikohara.femto.data.apps.key
 import io.github.seijikohara.femto.ui.drawer.DrawerDimensions
 import io.github.seijikohara.femto.ui.drawer.dimensions
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -76,12 +77,12 @@ internal fun RecentAppsRow(
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = RowVerticalPadding),
         horizontalArrangement = Arrangement.spacedBy(FemtoDimens.GridGutter),
     ) {
-        items(items = apps, key = { it.componentName.flattenToString() }) { entry ->
+        items(items = apps, key = { it.key }) { entry ->
             RecentTile(
                 entry = entry,
                 dimensions = dimensions,
-                isPinned = entry.componentName.flattenToString() in pinned,
-                isHidden = entry.componentName.flattenToString() in hidden,
+                isPinned = entry.key in pinned,
+                isHidden = entry.key in hidden,
                 actions = actions,
             )
         }
