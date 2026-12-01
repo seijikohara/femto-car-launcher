@@ -18,6 +18,11 @@ internal data class RouteConditions(
     val avoidTolls: Boolean = false,
 ) {
     val isDefault: Boolean get() = !avoidMotorways && !avoidTolls
+
+    companion object {
+        /** The conditions with every parameter at its constructor default; the store reads a missing key as this. */
+        val Default = RouteConditions()
+    }
 }
 
 /**
