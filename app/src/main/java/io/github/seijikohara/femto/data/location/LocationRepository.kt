@@ -2,13 +2,15 @@
 
 package io.github.seijikohara.femto.data.location
 
-import android.annotation.SuppressLint
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
@@ -77,9 +79,23 @@ internal class LocationRepository(
     // so a location source that stays silent until the first live fix starves the whole
     // dashboard into its Initial state — no cards, music stuck on the connect CTA, map
     // unavailable (reproduced on-device against 6cc0bf71).
-    @SuppressLint("MissingPermission") // Caller checks fine or coarse location before subscribing.
     private fun rawLocationFlow(settings: LocationSettings): Flow<Location?> =
         callbackFlow {
+            // Callers subscribe without a grant check, so the flow holds its own. The check
+            // stays inline (not hasLocationPermission()) because Android Lint's
+            // MissingPermission only sees a checkSelfPermission in the same function. With no
+            // grant the flow sends the no-fix signal and idles; a grant landing later fires
+            // SystemPermissionSignals.refreshes, which re-runs this flow.
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                Log.w(TAG, "location updates skipped: neither fine nor coarse location granted")
+                trySend(null)
+                awaitClose { }
+                return@callbackFlow
+            }
             // One listener shared across both registrations; each fix is forwarded verbatim.
             val listener = LocationListenerCompat { location -> trySend(location) }
             var seeded = false
