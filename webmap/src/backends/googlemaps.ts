@@ -319,8 +319,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // lint block in vite.config.ts and no-let.js). All camera pushes and API
     // ops read+write through here.
     const state = {
-        map: undefined as GMMap | undefined,
-        trafficLayer: null as GMTrafficLayer | null,
         // What the page currently believes it is rendering: VECTOR unlocks
         // heading-up rotation + tilt, RASTER is flat and north-up. Seeded from
         // the request and corrected from getRenderingType() once tiles land.
@@ -565,9 +563,8 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         ...(state.isVector ? { heading: 0 } : {}),
         headingInteractionEnabled: false,
     });
-    state.map = liveMap;
     // Traffic layer is created once and toggled on/off via setMap (memoized).
-    state.trafficLayer = new mapsLib.TrafficLayer();
+    const trafficLayer = new mapsLib.TrafficLayer();
 
     // The tilt the lens corrects for when the page asks for [requested].
     function shownTilt(requested: number): number {
@@ -1313,7 +1310,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // TERRAIN.
     window.setGoogleMapsOptions = (mapType, traffic) => {
         liveMap.setMapTypeId(MAP_TYPE_IDS[mapType] ?? "roadmap");
-        state.trafficLayer?.setMap(traffic ? liveMap : null);
+        trafficLayer.setMap(traffic ? liveMap : null);
     };
 
     // A host-driven detach hands the camera over like a gesture would (the

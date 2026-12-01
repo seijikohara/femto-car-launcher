@@ -191,22 +191,20 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
         });
 
         function applyStyle(): void {
-            if (state.currentStyleUrl) {
-                liveMap.setStyle(state.currentStyleUrl, {
-                    transformStyle: (_previous, next) =>
-                        injectFeatures(next, {
-                            buildings: state.buildings,
-                            terrain: state.terrain,
-                            accent: state.accentColors,
-                            buildingColor: state.buildingColor,
-                            terrainUrl: terrainUrl,
-                            route: state.route,
-                            routeAlternatives: state.routeAlternatives,
-                        }),
-                });
-                // Only from here do tiles belong to the swapped-in style.
-                noTileWatchdog.onStyleApplied();
-            }
+            liveMap.setStyle(state.currentStyleUrl, {
+                transformStyle: (_previous, next) =>
+                    injectFeatures(next, {
+                        buildings: state.buildings,
+                        terrain: state.terrain,
+                        accent: state.accentColors,
+                        buildingColor: state.buildingColor,
+                        terrainUrl: terrainUrl,
+                        route: state.route,
+                        routeAlternatives: state.routeAlternatives,
+                    }),
+            });
+            // Only from here do tiles belong to the swapped-in style.
+            noTileWatchdog.onStyleApplied();
         }
 
         // Cross-fade a style swap: capture the outgoing style's last frame

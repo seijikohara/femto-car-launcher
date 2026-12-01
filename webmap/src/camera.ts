@@ -162,15 +162,6 @@ export function normalizeBearing(bearing: number): number {
 // car-nav-standard automatic recovery.
 export const AUTO_REFOLLOW_MS = 15_000;
 
-// The bearing the follow camera applies: north-up pins the map to north and
-// leaves orientation to the chevron; heading-up rotates the map itself, to
-// the smoothed heading of every fix. Nothing holds the map back from a small
-// turn: a map left short of the heading shows the road and the arrow off
-// vertical by the difference.
-export function appliedBearing(northUp: boolean, heading: number): number {
-    return northUp ? 0 : heading;
-}
-
 // The follow camera's orientation for one fix: the bearing the map rotates
 // to, and the chevron's turn on screen.
 export interface FollowOrientation {
@@ -178,19 +169,21 @@ export interface FollowOrientation {
     chevronTurn: number;
 }
 
-// The orientation of a map that can rotate ([mapRotates]: MapLibre, a Google
-// vector map) follows appliedBearing, the chevron pointing straight up in
-// heading-up and turned to the heading in north-up; a map that cannot (a
-// Google raster map) stays north-up and the chevron always carries the
-// heading. Both backends orient through here, so the maps and their chevrons
-// turn alike.
+// A map that can rotate ([mapRotates]: MapLibre, a Google vector map) turns to
+// the smoothed heading of every fix in heading-up, the chevron pointing
+// straight up, and pins to north in north-up, the chevron turned to the
+// heading. Nothing holds the map back from a small turn: a map left short of
+// the heading shows the road and the arrow off vertical by the difference. A
+// map that cannot rotate (a Google raster map) stays north-up and the chevron
+// always carries the heading. Both backends orient through here, so the maps
+// and their chevrons turn alike.
 export function followOrientation(
     northUp: boolean,
     heading: number,
     mapRotates: boolean,
 ): FollowOrientation {
     if (!mapRotates) return { mapBearing: 0, chevronTurn: heading };
-    return { mapBearing: appliedBearing(northUp, heading), chevronTurn: northUp ? heading : 0 };
+    return { mapBearing: northUp ? 0 : heading, chevronTurn: northUp ? heading : 0 };
 }
 
 // --- Layout-reflow lockstep --------------------------------------------------
