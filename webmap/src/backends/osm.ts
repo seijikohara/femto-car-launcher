@@ -21,7 +21,7 @@ import type { PageReporter, PendingBridgeCalls } from "../bridge";
 import { webglRenderer, webglSupport } from "../bridge";
 import { chevronHandles } from "../chevron";
 import { createFollowEngine } from "../follow-camera";
-import { createNoTileWatchdog, createStyleLoadWatchdog } from "../load-outcome";
+import { createNoTileWatchdog, createStyleLoadWatchdog, initFailureDetail } from "../load-outcome";
 import { createLongPressRecognizer, longPressDetail, touchPoints } from "../long-press";
 import { requestStatusOf } from "../request-status";
 import {
@@ -487,9 +487,6 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
     } catch (e) {
         log(`exception:${e instanceof Error ? e.message : String(e)}`);
         // The map object never came up; this page will stay blank forever.
-        report(
-            "fatal",
-            `map-init-exception: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200),
-        );
+        report("fatal", initFailureDetail(e));
     }
 }
