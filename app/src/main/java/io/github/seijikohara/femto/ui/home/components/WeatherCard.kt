@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +56,7 @@ import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.lineBoxHeight
+import io.github.seijikohara.femto.ui.theme.normalWeight
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import kotlinx.coroutines.delay
@@ -241,7 +241,7 @@ private fun Head(
         if (asOfLabel != null) {
             Text(
                 text = asOfLabel,
-                style = MaterialTheme.typography.eyebrow(fontWeight = FontWeight.Normal),
+                style = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
@@ -383,7 +383,7 @@ private fun Metric(
         style =
             MaterialTheme.typography.glanceCaption(
                 base = MaterialTheme.typography.cardMeta(),
-                fontWeight = FontWeight.Normal,
+                fontWeight = MaterialTheme.typography.normalWeight,
             ),
         color = MaterialTheme.colorScheme.onSurface,
         // Glance metadata already sits below the body floor by design
@@ -455,7 +455,7 @@ private fun ForecastChip(
             // (widest as the 12-hour "12 PM" form, or under a raised font
             // scale) instead of letting the centered text clip at both edges.
             text = forecastHourLabel(forecast.time, is24Hour),
-            style = MaterialTheme.typography.eyebrow(fontWeight = FontWeight.Normal),
+            style = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             minFontSize = FemtoDimens.TextXs,
         )
@@ -473,7 +473,7 @@ private fun ForecastChip(
             style =
                 MaterialTheme.typography.glanceCaption(
                     base = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Normal,
+                    fontWeight = MaterialTheme.typography.normalWeight,
                     lineHeight = 15.sp,
                 ),
             color = MaterialTheme.colorScheme.onSurface,
