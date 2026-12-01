@@ -342,7 +342,7 @@ private fun Metrics(
         Metric(
             icon = Lucide.Wind,
             label = stringResource(R.string.weather_metric_wind),
-            value = "${windValue(snapshot.windKmh, speedUnit)}",
+            value = "${windValue(snapshot.windMs, speedUnit)}",
             modifier = Modifier.weight(1f),
             unit = windUnitLabel(speedUnit),
         )
@@ -518,7 +518,7 @@ private fun WeatherCardPreview() {
                 WeatherSnapshot(
                     tempC = 13.0,
                     code = WeatherCode.CLOUDY,
-                    windKmh = 11.0,
+                    windMs = 3.0556,
                     humidityPercent = 58,
                     uvIndex = 3.0,
                     isDay = true,

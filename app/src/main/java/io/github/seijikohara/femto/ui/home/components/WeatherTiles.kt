@@ -222,7 +222,7 @@ private fun WindTile(
         }
     }
     Text(
-        text = windLabel(snapshot.windKmh, speedUnit),
+        text = windLabel(snapshot.windMs, speedUnit),
         style = MaterialTheme.typography.cardMeta(),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,

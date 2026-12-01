@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.data.weather
 
 import android.location.Location
-import io.github.seijikohara.femto.data.common.KMH_PER_MPS
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
@@ -32,7 +31,7 @@ internal fun MetForecast.toSnapshot(
     return WeatherSnapshot(
         tempC = temp,
         code = WeatherCode.fromMetSymbol(symbol),
-        windKmh = (instant.windSpeed ?: 0.0) * KMH_PER_MPS,
+        windMs = instant.windSpeed ?: 0.0,
         windDirectionDeg = instant.windFromDirection,
         humidityPercent = instant.relativeHumidity?.roundToInt(),
         precipitationProbabilityPercent = first.data.oneHourProbability(),

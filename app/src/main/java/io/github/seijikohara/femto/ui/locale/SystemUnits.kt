@@ -11,11 +11,8 @@ private const val METERS_PER_MILE = 1609.344
 
 private const val METERS_PER_FOOT = 0.3048
 
-// Each mile factor keeps the value it has always had: one derived from another
-// (or from METERS_PER_MILE) differs in its last digits and could flip a rounded
-// reading.
-private const val MPH_PER_KMH = 0.6213712
-
+// The mile factor keeps the value it has always had: one derived from
+// METERS_PER_MILE differs in its last digits and could flip a rounded reading.
 private const val MPH_PER_MPS = 2.2369363f
 
 private const val MM_PER_INCH = 25.4
@@ -110,12 +107,6 @@ internal fun SpeedUnit.fromMetersPerSecond(mps: Float): Float =
 /** Return a speed as the whole number every speed readout shows, in this unit. */
 internal fun SpeedUnit.speedValue(metersPerSecond: Float): Int = fromMetersPerSecond(metersPerSecond).roundToInt()
 
-internal fun SpeedUnit.fromKilometersPerHour(kmh: Double): Double =
-    when (this) {
-        SpeedUnit.KILOMETERS_PER_HOUR -> kmh
-        SpeedUnit.MILES_PER_HOUR -> kmh * MPH_PER_KMH
-    }
-
 /** Convert a metre distance to the odometer unit paired with this speed unit (km or miles). */
 internal fun SpeedUnit.tripDistanceFromMeters(meters: Double): Double =
     when (this) {
@@ -164,18 +155,18 @@ internal fun SpeedUnit.label(): String =
     }
 
 /**
- * Convert a wind speed (supplied in km/h by the weather provider) to the value
+ * Convert a wind speed (supplied in m/s by the weather provider) to the value
  * shown on the dashboard, in the unit paired with [speedUnit] (see
  * [windUnitLabel]) and rounded to a whole number. Imperial locales read wind as
  * mph (paired with the [SpeedOverlay] reading); metric locales keep m/s.
  */
 internal fun windValue(
-    windKmh: Double,
+    windMs: Double,
     speedUnit: SpeedUnit,
 ): Int =
     when (speedUnit) {
-        SpeedUnit.MILES_PER_HOUR -> speedUnit.fromKilometersPerHour(windKmh).roundToInt()
-        SpeedUnit.KILOMETERS_PER_HOUR -> (windKmh / KMH_PER_MPS).roundToInt()
+        SpeedUnit.MILES_PER_HOUR -> speedUnit.fromMetersPerSecond(windMs.toFloat()).roundToInt()
+        SpeedUnit.KILOMETERS_PER_HOUR -> windMs.roundToInt()
     }
 
 /**
@@ -195,9 +186,9 @@ internal fun windUnitLabel(speedUnit: SpeedUnit): String =
  * maximize panels keep this combined form.
  */
 internal fun windLabel(
-    windKmh: Double,
+    windMs: Double,
     speedUnit: SpeedUnit,
-): String = "${windValue(windKmh, speedUnit)} ${windUnitLabel(speedUnit)}"
+): String = "${windValue(windMs, speedUnit)} ${windUnitLabel(speedUnit)}"
 
 /**
  * Precipitation unit glyph paired with this speed unit: inches in imperial

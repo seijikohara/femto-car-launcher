@@ -452,7 +452,7 @@ private fun WeatherPanelPreview() {
                 WeatherSnapshot(
                     tempC = 18.0,
                     code = WeatherCode.CLEAR,
-                    windKmh = 9.6,
+                    windMs = 2.6667,
                     windDirectionDeg = 225.0,
                     humidityPercent = 58,
                     uvIndex = 4.0,

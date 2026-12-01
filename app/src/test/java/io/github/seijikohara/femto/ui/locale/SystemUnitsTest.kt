@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class SystemUnitsTest {
     private lateinit var defaultLocale: Locale
@@ -174,14 +175,32 @@ class SystemUnitsTest {
 
     @Test
     fun `windLabel returns metres per second when speed unit is metric`() {
-        // 36 km/h is 10 m/s; the metric branch keeps m/s per the mockup.
-        assertEquals("10 m/s", windLabel(36.0, SpeedUnit.KILOMETERS_PER_HOUR))
+        // 10 m/s stays 10 m/s; the metric branch keeps m/s per the mockup.
+        assertEquals("10 m/s", windLabel(10.0, SpeedUnit.KILOMETERS_PER_HOUR))
     }
 
     @Test
     fun `windLabel returns miles per hour when speed unit is imperial`() {
-        // 100 km/h rounds to 62 mph, matching the SpeedOverlay reading.
-        assertEquals("62 mph", windLabel(100.0, SpeedUnit.MILES_PER_HOUR))
+        // 27.7778 m/s (100 km/h) rounds to 62 mph, matching the SpeedOverlay reading.
+        assertEquals("62 mph", windLabel(27.7778, SpeedUnit.MILES_PER_HOUR))
+    }
+
+    @Test
+    fun `windValue shows what the old km per h round trip showed for every one-decimal reading`() {
+        // The snapshot used to store MET's m/s as km/h and windValue converted it
+        // back; this is that old formula, written out. MET sends one decimal, so
+        // each input is parsed from its text the way the JSON decoder reads it.
+        val mismatches =
+            (0..599).flatMap { tenths ->
+                val ms = "${tenths / 10}.${tenths % 10}".toDouble()
+                val storedKmh = ms * 3.6
+                listOf(
+                    SpeedUnit.KILOMETERS_PER_HOUR to (storedKmh / 3.6).roundToInt(),
+                    SpeedUnit.MILES_PER_HOUR to (storedKmh * 0.6213712).roundToInt(),
+                ).filter { (unit, oldShown) -> windValue(ms, unit) != oldShown }
+                    .map { (unit, oldShown) -> "$ms m/s in $unit: was $oldShown, now ${windValue(ms, unit)}" }
+            }
+        assertEquals(emptyList<String>(), mismatches)
     }
 
     @Test
