@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.drawer
 
 import android.content.ComponentName
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SelectableDropdownMenuItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
@@ -58,8 +56,8 @@ import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.ui.common.ExpandedSearch
 import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
-import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.drawer.components.AppItemActions
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -105,7 +103,6 @@ internal fun AppsPanel(
     // The launcher's fullscreen choice, re-applied to the search view's window.
     fullscreen: Boolean = false,
 ) {
-    BackHandler(onBack = onClose)
     val (layout, iconSize, pinned, hidden) = uiState.options
     val actions =
         remember(onAction) {
@@ -148,11 +145,11 @@ internal fun AppsPanel(
             searchActive = false
         }
     }
-    Surface(
-        modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-        shape = MaterialTheme.shapes.large,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    GlassPanelSurface(
+        onBack = onClose,
+        hazeState = hazeState,
+        glassConfig = glassConfig,
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPadding),

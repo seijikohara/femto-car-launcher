@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,13 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,8 +28,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
-import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
@@ -61,12 +58,11 @@ internal fun VideoPanel(
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
 ) {
-    BackHandler(onBack = onCollapse)
-    Surface(
-        modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-        shape = MaterialTheme.shapes.large,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    GlassPanelSurface(
+        onBack = onCollapse,
+        hazeState = hazeState,
+        glassConfig = glassConfig,
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPadding),

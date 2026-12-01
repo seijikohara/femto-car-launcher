@@ -16,14 +16,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -39,7 +37,7 @@ import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
 import io.github.seijikohara.femto.ui.common.GlassConfig
-import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.common.GlassSurface
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
@@ -90,11 +88,10 @@ internal fun CalendarCard(
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
     dateOnly: Boolean = false,
-) = Surface(
-    modifier = modifier.testTag(CALENDAR_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-    shape = MaterialTheme.shapes.large,
-    color = Color.Transparent,
-    contentColor = MaterialTheme.colorScheme.onSurface,
+) = GlassSurface(
+    hazeState = hazeState,
+    glassConfig = glassConfig,
+    modifier = modifier.testTag(CALENDAR_CARD_TAG),
 ) {
     if (dateOnly) {
         DateOnlyContent(snapshot, onExpand)

@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,9 +48,9 @@ import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
 import io.github.seijikohara.femto.data.music.sourceLabel
 import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.PanelIconToggleButton
-import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -97,12 +95,11 @@ internal fun NowPlayingPanel(
     // ellipsis, matching MusicCard (see TripState.stationary).
     stationary: Boolean = false,
 ) {
-    BackHandler(onBack = onClose)
-    Surface(
-        modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-        shape = MaterialTheme.shapes.large,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    GlassPanelSurface(
+        onBack = onClose,
+        hazeState = hazeState,
+        glassConfig = glassConfig,
+        modifier = modifier,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPadding)) {
             val portrait = maxHeight > maxWidth

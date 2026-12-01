@@ -1,8 +1,10 @@
 package io.github.seijikohara.femto.ui.common
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.preferKeepClear
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -141,6 +143,43 @@ internal fun Modifier.glassChrome(
                 Modifier
             },
         )
+
+/**
+ * The glass surface of every dashboard card and maximize panel: [glassChrome] on
+ * the theme's large shape, a transparent fill so the frosted backdrop shows
+ * through, and `onSurface` content. A test tag on [modifier] lands ahead of the
+ * chrome, so a test reads the surface's own bounds.
+ */
+@Composable
+internal fun GlassSurface(
+    hazeState: HazeState,
+    glassConfig: GlassConfig,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) = Surface(
+    modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
+    shape = MaterialTheme.shapes.large,
+    color = Color.Transparent,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    content = content,
+)
+
+/**
+ * A maximize panel's [GlassSurface], closed by the system back gesture through
+ * [onBack]. The handler is composed before the content, so a handler the content
+ * composes (an open search view) still takes the gesture first.
+ */
+@Composable
+internal fun GlassPanelSurface(
+    onBack: () -> Unit,
+    hazeState: HazeState,
+    glassConfig: GlassConfig,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    GlassSurface(hazeState = hazeState, glassConfig = glassConfig, modifier = modifier, content = content)
+}
 
 /**
  * Resolve the tint alpha from the user's absolute opacity [tintPercent]

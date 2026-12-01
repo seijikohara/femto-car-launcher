@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.common
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -10,12 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronDown
@@ -46,42 +43,39 @@ internal fun MaximizePanel(
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
     content: @Composable BoxWithConstraintsScope.() -> Unit,
+) = GlassPanelSurface(
+    onBack = onClose,
+    hazeState = hazeState,
+    glassConfig = glassConfig,
+    modifier = modifier,
 ) {
-    BackHandler(onBack = onClose)
-    Surface(
-        modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-        shape = MaterialTheme.shapes.large,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    Column(
+        modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPadding),
-            verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PanelIconButton(
-                    icon = Lucide.ChevronDown,
-                    description = stringResource(R.string.panel_collapse),
-                    onClick = onClose,
-                )
-                Text(
-                    text = title.uppercase(),
-                    style = MaterialTheme.typography.eyebrow(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
-                PanelIconButton(
-                    icon = Lucide.ExternalLink,
-                    description = openExternalLabel,
-                    onClick = onOpenExternal,
-                )
-            }
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), content = content)
+            PanelIconButton(
+                icon = Lucide.ChevronDown,
+                description = stringResource(R.string.panel_collapse),
+                onClick = onClose,
+            )
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.eyebrow(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            PanelIconButton(
+                icon = Lucide.ExternalLink,
+                description = openExternalLabel,
+                onClick = onOpenExternal,
+            )
         }
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), content = content)
     }
 }

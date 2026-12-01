@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,7 +41,7 @@ import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.data.weather.isStale
 import io.github.seijikohara.femto.ui.common.GlassConfig
-import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.common.GlassSurface
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.locale.fromCelsius
@@ -103,14 +101,13 @@ internal fun WeatherCard(
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-) = Surface(
+) = GlassSurface(
+    hazeState = hazeState,
+    glassConfig = glassConfig,
     // glassChrome clips to the rounded shape (keeping the ripple inside) and
     // paints the frosted-glass backdrop over the map; the maximize tap lives on
     // the whole populated card (see the Column modifier below).
-    modifier = modifier.testTag(WEATHER_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-    shape = MaterialTheme.shapes.large,
-    color = Color.Transparent,
-    contentColor = MaterialTheme.colorScheme.onSurface,
+    modifier = modifier.testTag(WEATHER_CARD_TAG),
 ) {
     // The card dissolves between its data and its empty state, and only then: a
     // refresh stays in the data layer, whose head and metrics dissolve on their

@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -31,7 +28,7 @@ import io.github.seijikohara.femto.data.music.MusicCommand
 import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.sourceLabel
 import io.github.seijikohara.femto.ui.common.GlassConfig
-import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.common.GlassSurface
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -98,11 +95,10 @@ internal fun MusicCard(
     // Scroll long title / artist / album to full length while the vehicle is
     // stationary; static ellipsis while moving (see MusicCardMeta.MetaLine).
     stationary: Boolean = false,
-) = Surface(
-    modifier = modifier.testTag(MUSIC_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-    shape = MaterialTheme.shapes.large,
-    color = Color.Transparent,
-    contentColor = MaterialTheme.colorScheme.onSurface,
+) = GlassSurface(
+    hazeState = hazeState,
+    glassConfig = glassConfig,
+    modifier = modifier.testTag(MUSIC_CARD_TAG),
 ) {
     // The card dissolves when the kind of its state changes, and only then: a
     // new track or a play / pause stays in the Playing layer, whose art and
