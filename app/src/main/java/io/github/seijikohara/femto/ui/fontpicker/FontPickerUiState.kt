@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.fontpicker
 
+import io.github.seijikohara.femto.data.fonts.CatalogState
 import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.data.fonts.FontSource
 import io.github.seijikohara.femto.data.fonts.GoogleFontFamily
@@ -39,4 +40,39 @@ internal sealed interface FontPickerAction {
     data class Choose(
         val source: FontSource,
     ) : FontPickerAction
+}
+
+internal fun filterCatalog(
+    catalog: CatalogState,
+    slot: FontSlot,
+    currentQuery: String,
+): Pair<List<GoogleFontFamily>, PickerStatus> =
+    when (catalog) {
+        CatalogState.Idle, CatalogState.Loading -> {
+            emptyList<GoogleFontFamily>() to PickerStatus.LOADING
+        }
+
+        CatalogState.Error -> {
+            emptyList<GoogleFontFamily>() to PickerStatus.ERROR
+        }
+
+        is CatalogState.Loaded -> {
+            val trimmed = currentQuery.trim()
+            val families =
+                catalog.families.filter { family ->
+                    family.fits(slot) && (trimmed.isEmpty() || family.family.contains(trimmed, ignoreCase = true))
+                }
+            families to PickerStatus.READY
+        }
+    }
+
+internal fun filterSystemFonts(
+    all: List<SystemFontFamily>,
+    slot: FontSlot,
+    currentQuery: String,
+): List<SystemFontFamily> {
+    val trimmed = currentQuery.trim()
+    return all.filter { family ->
+        family.fits(slot) && (trimmed.isEmpty() || family.familyName.contains(trimmed, ignoreCase = true))
+    }
 }

@@ -9,7 +9,6 @@ import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import io.github.seijikohara.femto.data.fonts.CatalogState
 import io.github.seijikohara.femto.data.fonts.FontRepository
 import io.github.seijikohara.femto.data.fonts.FontSlot
-import io.github.seijikohara.femto.data.fonts.GoogleFontFamily
 import io.github.seijikohara.femto.data.fonts.SystemFontFamily
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,13 +37,13 @@ internal class FontPickerViewModel(
             repository.downloadFailed,
             query,
         ) { snapshot, selection, downloading, downloadFailed, currentQuery ->
-            val (families, status) = filterCatalog(snapshot.catalog, currentQuery)
+            val (families, status) = filterCatalog(snapshot.catalog, slot, currentQuery)
             FontPickerUiState(
                 slot = slot,
                 query = currentQuery,
                 selectedSource = selection.sourceFor(slot),
                 families = families,
-                systemFonts = filterSystemFonts(snapshot.systemFonts, currentQuery),
+                systemFonts = filterSystemFonts(snapshot.systemFonts, slot, currentQuery),
                 downloading = downloading,
                 downloadFailed = downloadFailed,
                 status = status,
@@ -59,39 +58,6 @@ internal class FontPickerViewModel(
         when (action) {
             is FontPickerAction.Search -> query.value = action.query
             is FontPickerAction.Choose -> repository.choose(slot, action.source)
-        }
-    }
-
-    private fun filterCatalog(
-        catalog: CatalogState,
-        currentQuery: String,
-    ): Pair<List<GoogleFontFamily>, PickerStatus> =
-        when (catalog) {
-            CatalogState.Idle, CatalogState.Loading -> {
-                emptyList<GoogleFontFamily>() to PickerStatus.LOADING
-            }
-
-            CatalogState.Error -> {
-                emptyList<GoogleFontFamily>() to PickerStatus.ERROR
-            }
-
-            is CatalogState.Loaded -> {
-                val trimmed = currentQuery.trim()
-                val families =
-                    catalog.families.filter { family ->
-                        family.fits(slot) && (trimmed.isEmpty() || family.family.contains(trimmed, ignoreCase = true))
-                    }
-                families to PickerStatus.READY
-            }
-        }
-
-    private fun filterSystemFonts(
-        all: List<SystemFontFamily>,
-        currentQuery: String,
-    ): List<SystemFontFamily> {
-        val trimmed = currentQuery.trim()
-        return all.filter { family ->
-            family.fits(slot) && (trimmed.isEmpty() || family.familyName.contains(trimmed, ignoreCase = true))
         }
     }
 
