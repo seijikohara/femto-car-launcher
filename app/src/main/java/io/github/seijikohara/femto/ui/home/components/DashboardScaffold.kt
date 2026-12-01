@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.data.display.DockPosition
@@ -32,7 +32,6 @@ import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
-import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.video.VideoHost
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Clock
@@ -96,26 +95,9 @@ internal fun DashboardScaffold(
     // (HomeViewModel.receivedPlace); it opens the panel on that place.
     receivedPlace: ReceivedPlace? = null,
 ) = BoxWithConstraints(modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-    val compact = maxHeight < CompactHeightBreakpoint || maxWidth < CompactWidthBreakpoint
-    val portrait = maxHeight > maxWidth
-    val outerPad = if (compact) CompactScreenPadding else FemtoDimens.ScreenPadding
-    // One spacing unit: the inter-card gap equals the outer margin, so every floating
-    // panel carries uniform margins on all four sides (gap-to-neighbour == edge-margin).
-    val cardGap = outerPad
-    val hasCards = settings.panels.anyInfoPanel
-    // Landscape floats the cards as a right-hand column over the map; portrait drops
-    // them to a bottom band. The column compresses to the available height on a short
-    // landscape (a phone) and caps on a tall one, so the map keeps the left either way.
-    val landscapeCards = hasCards && !portrait
-    val bottomCards = hasCards && portrait
-
-    // The landscape card column scales with the viewport (wider panels give the
-    // side-by-side calendar + weather room) but is clamped so it neither shrinks
-    // those cards to nothing on a 16:9 unit nor eats the map on an ultra-wide one.
-    val floatingCardWidth = (maxWidth * FLOATING_CARD_WIDTH_FRACTION).coerceIn(
-        FloatingCardWidthMin,
-        FloatingCardWidthMax,
-    )
+    // Rebuilt from the constraints on every pass, so it never outlives the viewport
+    // or the settings it was built from.
+    val layout = dashboardLayout(DpSize(maxWidth, maxHeight), settings)
 
     // Shared Haze state: the map registers as the blur source, every glass overlay
     // (chrome, the floating cards, and the dock) samples it. Each overlay redraws the
@@ -183,81 +165,20 @@ internal fun DashboardScaffold(
         }
 
     val density = LocalDensity.current
-    // The dock floats over the map as a rounded panel, inset from its edge by
-    // outerPad like the cards; the overlays inset by that whole footprint (the
-    // margin + the thickness) so none sit under it.
-    val dockExtent = FemtoDimens.DockThickness + outerPad
-
-    val attributionBottomInset =
-        if (mapCreditClearsDock(
-                dockPosition = settings.dockPosition,
-                dockWidth = settings.dockWidth,
-                viewportWidth = maxWidth,
-                dockMargin = outerPad,
-                navCount = settings.dock.visibleNav.size,
-                statusCount = settings.dock.visibleStatus.size,
-            )
-        ) {
-            dockExtent
-        } else {
-            0.dp
-        }
-
-    // What covers the map from each side edge: the landscape card column on the
-    // driver's side, and a dock on the left or the right edge. The marker sits at the
-    // middle of what is left between the two, which is also where the speed overlay
-    // is centred, so the two share one centre line in every arrangement. The bottom
-    // (portrait) cards and the bottom dock extend the bottom safe band instead.
-    val mirror = settings.driverSide == DriverSide.LEFT
-    val cardReserve = if (landscapeCards) floatingCardWidth + outerPad else 0.dp
-    val rightReserve =
-        (if (mirror) 0.dp else cardReserve) + (if (settings.dockPosition == DockPosition.RIGHT) dockExtent else 0.dp)
-    val leftReserve =
-        (if (mirror) cardReserve else 0.dp) + (if (settings.dockPosition == DockPosition.LEFT) dockExtent else 0.dp)
-    val rightSafeFraction = sideSafeFraction(rightReserve, maxWidth)
-    val leftSafeFraction = sideSafeFraction(leftReserve, maxWidth)
-    // The band height as the cards actually get it: a fraction of the overlay box
-    // (the viewport already inset by the dock), so the speed/marker reserve matches
-    // the rendered band instead of over-reserving by the dock's extent.
-    // Capped so the band keeps its designed height on tall portrait panels rather
-    // than stretching the cards into sparse glass; the extra height goes to the map.
-    val bottomCardBand =
-        if (bottomCards) {
-            ((maxHeight - dockExtent) * PORTRAIT_CARD_HEIGHT_FRACTION).coerceAtMost(CardClusterMaxHeight)
-        } else {
-            0.dp
-        }
-    // The height the portrait band actually takes. bottomCardBand except when the
-    // date-only calendar wraps its head (calendarWrapsHead): the band then ends
-    // where its cards do, below the cap, so the speed overlay and the marker
-    // reserve follow the band's measured height down. Until the first measure
-    // (and after the mode turns over, which resets it) the cap stands in.
-    val bandWrapsCards = bottomCards && calendarWrapsHead(settings.panels, settings.calendarDateOnly)
-    var wrappedBandHeightPx by remember(bandWrapsCards) { mutableIntStateOf(0) }
-    val bottomCardExtent =
-        if (bandWrapsCards && wrappedBandHeightPx > 0) {
-            with(density) { wrappedBandHeightPx.toDp() }
-        } else {
-            bottomCardBand
-        }
-    // Not capped at the middle: where the bottom overlays reach past it, the map raises
-    // the marker to their top edge, and the map page bounds how far it rises
-    // (webmap/src/style.ts markerDrop), as it bounds the side shifts.
+    // The wrapping portrait band's measured height (DashboardLayout.bottomCardExtent),
+    // reset when the band stops or starts wrapping.
+    var wrappedBandHeightPx by remember(layout.bandWrapsCards) { mutableIntStateOf(0) }
+    val bottomCardExtent = layout.bottomCardExtent(with(density) { wrappedBandHeightPx.toDp() })
     val bottomSafeFraction =
         with(density) {
-            val heightPx = maxHeight.roundToPx()
-            if (heightPx > 0) {
-                val dockBottom = if (settings.dockPosition == DockPosition.BOTTOM) dockExtent else 0.dp
-                val overlay = speedHeightPx + (MarkerOverlayClearance + dockBottom).toPx()
-                val below = speedOverlayBottomInset(bottomCards, cardGap, bottomCardExtent).toPx()
-                ((overlay + below) / heightPx).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
+            bottomSafeFraction(
+                viewportHeight = maxHeight,
+                speedHeightPx = speedHeightPx,
+                dockPosition = settings.dockPosition,
+                layout = layout,
+                bottomCardExtent = bottomCardExtent,
+            )
         }
-    // The middle of the map in the overlay box's own frame, which a top dock insets: the
-    // highest the Marker position setting can put the marker (see DashboardOverlays).
-    val markerMiddle = maxHeight / 2 - (if (settings.dockPosition == DockPosition.TOP) dockExtent else 0.dp)
 
     // The route overview (RouteOverview.kt): while the choice card is open, the OSM
     // map shows the whole route in the part of the map no overlay covers, and the
@@ -285,8 +206,8 @@ internal fun DashboardScaffold(
         mapConfig =
             settings.map.copy(
                 bottomSafeFraction = bottomSafeFraction,
-                rightSafeFraction = rightSafeFraction,
-                leftSafeFraction = leftSafeFraction,
+                rightSafeFraction = layout.rightSafeFraction,
+                leftSafeFraction = layout.leftSafeFraction,
             ),
         onTap = { onAction(HomeAction.OpenMaps) },
         modifier =
@@ -300,7 +221,7 @@ internal fun DashboardScaffold(
         onBearingChange = { camera.bearingDeg = it },
         onOpenLicenses = { onAction(HomeAction.OpenLicenses) },
         mapSurface = mapSurface,
-        attributionBottomInset = attributionBottomInset,
+        attributionBottomInset = layout.attributionBottomInset,
         route =
             MapRouteLayer(
                 line = uiState.activeRoute?.line,
@@ -349,16 +270,10 @@ internal fun DashboardScaffold(
         temperatureUnit = settings.temperatureUnit,
         panels = settings.panels,
         glassConfig = settings.glass,
-        outerPad = outerPad,
-        cardGap = cardGap,
-        landscapeCards = landscapeCards,
-        bottomCards = bottomCards,
-        bottomCardBand = bottomCardBand,
+        layout = layout,
         bottomCardExtent = bottomCardExtent,
         onWrappedBandHeightChange = { wrappedBandHeightPx = it },
-        markerMiddle = markerMiddle,
         chevronReach = chevronReach(settings.map),
-        floatingCardWidth = floatingCardWidth,
         hazeState = hazeState,
         camera = camera,
         driverSide = settings.driverSide,
@@ -372,7 +287,7 @@ internal fun DashboardScaffold(
         video = video,
         fullscreen = settings.fullscreen,
         receivedPlace = receivedPlace,
-        modifier = Modifier.fillMaxSize().padding(dockEdgePadding(settings.dockPosition, dockExtent)),
+        modifier = Modifier.fillMaxSize().padding(dockEdgePadding(settings.dockPosition, layout.dockExtent)),
         spectrum = spectrum,
         calendarDateOnly = settings.calendarDateOnly,
         musicShowAlbum = settings.musicShowAlbum,
@@ -400,14 +315,14 @@ internal fun DashboardScaffold(
                     // alignment centres the pill; the fallback fills the inset band.
                     Modifier
                         .align(dockAlignment(settings.dockPosition))
-                        .padding(dockFloatPadding(settings.dockPosition, outerPad))
+                        .padding(dockFloatPadding(settings.dockPosition, layout.outerPad))
                 }
 
                 DockPosition.LEFT, DockPosition.RIGHT -> {
                     Modifier
                         .align(dockAlignment(settings.dockPosition))
                         .fillMaxHeight()
-                        .padding(dockFloatPadding(settings.dockPosition, outerPad))
+                        .padding(dockFloatPadding(settings.dockPosition, layout.outerPad))
                 }
             }.routeOverviewPart(overviewHost.partBounds, RouteOverviewPart.DOCK)
                 .testTag(DashboardTags.DOCK),

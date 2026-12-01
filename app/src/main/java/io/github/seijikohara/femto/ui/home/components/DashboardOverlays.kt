@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.places.ReceivedPlace
@@ -54,21 +53,15 @@ internal fun DashboardOverlays(
     temperatureUnit: TemperatureUnit,
     panels: PanelVisibility,
     glassConfig: GlassConfig,
-    outerPad: Dp,
-    cardGap: Dp,
-    landscapeCards: Boolean,
-    bottomCards: Boolean,
-    // The portrait band's cap, and the height it actually takes (see
-    // DashboardScaffold), which the band reports back through
-    // onWrappedBandHeightChange while it wraps its cards.
-    bottomCardBand: Dp,
+    // The placement DashboardScaffold builds from its viewport (dashboardLayout).
+    layout: DashboardLayout,
+    // The height the portrait band actually takes (DashboardLayout.bottomCardExtent),
+    // which the band reports back through onWrappedBandHeightChange while it wraps
+    // its cards.
     bottomCardExtent: Dp,
     onWrappedBandHeightChange: (Int) -> Unit,
-    // The middle of the map in this box's frame, and how far above its centre the chevron
-    // draws (see DashboardScaffold).
-    markerMiddle: Dp,
+    // How far above its centre the chevron draws (see DashboardScaffold).
     chevronReach: Dp,
-    floatingCardWidth: Dp,
     hazeState: HazeState,
     // The live map's camera (held by DashboardScaffold): the control column
     // reads whether it follows and bumps its recentre nonce, the compass reads
@@ -136,7 +129,7 @@ internal fun DashboardOverlays(
             modifier =
                 Modifier
                     .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                    .padding(outerPad)
+                    .padding(layout.outerPad)
                     .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.COMPASS),
         ) {
             MapCompass(
@@ -157,8 +150,9 @@ internal fun DashboardOverlays(
             modifier =
                 Modifier
                     .align(if (mirror) Alignment.CenterEnd else Alignment.CenterStart)
-                    .padding(if (mirror) PaddingValues(end = outerPad) else PaddingValues(start = outerPad))
-                    .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.MAP_CONTROLS),
+                    .padding(
+                        if (mirror) PaddingValues(end = layout.outerPad) else PaddingValues(start = layout.outerPad),
+                    ).routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.MAP_CONTROLS),
         ) {
             MapControlColumn(
                 showLocate = true,
@@ -189,13 +183,8 @@ internal fun DashboardOverlays(
                     .padding(
                         cardSideInset(
                             mirror = mirror,
-                            // The card column's outer margin lives inside floatingCardWidth
-                            // (its width is fixed before the padding applies), so the
-                            // column's on-screen footprint is floatingCardWidth alone —
-                            // adding outerPad on top double-counted the margin and doubled
-                            // the clock <-> cards gap relative to every other panel gap.
-                            horizontal = if (landscapeCards) floatingCardWidth + cardGap else outerPad,
-                            top = outerPad,
+                            horizontal = layout.clockInset,
+                            top = layout.outerPad,
                         ),
                     ).onSizeChanged { clockSize = it }
                     .routeOverviewPart(overviewBounds, RouteOverviewPart.CLOCK)
@@ -206,28 +195,26 @@ internal fun DashboardOverlays(
         // the card column (landscape, on the driver's side) or the bottom card band
         // (portrait) by reserving their footprint so it centres in the visible map
         // strip. The horizontal reserve flips to the start edge on a LEFT driver side.
-        val speedBottomInset = speedOverlayBottomInset(bottomCards, cardGap, bottomCardExtent)
+        val speedBottomInset = speedOverlayBottomInset(layout.bottomCards, layout.cardGap, bottomCardExtent)
         Box(
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(
-                        if (bottomCards) {
+                        if (layout.bottomCards) {
                             // Portrait: the card band is a full-width bottom row inset
                             // by outerPad. Match that inset, so a speed/address as wide
                             // as the band ends on the band's edges.
                             PaddingValues(
-                                start = outerPad,
-                                end = outerPad,
+                                start = layout.outerPad,
+                                end = layout.outerPad,
                                 bottom = speedBottomInset,
                             )
                         } else {
                             cardSideInset(
                                 mirror = mirror,
-                                // floatingCardWidth alone is the column's footprint — see
-                                // the clock inset above for the double-count rationale.
-                                horizontal = if (landscapeCards) floatingCardWidth + cardGap else 0.dp,
+                                horizontal = layout.cardFootprint,
                                 bottom = speedBottomInset,
                             )
                         },
@@ -269,11 +256,11 @@ internal fun DashboardOverlays(
         // composed. The one size the cards report back, the wrapping portrait
         // band's height, keeps its last value, because the node that reports
         // it leaves with them instead of measuring empty.
-        if (landscapeCards || bottomCards) {
+        if (layout.hasCards) {
             Motion.Presence(
                 visible = !infoCardsAside,
                 modifier =
-                    if (bottomCards) {
+                    if (layout.bottomCards) {
                         Modifier
                             .testTag(DashboardTags.CARDS)
                             .align(Alignment.BottomCenter)
@@ -283,12 +270,12 @@ internal fun DashboardOverlays(
                                     // The band wraps its cards (bottom-aligned, up to
                                     // the cap) and reports the height it takes.
                                     Modifier
-                                        .heightIn(max = bottomCardBand)
+                                        .heightIn(max = layout.bottomCardBand)
                                         .onSizeChanged { onWrappedBandHeightChange(it.height) }
                                 } else {
-                                    Modifier.height(bottomCardBand)
+                                    Modifier.height(layout.bottomCardBand)
                                 },
-                            ).padding(horizontal = outerPad, vertical = outerPad)
+                            ).padding(horizontal = layout.outerPad, vertical = layout.outerPad)
                             .infoCardsOverviewPart(overviewBounds, infoCardsAside)
                     } else {
                         // Cards in a column on the driver's side, top-anchored and
@@ -298,15 +285,15 @@ internal fun DashboardOverlays(
                         Modifier
                             .testTag(DashboardTags.CARDS)
                             .align(if (mirror) Alignment.TopStart else Alignment.TopEnd)
-                            .width(floatingCardWidth)
+                            .width(layout.floatingCardWidth)
                             .heightIn(max = CardClusterMaxHeight)
                             .fillMaxHeight()
                             .padding(
                                 cardSideInset(
                                     mirror = mirror,
-                                    horizontal = outerPad,
-                                    top = outerPad,
-                                    bottom = outerPad,
+                                    horizontal = layout.outerPad,
+                                    top = layout.outerPad,
+                                    bottom = layout.outerPad,
                                 ),
                             ).infoCardsOverviewPart(overviewBounds, infoCardsAside)
                     },
@@ -316,10 +303,10 @@ internal fun DashboardOverlays(
                     temperatureUnit = temperatureUnit,
                     speedUnit = speedUnit,
                     panels = panels,
-                    cardGap = cardGap,
+                    cardGap = layout.cardGap,
                     // Landscape only: portrait's bottom band has no clock adjacency
                     // to preserve, so it keeps the calendar-first reading order.
-                    calendarTrailing = mirror && landscapeCards,
+                    calendarTrailing = mirror && layout.landscapeCards,
                     is24Hour = is24Hour,
                     hazeState = hazeState,
                     glassConfig = glassConfig,
@@ -343,25 +330,21 @@ internal fun DashboardOverlays(
             with(density) {
                 routeCardSlots(
                     overlayWidth = maxWidth,
-                    mapAreaWidth = if (landscapeCards) maxWidth - floatingCardWidth else maxWidth,
-                    outerPad = outerPad,
-                    gap = cardGap,
-                    clockInset = if (landscapeCards) floatingCardWidth + cardGap else outerPad,
+                    mapAreaWidth = if (layout.landscapeCards) maxWidth - layout.floatingCardWidth else maxWidth,
+                    outerPad = layout.outerPad,
+                    gap = layout.cardGap,
+                    clockInset = layout.clockInset,
                     clockWidth = clockSize.width.toDp(),
                     clockHeight = clockSize.height.toDp(),
-                    // The chevron's centre never sits above the higher of two lines: the
-                    // bottom overlays' top edge, where the map raises the marker once they
-                    // pass the middle, and the middle, below which Marker position drops
-                    // it. So the cards end a gap above the readout, or at the highest the
-                    // chevron's top can come where that is higher, whatever the setting:
-                    // the chevron gets no gap of its own. Past the page's rise cap the
-                    // marker stops lower, under the overlays, so there the bound is a
-                    // little generous.
                     speedTop =
-                        (maxHeight - speedBottomInset - speedHeightPx.toDp()).let { speedTop ->
-                            val chevronTop = minOf(speedTop - MarkerOverlayClearance, markerMiddle) - chevronReach
-                            minOf(speedTop, chevronTop + cardGap)
-                        },
+                        routeCardSpeedTop(
+                            overlayHeight = maxHeight,
+                            speedBottomInset = speedBottomInset,
+                            speedHeight = speedHeightPx.toDp(),
+                            markerMiddle = layout.markerMiddle,
+                            chevronReach = chevronReach,
+                            gap = layout.cardGap,
+                        ),
                     cardMaxWidth = cardMaxWidth,
                 )
             }
@@ -380,10 +363,10 @@ internal fun DashboardOverlays(
                 with(density) {
                     videoWindowPlacement(
                         overlayWidth = maxWidth,
-                        mapAreaWidth = if (landscapeCards) maxWidth - floatingCardWidth else maxWidth,
-                        outerPad = outerPad,
-                        gap = cardGap,
-                        clockInset = if (landscapeCards) floatingCardWidth + cardGap else outerPad,
+                        mapAreaWidth = if (layout.landscapeCards) maxWidth - layout.floatingCardWidth else maxWidth,
+                        outerPad = layout.outerPad,
+                        gap = layout.cardGap,
+                        clockInset = layout.clockInset,
                         clockWidth = clockSize.width.toDp(),
                         clockHeight = clockSize.height.toDp(),
                     )
@@ -414,7 +397,7 @@ internal fun DashboardOverlays(
                 slots = turnSlots,
                 // The window's top and bottom edges: its width sets its height.
                 window = videoPlacement?.let { it.top to it.top + it.width / VIDEO_ASPECT_RATIO },
-                gap = cardGap,
+                gap = layout.cardGap,
             )
         // Neither the turn card nor the window is composed while that first
         // measure is pending: Presence does not animate on first composition,
@@ -560,7 +543,7 @@ internal fun DashboardOverlays(
             speedUnit = speedUnit,
             temperatureUnit = temperatureUnit,
             glassConfig = glassConfig,
-            outerPad = outerPad,
+            outerPad = layout.outerPad,
             hazeState = hazeState,
             onAction = onAction,
             nowPlayingExpanded = panelsState.isOpen(DashboardPanel.NOW_PLAYING),
