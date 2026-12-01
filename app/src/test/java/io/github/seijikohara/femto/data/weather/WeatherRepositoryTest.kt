@@ -65,7 +65,6 @@ class WeatherRepositoryTest {
             repo.snapshotFlow().test {
                 val snapshot = assertNotNull(awaitItem())
                 assertEquals(16.0, snapshot.tempC, 0.0)
-                // MET has no "feels like": apparent falls back to the air temperature.
                 assertEquals(WeatherCode.CLEAR, snapshot.code)
                 // 3.5 m/s -> 12.6 km/h.
                 assertEquals(12.6, snapshot.windKmh, 1e-9)
@@ -170,6 +169,28 @@ class WeatherRepositoryTest {
                 assertEquals(71, snapshot.daily[0].precipitationProbabilityPercent)
                 assertEquals(null, snapshot.daily[1].precipitationProbabilityPercent)
                 assertEquals(55, snapshot.daily[2].precipitationProbabilityPercent)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the current hour's precipitation comes from the 1-hour block only`() =
+        runTest {
+            server.enqueue(MockResponse().setBody(CURRENT_PRECIP_BODY))
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                )
+
+            repo.snapshotFlow().test {
+                val snapshot = assertNotNull(awaitItem())
+                assertEquals(17, snapshot.precipitationProbabilityPercent)
+                assertEquals(0.4, assertNotNull(snapshot.precipitationMm), 0.0)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -426,10 +447,11 @@ class WeatherRepositoryTest {
         val NOW: Instant = Instant.parse("2026-05-01T05:32:00Z")
 
         // Three local days (UTC in tests). Day 1 starts at the current hour (05:00)
-        // with six hourly entries plus a midday entry; days 2 and 3 add three more
-        // hourly entries alongside their own midday entries. The hourly slice takes
-        // all nine hourly entries (within the 12-cap), and daily aggregation reduces
-        // each day to max/min temp and the symbol of the entry nearest local noon.
+        // with six hourly entries, a midday entry and a 22:00 hourly entry; days 2
+        // and 3 add three more hourly entries alongside their own midday entries.
+        // The hourly slice takes all ten hourly entries (within the 24-cap), and
+        // daily aggregation reduces each day to max/min temp and the symbol of the
+        // entry nearest local noon.
         const val FORECAST_BODY = """
             {
               "properties": {
@@ -452,14 +474,15 @@ class WeatherRepositoryTest {
             }
         """
 
-        // The current entry carries a 1-hour probability (17.4, to check rounding)
-        // AND a 6-hour probability (90). Only the 1-hour value answers "the hour
-        // ahead", so the snapshot must take 17 and ignore 90.
+        // The current entry carries a 1-hour block (probability 17.4, to check
+        // rounding, and amount 0.4) AND a 6-hour block (90 and 3.0). Only the
+        // 1-hour values answer "the hour ahead", so the snapshot must take 17 and
+        // 0.4 and ignore 90 and 3.0.
         const val CURRENT_PRECIP_BODY = """
             {
               "properties": {
                 "timeseries": [
-                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" }, "details": { "probability_of_precipitation": 17.4 } }, "next_6_hours": { "summary": { "symbol_code": "rain" }, "details": { "probability_of_precipitation": 90.0 } } } }
+                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 0.4, "probability_of_precipitation": 17.4 } }, "next_6_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 3.0, "probability_of_precipitation": 90.0 } } } }
                 ]
               }
             }
