@@ -1,16 +1,13 @@
 package io.github.seijikohara.femto.ui.offlinemap.components
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,11 +21,11 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.map.offline.RegionDownload
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadFailure
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadPhase
+import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsAction
 import io.github.seijikohara.femto.ui.settings.components.SettingRowHorizontalInset
 import io.github.seijikohara.femto.ui.settings.components.SettingRowVerticalInset
-import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoLinearProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
@@ -66,8 +63,8 @@ internal fun RegionDownloadRow(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             )
             Buttons {
-                DownloadButton(
-                    labelRes = R.string.offline_regions_download_cancel,
+                DialogButton(
+                    label = stringResource(R.string.offline_regions_download_cancel),
                     onClick = { onAction(OfflineRegionsAction.CancelDownload) },
                 )
             }
@@ -88,12 +85,12 @@ internal fun RegionDownloadRow(
             )
             Line(text = progressText(download))
             Buttons {
-                DownloadButton(
-                    labelRes = R.string.offline_regions_download_resume,
+                DialogButton(
+                    label = stringResource(R.string.offline_regions_download_resume),
                     onClick = { onAction(OfflineRegionsAction.ResumeDownload) },
                 )
-                DownloadButton(
-                    labelRes = R.string.offline_regions_download_cancel,
+                DialogButton(
+                    label = stringResource(R.string.offline_regions_download_cancel),
                     onClick = { onAction(OfflineRegionsAction.CancelDownload) },
                 )
             }
@@ -104,8 +101,8 @@ internal fun RegionDownloadRow(
                 Line(text = failureText(it), announced = true, color = MaterialTheme.colorScheme.error)
             }
             Buttons {
-                DownloadButton(
-                    labelRes = R.string.offline_regions_download_dismiss,
+                DialogButton(
+                    label = stringResource(R.string.offline_regions_download_dismiss),
                     onClick = { onAction(OfflineRegionsAction.DismissDownload) },
                 )
             }
@@ -176,18 +173,6 @@ private fun Buttons(
     verticalAlignment = Alignment.CenterVertically,
 ) {
     content()
-}
-
-@Composable
-private fun DownloadButton(
-    @StringRes labelRes: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) = TextButton(
-    onClick = onClick,
-    modifier = modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-) {
-    Text(text = stringResource(labelRes))
 }
 
 @PreviewLightDark

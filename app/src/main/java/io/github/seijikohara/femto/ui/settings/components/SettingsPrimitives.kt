@@ -70,6 +70,7 @@ import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FitText
@@ -639,9 +640,7 @@ internal fun <T> ChoiceDialog(
     // no confirm action — only Cancel.
     confirmButton = {},
     dismissButton = {
-        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget)) {
-            Text(text = stringResource(R.string.settings_cancel))
-        }
+        DialogButton(label = stringResource(R.string.settings_cancel), onClick = onDismiss)
     },
 )
 
@@ -953,17 +952,10 @@ internal fun TextEntryDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = isValid(draft),
-                onClick = { onSave(draft) },
-                modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-            ) { Text(saveLabel) }
+            DialogButton(label = saveLabel, onClick = { onSave(draft) }, enabled = isValid(draft))
         },
         dismissButton = {
-            TextButton(
-                onClick = onClear,
-                modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-            ) { Text(clearLabel) }
+            DialogButton(label = clearLabel, onClick = onClear)
         },
     )
 }

@@ -34,6 +34,7 @@ import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarInfo
+import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.VideoFileSummary
@@ -304,15 +305,13 @@ private fun MultiSelectDialog(
             !hasCalendarAccess -> {
                 Column {
                     Text(stringResource(R.string.settings_visible_calendars_none))
-                    TextButton(
+                    DialogButton(
+                        label = stringResource(R.string.settings_open_system_settings),
                         onClick = {
                             onOpenAppSettings()
                             onDismiss()
                         },
-                        modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-                    ) {
-                        Text(stringResource(R.string.settings_open_system_settings))
-                    }
+                    )
                 }
             }
 

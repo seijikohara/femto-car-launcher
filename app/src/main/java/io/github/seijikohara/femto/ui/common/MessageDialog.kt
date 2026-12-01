@@ -28,14 +28,20 @@ internal fun MessageDialog(
     dismissButton = dismissLabel?.let { { DialogButton(label = it, onClick = onDismiss) } },
 )
 
+/**
+ * A text action of a dialog or sheet, at least [FemtoDimens.MinTouchTarget] tall so the automotive touch floor holds
+ * wherever a dialog offers one.
+ */
 @Composable
-private fun DialogButton(
+internal fun DialogButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) = TextButton(
     onClick = onClick,
     modifier = modifier.heightIn(min = FemtoDimens.MinTouchTarget),
+    enabled = enabled,
 ) {
     Text(text = label)
 }

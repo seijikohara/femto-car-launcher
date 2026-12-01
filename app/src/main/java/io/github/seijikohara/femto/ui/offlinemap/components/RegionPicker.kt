@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,7 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +27,7 @@ import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.common.SheetCard
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsAction
@@ -76,10 +75,10 @@ internal fun RegionPicker(
 
             RegionPickerUiState.Unavailable -> {
                 Status(text = stringResource(R.string.offline_regions_picker_unavailable)) {
-                    TextButton(
+                    DialogButton(
+                        label = stringResource(R.string.offline_regions_picker_retry),
                         onClick = { onAction(OfflineRegionsAction.RetryCatalog) },
-                        modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-                    ) { Text(text = stringResource(R.string.offline_regions_picker_retry)) }
+                    )
                 }
             }
 
