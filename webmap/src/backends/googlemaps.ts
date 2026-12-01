@@ -53,7 +53,13 @@
 // lockstep, and the camera.ts / style.ts pure math.
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import type { PageReporter, PendingBridgeCalls } from "../bridge";
-import { createBearingReporter, errorMessage, webglRenderer, webglSupport } from "../bridge";
+import {
+    createBearingReporter,
+    errorMessage,
+    replayPendingCalls,
+    webglRenderer,
+    webglSupport,
+} from "../bridge";
 import {
     AUTO_REFOLLOW_MS,
     type CameraMotion,
@@ -1343,10 +1349,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     };
 
     // Replay pending calls the boot stubs recorded before this async init
-    // completed. Order mirrors the host's push sequence.
-    if (pending.setGoogleMapsOptions) window.setGoogleMapsOptions(...pending.setGoogleMapsOptions);
-    if (pending.setNorthUp != null) window.setNorthUp(pending.setNorthUp);
-    if (pending.setFollow != null) window.setFollow(pending.setFollow);
-    if (pending.updateCamera) window.updateCamera(...pending.updateCamera);
-    if (pending.onHostResume) window.onHostResume();
+    // completed.
+    replayPendingCalls(pending);
 }

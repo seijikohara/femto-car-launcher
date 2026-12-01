@@ -5,7 +5,8 @@
 // pivot, and the gesture options. The test environment has no DOM, so the
 // page's few element and window accesses are stubbed here.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { MapEventKind, PageReporter, PendingBridgeCalls } from "../bridge";
+import type { MapEventKind, PageReporter } from "../bridge";
+import { emptyPendingCalls } from "../bridge";
 import { LAYOUT_REFLOW_MS, shortestBearingDelta, smoothedBearing } from "../camera";
 import { markerDrop, markerXFraction } from "../style";
 import { init } from "./googlemaps";
@@ -333,21 +334,6 @@ const reporter = {
     reportErrorThrottled: vi.fn<PageReporter["reportErrorThrottled"]>(),
 };
 
-function noPendingCalls(): PendingBridgeCalls {
-    return {
-        updateCamera: null,
-        setStyleUrl: null,
-        setFeatures: null,
-        setRoute: null,
-        setRouteAlternatives: null,
-        setRouteOverview: null,
-        setGoogleMapsOptions: null,
-        setFollow: null,
-        setNorthUp: null,
-        onHostResume: false,
-    };
-}
-
 // Where [loc] lands on screen, in px from the viewport centre (x right, y
 // down), through the fake map's perspective camera.
 function screenOf(map: FakeMap, loc: { lat: number; lng: number }): { x: number; y: number } {
@@ -536,7 +522,7 @@ async function boot(
         return frames.length;
     });
     vi.stubGlobal("performance", { now: () => Date.now() });
-    await init(reporter, noPendingCalls());
+    await init(reporter, emptyPendingCalls());
     const map = fake.maps[fake.maps.length - 1];
     map.renderingType = renderingType;
     // Advance the clock by [ms], run the animation frames queued so far, then

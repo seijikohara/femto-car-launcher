@@ -301,7 +301,7 @@ export function installGlobalErrorHooks(reporter: PageReporter): void {
 // run, but the backend chunk behind the dynamic import — and the Google CDN
 // load inside it — resolve later. The stubs record the LATEST
 // call per function; the backend module replays them after installing the
-// real implementations (each in its own push order).
+// real implementations (replayPendingCalls).
 export interface PendingBridgeCalls {
     updateCamera: Parameters<Window["updateCamera"]> | null;
     setStyleUrl: Parameters<Window["setStyleUrl"]> | null;
@@ -318,8 +318,8 @@ export interface PendingBridgeCalls {
     onHostResume: boolean;
 }
 
-export function installPendingStubs(): PendingBridgeCalls {
-    const pending: PendingBridgeCalls = {
+export function emptyPendingCalls(): PendingBridgeCalls {
+    return {
         updateCamera: null,
         setStyleUrl: null,
         setFeatures: null,
@@ -331,6 +331,10 @@ export function installPendingStubs(): PendingBridgeCalls {
         setNorthUp: null,
         onHostResume: false,
     };
+}
+
+export function installPendingStubs(): PendingBridgeCalls {
+    const pending = emptyPendingCalls();
     window.updateCamera = (...a) => {
         pending.updateCamera = a;
     };
@@ -371,6 +375,25 @@ export function installPendingStubs(): PendingBridgeCalls {
         pending.onHostResume = true;
     };
     return pending;
+}
+
+// Replay the calls the boot stubs recorded, once the backend module has
+// installed its real implementations. One order for every backend, mirroring
+// the host's push sequence; the route overview comes after the camera push,
+// so its first fit already counts the fix. A function the backend does not
+// implement still holds its stub, so replaying it only records the same
+// arguments again.
+export function replayPendingCalls(pending: PendingBridgeCalls): void {
+    if (pending.setStyleUrl) window.setStyleUrl(...pending.setStyleUrl);
+    if (pending.setFeatures) window.setFeatures(...pending.setFeatures);
+    if (pending.setGoogleMapsOptions) window.setGoogleMapsOptions(...pending.setGoogleMapsOptions);
+    if (pending.setRoute) window.setRoute(...pending.setRoute);
+    if (pending.setRouteAlternatives) window.setRouteAlternatives(...pending.setRouteAlternatives);
+    if (pending.setNorthUp != null) window.setNorthUp(pending.setNorthUp);
+    if (pending.setFollow != null) window.setFollow(pending.setFollow);
+    if (pending.updateCamera) window.updateCamera(...pending.updateCamera);
+    if (pending.setRouteOverview) window.setRouteOverview(...pending.setRouteOverview);
+    if (pending.onHostResume) window.onHostResume();
 }
 
 // WebGL availability probe. Each backend applies its own policy: maplibre-gl 6

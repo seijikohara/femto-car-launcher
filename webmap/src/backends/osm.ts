@@ -18,7 +18,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // stays blank. Neither tsc nor the lint/test pass can catch it.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { PageReporter, PendingBridgeCalls } from "../bridge";
-import { errorMessage, webglRenderer, webglSupport } from "../bridge";
+import { errorMessage, replayPendingCalls, webglRenderer, webglSupport } from "../bridge";
 import { chevronHandles } from "../chevron";
 import { createFollowEngine } from "../follow-camera";
 import { createNoTileWatchdog, createStyleLoadWatchdog, initFailureDetail } from "../load-outcome";
@@ -468,18 +468,8 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
         window.clearRouteOverview = engine.clearRouteOverview;
 
         // Replay any bridge calls the boot stubs recorded before this module
-        // loaded. Order mirrors the host's push sequence.
-        if (pending.setStyleUrl) window.setStyleUrl(...pending.setStyleUrl);
-        if (pending.setFeatures) window.setFeatures(...pending.setFeatures);
-        if (pending.setRoute) window.setRoute(...pending.setRoute);
-        if (pending.setRouteAlternatives)
-            window.setRouteAlternatives(...pending.setRouteAlternatives);
-        if (pending.setNorthUp != null) window.setNorthUp(pending.setNorthUp);
-        if (pending.setFollow != null) window.setFollow(pending.setFollow);
-        if (pending.updateCamera) window.updateCamera(...pending.updateCamera);
-        // After the camera push, so the first fit already counts the fix.
-        if (pending.setRouteOverview) window.setRouteOverview(...pending.setRouteOverview);
-        if (pending.onHostResume) window.onHostResume();
+        // loaded.
+        replayPendingCalls(pending);
     } catch (e) {
         log(`exception:${errorMessage(e)}`);
         // The map object never came up; this page will stay blank forever.
