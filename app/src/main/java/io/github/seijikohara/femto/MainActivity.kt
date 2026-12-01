@@ -65,6 +65,7 @@ import io.github.seijikohara.femto.ui.common.ModalSheetHost
 import io.github.seijikohara.femto.ui.common.hideSystemBarsTransiently
 import io.github.seijikohara.femto.ui.diagnostics.DiagnosticsSheet
 import io.github.seijikohara.femto.ui.fontpicker.FontPickerSheet
+import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeEvent
 import io.github.seijikohara.femto.ui.home.HomeRoute
 import io.github.seijikohara.femto.ui.home.components.DockConfig
@@ -259,51 +260,56 @@ class MainActivity : ComponentActivity() {
                 // The open-source licenses sheet opens over settings, like diagnostics.
                 var showLicenses by rememberSaveable { mutableStateOf(false) }
                 HomeRoute(
-                    is24Hour = resolveIs24Hour(settings.clock),
-                    showClockSeconds = settings.showClockSeconds,
-                    dockPosition = settings.dockPosition,
-                    dockWidth = settings.dockWidth,
-                    dockConfig = dock,
-                    driverSide = settings.driverSide,
-                    speedUnit = settings.speedUnit.resolved(),
-                    temperatureUnit = settings.temperatureUnit.resolved(),
-                    mapConfig =
-                        MapConfig(
-                            style = settings.mapStyle,
-                            schemeLight = settings.mapSchemeLight,
-                            schemeDark = settings.mapSchemeDark,
-                            tiltDeg = settings.mapTiltDeg,
-                            zoom = settings.mapZoom,
-                            northUp = settings.mapNorthUp,
-                            markerPos = settings.mapMarkerPos,
-                            buildings3d = settings.map3dBuildings,
-                            terrain = settings.mapTerrain,
-                            backend = settings.mapBackend,
-                            googleMapsApiKey = settings.googleMapsApiKey,
-                            googleMapsMapId = settings.googleMapsMapId,
-                            googleMapsRendering = settings.googleMapsRendering,
-                            googleMapsMapType = settings.googleMapsMapType,
-                            googleMapsTraffic = settings.googleMapsTraffic,
-                            tileHostOverride = settings.mapTileHost,
-                            customStyleUrl = settings.mapCustomStyleUrl,
-                        ),
-                    panels =
-                        PanelVisibility(
-                            calendar = settings.showCalendar,
-                            weather = settings.showWeather,
-                            music = settings.showMusic,
-                        ),
-                    calendarDateOnly = settings.calendarDateOnly,
-                    musicShowAlbum = settings.musicShowAlbum,
-                    musicShowArt = settings.musicShowArt,
-                    glassConfig =
-                        GlassConfig(
-                            blurRadius = settings.glassBlurRadius.dp,
-                            tintScale = settings.glassTintScale,
-                            showBorder = settings.glassShowBorder,
-                            shadowEnabled = settings.glassShadowEnabled,
-                            shadowIntensity = settings.glassShadowIntensity,
-                            shadowSize = settings.glassShadowSizeDp.dp,
+                    // Built each composition, not remembered (see DashboardSettings).
+                    settings =
+                        DashboardSettings(
+                            is24Hour = resolveIs24Hour(settings.clock),
+                            showClockSeconds = settings.showClockSeconds,
+                            dockPosition = settings.dockPosition,
+                            dockWidth = settings.dockWidth,
+                            dock = dock,
+                            driverSide = settings.driverSide,
+                            speedUnit = settings.speedUnit.resolved(),
+                            temperatureUnit = settings.temperatureUnit.resolved(),
+                            map =
+                                MapConfig(
+                                    style = settings.mapStyle,
+                                    schemeLight = settings.mapSchemeLight,
+                                    schemeDark = settings.mapSchemeDark,
+                                    tiltDeg = settings.mapTiltDeg,
+                                    zoom = settings.mapZoom,
+                                    northUp = settings.mapNorthUp,
+                                    markerPos = settings.mapMarkerPos,
+                                    buildings3d = settings.map3dBuildings,
+                                    terrain = settings.mapTerrain,
+                                    backend = settings.mapBackend,
+                                    googleMapsApiKey = settings.googleMapsApiKey,
+                                    googleMapsMapId = settings.googleMapsMapId,
+                                    googleMapsRendering = settings.googleMapsRendering,
+                                    googleMapsMapType = settings.googleMapsMapType,
+                                    googleMapsTraffic = settings.googleMapsTraffic,
+                                    tileHostOverride = settings.mapTileHost,
+                                    customStyleUrl = settings.mapCustomStyleUrl,
+                                ),
+                            panels =
+                                PanelVisibility(
+                                    calendar = settings.showCalendar,
+                                    weather = settings.showWeather,
+                                    music = settings.showMusic,
+                                ),
+                            calendarDateOnly = settings.calendarDateOnly,
+                            musicShowAlbum = settings.musicShowAlbum,
+                            musicShowArt = settings.musicShowArt,
+                            glass =
+                                GlassConfig(
+                                    blurRadius = settings.glassBlurRadius.dp,
+                                    tintScale = settings.glassTintScale,
+                                    showBorder = settings.glassShowBorder,
+                                    shadowEnabled = settings.glassShadowEnabled,
+                                    shadowIntensity = settings.glassShadowIntensity,
+                                    shadowSize = settings.glassShadowSizeDp.dp,
+                                ),
+                            fullscreen = fullscreen,
                         ),
                     onEvent = { event ->
                         handleHomeEvent(
@@ -336,7 +342,6 @@ class MainActivity : ComponentActivity() {
                             showRoutingData ||
                             showDiagnostics ||
                             showLicenses,
-                    fullscreen = fullscreen,
                 )
                 // Every sheet is hosted at the platform density so adjusting UI scale
                 // or font size cannot rebuild the open sheet's window — see

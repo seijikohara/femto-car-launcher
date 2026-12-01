@@ -3,9 +3,8 @@ package io.github.seijikohara.femto.ui.home.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.seijikohara.femto.data.display.DockPosition
+import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeUiState
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 
@@ -19,13 +18,7 @@ private fun DashboardScaffoldLandscapePreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(),
             onAction = {},
         )
     }
@@ -38,13 +31,7 @@ private fun DashboardScaffoldUltraWidePreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(),
             onAction = {},
         )
     }
@@ -60,13 +47,7 @@ private fun DashboardScaffoldHeadUnitPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(),
             onAction = {},
         )
     }
@@ -79,13 +60,7 @@ private fun DashboardScaffoldPortraitPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(),
             onAction = {},
         )
     }
@@ -100,15 +75,8 @@ private fun DashboardScaffoldLeftRailPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(dockPosition = DockPosition.LEFT),
             onAction = {},
-            dockPosition = DockPosition.LEFT,
         )
     }
 }
@@ -122,13 +90,7 @@ private fun DashboardScaffoldHiddenPanelPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(calendar = false),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(panels = PanelVisibility(calendar = false)),
             onAction = {},
         )
     }
@@ -145,15 +107,8 @@ private fun DashboardScaffoldDateOnlyPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial.copy(calendar = PreviewCalendarSnapshot),
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(weather = false),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(panels = PanelVisibility(weather = false), calendarDateOnly = true),
             onAction = {},
-            calendarDateOnly = true,
         )
     }
 }
@@ -167,15 +122,8 @@ private fun DashboardScaffoldDateOnlyPortraitPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial.copy(calendar = PreviewCalendarSnapshot),
-            is24Hour = true,
-            showClockSeconds = true,
-            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-            temperatureUnit = TemperatureUnit.CELSIUS,
-            mapConfig = MapConfig(),
-            panels = PanelVisibility(weather = false),
-            glassConfig = GlassConfig(),
+            settings = DashboardSettings(panels = PanelVisibility(weather = false), calendarDateOnly = true),
             onAction = {},
-            calendarDateOnly = true,
         )
     }
 }

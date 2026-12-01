@@ -10,15 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.seijikohara.femto.data.display.DockPosition
-import io.github.seijikohara.femto.data.display.DockWidth
-import io.github.seijikohara.femto.data.display.DriverSide
-import io.github.seijikohara.femto.ui.home.components.DockConfig
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.video.VideoAction
 import io.github.seijikohara.femto.ui.video.VideoHost
 import io.github.seijikohara.femto.ui.video.VideoSurface
@@ -28,24 +19,10 @@ import io.github.seijikohara.femto.ui.video.rememberVideoPicker
 
 @Composable
 internal fun HomeRoute(
-    is24Hour: Boolean,
-    showClockSeconds: Boolean,
-    speedUnit: SpeedUnit,
-    temperatureUnit: TemperatureUnit,
-    mapConfig: MapConfig,
-    panels: PanelVisibility,
-    glassConfig: GlassConfig,
+    settings: DashboardSettings,
     onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
-    dockPosition: DockPosition = DockPosition.BOTTOM,
-    dockWidth: DockWidth = DockWidth.COMPACT,
-    dockConfig: DockConfig = DockConfig(),
-    driverSide: DriverSide = DriverSide.RIGHT,
-    calendarDateOnly: Boolean = false,
-    musicShowAlbum: Boolean = true,
-    musicShowArt: Boolean = true,
     sheetOpen: Boolean = false,
-    fullscreen: Boolean = false,
     // Called once for each place another app sends, as the destination panel opens on it: the host's sheets are
     // windows above the dashboard and would hide the panel, so the host closes them here.
     onReceivePlace: () -> Unit = {},
@@ -84,27 +61,13 @@ internal fun HomeRoute(
         }
     HomeScreen(
         uiState = uiState,
-        is24Hour = is24Hour,
-        showClockSeconds = showClockSeconds,
-        speedUnit = speedUnit,
-        temperatureUnit = temperatureUnit,
-        mapConfig = mapConfig,
-        panels = panels,
-        glassConfig = glassConfig,
+        settings = settings,
         onAction = viewModel::onAction,
         modifier = modifier,
-        dockPosition = dockPosition,
-        dockWidth = dockWidth,
-        dockConfig = dockConfig,
-        driverSide = driverSide,
-        calendarDateOnly = calendarDateOnly,
-        musicShowAlbum = musicShowAlbum,
-        musicShowArt = musicShowArt,
         spectrum = viewModel.audioSpectrum,
         online = online,
         updatePrompt = updatePrompt,
         sheetOpen = sheetOpen,
-        fullscreen = fullscreen,
         // Built each composition, not remembered: a data class of stable fields
         // compares by equals, so an unchanged host still lets the dashboard skip.
         video =

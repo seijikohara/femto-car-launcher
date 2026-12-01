@@ -8,14 +8,13 @@ import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.data.places.ReceivedPlace
+import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoAction
 import io.github.seijikohara.femto.ui.video.VideoHost
@@ -26,8 +25,8 @@ import java.time.Clock
  * Compose [DashboardScaffold] with the inputs the JVM tests share, so a test passes only what it varies. The wrappers
  * around it (theme, size box, font scale) stay at each call site, because they differ per test.
  *
- * A parameter [DashboardScaffold] requires defaults to the value every test passes; a parameter it defaults keeps
- * the production default. [clock] is the system clock unless a test holds [DashboardFixtures.fixedClock], and a null
+ * A setting defaults to the [DashboardSettings] default, and any other parameter to the [DashboardScaffold] default.
+ * [clock] is the system clock unless a test holds [DashboardFixtures.fixedClock], and a null
  * [mapSurface] runs the real WebMapView, which some tests depend on.
  */
 @Composable
@@ -53,20 +52,20 @@ internal fun TestDashboard(
     receivedPlace: ReceivedPlace? = null,
 ) = DashboardScaffold(
     uiState = uiState,
-    is24Hour = is24Hour,
-    showClockSeconds = true,
-    speedUnit = speedUnit,
-    temperatureUnit = TemperatureUnit.CELSIUS,
-    mapConfig = mapConfig,
-    panels = panels,
-    glassConfig = GlassConfig(),
+    settings =
+        DashboardSettings(
+            is24Hour = is24Hour,
+            speedUnit = speedUnit,
+            map = mapConfig,
+            panels = panels,
+            dockPosition = dockPosition,
+            driverSide = driverSide,
+            calendarDateOnly = calendarDateOnly,
+            musicShowAlbum = musicShowAlbum,
+            musicShowArt = musicShowArt,
+        ),
     onAction = onAction,
     modifier = modifier,
-    dockPosition = dockPosition,
-    driverSide = driverSide,
-    calendarDateOnly = calendarDateOnly,
-    musicShowAlbum = musicShowAlbum,
-    musicShowArt = musicShowArt,
     clock = clock,
     mapSurface = mapSurface,
     video =
