@@ -8,6 +8,7 @@ import {
     redactSecrets,
     replayPendingCalls,
 } from "./bridge";
+import { fakeClock } from "./testing/fake-clock";
 
 describe("installPendingStubs: route", () => {
     const ROUTE: Parameters<Window["setRoute"]> = [
@@ -216,29 +217,16 @@ describe("redactSecrets", () => {
     });
 });
 
-// A fake clock and timer queue: tick() advances the clock, flush() runs
-// the timers that have come due — kept separate so a report can arrive
-// between a timer's due time and its callback, as in a browser.
+// The bearing reporter on a fake clock: tick() and flush() stay separate so a
+// report can arrive between a timer's due time and its callback.
 function bearingHarness() {
-    const clock = { now: 10_000 };
-    const timers: Array<{ at: number; run: () => void }> = [];
+    const clock = fakeClock(10_000);
     const sent: string[] = [];
     const onBearing = createBearingReporter((kind, detail) => sent.push(`${kind}=${detail}`), {
-        now: () => clock.now,
-        schedule: (run, delayMs) => {
-            timers.push({ at: clock.now + delayMs, run });
-        },
+        now: clock.now,
+        schedule: clock.schedule,
     });
-    const tick = (ms: number): void => {
-        clock.now += ms;
-    };
-    const flush = (): void => {
-        for (const timer of timers.splice(0)) {
-            if (timer.at <= clock.now) timer.run();
-            else timers.push(timer);
-        }
-    };
-    return { onBearing, sent, tick, flush };
+    return { onBearing, sent, tick: clock.tick, flush: clock.flush };
 }
 
 describe("createBearingReporter", () => {
