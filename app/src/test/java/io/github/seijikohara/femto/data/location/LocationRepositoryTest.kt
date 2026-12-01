@@ -87,6 +87,36 @@ class LocationRepositoryTest {
         }
 
     @Test
+    fun `a coarse-only grant still seeds and registers for live fixes`() =
+        runTest {
+            // The grant check must admit an "Approximate" grant: the per-provider
+            // runCatching blocks, not the check, deal with what coarse cannot reach.
+            seedLastKnown(LocationManager.NETWORK_PROVIDER, fakeLocation(latitude = 10.0))
+            shadowOf(application).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+            shadowOf(application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+
+            val repository =
+                LocationRepository(
+                    application,
+                    flowOf(LocationSettings.Default),
+                    CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+                )
+
+            val emissions = mutableListOf<android.location.Location?>()
+            val collectJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    repository.locationFlow().collect { emissions.add(it) }
+                }
+            advanceUntilIdle()
+            simulateFix(fakeLocation(latitude = 20.0))
+            advanceUntilIdle()
+
+            assertEquals(listOf(10.0, 20.0), emissions.map { it?.latitude })
+
+            collectJob.cancel()
+        }
+
+    @Test
     fun `emits the seeded last-known fix before any live update`() =
         runTest {
             // Seed only the cached fix; no simulateLocation call, so the only fix the

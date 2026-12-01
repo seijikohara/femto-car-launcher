@@ -171,9 +171,11 @@ internal class LocationRepository(
     //
     // combine adds [SystemPermissionSignals.refreshes] as a second trigger: a location
     // grant landing while the launcher stays foreground fires it (MainActivity's
-    // permission-launcher callback feeds it), re-running rawLocationFlow so the
-    // per-provider registration that a denied-at-start SecurityException killed is
-    // retried. onStart(Unit) seeds the first registration; the pair is deliberately
+    // permission-launcher callback feeds it), re-running rawLocationFlow so a flow that
+    // started without a grant registers now. With no grant, rawLocationFlow checks first,
+    // logs one warn line and emits the no-fix signal; the per-provider runCatching stays
+    // for a provider that throws, such as GPS under a coarse-only grant. onStart(Unit)
+    // seeds the first registration; the pair is deliberately
     // not distinctUntilChanged'd so a same-settings refresh still re-registers.
     private val shared: SharedFlow<Location?> =
         combine(
