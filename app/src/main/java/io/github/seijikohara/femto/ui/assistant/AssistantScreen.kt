@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -149,8 +150,10 @@ private fun VoiceSurface(
             color = MaterialTheme.colorScheme.primary,
             modifier =
                 Modifier
+                    .defaultMinSize(minHeight = FemtoDimens.MinTouchTarget)
                     .clip(MaterialTheme.shapes.small)
                     .clickable(onClick = onReset)
+                    .wrapContentHeight()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
