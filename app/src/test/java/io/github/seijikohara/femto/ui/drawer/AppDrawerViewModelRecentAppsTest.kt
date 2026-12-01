@@ -6,6 +6,7 @@ import io.github.seijikohara.femto.data.common.UI_SUBSCRIPTION_GRACE_MS
 import io.github.seijikohara.femto.testfixtures.FakeAppQuery
 import io.github.seijikohara.femto.testfixtures.FakeDrawerSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
+import io.github.seijikohara.femto.testfixtures.appDrawerViewModel
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,7 +43,7 @@ class AppDrawerViewModelRecentAppsTest {
     fun `content resolves recentApps in recency order and drops an uninstalled entry`() =
         runTest {
             val recent = MutableStateFlow(listOf("com.music/.Main", "com.stale/.Gone", "com.maps/.Main"))
-            val viewModel = AppDrawerViewModel(
+            val viewModel = appDrawerViewModel(
                 queryApps = { listOf(maps, music) },
                 drawerSettings = FakeDrawerSettingsStore(),
                 recentComponents = recent,
@@ -64,7 +65,7 @@ class AppDrawerViewModelRecentAppsTest {
             var queryCount = 0
             val recent = MutableStateFlow(listOf("com.maps/.Main"))
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = {
                         queryCount++
                         listOf(maps, music)
@@ -94,7 +95,7 @@ class AppDrawerViewModelRecentAppsTest {
     fun `content starts with no recent apps when the launch history is empty`() =
         runTest {
             val viewModel =
-                AppDrawerViewModel(queryApps = { listOf(maps, music) }, drawerSettings = FakeDrawerSettingsStore())
+                appDrawerViewModel(queryApps = { listOf(maps, music) }, drawerSettings = FakeDrawerSettingsStore())
 
             viewModel.uiState.test {
                 assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
@@ -111,7 +112,7 @@ class AppDrawerViewModelRecentAppsTest {
         runTest {
             val recorded = mutableListOf<String>()
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = { listOf(maps) },
                     drawerSettings = FakeDrawerSettingsStore(),
                     launchApp = { true },
@@ -127,7 +128,7 @@ class AppDrawerViewModelRecentAppsTest {
     fun `OpenAppInfo invokes the app-details seam`() =
         runTest {
             val opened = mutableListOf<android.content.ComponentName>()
-            val viewModel = AppDrawerViewModel(
+            val viewModel = appDrawerViewModel(
                 queryApps = { listOf(maps) },
                 drawerSettings = FakeDrawerSettingsStore(),
                 openAppInfo = opened::add,
@@ -142,7 +143,7 @@ class AppDrawerViewModelRecentAppsTest {
     fun `RequestUninstall invokes the uninstall seam`() =
         runTest {
             val requested = mutableListOf<android.content.ComponentName>()
-            val viewModel = AppDrawerViewModel(
+            val viewModel = appDrawerViewModel(
                 queryApps = { listOf(maps) },
                 drawerSettings = FakeDrawerSettingsStore(),
                 requestUninstall = requested::add,
@@ -159,7 +160,7 @@ class AppDrawerViewModelRecentAppsTest {
             var queryCount = 0
             val packageChanges = MutableSharedFlow<Unit>()
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = {
                         queryCount++
                         if (queryCount == 1) listOf(maps) else listOf(maps, music)
@@ -190,7 +191,7 @@ class AppDrawerViewModelRecentAppsTest {
             val appQuery = FakeAppQuery()
             val packageChanges = MutableSharedFlow<Unit>()
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = appQuery::query,
                     drawerSettings = FakeDrawerSettingsStore(),
                     packageChanges = packageChanges,
@@ -219,7 +220,7 @@ class AppDrawerViewModelRecentAppsTest {
             val appQuery = FakeAppQuery()
             val packageChanges = MutableSharedFlow<Unit>()
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = appQuery::query,
                     drawerSettings = FakeDrawerSettingsStore(),
                     packageChanges = packageChanges,
@@ -249,7 +250,7 @@ class AppDrawerViewModelRecentAppsTest {
     fun `a reopen shows the cached list until the refreshed one replaces it`() =
         runTest {
             val appQuery = FakeAppQuery()
-            val viewModel = AppDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
+            val viewModel = appDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
             viewModel.uiState.test {
                 assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
                 viewModel.onAction(AppDrawerAction.Refresh)
@@ -274,7 +275,7 @@ class AppDrawerViewModelRecentAppsTest {
             val recorded = mutableListOf<String>()
             var attempted: android.content.ComponentName? = null
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = { listOf(maps) },
                     drawerSettings = FakeDrawerSettingsStore(),
                     launchApp = { component ->
@@ -295,7 +296,7 @@ class AppDrawerViewModelRecentAppsTest {
     fun `TogglePin stores the flattened component in the dock`() =
         runTest {
             val store = FakeDrawerSettingsStore()
-            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps) }, drawerSettings = store)
+            val viewModel = appDrawerViewModel(queryApps = { listOf(maps) }, drawerSettings = store)
 
             viewModel.onAction(AppDrawerAction.TogglePin(maps.componentName))
 
@@ -306,7 +307,7 @@ class AppDrawerViewModelRecentAppsTest {
     fun `ToggleHide stores the flattened component as hidden`() =
         runTest {
             val store = FakeDrawerSettingsStore()
-            val viewModel = AppDrawerViewModel(queryApps = { listOf(maps) }, drawerSettings = store)
+            val viewModel = appDrawerViewModel(queryApps = { listOf(maps) }, drawerSettings = store)
 
             viewModel.onAction(AppDrawerAction.ToggleHide(maps.componentName))
 

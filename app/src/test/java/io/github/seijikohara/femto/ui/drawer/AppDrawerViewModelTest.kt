@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.data.common.UI_SUBSCRIPTION_GRACE_MS
 import io.github.seijikohara.femto.testfixtures.FakeAppQuery
 import io.github.seijikohara.femto.testfixtures.FakeDrawerSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
+import io.github.seijikohara.femto.testfixtures.appDrawerViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -32,7 +33,7 @@ class AppDrawerViewModelTest {
     @Test
     fun `refresh emits content when the query succeeds`() =
         runTest {
-            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = FakeDrawerSettingsStore())
+            val viewModel = appDrawerViewModel(queryApps = { emptyList() }, drawerSettings = FakeDrawerSettingsStore())
             viewModel.uiState.test {
                 assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
@@ -46,7 +47,7 @@ class AppDrawerViewModelTest {
     fun `refresh emits error when the query throws`() =
         runTest {
             val viewModel =
-                AppDrawerViewModel(queryApps = { error("pm died") }, drawerSettings = FakeDrawerSettingsStore())
+                appDrawerViewModel(queryApps = { error("pm died") }, drawerSettings = FakeDrawerSettingsStore())
             viewModel.uiState.test {
                 assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
 
@@ -61,7 +62,7 @@ class AppDrawerViewModelTest {
         runTest {
             var failOnce = true
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = {
                         if (failOnce) {
                             failOnce = false
@@ -88,7 +89,7 @@ class AppDrawerViewModelTest {
     fun `a reopen that refreshes before it subscribes queries the apps once`() =
         runTest {
             val appQuery = FakeAppQuery()
-            val viewModel = AppDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
+            val viewModel = appDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
             openOnceAndStop(viewModel, appQuery)
 
             // The open's Refresh starts a query; the upstream restart that the
@@ -106,7 +107,7 @@ class AppDrawerViewModelTest {
     fun `a reopen that subscribes before it refreshes queries the apps once`() =
         runTest {
             val appQuery = FakeAppQuery()
-            val viewModel = AppDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
+            val viewModel = appDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
             openOnceAndStop(viewModel, appQuery)
 
             // The upstream restart starts a query; the open's Refresh joins it.
@@ -125,7 +126,7 @@ class AppDrawerViewModelTest {
             val appQuery = FakeAppQuery()
             val packageChanges = MutableSharedFlow<Unit>()
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = appQuery::query,
                     drawerSettings = FakeDrawerSettingsStore(),
                     packageChanges = packageChanges,
@@ -151,7 +152,7 @@ class AppDrawerViewModelTest {
             val appQuery = FakeAppQuery()
             val packageChanges = MutableSharedFlow<Unit>()
             val viewModel =
-                AppDrawerViewModel(
+                appDrawerViewModel(
                     queryApps = appQuery::query,
                     drawerSettings = FakeDrawerSettingsStore(),
                     packageChanges = packageChanges,
@@ -179,7 +180,7 @@ class AppDrawerViewModelTest {
                     setPinnedOrder(listOf("com.maps/.Main", "com.music/.Main"))
                     toggleHidden("com.clock/.Main")
                 }
-            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            val viewModel = appDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
             assertEquals(
@@ -197,7 +198,7 @@ class AppDrawerViewModelTest {
     fun `a stored option change reaches the open panel`() =
         runTest {
             val store = FakeDrawerSettingsStore()
-            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            val viewModel = appDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
             viewModel.uiState.test {
                 assertEquals(DrawerOptions.Default, awaitItem().options)
 
@@ -211,7 +212,7 @@ class AppDrawerViewModelTest {
     fun `ToggleLayout stores the layout the panel does not show`() =
         runTest {
             val store = FakeDrawerSettingsStore()
-            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            val viewModel = appDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
             viewModel.onAction(AppDrawerAction.ToggleLayout)
@@ -225,7 +226,7 @@ class AppDrawerViewModelTest {
     fun `SelectIconSize stores the preset`() =
         runTest {
             val store = FakeDrawerSettingsStore()
-            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            val viewModel = appDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
 
             viewModel.onAction(AppDrawerAction.SelectIconSize(DrawerIconSize.EXTRA_LARGE))
 
@@ -236,7 +237,7 @@ class AppDrawerViewModelTest {
     fun `ReorderPins stores the new dock order`() =
         runTest {
             val store = FakeDrawerSettingsStore().apply { setPinnedOrder(listOf("com.maps/.Main", "com.music/.Main")) }
-            val viewModel = AppDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
+            val viewModel = appDrawerViewModel(queryApps = { emptyList() }, drawerSettings = store)
 
             viewModel.onAction(AppDrawerAction.ReorderPins(listOf("com.music/.Main", "com.maps/.Main")))
 

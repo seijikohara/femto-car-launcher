@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -67,12 +66,12 @@ private const val TAG = "AppDrawerViewModel"
 internal class AppDrawerViewModel(
     private val queryApps: suspend () -> List<AppEntry>,
     private val drawerSettings: DrawerSettingsStore,
-    recentComponents: Flow<List<String>> = emptyFlow(),
-    private val launchApp: (ComponentName) -> Boolean = { false },
-    private val recordLaunch: suspend (String) -> Unit = {},
-    private val openAppInfo: (ComponentName) -> Unit = {},
-    private val requestUninstall: (ComponentName) -> Unit = {},
-    packageChanges: Flow<Unit> = emptyFlow(),
+    recentComponents: Flow<List<String>>,
+    private val launchApp: (ComponentName) -> Boolean,
+    private val recordLaunch: suspend (String) -> Unit,
+    private val openAppInfo: (ComponentName) -> Unit,
+    private val requestUninstall: (ComponentName) -> Unit,
+    packageChanges: Flow<Unit>,
 ) : ViewModel() {
     // Written by refresh() and the query whether or not the panel shows: the
     // Refresh of an open must land even if it arrives before the panel
