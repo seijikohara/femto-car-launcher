@@ -95,13 +95,11 @@ import { ScriptLoadError } from "../load-outcome";
 import {
     calibrateLens,
     type LensCalibration,
-    type LensEffect,
-    lensEffect,
     lensFovyDeg,
     lensMoved,
     lensProbeDistancePx,
-    mixLensEffect,
 } from "../lens";
+import { createLensBlend } from "../lens-blend";
 import { createMarkerTransition } from "../marker-motion";
 // The self-marker placement (style.ts is the SSOT, shared with the OSM
 // backend): where the chevron sits to clear the side cards and the bottom
@@ -290,39 +288,14 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // hidden (detached) or not yet placed, when a new spot takes no glide
         // of its own (see spotMotion).
         spotShown: false,
-        // The lens correction, between exactly two endpoints (see
-        // lensEffectAt). [lensTo] is the newest measurement of the tilted
-        // vector map's perspective (lens.ts) — null while none exists or the
-        // last one was implausible: no yaw and the flat offset — at
-        // generation [lensTo.gen], which every placement glides to.
-        // [lensFrom] is the correction the map showed when that measurement
-        // arrived, at generation [lensFrom.gen]: the previous measurement's
-        // lens when the map had reached it, else the correction moveCam last
-        // sent, frozen. A pose's lensGen between the two blends them
-        // (camera-glide.ts), so a new measurement glides in instead of
-        // turning the map in one frame, and straight from what the map
-        // shows: never through an older measurement in between. A
-        // generation is a counter, not a lens: a re-measurement that changes
-        // nothing visible replaces lensTo's lens in place, so even
-        // generation 0 can hold a measured lens.
-        // [lensTo.resized]: measured at another viewport size than the
-        // correction the blend starts from (see lensEffectAt).
-        lensTo: { gen: 0, lens: null as LensCalibration | null, resized: false },
-        lensFrom: {
-            gen: 0,
-            lens: null as LensCalibration | null,
-            frozen: null as LensEffect | null,
-        },
         // The generation the map shows (the last applied, see moveCam). The
-        // invariant that lets the blend keep only two endpoints: every glide
-        // target that carries a lensGen carries lensTo.gen, and a glide only
-        // moves the counter up from the value last applied (or read back,
-        // which is this one), so the map never shows a generation below
-        // lensFrom.gen and nothing ever reads an endpoint that was replaced.
+        // invariant that lets the blend (lens-blend.ts) keep only two
+        // endpoints: every glide target that carries a lensGen carries
+        // lensTo.gen, and a glide only moves the counter up from the value
+        // last applied (or read back, which is this one), so the map never
+        // shows a generation below lensFrom.gen and nothing ever reads an
+        // endpoint that was replaced.
         lensGen: 0,
-        // The lens correction moveCam last sent: what lensFrom freezes when a
-        // measurement arrives in the middle of a blend.
-        lensSent: { yawDeg: 0, x: 0, y: 0 },
         // The camera the lens was last measured at: the perspective only
         // changes with these, so a probe re-measures only when one moved.
         lensAt: { tilt: Number.NaN, zoom: Number.NaN, width: 0, height: 0 },
@@ -333,6 +306,8 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // re-measurement that changes nothing reports nothing.
         lensReport: "",
     };
+    // The lens correction's two endpoints and the correction last sent.
+    const lensBlend = createLensBlend();
 
     const chevron = chevronHandles();
     const markerEl = chevron.el;
@@ -517,7 +492,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             return { view: { zoom, heading: 0, offsetX, offsetY }, yaw: 0, tilt: 0 };
         }
         const tilt = shownTilt(pose.tilt ?? liveMap.getTilt() ?? 0);
-        const lens = lensEffectAt(pose.lensGen ?? state.lensGen, offsetX, offsetY, tilt);
+        const lens = lensBlend.effectAt(pose.lensGen ?? state.lensGen, offsetX, offsetY, tilt);
         const heading =
             pose.heading !== undefined
                 ? normalizeBearing(pose.heading - lens.yawDeg)
@@ -527,22 +502,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             yaw: lens.yawDeg,
             tilt,
         };
-    }
-
-    // The correction at lens generation [gen] (see state.lensTo): the newest
-    // lens's at or above lensTo.gen, lensFrom's at or below lensFrom.gen,
-    // and an even blend of the two in between.
-    function lensEffectAt(gen: number, offsetX: number, offsetY: number, tilt: number): LensEffect {
-        const { lensFrom: from, lensTo: to } = state;
-        const target = lensEffect(to.lens, offsetX, offsetY, tilt);
-        if (gen >= to.gen) return target;
-        const start = from.frozen ?? lensEffect(from.lens, offsetX, offsetY, tilt);
-        const mixed = mixLensEffect(start, target, (gen - from.gen) / (to.gen - from.gen));
-        // After a resize the old correction describes a camera the map no
-        // longer has: the anchor offset takes the new lens at once, so the
-        // fix stays under the chevron, and only the yaw (the road's lean)
-        // blends.
-        return to.resized ? { ...mixed, x: target.x, y: target.y } : mixed;
     }
 
     // One immediate camera move — the glide's per-frame step, and the jump.
@@ -578,7 +537,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         }
         if (zoomChanged) state.programmaticUntil.zoom = now + GESTURE_SUPPRESS_MS;
         if (state.isVector) {
-            state.lensSent = { yawDeg: yaw, x: view.offsetX, y: view.offsetY };
+            lensBlend.recordSent({ yawDeg: yaw, x: view.offsetX, y: view.offsetY });
             if (pose.heading !== undefined) {
                 opts.heading = view.heading;
                 // Before moveCamera: its heading_changed reports the compass.
@@ -617,11 +576,11 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
                 const recentre: GMCameraOptions = {
                     center: cameraCenterFor({ lat: pose.lat, lng: pose.lng }, settled.view),
                 };
-                state.lensSent = {
+                lensBlend.recordSent({
                     yawDeg: settled.yaw,
                     x: settled.view.offsetX,
                     y: settled.view.offsetY,
-                };
+                });
                 if (turned) {
                     recentre.heading = settled.view.heading;
                     state.lensYaw = settled.yaw;
@@ -657,7 +616,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const heading = state.isVector
             ? normalizeBearing(
                   mapHeading +
-                      lensEffectAt(
+                      lensBlend.effectAt(
                           lensGen,
                           offsetX * window.innerWidth,
                           offsetY * window.innerHeight,
@@ -769,32 +728,17 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const moved =
             resized ||
             lensMoved(
-                state.lensTo.lens,
+                lensBlend.newest(),
                 next,
                 state.spot.x * window.innerWidth,
                 state.spot.y * window.innerHeight,
                 liveMap.getTilt() ?? 0,
             );
         if (!moved) {
-            state.lensTo.lens = next;
+            lensBlend.replaceNewest(next);
             return;
         }
-        const shown = state.lensGen;
-        // What the map shows becomes the blend's start: the correction last
-        // sent, frozen, after a resize (the old lens would give another yaw
-        // at the chevron's new px spot) or mid-blend; else the newest lens
-        // when the map has reached it, or the start itself when the map has
-        // not left it (a detached map is not re-placed).
-        if (resized || (shown < state.lensTo.gen && shown > state.lensFrom.gen)) {
-            state.lensFrom = { gen: shown, lens: null, frozen: state.lensSent };
-        } else if (shown >= state.lensTo.gen) {
-            state.lensFrom = { gen: shown, lens: state.lensTo.lens, frozen: null };
-        }
-        state.lensTo = {
-            gen: Math.floor(Math.max(shown, state.lensTo.gen)) + 1,
-            lens: next,
-            resized,
-        };
+        lensBlend.blendTo(next, resized, state.lensGen);
         if (state.following) glideLens();
     }
 
@@ -951,7 +895,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             tilt: state.isVector ? fix.tilt : 0,
             offsetX: at.x,
             offsetY: at.y,
-            lensGen: state.lensTo.gen,
+            lensGen: lensBlend.targetGen(),
         };
     }
 
