@@ -5,10 +5,13 @@
 // pivot, and the gesture options. The test environment has no DOM, so the
 // page's few element and window accesses are stubbed here.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { MapEventKind, PageReporter } from "../bridge";
+import type { MapEventKind } from "../bridge";
 import { emptyPendingCalls } from "../bridge";
 import { LAYOUT_REFLOW_MS, shortestBearingDelta, smoothedBearing } from "../camera";
 import { markerDrop, markerXFraction } from "../style";
+import { chevronStyleStub } from "../testing/chevron-stub";
+import { fakeReporter } from "../testing/fake-reporter";
+import { DEFAULT_LAYOUT, HEAD_UNIT } from "../testing/head-unit";
 import { seeded } from "../testing/seeded";
 import { mercatorNorth } from "../testing/web-mercator-oracle";
 import { init } from "./googlemaps";
@@ -322,19 +325,14 @@ vi.mock("@googlemaps/js-api-loader", () => ({
     })),
 }));
 
-// The head unit's page and the host's default layout: markerPos 70 above a
-// 10% bottom band, right-hand cards over 42.8% of the width.
-const W = 853;
-const H = 512;
-const DROP = markerDrop(70, 0.1);
-const MX = markerXFraction(0.428);
+// The head unit's page and where the host's default layout puts the chevron.
+const W = HEAD_UNIT.width;
+const H = HEAD_UNIT.height;
+const DROP = markerDrop(DEFAULT_LAYOUT.markerPos, DEFAULT_LAYOUT.bottomSafe);
+const MX = markerXFraction(DEFAULT_LAYOUT.rightSafe);
 const FIX = { lat: 35.681, lng: 139.767 };
 
-const reporter = {
-    log: vi.fn<PageReporter["log"]>(),
-    report: vi.fn<PageReporter["report"]>(),
-    reportErrorThrottled: vi.fn<PageReporter["reportErrorThrottled"]>(),
-};
+const reporter = fakeReporter();
 
 // Where [loc] lands on screen, in px from the viewport centre (x right, y
 // down), through the fake map's perspective camera.
@@ -444,7 +442,13 @@ function push(
     win: Window,
     fix: { lat: number; lng: number },
     bearing: number,
-    { tilt = 55, zoom = 16, rightSafe = 0.428, leftSafe = 0, bottomSafe = 0.1 }: PushOptions = {},
+    {
+        tilt = DEFAULT_LAYOUT.tilt,
+        zoom = DEFAULT_LAYOUT.zoom,
+        rightSafe = DEFAULT_LAYOUT.rightSafe,
+        leftSafe = DEFAULT_LAYOUT.leftSafe,
+        bottomSafe = DEFAULT_LAYOUT.bottomSafe,
+    }: PushOptions = {},
 ): void {
     win.updateCamera(
         fix.lat,
@@ -452,11 +456,11 @@ function push(
         bearing,
         zoom,
         tilt,
-        70,
+        DEFAULT_LAYOUT.markerPos,
         bottomSafe,
         rightSafe,
         leftSafe,
-        "#3367d6",
+        DEFAULT_LAYOUT.markerColor,
     );
 }
 
@@ -476,23 +480,9 @@ async function boot(
     { mapId = "map-id", width = W, height = H }: BootOptions = {},
 ) {
     const path = { setAttribute: vi.fn(), getAttribute: () => null };
-    // The chevron's inline style, recording every property written.
-    const styleWrites: string[] = [];
-    const style = {
-        left: "50%",
-        top: "50%",
-        transform: "",
-        transition: "",
-        display: "none",
-        setProperty: vi.fn<(name: string, value: string) => void>(),
-    };
+    const { style, styleWrites } = chevronStyleStub();
     const marker = {
-        style: new Proxy(style, {
-            set(target, property, value) {
-                styleWrites.push(String(property));
-                return Reflect.set(target, property, value);
-            },
-        }),
+        style,
         classList: { remove: vi.fn(), toggle: vi.fn(), contains: () => false },
         querySelector: (selector: string) => (selector === "path" ? path : null),
     };
