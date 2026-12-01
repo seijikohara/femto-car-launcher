@@ -11,9 +11,9 @@ import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
-import io.github.seijikohara.femto.ui.destination.DestinationPanelHost
+import io.github.seijikohara.femto.ui.destination.DestinationRoute
 import io.github.seijikohara.femto.ui.destination.LastFix
-import io.github.seijikohara.femto.ui.drawer.AppDrawerPanelHost
+import io.github.seijikohara.femto.ui.drawer.AppsPanelRoute
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -183,7 +183,7 @@ internal fun DashboardPanelHosts(
         visible = appsExpanded,
         modifier = Modifier.fillMaxSize().padding(outerPad),
     ) {
-        AppDrawerPanelHost(
+        AppsPanelRoute(
             onClose = onCloseApps,
             hazeState = hazeState,
             glassConfig = glassConfig,
@@ -202,7 +202,7 @@ internal fun DashboardPanelHosts(
         visible = destinationExpanded,
         modifier = Modifier.fillMaxSize().padding(outerPad),
     ) {
-        DestinationPanelHost(
+        DestinationRoute(
             lastFix =
                 uiState.location?.let {
                     LastFix(

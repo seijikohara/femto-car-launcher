@@ -119,11 +119,11 @@ internal fun DashboardScaffold(
     // OpenDestinations actions are intercepted here rather than routed to the
     // ViewModel. rememberSaveable keeps an open panel open across rotation.
     // The holder also keeps a point a long press on the map picked, until the
-    // destination panel's ViewModel has taken it (DestinationPanelHost).
+    // destination panel's ViewModel has taken it (DestinationRoute).
     val panelsState = rememberDashboardPanelsState()
     // A place another app sent opens the destination panel, in any motion
-    // state: the driver chose it in that app. The panel's host hands the place
-    // to its ViewModel and empties the inbox (see DestinationPanelHost).
+    // state: the driver chose it in that app. The panel's route hands the place
+    // to its ViewModel and empties the inbox (see DestinationRoute).
     LaunchedEffect(receivedPlace) {
         if (receivedPlace != null) panelsState.open(DashboardPanel.DESTINATION)
     }

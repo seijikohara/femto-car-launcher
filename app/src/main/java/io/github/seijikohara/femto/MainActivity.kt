@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
                 // fullscreen choice so each re-applies it to its window (see
                 // ImmersiveSheetEffect). The app launcher is no longer a sheet — it
                 // is a maximize panel inside the dashboard (see DashboardOverlays /
-                // AppDrawerPanelHost).
+                // AppsPanelRoute).
                 val fullscreen = settings.fullscreen == FullscreenSetting.ON
                 // The font picker opens over settings for one slot at a time; null = closed.
                 var fontPickerSlot by rememberSaveable { mutableStateOf<FontSlot?>(null) }

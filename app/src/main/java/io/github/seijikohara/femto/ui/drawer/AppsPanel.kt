@@ -43,8 +43,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.EllipsisVertical
@@ -58,7 +56,6 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
-import io.github.seijikohara.femto.data.apps.DrawerPreferences
 import io.github.seijikohara.femto.ui.common.ExpandedSearch
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.PanelIconButton
@@ -93,7 +90,7 @@ internal const val APP_DRAWER_ICON_SIZE_TEST_TAG = "app-drawer-icon-size"
  * the query; the panel underneath stays unfiltered. The system back gesture
  * collapses the panel via [onClose].
  *
- * Pure UI — the caller ([AppDrawerPanelHost]) owns the view-model, which holds
+ * Pure UI — the caller ([AppsPanelRoute]) owns the view-model, which holds
  * the preferences, so this composable stays previewable and golden-testable.
  */
 @Composable
@@ -380,42 +377,6 @@ private val IconSizeOptions =
                 DrawerIconSize.EXTRA_LARGE -> R.string.drawer_icon_size_extra_large
             }
     }
-
-/**
- * Route wrapper for [AppsPanel]: obtains the activity-scoped [AppDrawerViewModel]
- * (self-contained — it launches apps, records the launch in the recent
- * history, and reads and writes the persisted [DrawerPreferences]).
- *
- * Dispatched from [DashboardOverlays] inside the maximize-panel AnimatedVisibility.
- * A [AppDrawerAction.Refresh] runs on every open because the view-model outlives
- * collapse, so installs/uninstalls since the last open appear. A launch collapses
- * the panel via [onClose] so returning to the launcher shows the dashboard.
- */
-@Composable
-internal fun AppDrawerPanelHost(
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    hazeState: HazeState = rememberHazeState(),
-    glassConfig: GlassConfig = GlassConfig(),
-    fullscreen: Boolean = false,
-) {
-    val viewModel: AppDrawerViewModel = viewModel(factory = AppDrawerViewModelFactory)
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.onAction(AppDrawerAction.Refresh) }
-
-    AppsPanel(
-        uiState = uiState,
-        onAction = { action ->
-            viewModel.onAction(action)
-            if (action is AppDrawerAction.Launch) onClose()
-        },
-        onClose = onClose,
-        modifier = modifier,
-        hazeState = hazeState,
-        glassConfig = glassConfig,
-        fullscreen = fullscreen,
-    )
-}
 
 @PreviewLightDark
 @Composable

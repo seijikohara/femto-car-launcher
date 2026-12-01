@@ -47,7 +47,7 @@ internal class DashboardPanelsState(
     }
 
     // Not saved: the destination panel's ViewModel takes the point and keeps it
-    // from then on, across a rotation too (see DestinationPanelHost).
+    // from then on, across a rotation too (see DestinationRoute).
     var mapPick: PlaceTarget.Point? by mutableStateOf(null)
 
     companion object {
