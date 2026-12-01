@@ -24,7 +24,7 @@ import {
     OVERVIEW_MARGIN_PX,
     OVERVIEW_MAX_ZOOM,
     OVERVIEW_MIN_ZOOM,
-    type OverviewInsets,
+    type OverviewRequest,
     overviewFit,
     overviewStepZoom,
     REFOLLOW_MOTION,
@@ -118,11 +118,6 @@ export interface FollowEngine {
     onHostResume: () => void;
 }
 
-// The route overview's life: "idle" without a request; "requested" until a
-// fit first succeeds; "shown" while the camera shows the routes; "dismissed"
-// once the user re-attached the follow during it, until the clear.
-type OverviewPhase = "idle" | "requested" | "shown" | "dismissed";
-
 // A whole camera, as a detached map is remembered and restored.
 type CameraView = Required<
     Pick<FollowCameraOpts, "center" | "zoom" | "bearing" | "pitch" | "padding">
@@ -131,6 +126,26 @@ type CameraView = Required<
 // The camera a shown overview returns to on its clear: the follow, or the
 // detached camera as the overview found it.
 type OverviewOrigin = { kind: "following" } | { kind: "detached"; camera: CameraView };
+
+// The route overview's life, each phase with the data it uses: "idle"
+// without a request; "requested" until a fit first succeeds; "shown" while
+// the camera shows the routes; "dismissed" once the user re-attached the
+// follow during it, until the clear. [request] is the latest
+// setRouteOverview: its insets, and the zoom-button offset every fit adds.
+type OverviewState =
+    | { phase: "idle" }
+    | { phase: "requested"; request: OverviewRequest }
+    | {
+          phase: "shown";
+          request: OverviewRequest;
+          // Set when the overview is first shown.
+          origin: OverviewOrigin;
+          // The user moved the camera while the overview was shown: a
+          // gesture, or the overview's zoom buttons. A refit would then
+          // take the map out of the user's hands.
+          userMoved: boolean;
+      }
+    | { phase: "dismissed" };
 
 export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     const { reporter, chevron, map } = deps;
@@ -165,24 +180,12 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         overviewLines: [] as readonly (readonly [number, number])[][],
         // The route overview (setRouteOverview). While shown, the engine is
         // detached (following is false) with the auto re-follow suspended.
-        overview: {
-            phase: "idle" as OverviewPhase,
-            // The latest request's insets, as fractions; null when idle.
-            insets: null as OverviewInsets | null,
-            // The latest request's zoom-button offset; every fit adds it.
-            zoomSteps: 0,
-            // Set when the overview is first shown.
-            origin: null as OverviewOrigin | null,
-            // The user moved the camera while the overview was shown: a
-            // gesture, or the overview's zoom buttons. A refit would then
-            // take the map out of the user's hands.
-            userMoved: false,
-            // The detached camera a clear is easing back to, until that ease
-            // ends: an overview requested meanwhile remembers this, not the
-            // camera halfway home. Dropped when the user moves the map, which
-            // ends the ease where the user leaves it.
-            returning: null as { camera: CameraView; untilMs: number } | null,
-        },
+        overview: { phase: "idle" } as OverviewState,
+        // The detached camera a clear is easing back to, until that ease
+        // ends: an overview requested meanwhile remembers this, not the
+        // camera halfway home. Dropped when the user moves the map, which
+        // ends the ease where the user leaves it.
+        overviewReturning: null as { camera: CameraView; untilMs: number } | null,
     };
 
     // Grey the chevron (and the detached-mode clone) when fixes stop arriving.
@@ -255,10 +258,12 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     // Every phase change goes through here, so the host hears exactly once
     // each time the overview starts or stops being shown, whatever ends it:
     // the host's zoom buttons step the overview only while it is shown.
-    function setOverviewPhase(phase: OverviewPhase): void {
+    function setOverview(next: OverviewState): void {
         const wasShown = state.overview.phase === "shown";
-        state.overview.phase = phase;
-        if (wasShown !== (phase === "shown")) reporter.report("overview", phase === "shown");
+        state.overview = next;
+        if (wasShown !== (next.phase === "shown")) {
+            reporter.report("overview", next.phase === "shown");
+        }
     }
 
     function setFollowing(follow: boolean): void {
@@ -269,9 +274,9 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // The user pressed locate during the overview (the auto re-follow
             // is suspended while it is shown): later route or inset pushes
             // must not pull the camera back.
-            if (state.overview.phase === "shown") setOverviewPhase("dismissed");
+            if (state.overview.phase === "shown") setOverview({ phase: "dismissed" });
             // The ease home replaces any return ease in flight.
-            state.overview.returning = null;
+            state.overviewReturning = null;
             refollow.cancel();
             state.geoMarker?.remove();
             state.geoMarker = null;
@@ -300,7 +305,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     // and a return ease ends where the user stops it.
     function noteUserMove(): void {
         if (state.overview.phase === "shown") state.overview.userMoved = true;
-        state.overview.returning = null;
+        state.overviewReturning = null;
     }
 
     // dragstart fires only for user drags; zoom/rotate/pitch start also fire
@@ -356,8 +361,8 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         const overview = state.overview;
         const refit = overview.phase === "shown" && !overview.userMoved;
         if (overview.phase !== "requested" && !refit) return;
-        const insets = overview.insets;
-        if (!insets || state.overviewLines.length === 0) return;
+        if (state.overviewLines.length === 0) return;
+        const { insets } = overview.request;
         const container = map.getContainer();
         const width = container.clientWidth || 0;
         const height = container.clientHeight || 0;
@@ -380,9 +385,9 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         });
         if (!fit) return;
         if (overview.phase === "requested") {
-            const returning = overview.returning;
-            overview.returning = null;
-            overview.origin = state.following
+            const returning = state.overviewReturning;
+            state.overviewReturning = null;
+            const origin: OverviewOrigin = state.following
                 ? { kind: "following" }
                 : {
                       kind: "detached",
@@ -394,8 +399,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // Shown before anything moves: the ease below interrupts any
             // camera move in flight, whose end events arrive inside the
             // easeTo call and must find the auto re-follow suspended.
-            setOverviewPhase("shown");
-            overview.userMoved = false;
+            setOverview({ phase: "shown", request: overview.request, origin, userMoved: false });
             refollow.cancel();
             // The vehicle as the detached mode shows it: the geo marker, the
             // chevron hidden, and a follow event that lights the host's
@@ -404,7 +408,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         }
         map.easeTo({
             center: fit.center,
-            zoom: overviewStepZoom(fit.zoom, overview.zoomSteps),
+            zoom: overviewStepZoom(fit.zoom, overview.request.zoomSteps),
             bearing: 0,
             pitch: 0,
             padding,
@@ -534,18 +538,24 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 );
                 return;
             }
-            const overview = state.overview;
-            const previous = overview.insets;
+            const current = state.overview;
+            // A dismissed overview keeps no request: whatever arrives, it
+            // stays dismissed until the clear, and fits nothing.
+            const previous =
+                current.phase === "requested" || current.phase === "shown" ? current.request : null;
             const insetsChanged =
                 previous === null ||
-                previous.top !== request.insets.top ||
-                previous.right !== request.insets.right ||
-                previous.bottom !== request.insets.bottom ||
-                previous.left !== request.insets.left;
-            const stepDelta = request.zoomSteps - overview.zoomSteps;
-            overview.insets = request.insets;
-            overview.zoomSteps = request.zoomSteps;
-            if (overview.phase === "idle") setOverviewPhase("requested");
+                previous.insets.top !== request.insets.top ||
+                previous.insets.right !== request.insets.right ||
+                previous.insets.bottom !== request.insets.bottom ||
+                previous.insets.left !== request.insets.left;
+            const stepDelta = request.zoomSteps - (previous?.zoomSteps ?? 0);
+            if (current.phase === "idle") {
+                setOverview({ phase: "requested", request });
+            } else if (current.phase !== "dismissed") {
+                current.request = request;
+            }
+            const overview = state.overview;
             // Entering, or a refit to new insets the user has left alone:
             // the fit carries the steps.
             if (overview.phase !== "shown" || (insetsChanged && !overview.userMoved)) {
@@ -570,11 +580,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             const origin = overview.phase === "shown" ? overview.origin : null;
             // Forgotten first: the moves below must find the auto re-follow
             // no longer suspended.
-            setOverviewPhase("idle");
-            overview.insets = null;
-            overview.zoomSteps = 0;
-            overview.origin = null;
-            overview.userMoved = false;
+            setOverview({ phase: "idle" });
             if (!origin) return;
             if (origin.kind === "following") {
                 // The follow view derives from the host's settings and the
@@ -582,7 +588,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 setFollowing(true);
                 return;
             }
-            overview.returning = {
+            state.overviewReturning = {
                 camera: origin.camera,
                 untilMs: Date.now() + ROUTE_OVERVIEW_MOTION.durationMs,
             };
