@@ -49,7 +49,7 @@ import kotlin.test.assertEquals
  * state must leave the composition once the dissolve settles). The keyed
  * tests pin the content key: a new state under the showing key reaches that
  * layer with no dissolve, and a new key dissolves with the leaving layer
- * drawing its key's last state.
+ * drawing its key's last state. One test pins the tier's default, the theme's.
  *
  * Golden provenance: unlike the text-bearing screens (whose goldens must be
  * recorded on the CI OS — see DashboardScreenshotTest), these two goldens are
@@ -200,6 +200,25 @@ class ContentCrossfadeDissolveTest {
         commitMidFade("b2")
 
         assertEquals(listOf(1, 0, 1), shown("a1", "b1", "b2"))
+    }
+
+    // No tier given: the theme's OFF makes the new key replace the old at once, where STANDARD would still show both.
+    @Test
+    fun `the tier defaults to the one the theme carries`() {
+        state = "a1"
+        composeTestRule.setContent {
+            FemtoTheme(motionTier = MotionTier.OFF) {
+                Motion.ContentCrossfade(targetState = state, label = "themed") { shown ->
+                    Box(modifier = Modifier.size(64.dp).testTag(shown))
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        commitMidFade("b1")
+
+        assertEquals(listOf(0, 1), shown("a1", "b1"))
     }
 
     // A key that comes back before its dissolve ends: the other key's layer fades back out rather than vanishing, and

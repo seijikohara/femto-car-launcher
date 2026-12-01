@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import android.location.Location
-import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -34,13 +32,11 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.location.isFresh
 import io.github.seijikohara.femto.data.routing.OnLinePoint
 import io.github.seijikohara.femto.data.routing.RoutePoint
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.attributionCredit
-import kotlinx.coroutines.delay
 
 /**
  * Map tile surface + permission fallback. Renders via [WebMapView], a
@@ -251,23 +247,6 @@ internal fun Attribution(
         )
     }
 }
-
-/**
- * Re-evaluate [location] freshness on a 1 s tick so the marker can grey out when
- * fixes stop arriving (a tunnel): the location flow forwards each fix verbatim
- * and never emits null on signal loss, so a stale fix would otherwise read as
- * live forever. A new fix restarts the tick (the key changes) and re-greens the
- * marker. Once stale, the loop stops — nothing changes until the next fix.
- */
-@Composable
-internal fun rememberLocationFresh(location: Location): Boolean =
-    produceState(initialValue = true, location) {
-        while (true) {
-            value = location.isFresh(SystemClock.elapsedRealtimeNanos())
-            if (!value) break
-            delay(1_000L)
-        }
-    }.value
 
 @Composable
 internal fun Fallback(modifier: Modifier = Modifier) =

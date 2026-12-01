@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.weather.DailyForecast
 import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.data.weather.WeatherCode
@@ -82,7 +81,6 @@ internal fun WeatherPanel(
     modifier: Modifier = Modifier,
     // A tap on the data credit; opens the licences and credits screen.
     onOpenLicenses: () -> Unit = {},
-    motionTier: MotionTier = MotionTier.STANDARD,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
 ) = MaximizePanel(
@@ -106,26 +104,25 @@ internal fun WeatherPanel(
         // on the data, they sit inside the scrolling Column rather than around
         // it, which they would otherwise recreate on every refresh, losing the
         // user's scroll position (see Motion.ContentCrossfade).
-        Motion.ContentCrossfade(targetState = snapshot, tier = motionTier, label = "weatherPanelHero") {
+        Motion.ContentCrossfade(targetState = snapshot, label = "weatherPanelHero") {
             Hero(snapshot = it, temperatureUnit = temperatureUnit, is24Hour = is24Hour)
         }
         if (snapshot.hourly.size >= 2) {
             // Keyed on the hourly DATA (not the snapshot, whose fetchedAt changes
             // every refresh): a periodic refetch with identical hours must not
             // dissolve the settled curve and replay its draw-on.
-            Motion.ContentCrossfade(targetState = snapshot.hourly, tier = motionTier, label = "weatherPanelCurve") {
+            Motion.ContentCrossfade(targetState = snapshot.hourly, label = "weatherPanelCurve") {
                 WeatherTempCurve(
                     hourly = it,
                     sunrise = snapshot.sunrise,
                     sunset = snapshot.sunset,
                     temperatureUnit = temperatureUnit,
                     is24Hour = is24Hour,
-                    motionTier = motionTier,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        Motion.ContentCrossfade(targetState = snapshot, tier = motionTier, label = "weatherPanelDetails") {
+        Motion.ContentCrossfade(targetState = snapshot, label = "weatherPanelDetails") {
             if (portrait) {
                 Column(verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap)) {
                     if (it.daily.isNotEmpty()) DailyRangeList(it, temperatureUnit)

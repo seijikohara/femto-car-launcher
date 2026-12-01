@@ -162,7 +162,13 @@ internal interface LocationSettingsStore {
     suspend fun resetToDefaults()
 }
 
-private val Context.locationDataStore: DataStore<Preferences> by preferencesDataStore(name = "location_preferences")
+/**
+ * The DataStore file name. `data_extraction_rules.xml` excludes
+ * `datastore/<name>.preferences_pb`, so a rename must move those rules too.
+ */
+internal const val LOCATION_STORE_NAME = "location_preferences"
+
+private val Context.locationDataStore: DataStore<Preferences> by preferencesDataStore(name = LOCATION_STORE_NAME)
 
 /** DataStore-backed accessor for [LocationSettings]. Modelled on [DisplayPreferences]. */
 internal class LocationPreferences(

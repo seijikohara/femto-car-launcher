@@ -29,4 +29,13 @@ internal class FakeFontSelectionStore(
     override suspend fun resetToDefaults() {
         state.value = FontSelection.System
     }
+
+    private fun FontSelection.with(
+        slot: FontSlot,
+        source: FontSource,
+    ): FontSelection =
+        when (slot) {
+            FontSlot.LATIN -> copy(latin = source)
+            FontSlot.CJK -> copy(cjk = source)
+        }
 }

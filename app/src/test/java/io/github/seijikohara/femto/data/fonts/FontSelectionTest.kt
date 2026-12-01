@@ -11,20 +11,6 @@ class FontSelectionTest {
     }
 
     @Test
-    fun `with sets only the targeted slot`() {
-        val selection = FontSelection.System.with(FontSlot.LATIN, FontSource.GoogleFonts("Roboto"))
-        assertEquals(FontSource.GoogleFonts("Roboto"), selection.latin)
-        assertEquals(FontSource.SystemDefault, selection.cjk)
-    }
-
-    @Test
-    fun `with SystemDefault clears the targeted slot`() {
-        val selection =
-            FontSelection(latin = FontSource.GoogleFonts("Roboto"), cjk = FontSource.GoogleFonts("Noto Sans JP"))
-        assertEquals(FontSource.SystemDefault, selection.with(FontSlot.LATIN, FontSource.SystemDefault).latin)
-    }
-
-    @Test
     fun `sourceFor reads the matching slot`() {
         val selection = FontSelection(latin = FontSource.GoogleFonts("Inter"), cjk = FontSource.GoogleFonts("M PLUS 2"))
         assertEquals(FontSource.GoogleFonts("Inter"), selection.sourceFor(FontSlot.LATIN))

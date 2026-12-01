@@ -2,7 +2,7 @@ package io.github.seijikohara.femto.ui.settings
 
 import io.github.seijikohara.femto.data.display.SettingsSectionId
 import io.github.seijikohara.femto.data.video.VideoSettings
-import io.github.seijikohara.femto.data.video.adoptSource
+import io.github.seijikohara.femto.data.video.adoptSourceOrRefusal
 import io.github.seijikohara.femto.testfixtures.FakeVideoSettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeVideoSourceGrants
 import io.github.seijikohara.femto.testfixtures.fakeSettingsViewModel
@@ -91,7 +91,7 @@ class SettingsViewModelVideoTest {
             assertEquals(true, vm.uiState.value.video.pickFailed)
 
             // The dashboard adopts a file through the same store.
-            videoStore.adoptSource(OTHER_FILE, FakeVideoSourceGrants())
+            assertEquals(null, videoStore.adoptSourceOrRefusal(OTHER_FILE, FakeVideoSourceGrants()))
             advanceUntilIdle()
 
             assertEquals(false, vm.uiState.value.video.pickFailed)

@@ -43,7 +43,6 @@ import com.composables.icons.lucide.WifiHigh
 import com.composables.icons.lucide.WifiLow
 import com.composables.icons.lucide.WifiZero
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.system.SystemStatus
 import io.github.seijikohara.femto.ui.home.HomeAction
@@ -60,7 +59,6 @@ internal fun StatusCluster(
     // its declared order (today's factory cluster) so an omitted argument
     // renders byte-identical to before this parameter existed.
     order: List<DockStatusId> = DockStatusId.entries,
-    motionTier: MotionTier = MotionTier.STANDARD,
     // Dispatches the long-press edit menu's Move/Hide/Reset actions; the
     // default no-op keeps every caller that has nothing to wire (there is
     // none left in production, but a stray preview or test) compiling.
@@ -77,7 +75,6 @@ internal fun StatusCluster(
                     vertical = vertical,
                     canMoveLeft = index > 0,
                     canMoveRight = index < order.lastIndex,
-                    tier = motionTier,
                     onAction = onAction,
                 )
             }
@@ -129,7 +126,6 @@ private fun EditableStatusIndicator(
     vertical: Boolean,
     canMoveLeft: Boolean,
     canMoveRight: Boolean,
-    tier: MotionTier,
     onAction: (HomeAction) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -146,7 +142,7 @@ private fun EditableStatusIndicator(
                     detectTapGestures(onLongPress = { menuOpen = true })
                 },
     ) {
-        StatusIndicator(id, status, tier)
+        StatusIndicator(id, status)
         DockEditMenu(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
@@ -170,7 +166,6 @@ private fun EditableStatusIndicator(
 private fun StatusIndicator(
     id: DockStatusId,
     status: SystemStatus,
-    tier: MotionTier,
 ) {
     when (id) {
         DockStatusId.CELLULAR -> {
@@ -192,7 +187,6 @@ private fun StatusIndicator(
                         stringResource(
                             if (active) R.string.status_cellular_connected else R.string.status_cellular_disconnected,
                         ),
-                    tier = tier,
                 )
             }
         }
@@ -207,7 +201,6 @@ private fun StatusIndicator(
                     stringResource(
                         if (status.wifiConnected) R.string.status_wifi_connected else R.string.status_wifi_disconnected,
                     ),
-                tier = tier,
             )
         }
 
@@ -226,16 +219,15 @@ private fun StatusIndicator(
                             else -> R.string.status_bluetooth_off
                         },
                     ),
-                tier = tier,
             )
         }
 
         DockStatusId.GPS -> {
-            GpsIndicator(fixed = status.gpsFixed, satelliteCount = status.gpsSatelliteCount, tier = tier)
+            GpsIndicator(fixed = status.gpsFixed, satelliteCount = status.gpsSatelliteCount)
         }
 
         DockStatusId.BATTERY -> {
-            BatteryIndicator(percent = status.batteryPercent, charging = status.charging, tier = tier)
+            BatteryIndicator(percent = status.batteryPercent, charging = status.charging)
         }
     }
 }
@@ -298,7 +290,6 @@ private fun StatusIcon(
     icon: ImageVector,
     active: Boolean,
     description: String,
-    tier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Motion.ContentCrossfade(
     // Key on the (glyph, lit-state) pair so a signal-ramp glyph swap or a
@@ -306,7 +297,6 @@ private fun StatusIcon(
     // cluster from reflowing. Both values ride the target so the outgoing layer
     // fades the old glyph out rather than snapping straight to the new one.
     targetState = Pair(icon, active),
-    tier = tier,
     label = "statusIcon",
     modifier = modifier,
 ) { (glyph, lit) ->
@@ -325,13 +315,11 @@ private fun StatusIcon(
 private fun GpsIndicator(
     fixed: Boolean,
     satelliteCount: Int,
-    tier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Motion.ContentCrossfade(
     // The whole indicator (satellite glyph + count) dissolves together on a
     // fix/lost flip or a satellite-count change, keyed on that discrete pair.
     targetState = Pair(fixed, satelliteCount),
-    tier = tier,
     label = "gps",
     modifier = modifier,
 ) { (isFixed, count) ->
@@ -364,13 +352,11 @@ private fun GpsIndicator(
 private fun BatteryIndicator(
     percent: Int?,
     charging: Boolean,
-    tier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Motion.ContentCrossfade(
     // The whole indicator (battery glyph + percent) dissolves together on a
     // level-bucket, charging, or percent change, keyed on that discrete pair.
     targetState = Pair(percent, charging),
-    tier = tier,
     label = "battery",
     modifier = modifier,
 ) { (pct, isCharging) ->

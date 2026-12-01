@@ -95,12 +95,6 @@ internal sealed interface HomeEvent {
      */
     data object OpenAssistant : HomeEvent
 
-    /** Persist a nav-button reorder from the dock's long-press menu. */
-    data class MoveDockNav(
-        val id: DockNavId,
-        val direction: Int,
-    ) : HomeEvent
-
     /** Persist the dock edit-mode drag-reorder's new full nav order. */
     data class SetDockNavOrder(
         val order: List<DockNavId>,

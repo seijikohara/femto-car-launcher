@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Music
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.trackKey
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -67,7 +66,6 @@ internal fun AlbumArt(
     nowPlaying: NowPlaying,
     modifier: Modifier = Modifier,
     onTap: (() -> Unit)? = null,
-    motionTier: MotionTier = MotionTier.STANDARD,
 ) {
     // Optional tap: on the dashboard card the art is the expand-to-panel
     // affordance (the TransportButton idiom: clickable + explicit content
@@ -112,7 +110,7 @@ internal fun AlbumArt(
         // The dissolve targets the held art, so it fires only on a real artwork
         // change (track switch, or art conceded after the grace window) — never on
         // the per-emission re-wrap or a transient gap mid-track-change.
-        Motion.ContentCrossfade(targetState = shownArt, tier = motionTier, label = "albumArt") { art ->
+        Motion.ContentCrossfade(targetState = shownArt, label = "albumArt") { art ->
             if (art != null) {
                 Image(
                     bitmap = art,
@@ -222,7 +220,6 @@ internal fun MusicMetaAndProgress(
     // cards apply the same tap-to-expand idiom to their whole card instead of a
     // single row, since (unlike this one) they have no other clickable children.
     onExpand: (() -> Unit)? = null,
-    motionTier: MotionTier = MotionTier.STANDARD,
     // Scroll long title / artist / album lines to their full length while the
     // vehicle is stationary; static ellipsis while moving. See [MetaLine].
     stationary: Boolean = false,
@@ -251,7 +248,6 @@ internal fun MusicMetaAndProgress(
                 text = title,
                 style = titleStyle,
                 color = MaterialTheme.colorScheme.onSurface,
-                tier = motionTier,
                 marquee = stationary,
             )
             MetaLine(
@@ -260,7 +256,6 @@ internal fun MusicMetaAndProgress(
                 text = artist?.takeUnless { it.isBlank() } ?: "—",
                 style = secondaryStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                tier = motionTier,
                 marquee = stationary,
             )
             // Composed only when showAlbum is on: the setting hides the album line
@@ -274,7 +269,6 @@ internal fun MusicMetaAndProgress(
                     text = album?.takeUnless { it.isBlank() } ?: "—",
                     style = secondaryStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    tier = motionTier,
                     marquee = stationary,
                     modifier = albumModifier,
                 )
@@ -421,7 +415,6 @@ private fun MetaLine(
     text: String,
     style: TextStyle,
     color: Color,
-    tier: MotionTier,
     modifier: Modifier = Modifier,
     // When set, an overflowing line scrolls end-to-end instead of ellipsizing, so
     // the full text is legible. Gated by the caller on the vehicle being
@@ -431,7 +424,6 @@ private fun MetaLine(
     marquee: Boolean = false,
 ) = Motion.ContentCrossfade(
     targetState = text,
-    tier = tier,
     label = "musicMetaLine",
     modifier = modifier,
 ) { lineText ->

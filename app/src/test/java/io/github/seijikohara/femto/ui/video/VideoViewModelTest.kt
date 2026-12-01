@@ -7,7 +7,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import io.github.seijikohara.femto.data.common.UI_SUBSCRIPTION_GRACE_MS
 import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.video.VIDEO_PICTURE_STOP_DWELL_MS
-import io.github.seijikohara.femto.data.video.adoptSource
+import io.github.seijikohara.femto.data.video.adoptSourceOrRefusal
 import io.github.seijikohara.femto.testfixtures.FakeVideoPlayer
 import io.github.seijikohara.femto.testfixtures.FakeVideoSettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeVideoSourceGrants
@@ -187,7 +187,7 @@ class VideoViewModelTest {
             assertTrue(viewModel.uiState.value.pickFailed)
 
             // Settings adopts a file through the same store.
-            store.adoptSource(SETTINGS_FILE, FakeVideoSourceGrants())
+            assertNull(store.adoptSourceOrRefusal(SETTINGS_FILE, FakeVideoSourceGrants()))
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.pickFailed)

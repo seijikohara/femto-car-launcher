@@ -111,20 +111,11 @@ internal interface DockSettingsStore {
     val statusOrder: Flow<List<DockStatusId>>
     val statusHidden: Flow<Set<DockStatusId>>
 
-    /** Replace the nav order wholesale (a future drag-reorder commit). */
+    /** Replace the nav order wholesale (the dock's drag-reorder commit). */
     suspend fun setNavOrder(value: List<DockNavId>)
 
     /** Hide [id] if currently shown, show it again if currently hidden. */
     suspend fun toggleNavHidden(id: DockNavId)
-
-    /** Swap [id] one step left/earlier (-1) or right/later (+1) within the visible nav order. */
-    suspend fun moveNav(
-        id: DockNavId,
-        direction: Int,
-    )
-
-    /** Replace the status-indicator order wholesale. */
-    suspend fun setStatusOrder(value: List<DockStatusId>)
 
     /**
      * Hide [id] if currently shown, show it again if currently hidden. Unlike
@@ -192,24 +183,6 @@ internal class DockPreferences(
             if (hiding && (current + id).containsAll(DockNavId.entries)) return@editOrLog
             val updated = if (hiding) current + id else current - id
             prefs[NAV_HIDDEN_KEY] = updated.mapTo(mutableSetOf()) { it.name }
-        }
-    }
-
-    override suspend fun moveNav(
-        id: DockNavId,
-        direction: Int,
-    ) {
-        context.dockDataStore.editOrLog(TAG) { prefs ->
-            val order = resolveDockOrder<DockNavId>(prefs[NAV_ORDER_KEY])
-            val hidden = resolveDockHidden<DockNavId>(prefs[NAV_HIDDEN_KEY])
-            prefs[NAV_ORDER_KEY] =
-                moveWithinVisible(order, hidden, id, direction).joinToString(ORDER_SEPARATOR) { it.name }
-        }
-    }
-
-    override suspend fun setStatusOrder(value: List<DockStatusId>) {
-        context.dockDataStore.editOrLog(TAG) {
-            it[STATUS_ORDER_KEY] = value.joinToString(ORDER_SEPARATOR) { id -> id.name }
         }
     }
 

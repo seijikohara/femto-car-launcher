@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -33,12 +32,8 @@ private val ClockFormatter24NoSeconds = DateTimeFormatter.ofPattern("HH:mm")
 private val ClockFormatter12NoSeconds = DateTimeFormatter.ofPattern("hh:mm")
 
 /**
- * Glass overlay anchored to the map pane's top-right corner.
- *
- * Time only — date / weekday / month are owned by [CalendarCard] in the
- * right pane. Background follows the mockup's `.glass-bg` token
- * (translucent surface container + 1 dp outline) so the overlay reads as
- * frosted glass over the map tiles below.
+ * Glass time overlay; the dashboard places it (`DashboardOverlays`). Time
+ * only — the date lives in [CalendarCard].
  *
  * The overlay self-times with a local [produceState] loop so the recomposition
  * is scoped to this `Text` alone. The shared minute-resolution `ClockTick`
@@ -53,7 +48,6 @@ internal fun ClockOverlay(
     showSeconds: Boolean = true,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-    motionTier: MotionTier = MotionTier.STANDARD,
     clock: Clock = Clock.systemDefaultZone(),
 ) {
     val now by produceState(initialValue = LocalTime.now(clock), showSeconds) {
@@ -79,7 +73,6 @@ internal fun ClockOverlay(
     val timeText = now.format(formatter)
     Motion.ContentCrossfade(
         targetState = timeText,
-        tier = motionTier,
         label = "clock",
         // Glass chrome + padding stay on the stable outer frame so only the time
         // text crossfades inside it, rather than dissolving the whole glass card.

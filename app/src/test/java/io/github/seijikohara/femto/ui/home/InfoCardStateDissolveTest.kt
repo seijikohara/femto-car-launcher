@@ -88,7 +88,6 @@ class InfoCardStateDissolveTest {
                 onExpand = {},
                 onPlay = {},
                 onResume = {},
-                motionTier = motionTier,
                 modifier = Modifier.width(CARD_WIDTH),
             )
         }
@@ -150,7 +149,6 @@ class InfoCardStateDissolveTest {
                 speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
                 is24Hour = true,
                 onExpand = {},
-                motionTier = motionTier,
                 modifier = Modifier.size(SMALL_CARD_WIDTH, SMALL_CARD_HEIGHT),
             )
         }
@@ -161,7 +159,6 @@ class InfoCardStateDissolveTest {
                 snapshot = calendar,
                 is24Hour = true,
                 onExpand = { calendarExpands++ },
-                motionTier = motionTier,
                 modifier = Modifier.size(SMALL_CARD_WIDTH, SMALL_CARD_HEIGHT),
             )
         }

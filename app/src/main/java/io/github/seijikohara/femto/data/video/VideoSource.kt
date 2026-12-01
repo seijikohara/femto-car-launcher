@@ -47,18 +47,12 @@ internal interface VideoSourceGrants {
  * once the store reads back the new record is the grant on the file it
  * replaces released. A grant that cannot be kept, or a write the store lost
  * (its writes log and swallow failures), leaves the current file and its
- * grant in place and returns false; the grant just taken is then let go, as
- * nothing names its file. Adoptions run one at a time across the process.
- */
-internal suspend fun VideoSettingsStore.adoptSource(
-    uri: String,
-    grants: VideoSourceGrants,
-): Boolean = adoptSourceOrRefusal(uri, grants) == null
-
-/**
- * [adoptSource], answering with the refusal to show for a pick it could not
- * keep, or null when it kept it. The refusal records the file the store named
- * at that moment, read under the same lock, so no other pick slips in between.
+ * grant in place; the grant just taken is then let go, as nothing names its
+ * file. Adoptions run one at a time across the process.
+ *
+ * Answers with the refusal to show for a pick it could not keep, or null when
+ * it kept it. The refusal records the file the store named at that moment,
+ * read under the same lock, so no other pick slips in between.
  */
 internal suspend fun VideoSettingsStore.adoptSourceOrRefusal(
     uri: String,
@@ -69,7 +63,7 @@ internal suspend fun VideoSettingsStore.adoptSourceOrRefusal(
     }
 
 /**
- * A pick [adoptSource] could not keep, tied to [sourceUri], the file the store
+ * A pick [adoptSourceOrRefusal] could not keep, tied to [sourceUri], the file the store
  * named when it was refused. The dashboard and Settings each show their own
  * refusal, and a later pick on either surface moves the record: from then on
  * the refusal describes a file choice that no longer stands, so it is no

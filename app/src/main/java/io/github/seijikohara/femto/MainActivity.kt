@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -136,7 +135,6 @@ class MainActivity : ComponentActivity() {
             withTimeoutOrNull(FONT_SPLASH_TIMEOUT_MS) { fontRepository.resolvedOnce.first { it } }
             fontsReady = true
         }
-        enableEmulatorMapRendering()
         enableEdgeToEdge()
         requestRuntimePermissions()
         observeBackgroundRanging()
@@ -298,7 +296,6 @@ class MainActivity : ComponentActivity() {
                     calendarDateOnly = settings.calendarDateOnly,
                     musicShowAlbum = settings.musicShowAlbum,
                     musicShowArt = settings.musicShowArt,
-                    motionTier = settings.motionTier,
                     glassConfig =
                         GlassConfig(
                             blurRadius = settings.glassBlurRadius.dp,
@@ -533,10 +530,6 @@ class MainActivity : ComponentActivity() {
                 if (display.assistantLaunch != AssistantLaunchSetting.SYSTEM || !launchSystemAssistant()) {
                     setShowAssistant(true)
                 }
-            }
-
-            is HomeEvent.MoveDockNav -> {
-                lifecycleScope.launch { dockPreferences.moveNav(event.id, event.direction) }
             }
 
             is HomeEvent.SetDockNavOrder -> {
@@ -781,35 +774,7 @@ class MainActivity : ComponentActivity() {
             Log.w(TAG, launchFailureLogLine("not permitted to launch", intent, e))
             false
         }
-
-    /**
-     * Nudge MapLibre's OpenGL `EGLConfigChooser` onto its emulator-safe config
-     * path when running on an emulator. The chooser only relaxes the EGL config
-     * (dropping `EGL_COLOR_BUFFER_TYPE`, which the software GL translator cannot
-     * present) when it detects an emulator, but its heuristics miss modern
-     * `sdk_gphone` AVDs. It reads the JVM property `ro.kernel.qemu`; setting it
-     * here — before any MapView builds its renderer — makes the map paint on the
-     * emulator. This is a no-op on real head units (the heuristic stays false),
-     * so production rendering is unchanged.
-     */
-    private fun enableEmulatorMapRendering() {
-        if (isProbablyEmulator() && System.getProperty(QEMU_PROPERTY) == null) {
-            System.setProperty(QEMU_PROPERTY, "1")
-        }
-    }
 }
-
-private fun isProbablyEmulator(): Boolean =
-    Build.FINGERPRINT.startsWith("generic") ||
-        Build.FINGERPRINT.contains("sdk_gphone") ||
-        Build.FINGERPRINT.contains("emulator", ignoreCase = true) ||
-        Build.MODEL.contains("sdk_gphone") ||
-        Build.MODEL.contains("Emulator") ||
-        Build.MODEL.contains("Android SDK built for") ||
-        Build.HARDWARE in setOf("ranchu", "ranchu64", "goldfish", "goldfish_arm64") ||
-        Build.PRODUCT.startsWith("sdk") ||
-        Build.PRODUCT.contains("sdk_gphone") ||
-        Build.BRAND.startsWith("generic")
 
 private const val TAG = "MainActivity"
 
@@ -831,8 +796,6 @@ internal fun launchFailureLogLine(
 // (see the fontsReady field). Far above a disk resolve, far below a painful
 // cold start.
 private const val FONT_SPLASH_TIMEOUT_MS = 1_500L
-
-private const val QEMU_PROPERTY = "ro.kernel.qemu"
 
 // Street-level zoom for the geo: handoff — close enough to read nearby roads
 // without dropping below neighbourhood context.

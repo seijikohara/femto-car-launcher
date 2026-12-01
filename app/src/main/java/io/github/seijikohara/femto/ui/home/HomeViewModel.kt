@@ -594,10 +594,6 @@ internal class HomeViewModel(
                 // dispatch it; a no-op if it ever reaches the ViewModel.
             }
 
-            is HomeAction.LaunchApp -> {
-                mutableEvents.tryEmit(HomeEvent.LaunchComponent(action.componentName))
-            }
-
             HomeAction.OpenMaps -> {
                 // Carry the latest fix so the maps app opens at the user's
                 // position; fall back to the category launcher (maps home) when
@@ -735,10 +731,6 @@ internal class HomeViewModel(
                 uiState.value.activeRoute
                     ?.choice
                     ?.let { closeRouteChoice(it.session) }
-            }
-
-            is HomeAction.MoveDockNav -> {
-                mutableEvents.tryEmit(HomeEvent.MoveDockNav(action.id, action.direction))
             }
 
             is HomeAction.SetDockNavOrder -> {

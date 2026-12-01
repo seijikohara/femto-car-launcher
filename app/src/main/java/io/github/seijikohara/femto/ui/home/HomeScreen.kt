@@ -12,7 +12,6 @@ import androidx.lifecycle.compose.currentStateAsState
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DockWidth
 import io.github.seijikohara.femto.data.display.DriverSide
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.update.UpdateManifest
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
@@ -49,7 +48,6 @@ internal fun HomeScreen(
     musicShowAlbum: Boolean = true,
     musicShowArt: Boolean = true,
     spectrum: StateFlow<FloatArray?>? = null,
-    motionTier: MotionTier = MotionTier.STANDARD,
     // The live map's connectivity reading (HomeViewModel.online).
     online: Boolean = true,
     // The build the update prompt asks about (HomeViewModel.updatePrompt), or null.
@@ -91,7 +89,6 @@ internal fun HomeScreen(
         musicShowAlbum = musicShowAlbum,
         musicShowArt = musicShowArt,
         spectrum = spectrum,
-        motionTier = motionTier,
         online = online,
         video = video,
         videoPictureVisible = videoPictureVisible,

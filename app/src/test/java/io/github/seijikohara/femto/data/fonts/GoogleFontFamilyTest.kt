@@ -8,7 +8,6 @@ class GoogleFontFamilyTest {
     @Test
     fun `japanese subset marks the family CJK-capable`() {
         val family = GoogleFontFamily("Noto Sans JP", subsets = listOf("latin", "japanese"))
-        assertTrue(family.supportsJapanese)
         assertTrue(family.supportsCjk)
     }
 

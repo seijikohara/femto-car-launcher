@@ -100,7 +100,7 @@ class DashboardScaffoldTest {
                 musicState = MusicCardState.Playing(fakeNowPlaying()),
             )
         rule.setContent {
-            FemtoTheme {
+            FemtoTheme(motionTier = MotionTier.OFF) {
                 DashboardScaffold(
                     uiState = uiState,
                     is24Hour = true,
@@ -110,7 +110,6 @@ class DashboardScaffoldTest {
                     mapConfig = MapConfig(),
                     panels = PanelVisibility(),
                     glassConfig = GlassConfig(),
-                    motionTier = MotionTier.OFF,
                     onAction = {},
                 )
             }
@@ -135,7 +134,7 @@ class DashboardScaffoldTest {
                 musicState = MusicCardState.Playing(fakeNowPlaying()),
             )
         rule.setContent {
-            FemtoTheme {
+            FemtoTheme(motionTier = MotionTier.OFF) {
                 DashboardScaffold(
                     uiState = uiState,
                     is24Hour = true,
@@ -145,7 +144,6 @@ class DashboardScaffoldTest {
                     mapConfig = MapConfig(),
                     panels = PanelVisibility(),
                     glassConfig = GlassConfig(),
-                    motionTier = MotionTier.OFF,
                     onAction = {},
                 )
             }

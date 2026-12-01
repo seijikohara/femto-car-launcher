@@ -83,7 +83,6 @@ class SpeedReadoutMotionTest {
                     speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
                     is24Hour = true,
                     onReset = {},
-                    motionTier = motionTier,
                     onExpand = { expands++ },
                     route = route,
                     reroute = reroute,

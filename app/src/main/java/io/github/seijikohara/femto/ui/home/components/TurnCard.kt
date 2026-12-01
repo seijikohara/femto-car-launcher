@@ -41,7 +41,6 @@ import com.composables.icons.lucide.VolumeX
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.ui.home.TurnCardState
 import io.github.seijikohara.femto.ui.home.TurnManeuver
@@ -117,10 +116,9 @@ internal fun TurnCard(
         }
     }
     val content = TurnCardContent(maneuver = state.maneuver, then = state.then, value = value, unit = unit, text = text)
-    val tier = Motion.tier(MaterialTheme.motionScheme)
     if (spoken == null) {
         Box(modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig).withSemantics()) {
-            TurnCardBody(content, form, voiceSlot = false, tier = tier)
+            TurnCardBody(content, form, voiceSlot = false)
         }
     } else {
         // The switch is the outer node: it measures at least the touch floor tall and reports the card's own height,
@@ -151,10 +149,9 @@ internal fun TurnCard(
                         .clip(MaterialTheme.shapes.large)
                         .indication(interactionSource, LocalIndication.current),
             ) {
-                TurnCardBody(content, form, voiceSlot = true, tier = tier)
+                TurnCardBody(content, form, voiceSlot = true)
                 Motion.ContentCrossfade(
                     targetState = spoken,
-                    tier = tier,
                     label = "turnCardVoice",
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = CardPaddingHorizontal),
                 ) { on ->
@@ -404,11 +401,9 @@ private fun TurnCardBody(
     content: TurnCardContent,
     form: TurnCardForm,
     voiceSlot: Boolean,
-    tier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Motion.ContentCrossfade(
     targetState = content,
-    tier = tier,
     label = "turnCardBody",
     modifier = modifier,
     // The row centres its content vertically, and the turn after next coming or going in a compact form changes the

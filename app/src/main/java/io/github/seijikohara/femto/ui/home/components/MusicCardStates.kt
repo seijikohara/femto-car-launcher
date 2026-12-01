@@ -18,16 +18,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Music
 import com.composables.icons.lucide.Play
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -182,7 +179,6 @@ internal fun MusicLastPlayedState(
     onLaunchSource: (String) -> Unit,
     showAlbum: Boolean,
     showArt: Boolean,
-    motionTier: MotionTier,
     // The marquee gate the Playing card's lines take: long lines scroll only
     // while the vehicle is stationary.
     stationary: Boolean,
@@ -209,7 +205,6 @@ internal fun MusicLastPlayedState(
             isPlaying = false,
             playbackSpeed = 1f,
             showAlbum = showAlbum,
-            motionTier = motionTier,
             stationary = stationary,
             captionInsteadOfProgress = stringResource(R.string.music_last_played),
             modifier = metaModifier,
