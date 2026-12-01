@@ -172,7 +172,8 @@ internal object Motion {
      * forgetting) the tier-aware spec. It dissolves through [CrossDissolve]
      * rather than the stock `Crossfade`, whose two-layer alpha dips combined
      * coverage mid-transition and let the live map bleed through the glass as
-     * a visible flick.
+     * a visible flick. [tier] defaults to the user's setting as the theme
+     * carries it, as [Presence]'s does.
      *
      * [contentKey] dissolves on a key derived from [targetState] rather than on the state itself, for content whose
      * kind should dissolve while its data changes in place (a card between its empty and its playing state, the
@@ -188,9 +189,9 @@ internal object Motion {
     @Composable
     fun <T> ContentCrossfade(
         targetState: T,
-        tier: MotionTier,
         label: String,
         modifier: Modifier = Modifier,
+        tier: MotionTier = Motion.tier(MaterialTheme.motionScheme),
         contentAlignment: Alignment = Alignment.TopStart,
         contentKey: (T) -> Any? = { it },
         content: @Composable (T) -> Unit,
