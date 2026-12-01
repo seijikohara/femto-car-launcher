@@ -39,6 +39,7 @@ import io.github.seijikohara.femto.ui.theme.cardMeta
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Full-screen calendar panel: a multi-day agenda over the live map.
@@ -142,7 +143,7 @@ internal fun CalendarPanel(
 // left until its running weight (event count as a cheap proxy for row height)
 // passes half the total, so a run of busy early days does not tower over a
 // light right column. At least one day always goes right.
-private fun List<DayCell>.splitAgendaColumns(): Pair<List<DayCell>, List<DayCell>> {
+internal fun List<DayCell>.splitAgendaColumns(): Pair<List<DayCell>, List<DayCell>> {
     val total = sumOf { it.events.size.coerceAtLeast(1) }
     val left = mutableListOf<DayCell>()
     val right = mutableListOf<DayCell>()
@@ -297,15 +298,21 @@ private fun AgendaEvent(
 private fun eventTimeRange(
     event: EventItem,
     is24Hour: Boolean,
-): String {
-    val formatter = clockTimeFormatter(is24Hour)
+): String = eventTimeRangeOrNull(event, clockTimeFormatter(is24Hour)) ?: stringResource(R.string.calendar_all_day)
+
+// The time range without the all-day words, which need a composition to resolve:
+// null when neither bound falls on the event's day.
+internal fun eventTimeRangeOrNull(
+    event: EventItem,
+    formatter: DateTimeFormatter,
+): String? {
     val start = event.time?.format(formatter)
     val end = event.endTime?.format(formatter)
     return when {
         start != null && end != null -> "$start – $end"
         start != null -> start
         end != null -> "– $end"
-        else -> stringResource(R.string.calendar_all_day)
+        else -> null
     }
 }
 
