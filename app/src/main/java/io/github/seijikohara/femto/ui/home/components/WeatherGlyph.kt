@@ -93,6 +93,29 @@ internal fun glyphTintFor(
         -> glyphs.cloud
     }
 
+// Whether the code reports falling snow, which the nowcast words as snow rather
+// than rain. Freezing rain stays rain there, although it shares the icy tint.
+// Exhaustive, like the glyph and tint mappings: a new code must take a side.
+internal val WeatherCode.isSnowfall: Boolean
+    get() =
+        when (this) {
+            WeatherCode.SNOW,
+            WeatherCode.SNOW_SHOWERS,
+            -> true
+
+            WeatherCode.CLEAR,
+            WeatherCode.PARTLY_CLOUDY,
+            WeatherCode.CLOUDY,
+            WeatherCode.FOG,
+            WeatherCode.DRIZZLE,
+            WeatherCode.RAIN,
+            WeatherCode.FREEZING_RAIN,
+            WeatherCode.RAIN_SHOWERS,
+            WeatherCode.THUNDERSTORM,
+            WeatherCode.UNKNOWN,
+            -> false
+        }
+
 @StringRes
 internal fun labelResFor(code: WeatherCode): Int =
     when (code) {
