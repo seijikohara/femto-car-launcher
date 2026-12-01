@@ -102,6 +102,7 @@ class DestinationViewModelTest {
         suggestOtherRoutes: suspend () -> Boolean = { true },
     ): DestinationViewModel {
         routing = RoutingFixture(tempFolder.root, StandardTestDispatcher(testScheduler))
+        val conditionsStore = FakeRouteConditionsStore(conditions).also { routeConditions = it }
         return DestinationViewModel(
             placesStore = FakeSavedPlacesStore(saved).also { store = it },
             motionFlow = motionFlow,
@@ -109,19 +110,26 @@ class DestinationViewModelTest {
             hasHandOffTarget = { handOffTarget },
             routingAvailable = flowOf(routingAvailable),
             placeLocator = placeLocator,
-            planner = routing.planner(),
-            tiles = routing.tiles,
-            activeRoute = activeRoute,
-            conditionsStore = FakeRouteConditionsStore(conditions).also { routeConditions = it },
-            nowElapsedRealtimeNanos = { nowNanos },
-            hasLocationPermission = { locationGranted },
-            currentFix = currentFix,
-            nowEpochMs = { routing.nowEpochMs },
-            cancelReroute = { rerouteCancels++ },
-            ioDispatcher = ioDispatcher,
-            startCandidates = { session, origin -> candidateStarts += session to origin },
-            cancelCandidates = { candidateCancels++ },
-            suggestOtherRoutes = suggestOtherRoutes,
+            conditionsStore = conditionsStore,
+            routeRunFactory = { scope ->
+                RouteRun(
+                    scope = scope,
+                    placeLocator = placeLocator,
+                    planner = routing.planner(),
+                    tiles = routing.tiles,
+                    activeRoute = activeRoute,
+                    conditionsStore = conditionsStore,
+                    nowElapsedRealtimeNanos = { nowNanos },
+                    hasLocationPermission = { locationGranted },
+                    currentFix = currentFix,
+                    nowEpochMs = { routing.nowEpochMs },
+                    cancelReroute = { rerouteCancels++ },
+                    ioDispatcher = ioDispatcher,
+                    startCandidates = { session, origin -> candidateStarts += session to origin },
+                    cancelCandidates = { candidateCancels++ },
+                    suggestOtherRoutes = suggestOtherRoutes,
+                )
+            },
         ).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
