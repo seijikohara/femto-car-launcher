@@ -19,10 +19,7 @@ import {
     type FollowOrientation,
     followMotion,
     followOrientation,
-    isPaddingOnlyReflow,
-    isRealPosition,
     LAYOUT_REFLOW_MS,
-    LOCATION_STALE_THRESHOLD_MS,
     markerTransitionStep,
     ORIENTATION_FLIP_MOTION,
     OVERVIEW_MARGIN_PX,
@@ -33,17 +30,16 @@ import {
     overviewStepZoom,
     REFOLLOW_MOTION,
     ROUTE_OVERVIEW_MOTION,
-    smoothedBearing,
 } from "./camera";
 import { createBearingReporter, type PageReporter } from "./bridge";
 import {
     type ChevronHandles,
     geoMarkerElement,
-    setChevronColor,
     setChevronStyle,
     setChevronTransform,
     startStaleTicker,
 } from "./chevron";
+import { createFixIntake, followPushOf } from "./fix-intake";
 import { createMarkerTransition } from "./marker-motion";
 import { markerPadLeft, markerPadRight, markerPadVertical, markerSpot } from "./style";
 
@@ -136,20 +132,15 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     // Lockstep control for a layout reflow — see isPaddingOnlyReflow
     // and marker-motion.ts.
     const markerTransition = createMarkerTransition(markerEl, LAYOUT_REFLOW_MS);
+    // The pushes' intake: the latest fix, its clock and the bearing
+    // smoothing.
+    const fixIntake = createFixIntake(chevron);
 
     // Mutable engine state in one const holder (let/var are banned — see
     // the lint block in vite.config.ts and no-let.js). Camera pushes and
     // follow flips all read and write through here.
     const state = {
         firstCamera: true,
-        // Wall-clock ms of the last camera push; 0 until the first fix. The
-        // stale ticker ages this to grey the chevron, and updateCamera
-        // measures the inter-fix interval from it to match its ease duration.
-        lastFixMs: 0,
-        // The bearing last applied to the camera, for jitter smoothing; null
-        // until the first fix (and reset after a signal gap) so those adopt
-        // the raw value.
-        lastBearing: null as number | null,
         // Camera-follow state: true (default) keeps the camera glued to the
         // fixes; a user gesture detaches it (free pan), and AUTO_REFOLLOW_MS
         // after the last gesture — or an explicit host setFollow(true) —
@@ -164,24 +155,6 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // arbitrary map), so a geo-anchored clone tracks the real GPS
         // position instead.
         geoMarker: null as GeoMarkerLike | null,
-        // The latest pushed fix, kept so a re-attach can ease the camera home
-        // and the geo marker can be (re)placed without waiting for the next
-        // fix.
-        lastFix: null as {
-            lon: number;
-            lat: number;
-            heading: number;
-            zoom: number;
-            tilt: number;
-            markerPos: number;
-            bottomSafe: number;
-            rightSafe: number;
-            leftSafe: number;
-        } | null,
-        // The zoom last pushed by the host; a change while detached is the
-        // user's +/- button, applied to the free camera about its padded
-        // centre (where the chevron was).
-        lastPushedZoom: 0,
         // The lines a route overview fits (setOverviewLines).
         overviewLines: [] as readonly (readonly [number, number])[][],
         // The route overview (setRouteOverview). While shown, the engine is
@@ -207,14 +180,10 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     };
 
     // Grey the chevron (and the detached-mode clone) when fixes stop arriving.
-    startStaleTicker(
-        chevron,
-        () => state.lastFixMs,
-        () => state.geoMarker?.getElement() ?? null,
-    );
+    startStaleTicker(chevron, fixIntake.lastFixMs, () => state.geoMarker?.getElement() ?? null);
 
     function syncGeoMarker(): void {
-        const fix = state.lastFix;
+        const fix = fixIntake.lastFix();
         if (!fix) return;
         if (!state.geoMarker) {
             state.geoMarker = deps.createGeoMarker(geoMarkerElement(chevron), [fix.lon, fix.lat]);
@@ -248,7 +217,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     }
 
     function easeHome(motion: CameraMotion): void {
-        const fix = state.lastFix;
+        const fix = fixIntake.lastFix();
         if (!fix) return;
         map.easeTo({
             center: [fix.lon, fix.lat],
@@ -387,7 +356,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             left: insets.left * width,
             right: insets.right * width,
         };
-        const fix = state.lastFix;
+        const fix = fixIntake.lastFix();
         const points = state.overviewLines.flat();
         const fit = overviewFit({
             widthPx: width,
@@ -457,43 +426,20 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             leftSafe,
             markerColor,
         ): void {
-            // Drop a push the Kotlin gate should already have filtered rather
-            // than letting it become the camera target; the last good fix stays.
-            if (!isRealPosition(lat, lon)) return;
-            // Captured before state.lastFix below is overwritten with this
-            // push: compared against it to tell a genuine GPS fix (the center
-            // moves) from a layout reflow (the center holds, only the
-            // safe-area padding changes) — see isPaddingOnlyReflow.
-            const previousFix = state.lastFix;
-            // Measure the inter-fix interval BEFORE refreshing lastFixMs: the
-            // ease duration matches it so each ease finishes as the next fix
-            // lands (followMotion).
-            const now = Date.now();
-            const sinceLastFixMs = state.lastFixMs > 0 ? now - state.lastFixMs : 0;
-            // A signal gap restarts bearing smoothing from the raw value (and
-            // snaps the camera — followMotion).
-            const signalGap = sinceLastFixMs > LOCATION_STALE_THRESHOLD_MS;
-            if (signalGap) state.lastBearing = null;
-            // A fresh fix: re-colour the chevron, feed the ripple the same
-            // colour, and clear any stale greyout from a prior signal gap.
-            setChevronColor(chevron, markerColor);
-            state.lastFixMs = now;
-            markerEl.classList.remove("stale");
-            const heading = smoothedBearing(state.lastBearing, bearing || 0);
-            state.lastBearing = heading;
-            const previousZoom = state.lastPushedZoom;
-            state.lastPushedZoom = Number.isFinite(zoom) ? zoom : 16;
-            state.lastFix = {
-                lon,
+            const intake = fixIntake.accept(
                 lat,
-                heading,
-                zoom: Number.isFinite(zoom) ? zoom : 16,
-                tilt: tilt || 0,
-                markerPos: markerPos || 0,
-                bottomSafe: bottomSafe || 0,
-                rightSafe: rightSafe || 0,
-                leftSafe: leftSafe || 0,
-            };
+                lon,
+                bearing,
+                zoom,
+                tilt,
+                markerPos,
+                bottomSafe,
+                rightSafe,
+                leftSafe,
+                markerColor,
+            );
+            if (!intake) return;
+            const { fix } = intake;
             if (!state.following) {
                 // Detached (free pan): the camera stays the user's, the
                 // geo-anchored marker tracks the fixes — except a pushed ZOOM
@@ -505,10 +451,10 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 // follow view and takes effect on its return, while the
                 // overview's own buttons arrive as setRouteOverview's steps.
                 if (state.overview.phase === "shown") return;
-                if (previousZoom > 0 && state.lastPushedZoom !== previousZoom) {
+                if (intake.zoomStepped) {
                     noteUserMove();
                     map.easeTo({
-                        zoom: state.lastPushedZoom,
+                        zoom: fix.zoom,
                         duration: DETACHED_ZOOM_STEP_MOTION.durationMs,
                         easing: DETACHED_ZOOM_STEP_MOTION.easing,
                         essential: true,
@@ -517,23 +463,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 return;
             }
             const reflowRemainingMs = markerTransition.remainingMs();
-            const motion = followMotion({
-                firstCamera: state.firstCamera,
-                signalGap,
-                // A dashboard layout change (dock position, card visibility,
-                // driver side) re-pushes the SAME fix with only the padding
-                // changed.
-                reflow: isPaddingOnlyReflow(previousFix, {
-                    lon,
-                    lat,
-                    markerPos: markerPos || 0,
-                    bottomSafe: bottomSafe || 0,
-                    rightSafe: rightSafe || 0,
-                    leftSafe: leftSafe || 0,
-                }),
-                sinceLastFixMs,
-                reflowRemainingMs,
-            });
+            const motion = followMotion(followPushOf(intake, state.firstCamera, reflowRemainingMs));
             state.firstCamera = false;
             // Lockstep: arm the marker's CSS transition on a reflow so its
             // left/top write below glides instead of jumping; keep it while
@@ -542,25 +472,25 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // snapping the screen-pinned marker while the camera eases the
             // ground underneath it.
             markerTransition.apply(markerTransitionStep(motion, reflowRemainingMs));
-            const spot = markerSpot({ markerPos, bottomSafe, rightSafe, leftSafe });
+            const spot = markerSpot(fix);
             setChevronStyle(markerEl, "left", `${(0.5 + spot.x) * 100}%`);
             setChevronStyle(markerEl, "top", `${(0.5 + spot.y) * 100}%`);
-            const orientation = orientationFor(heading);
-            syncChevron(tilt || 0, orientation.chevronTurn);
+            const orientation = orientationFor(fix.heading);
+            syncChevron(fix.tilt, orientation.chevronTurn);
             setChevronStyle(markerEl, "display", "block");
             const opts: FollowCameraOpts = {
-                center: [lon, lat],
+                center: [fix.lon, fix.lat],
                 bearing: orientation.mapBearing,
-                zoom: Number.isFinite(zoom) ? zoom : 16,
-                pitch: tilt || 0,
+                zoom: fix.zoom,
+                pitch: fix.tilt,
                 padding: {
                     ...markerPadVertical(
-                        markerPos,
-                        bottomSafe,
+                        fix.markerPos,
+                        fix.bottomSafe,
                         map.getContainer().clientHeight || 0,
                     ),
-                    left: markerPadLeft(leftSafe, map.getContainer().clientWidth || 0),
-                    right: markerPadRight(rightSafe, map.getContainer().clientWidth || 0),
+                    left: markerPadLeft(fix.leftSafe, map.getContainer().clientWidth || 0),
+                    right: markerPadRight(fix.rightSafe, map.getContainer().clientWidth || 0),
                 },
             };
             if (motion === null) {
@@ -583,7 +513,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // the user's rotation until re-attach. The chevron flips with the
             // camera — waiting for the next fix would leave it pointing wrong
             // for up to one GPS interval.
-            const fix = state.lastFix;
+            const fix = fixIntake.lastFix();
             if (state.following && fix) {
                 const orientation = orientationFor(fix.heading);
                 map.easeTo({

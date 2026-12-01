@@ -205,8 +205,7 @@ export function followOrientation(
 const REFLOW_CENTER_EPSILON_DEG = 1e-7;
 
 // The camera-relevant fields of one host push. lon/lat name the coordinate
-// pair generically — the Google Maps page's lat/lng fix maps onto the same
-// shape at its call site.
+// pair generically; both pages keep their fixes in this shape (FollowFix).
 export interface ReflowFix {
     lon: number;
     lat: number;
@@ -214,6 +213,20 @@ export interface ReflowFix {
     bottomSafe: number;
     rightSafe: number;
     leftSafe: number;
+}
+
+// The zoom a push without a finite zoom follows at. Mirrors DEFAULT_MAP_ZOOM
+// in DisplaySettings.kt; the host always sends a whole zoom, so this only
+// stands in for a broken one.
+export const DEFAULT_FOLLOW_ZOOM = 16;
+
+// One host push as both follow machines keep it (fix-intake.ts): the
+// position, the smoothed heading, and the camera and layout values with a
+// missing one at its default.
+export interface FollowFix extends ReflowFix {
+    heading: number;
+    zoom: number;
+    tilt: number;
 }
 
 // True when [next] holds the same center as [previous] but a different

@@ -64,20 +64,17 @@ import {
     AUTO_REFOLLOW_MS,
     type CameraMotion,
     DETACHED_ZOOM_STEP_MOTION,
+    type FollowFix,
     type FollowOrientation,
     followMotion,
     followOrientation,
-    isPaddingOnlyReflow,
-    isRealPosition,
     LAYOUT_REFLOW_MS,
     linearEase,
-    LOCATION_STALE_THRESHOLD_MS,
     markerTransitionStep,
     normalizeBearing,
     ORIENTATION_FLIP_MOTION,
     REFOLLOW_MOTION,
     reflowMotionWithin,
-    smoothedBearing,
     spotMotion,
 } from "../camera";
 import {
@@ -87,13 +84,8 @@ import {
     cameraCenterFor,
     createCameraGlide,
 } from "../camera-glide";
-import {
-    chevronHandles,
-    setChevronColor,
-    setChevronStyle,
-    setChevronTransform,
-    startStaleTicker,
-} from "../chevron";
+import { chevronHandles, setChevronStyle, setChevronTransform, startStaleTicker } from "../chevron";
+import { createFixIntake, followPushOf } from "../fix-intake";
 import { ScriptLoadError } from "../load-outcome";
 import {
     calibrateLens,
@@ -342,9 +334,6 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // map is always north-up). The chevron and the vector-map camera read
         // this.
         northUp: false,
-        lastBearing: null as number | null,
-        lastFixMs: 0,
-        lastPushedZoom: 0,
         // The first camera placement snaps into position (no fly-in from the
         // [0,0] construction centre); the rest glide.
         firstCamera: true,
@@ -413,25 +402,16 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // The lens state last reported to the host's diagnostics, so a
         // re-measurement that changes nothing reports nothing.
         lensReport: "",
-        // tilt is used only on a VECTOR map; a raster map ignores it.
-        // markerPos / bottomSafe / rightSafe / leftSafe are the host's
-        // safe-zone fractions, kept so a re-follow (easeHome) reproduces the
-        // same chevron/camera offset as the live updateCamera push.
-        lastFix: null as {
-            lat: number;
-            lng: number;
-            heading: number;
-            zoom: number;
-            tilt: number;
-            markerPos: number;
-            bottomSafe: number;
-            rightSafe: number;
-            leftSafe: number;
-        } | null,
     };
 
     const chevron = chevronHandles();
     const markerEl = chevron.el;
+    // The pushes' intake: the latest fix, its clock and the bearing
+    // smoothing. The fix's tilt is used only on a VECTOR map; a raster map
+    // ignores it. Its safe-zone fractions are kept so a re-follow (easeHome)
+    // reproduces the same chevron/camera offset as the live updateCamera
+    // push.
+    const fixIntake = createFixIntake(chevron);
     // Lockstep control for a layout reflow — see isPaddingOnlyReflow and
     // marker-motion.ts; the same arrangement as the shared follow engine.
     const markerTransition = createMarkerTransition(markerEl, LAYOUT_REFLOW_MS);
@@ -897,7 +877,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // the rest of the way with its own motion, since every placement targets
     // the newest lens.
     function glideLens(): void {
-        const fix = state.lastFix;
+        const fix = fixIntake.lastFix();
         if (!fix) return;
         const lensMotion = reflowMotionWithin(markerTransition.remainingMs());
         // A fix's glide still in flight sets a longer time: retargeting it to
@@ -1005,7 +985,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // two reads, and a second read would find the camera's carried-over
     // move outlasting the glide and clear the chevron's transition.
     function placeFollowCamera(
-        fix: NonNullable<typeof state.lastFix>,
+        fix: FollowFix,
         mapBearing: number,
         pushMotion: CameraMotion | null,
         reflowRemainingMs: number,
@@ -1030,14 +1010,10 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // The follow camera's pose for [fix]: the fix as the anchor under the
     // chevron at [at], the follow bearing [mapBearing] (before the lens's
     // yaw), and the newest lens generation.
-    function followPose(
-        fix: NonNullable<typeof state.lastFix>,
-        mapBearing: number,
-        at: MarkerSpot,
-    ): CameraPose {
+    function followPose(fix: FollowFix, mapBearing: number, at: MarkerSpot): CameraPose {
         return {
             lat: fix.lat,
-            lng: fix.lng,
+            lng: fix.lon,
             zoom: fix.zoom,
             heading: mapBearing,
             // A raster map never tilts: a 0 here keeps the tilt the glide owns
@@ -1057,7 +1033,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     // reads correctly the instant the camera starts to move, before the next
     // fix arrives.
     function easeHome(motion: CameraMotion | null): void {
-        const fix = state.lastFix;
+        const fix = fixIntake.lastFix();
         if (!fix) return;
         const orientation = orientationFor(fix.heading);
         syncChevron(fix.tilt, orientation.chevronTurn);
@@ -1211,7 +1187,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
     });
 
     // Staleness timer: grey the chevron when fixes stop arriving (a tunnel).
-    startStaleTicker(chevron, () => state.lastFixMs);
+    startStaleTicker(chevron, fixIntake.lastFixMs);
 
     // --- Bridge functions ----------------------------------------------------
 
@@ -1233,41 +1209,22 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         leftSafe,
         markerColor,
     ) => {
-        // Same gate as the shared follow camera: never make an unreal
-        // coordinate the camera target (see isRealPosition).
-        if (!isRealPosition(lat, lon)) return;
-        // The same measurements the shared engine feeds followMotion: the
-        // previous push (to tell a reflow from a fix), the interval since it
-        // (measured BEFORE lastFixMs is refreshed), and whether that interval
-        // is a signal gap (which also restarts bearing smoothing from the raw
-        // value).
-        const previousFix = state.lastFix;
-        const now = Date.now();
-        const sinceLastFixMs = state.lastFixMs > 0 ? now - state.lastFixMs : 0;
-        const signalGap = sinceLastFixMs > LOCATION_STALE_THRESHOLD_MS;
-        if (signalGap) state.lastBearing = null;
-
-        setChevronColor(chevron, markerColor);
-        state.lastFixMs = now;
-        markerEl.classList.remove("stale");
-
-        const heading = smoothedBearing(state.lastBearing, bearing || 0);
-        state.lastBearing = heading;
-        const previousZoom = state.lastPushedZoom;
-        const z = Number.isFinite(zoom) ? zoom : 16;
-        state.lastPushedZoom = z;
-        const fix = {
+        // The same intake as the shared follow camera: the gate, the
+        // measurements it feeds followMotion, and the normalised fix.
+        const intake = fixIntake.accept(
             lat,
-            lng: lon,
-            heading,
-            zoom: z,
-            tilt: tilt || 0,
-            markerPos: markerPos || 0,
-            bottomSafe: bottomSafe || 0,
-            rightSafe: rightSafe || 0,
-            leftSafe: leftSafe || 0,
-        };
-        state.lastFix = fix;
+            lon,
+            bearing,
+            zoom,
+            tilt,
+            markerPos,
+            bottomSafe,
+            rightSafe,
+            leftSafe,
+            markerColor,
+        );
+        if (!intake) return;
+        const { fix } = intake;
 
         if (!state.following) {
             // Detached (free pan): leave the camera where the user panned,
@@ -1277,10 +1234,10 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             // padded centre: the glide holds the location under that spot
             // as its anchor while the zoom changes, so moveCam derives every
             // frame's centre around it (the chevron itself stays hidden).
-            if (previousZoom > 0 && state.lastPushedZoom !== previousZoom) {
+            if (intake.zoomStepped) {
                 const here = readPose({});
                 glide.to(
-                    { lat: here.lat, lng: here.lng, zoom: state.lastPushedZoom },
+                    { lat: here.lat, lng: here.lng, zoom: fix.zoom },
                     DETACHED_ZOOM_STEP_MOTION,
                 );
             }
@@ -1288,24 +1245,14 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         }
 
         const reflowRemainingMs = markerTransition.remainingMs();
-        const motion = followMotion({
-            firstCamera: state.firstCamera,
-            signalGap,
-            // This page's lat/lng fix onto isPaddingOnlyReflow's lon/lat shape.
-            reflow: isPaddingOnlyReflow(previousFix && { ...previousFix, lon: previousFix.lng }, {
-                ...fix,
-                lon: fix.lng,
-            }),
-            sinceLastFixMs,
-            reflowRemainingMs,
-        });
+        const motion = followMotion(followPushOf(intake, state.firstCamera, reflowRemainingMs));
         state.firstCamera = false;
 
         // VECTOR turns the map to the smoothed heading of every fix in
         // heading-up, as the OSM map does, and tilts it; RASTER stays
         // north-up and flat. placeFollowCamera places the chevron and holds
         // the location under it, clear of the side cards — the OSM parity.
-        const orientation = orientationFor(heading);
+        const orientation = orientationFor(fix.heading);
         syncChevron(fix.tilt, orientation.chevronTurn);
         setChevronStyle(markerEl, "display", "block");
         placeFollowCamera(fix, orientation.mapBearing, motion, reflowRemainingMs);
