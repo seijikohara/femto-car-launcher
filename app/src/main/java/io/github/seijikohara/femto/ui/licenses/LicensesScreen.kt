@@ -74,8 +74,8 @@ private fun LicensesList(
     modifier =
         modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(FemtoDimens.SheetListPadding),
+    verticalArrangement = Arrangement.spacedBy(FemtoDimens.SheetListGap),
 ) {
     item {
         // Bounded like the detail view's header, so the two headers read alike.
@@ -129,8 +129,8 @@ private fun LicenseDetail(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(FemtoDimens.SheetListPadding),
+    verticalArrangement = Arrangement.spacedBy(FemtoDimens.SheetListGap),
 ) {
     // The library name is the title here, so a long artifact id must bound to the row instead of wrapping to 3-4
     // lines.

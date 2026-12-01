@@ -15,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.diagnostics.DiagnosticFact
 import io.github.seijikohara.femto.data.diagnostics.DiagnosticSection
@@ -28,6 +27,7 @@ import io.github.seijikohara.femto.data.diagnostics.issues
 import io.github.seijikohara.femto.ui.common.ScreenHeader
 import io.github.seijikohara.femto.ui.diagnostics.components.DiagnosticsSectionCard
 import io.github.seijikohara.femto.ui.diagnostics.components.DiagnosticsSummary
+import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 
@@ -59,8 +59,8 @@ internal fun DiagnosticsScreen(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(FemtoDimens.SheetListPadding),
+        verticalArrangement = Arrangement.spacedBy(FemtoDimens.SheetListGap),
     ) {
         item { ScreenHeader(title = stringResource(R.string.diagnostics_title), onBack = onBack) }
         item { DiagnosticsSummary(uiState = uiState, onAction = onAction) }

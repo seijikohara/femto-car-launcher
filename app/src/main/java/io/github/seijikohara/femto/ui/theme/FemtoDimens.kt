@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.theme
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -74,6 +75,15 @@ object FemtoDimens {
      * region picker, which must match the list so the card does not jump between the two.
      */
     val SheetGap = 12.dp
+
+    /**
+     * Padding of the sheet screens that scroll as one list (Diagnostics, Licenses and a license's text): the
+     * [ScreenPadding] at the sides over a tighter top and bottom.
+     */
+    val SheetListPadding = PaddingValues(horizontal = ScreenPadding, vertical = 12.dp)
+
+    /** Gap between the items of the lists that [SheetListPadding] pads. */
+    val SheetListGap = 10.dp
 
     /** Spacing between tiles in a launcher grid. */
     val GridGutter = 16.dp
