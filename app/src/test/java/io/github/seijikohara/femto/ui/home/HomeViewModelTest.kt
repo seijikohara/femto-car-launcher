@@ -389,6 +389,17 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun `SetDockNavOrder writes the same order to the dock store`() =
+        runTest {
+            val dockStore = FakeDockSettingsStore()
+            val order = DockNavId.entries.reversed()
+
+            stubViewModel(dockStore = dockStore).onAction(HomeAction.SetDockNavOrder(order))
+
+            assertEquals(DockConfig(navOrder = order), dockStore.config())
+        }
+
+    @Test
     fun `onAction HideDockNav hides the same id in the dock store`() =
         runTest {
             val dockStore = FakeDockSettingsStore()
