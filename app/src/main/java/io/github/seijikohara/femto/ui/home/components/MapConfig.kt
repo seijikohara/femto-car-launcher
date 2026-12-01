@@ -1,6 +1,9 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.runtime.Immutable
+import io.github.seijikohara.femto.data.display.DEFAULT_MAP_MARKER_POS
+import io.github.seijikohara.femto.data.display.DEFAULT_MAP_TILT_DEG
+import io.github.seijikohara.femto.data.display.DEFAULT_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.display.GoogleMapsRendering
 import io.github.seijikohara.femto.data.display.MapBackend
@@ -16,8 +19,8 @@ internal data class MapConfig(
     val style: MapStyleSetting = MapStyleSetting.AUTO,
     val schemeLight: MapColorScheme = MapColorScheme.STANDARD,
     val schemeDark: MapColorScheme = MapColorScheme.STANDARD,
-    val tiltDeg: Int = 55,
-    val zoom: Int = 16,
+    val tiltDeg: Int = DEFAULT_MAP_TILT_DEG,
+    val zoom: Int = DEFAULT_MAP_ZOOM,
     // North-up pins the camera to north (the chevron rotates to the heading
     // instead); false is heading-up, the driving default.
     val northUp: Boolean = false,
@@ -40,7 +43,7 @@ internal data class MapConfig(
     // OSM-only: the hosted style the CUSTOM scheme loads (blank = CUSTOM renders
     // as STANDARD). May carry a provider key — see MapScheme.mapStyleRefFor.
     val customStyleUrl: String = "",
-    val markerPos: Int = 70,
+    val markerPos: Int = DEFAULT_MAP_MARKER_POS,
     // Fraction (0..1) of the map height the bottom overlays occupy (the speed
     // readout, the portrait card band, a bottom dock), measured at layout time
     // (not a persisted setting). The marker drop is clamped against it so the
