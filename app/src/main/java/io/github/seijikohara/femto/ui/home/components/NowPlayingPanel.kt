@@ -44,7 +44,6 @@ import com.composables.icons.lucide.Shuffle
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.music.MusicCommand
 import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.QueueEntry
@@ -89,7 +88,6 @@ internal fun NowPlayingPanel(
     spectrum: StateFlow<FloatArray?>? = null,
     showAlbum: Boolean = true,
     showArt: Boolean = true,
-    motionTier: MotionTier = MotionTier.STANDARD,
     // Below the trip's moving-speed floor the vehicle is parked, so the title /
     // artist / album lines scroll to full length; above it they rest as a static
     // ellipsis, matching MusicCard (see TripState.stationary).
@@ -128,7 +126,6 @@ internal fun NowPlayingPanel(
                         AlbumArt(
                             nowPlaying = nowPlaying,
                             modifier = Modifier.size(artSize).align(Alignment.CenterHorizontally),
-                            motionTier = motionTier,
                         )
                     }
                     PanelControls(
@@ -142,7 +139,6 @@ internal fun NowPlayingPanel(
                         portrait = true,
                         stationary = stationary,
                         queueMaxHeight = queueMaxHeight,
-                        motionTier = motionTier,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                 } else {
@@ -155,7 +151,6 @@ internal fun NowPlayingPanel(
                             AlbumArt(
                                 nowPlaying = nowPlaying,
                                 modifier = Modifier.size(artSize),
-                                motionTier = motionTier,
                             )
                         }
                         PanelControls(
@@ -171,7 +166,6 @@ internal fun NowPlayingPanel(
                             portrait = false,
                             stationary = stationary,
                             queueMaxHeight = queueMaxHeight,
-                            motionTier = motionTier,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -251,7 +245,6 @@ private fun PanelControls(
     portrait: Boolean,
     stationary: Boolean,
     queueMaxHeight: Dp,
-    motionTier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Column(
     modifier = if (portrait) modifier else modifier.verticalScroll(rememberScrollState()),
@@ -271,7 +264,6 @@ private fun PanelControls(
         nowPlaying = nowPlaying,
         portrait = portrait,
         stationary = stationary,
-        motionTier = motionTier,
         showAlbum = showAlbum,
     )
     PlaybackSeekBar(
@@ -478,15 +470,14 @@ private fun PlayingNextList(
 
 // Display-size metadata. Parked, every line scrolls to its full length rather
 // than truncating; moving, every line rests as a static ellipsis. Cross-fades on
-// track change in step with the art, honoring [motionTier] like every other
-// content fade (Motion.contentFadeSpec) instead of the plain default Crossfade
+// track change in step with the art, honoring the theme's motion tier like every
+// other content fade (Motion.contentFadeSpec) instead of the plain default Crossfade
 // spec.
 @Composable
 private fun ExpandedMeta(
     nowPlaying: NowPlaying,
     portrait: Boolean,
     stationary: Boolean,
-    motionTier: MotionTier,
     modifier: Modifier = Modifier,
     showAlbum: Boolean = true,
 ) = Motion.ContentCrossfade(

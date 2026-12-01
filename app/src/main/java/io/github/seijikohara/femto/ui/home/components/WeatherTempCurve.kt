@@ -93,7 +93,6 @@ internal fun WeatherTempCurve(
     sunset: LocalTime?,
     temperatureUnit: TemperatureUnit,
     is24Hour: Boolean,
-    motionTier: MotionTier,
     modifier: Modifier = Modifier,
 ) {
     val geometry = remember(hourly) { tempCurveGeometry(hourly) } ?: return

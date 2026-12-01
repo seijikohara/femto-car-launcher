@@ -48,7 +48,6 @@ import com.composables.icons.lucide.X
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.data.location.MIN_MOVING_SPEED_MS
 import io.github.seijikohara.femto.data.location.TripState
@@ -131,7 +130,6 @@ internal fun SpeedOverlay(
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-    motionTier: MotionTier = MotionTier.STANDARD,
     // When set, a tap anywhere on the overlay (except the reset button, which
     // consumes its own taps) maximizes into the trip flyover — the same
     // whole-card idiom the calendar and weather cards use to expand.
@@ -250,7 +248,6 @@ internal fun SpeedOverlay(
             // the reset button) so it sits at the speed/distance height instead of
             // adding a row below. Null (no trip yet) hides the cell.
             sinceTimestamp = tripState.startedAtEpochMs?.let { tripStartTimestamp(it, is24Hour) },
-            tier = motionTier,
             onReset = onReset,
         )
         // Always render the address row (even with no fix / unresolved address) so
@@ -263,7 +260,6 @@ internal fun SpeedOverlay(
             AddressRow(
                 text = shortAddress.ifBlank { NO_ADDRESS_PLACEHOLDER },
                 altitudeM = altitudeM,
-                tier = motionTier,
             )
         }
         // The route row (issue #389 phase 3) follows the address row's divider
@@ -296,7 +292,6 @@ internal fun SpeedOverlay(
                             is24Hour = is24Hour,
                             clock = clock,
                             time = shown.time,
-                            tier = motionTier,
                             onClear = onClearRoute,
                         )
                     }
@@ -314,13 +309,12 @@ private fun MetricRow(
     distanceUnitLabel: String,
     avgSpeed: Int,
     sinceTimestamp: String?,
-    tier: MotionTier,
     onReset: () -> Unit,
 ) = Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
-    NowMetric(value = currentSpeed, unit = speedUnitLabel, tier = tier)
+    NowMetric(value = currentSpeed, unit = speedUnitLabel)
     Separator()
     SecondaryMetric(
         key = stringResource(R.string.speed_metric_distance),
@@ -329,7 +323,6 @@ private fun MetricRow(
         // Formatted through the same "%.1f" as the live value so the locale's
         // decimal separator is measured, not assumed.
         widthSample = "%.1f".format(DISTANCE_WIDTH_SAMPLE),
-        tier = tier,
     )
     Separator()
     SecondaryMetric(
@@ -337,7 +330,6 @@ private fun MetricRow(
         value = "$avgSpeed",
         unit = speedUnitLabel,
         widthSample = THREE_DIGIT_WIDTH_SAMPLE,
-        tier = tier,
     )
     Separator()
     // The cell takes part in the readout's width vote, so it comes and goes by
@@ -359,7 +351,6 @@ private fun MetricRow(
 private fun NowMetric(
     value: String,
     unit: String,
-    tier: MotionTier,
 ) = Row(
     horizontalArrangement = Arrangement.spacedBy(4.dp),
 ) {
@@ -433,7 +424,6 @@ private fun SecondaryMetric(
     value: String,
     unit: String,
     widthSample: String,
-    tier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(
@@ -528,7 +518,6 @@ private fun SinceCell(timestamp: String) =
 private fun AddressRow(
     text: String,
     altitudeM: Int?,
-    tier: MotionTier,
 ) = Row(
     // Fill the width the metric row won (the [ZeroIntrinsicWidth] wrapper keeps
     // this row's long strings out of the overlay's intrinsic vote), so a long
@@ -707,7 +696,6 @@ private fun RouteRow(
     is24Hour: Boolean,
     clock: Clock,
     time: RouteRowTime,
-    tier: MotionTier,
     onClear: () -> Unit,
 ) = Row(
     modifier = Modifier.fillMaxWidth(),

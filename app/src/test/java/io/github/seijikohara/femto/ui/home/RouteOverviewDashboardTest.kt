@@ -400,7 +400,6 @@ class RouteOverviewDashboardTest {
                     onAction = { actions += it },
                     modifier = Modifier.fillMaxSize(),
                     calendarDateOnly = calendarDateOnly,
-                    motionTier = motionTier,
                     clock = DashboardFixtures.fixedClock,
                 )
             }

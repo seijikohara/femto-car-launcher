@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.music.LastPlayedTrack
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.music.MusicCommand
@@ -94,7 +93,6 @@ internal fun MusicCard(
     // a metadata-only, minimal card (album line dropped, art block dropped).
     showAlbum: Boolean = true,
     showArt: Boolean = true,
-    motionTier: MotionTier = MotionTier.STANDARD,
     // Scroll long title / artist / album to full length while the vehicle is
     // stationary; static ellipsis while moving (see MusicCardMeta.MetaLine).
     stationary: Boolean = false,
@@ -128,7 +126,6 @@ internal fun MusicCard(
                     onLaunchSource = onLaunchSource,
                     showAlbum = showAlbum,
                     showArt = showArt,
-                    motionTier = motionTier,
                     stationary = stationary,
                 )
             }
@@ -142,7 +139,6 @@ internal fun MusicCard(
                     spectrum,
                     showAlbum,
                     showArt,
-                    motionTier,
                     stationary,
                 )
             }
@@ -159,7 +155,6 @@ private fun PlayingState(
     spectrum: StateFlow<FloatArray?>?,
     showAlbum: Boolean,
     showArt: Boolean,
-    motionTier: MotionTier,
     stationary: Boolean,
 ) = MusicCardLayout(
     openLabel = stringResource(R.string.music_open_source, sourceLabel(nowPlaying.packageName)),
@@ -171,7 +166,6 @@ private fun PlayingState(
                     nowPlaying = nowPlaying,
                     onTap = onExpand,
                     modifier = artModifier,
-                    motionTier = motionTier,
                 )
             }
         } else {
@@ -191,7 +185,6 @@ private fun PlayingState(
             playbackSpeed = nowPlaying.playbackSpeed,
             showAlbum = showAlbum,
             onExpand = onExpand,
-            motionTier = motionTier,
             stationary = stationary,
             modifier = metaModifier,
         )

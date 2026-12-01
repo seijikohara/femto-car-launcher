@@ -65,7 +65,6 @@ class DashboardPresenceTest {
                     modifier = Modifier.fillMaxSize(),
                     clock = DashboardFixtures.fixedClock,
                     mapSurface = { _, _ -> Box(Modifier.fillMaxSize()) },
-                    motionTier = motionTier,
                     video = video,
                 )
             }

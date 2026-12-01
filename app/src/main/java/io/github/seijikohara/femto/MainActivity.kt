@@ -296,7 +296,6 @@ class MainActivity : ComponentActivity() {
                     calendarDateOnly = settings.calendarDateOnly,
                     musicShowAlbum = settings.musicShowAlbum,
                     musicShowArt = settings.musicShowArt,
-                    motionTier = settings.motionTier,
                     glassConfig =
                         GlassConfig(
                             blurRadius = settings.glassBlurRadius.dp,

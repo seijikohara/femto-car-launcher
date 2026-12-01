@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.weather.DailyForecast
 import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.data.weather.WeatherCode
@@ -82,7 +81,6 @@ internal fun WeatherPanel(
     modifier: Modifier = Modifier,
     // A tap on the data credit; opens the licences and credits screen.
     onOpenLicenses: () -> Unit = {},
-    motionTier: MotionTier = MotionTier.STANDARD,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
 ) = MaximizePanel(
@@ -120,7 +118,6 @@ internal fun WeatherPanel(
                     sunset = snapshot.sunset,
                     temperatureUnit = temperatureUnit,
                     is24Hour = is24Hour,
-                    motionTier = motionTier,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

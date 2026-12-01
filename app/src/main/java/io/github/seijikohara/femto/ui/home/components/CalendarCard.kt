@@ -38,7 +38,6 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
@@ -89,12 +88,6 @@ internal fun CalendarCard(
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-    // Times the card's dissolve between its kinds of content and the head's fade
-    // (the big day number + weekday + month) on a date change. A data refresh
-    // dissolves neither the card nor the agenda, which scrolls instead, so the
-    // user's scroll position stays rather than resetting to today (see
-    // CalendarContent).
-    motionTier: MotionTier = MotionTier.STANDARD,
     dateOnly: Boolean = false,
 ) = Surface(
     modifier = modifier.testTag(CALENDAR_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
@@ -103,7 +96,7 @@ internal fun CalendarCard(
     contentColor = MaterialTheme.colorScheme.onSurface,
 ) {
     if (dateOnly) {
-        DateOnlyContent(snapshot, motionTier, onExpand)
+        DateOnlyContent(snapshot, onExpand)
     } else {
         // The card dissolves when the kind of its content changes, and only then:
         // a refresh stays in the agenda layer, whose head dissolves on its own
@@ -118,7 +111,7 @@ internal fun CalendarCard(
                 CalendarCardContent.Loading -> Unit
                 CalendarCardContent.Denied -> CenteredHint(stringResource(R.string.calendar_permission_denied))
                 CalendarCardContent.Failed -> CenteredHint(stringResource(R.string.calendar_query_failed))
-                is CalendarCardContent.Agenda -> CalendarContent(content.snapshot, is24Hour, motionTier, onExpand)
+                is CalendarCardContent.Agenda -> CalendarContent(content.snapshot, is24Hour, onExpand)
             }
         }
     }
@@ -163,7 +156,6 @@ private fun calendarCardContent(snapshot: CalendarSnapshot?): CalendarCardConten
 @Composable
 private fun DateOnlyContent(
     snapshot: CalendarSnapshot?,
-    motionTier: MotionTier,
     onExpand: () -> Unit,
 ) {
     val calendarExpandLabel = stringResource(R.string.calendar_expand)
@@ -189,7 +181,7 @@ private fun DateOnlyContent(
                     },
                 ).padding(FemtoDimens.CardPaddingCompact),
     ) {
-        snapshot?.let { FadingHead(it, motionTier) }
+        snapshot?.let { FadingHead(it) }
     }
 }
 
@@ -197,7 +189,6 @@ private fun DateOnlyContent(
 private fun CalendarContent(
     snapshot: CalendarSnapshot,
     is24Hour: Boolean,
-    motionTier: MotionTier,
     onExpand: () -> Unit,
 ) {
     // clickable + an explicit contentDescription (the AlbumArt idiom in
@@ -229,7 +220,7 @@ private fun CalendarContent(
         // and reset the user's scroll, on every refresh (see
         // Motion.ContentCrossfade). The card's dissolve around this content may
         // wrap it, because its key, the kind, holds still through a refresh.
-        FadingHead(snapshot, motionTier)
+        FadingHead(snapshot)
         // Free days are dropped rather than rendered as placeholder rows: the glance
         // question is "what is coming up". Today is the one exception — it stays
         // visible even when free.
@@ -273,15 +264,13 @@ private data class CalendarHead(
 // Fades only the head on a date change, keyed on its own displayed identity so
 // an agenda-only refresh (same day number / weekday / month) never re-fires it.
 @Composable
-private fun FadingHead(
-    snapshot: CalendarSnapshot,
-    motionTier: MotionTier,
-) = Motion.ContentCrossfade(
-    targetState = CalendarHead(snapshot.today.dayOfMonth, snapshot.weekday, snapshot.monthLabel),
-    label = "calendarHead",
-) { head ->
-    Head(head)
-}
+private fun FadingHead(snapshot: CalendarSnapshot) =
+    Motion.ContentCrossfade(
+        targetState = CalendarHead(snapshot.today.dayOfMonth, snapshot.weekday, snapshot.monthLabel),
+        label = "calendarHead",
+    ) { head ->
+        Head(head)
+    }
 
 @Composable
 private fun Head(head: CalendarHead) =

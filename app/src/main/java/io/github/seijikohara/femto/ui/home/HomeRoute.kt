@@ -13,7 +13,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DockWidth
 import io.github.seijikohara.femto.data.display.DriverSide
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.ui.home.components.DockConfig
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
@@ -44,7 +43,6 @@ internal fun HomeRoute(
     calendarDateOnly: Boolean = false,
     musicShowAlbum: Boolean = true,
     musicShowArt: Boolean = true,
-    motionTier: MotionTier = MotionTier.STANDARD,
     sheetOpen: Boolean = false,
     fullscreen: Boolean = false,
     // Called once for each place another app sends, as the destination panel opens on it: the host's sheets are
@@ -102,7 +100,6 @@ internal fun HomeRoute(
         musicShowAlbum = musicShowAlbum,
         musicShowArt = musicShowArt,
         spectrum = viewModel.audioSpectrum,
-        motionTier = motionTier,
         online = online,
         updatePrompt = updatePrompt,
         sheetOpen = sheetOpen,

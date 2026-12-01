@@ -67,7 +67,6 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DockWidth
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.system.SystemStatus
@@ -256,7 +255,6 @@ internal fun DashboardDock(
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
     dockConfig: DockConfig = DockConfig(),
-    motionTier: MotionTier = MotionTier.STANDARD,
     updateBadge: Boolean = false,
 ) = when (position) {
     DockPosition.BOTTOM, DockPosition.TOP -> {
@@ -268,7 +266,6 @@ internal fun DashboardDock(
             modifier = modifier,
             dockWidth = dockWidth,
             dockConfig = dockConfig,
-            motionTier = motionTier,
             updateBadge = updateBadge,
         )
     }
@@ -281,7 +278,6 @@ internal fun DashboardDock(
             glassConfig = glassConfig,
             modifier = modifier,
             dockConfig = dockConfig,
-            motionTier = motionTier,
             updateBadge = updateBadge,
         )
     }
@@ -296,7 +292,6 @@ private fun HorizontalDock(
     dockWidth: DockWidth,
     modifier: Modifier = Modifier,
     dockConfig: DockConfig = DockConfig(),
-    motionTier: MotionTier = MotionTier.STANDARD,
     updateBadge: Boolean = false,
 ) {
     val visibleNav = dockConfig.visibleNav
@@ -356,7 +351,6 @@ private fun HorizontalDock(
                         systemStatus = systemStatus,
                         visibleStatus = dockConfig.visibleStatus,
                         showStatusCluster = showStatusCluster,
-                        motionTier = motionTier,
                         onAction = onAction,
                         modifier =
                             Modifier
@@ -395,7 +389,6 @@ private fun HorizontalDock(
                                 vertical = false,
                                 order = dockConfig.visibleStatus,
                                 onAction = onAction,
-                                motionTier = motionTier,
                                 modifier = Modifier.padding(horizontal = FemtoDimens.DockButtonMargin),
                             )
                         }
@@ -451,7 +444,6 @@ private fun HorizontalDock(
                                 vertical = false,
                                 order = dockConfig.visibleStatus,
                                 onAction = onAction,
-                                motionTier = motionTier,
                                 modifier = Modifier.padding(start = 20.dp),
                             )
                         }
@@ -488,7 +480,6 @@ private fun VerticalDock(
     glassConfig: GlassConfig,
     modifier: Modifier = Modifier,
     dockConfig: DockConfig = DockConfig(),
-    motionTier: MotionTier = MotionTier.STANDARD,
     updateBadge: Boolean = false,
 ) = Surface(
     // Floating rounded glass rail, mirroring HorizontalDock on the width; on the
@@ -523,7 +514,6 @@ private fun VerticalDock(
                     systemStatus = systemStatus,
                     visibleStatus = dockConfig.visibleStatus,
                     showStatusCluster = showStatusCluster,
-                    motionTier = motionTier,
                     onAction = onAction,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -572,7 +562,6 @@ private fun VerticalDock(
                             vertical = true,
                             order = dockConfig.visibleStatus,
                             onAction = onAction,
-                            motionTier = motionTier,
                             modifier = Modifier.padding(top = 20.dp),
                         )
                     }
@@ -727,7 +716,6 @@ private fun DockNavEditStrip(
     systemStatus: SystemStatus,
     visibleStatus: List<DockStatusId>,
     showStatusCluster: Boolean,
-    motionTier: MotionTier,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -814,7 +802,6 @@ private fun DockNavEditStrip(
                 vertical = vertical,
                 order = visibleStatus,
                 onAction = onAction,
-                motionTier = motionTier,
             )
         }
     }
