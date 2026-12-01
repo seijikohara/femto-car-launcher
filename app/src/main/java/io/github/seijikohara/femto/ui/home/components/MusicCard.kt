@@ -109,7 +109,6 @@ internal fun MusicCard(
     // metadata dissolve on their own.
     Motion.ContentCrossfade(
         targetState = state,
-        tier = motionTier,
         label = "musicCardState",
         contentKey = { it::class },
     ) { shown ->

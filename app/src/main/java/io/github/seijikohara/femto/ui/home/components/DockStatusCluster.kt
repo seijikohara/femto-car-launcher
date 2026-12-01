@@ -306,7 +306,6 @@ private fun StatusIcon(
     // cluster from reflowing. Both values ride the target so the outgoing layer
     // fades the old glyph out rather than snapping straight to the new one.
     targetState = Pair(icon, active),
-    tier = tier,
     label = "statusIcon",
     modifier = modifier,
 ) { (glyph, lit) ->
@@ -331,7 +330,6 @@ private fun GpsIndicator(
     // The whole indicator (satellite glyph + count) dissolves together on a
     // fix/lost flip or a satellite-count change, keyed on that discrete pair.
     targetState = Pair(fixed, satelliteCount),
-    tier = tier,
     label = "gps",
     modifier = modifier,
 ) { (isFixed, count) ->
@@ -370,7 +368,6 @@ private fun BatteryIndicator(
     // The whole indicator (battery glyph + percent) dissolves together on a
     // level-bucket, charging, or percent change, keyed on that discrete pair.
     targetState = Pair(percent, charging),
-    tier = tier,
     label = "battery",
     modifier = modifier,
 ) { (pct, isCharging) ->

@@ -110,7 +110,6 @@ internal fun CalendarCard(
         // and whose agenda keeps its scroll state.
         Motion.ContentCrossfade(
             targetState = calendarCardContent(snapshot),
-            tier = motionTier,
             label = "calendarCardState",
             modifier = Modifier.fillMaxSize(),
             contentKey = { it::class },
@@ -279,7 +278,6 @@ private fun FadingHead(
     motionTier: MotionTier,
 ) = Motion.ContentCrossfade(
     targetState = CalendarHead(snapshot.today.dayOfMonth, snapshot.weekday, snapshot.monthLabel),
-    tier = motionTier,
     label = "calendarHead",
 ) { head ->
     Head(head)

@@ -854,7 +854,6 @@ private fun DashboardOverlays(
         val mapShown = uiState.location != null
         Motion.Presence(
             visible = mapShown,
-            tier = motionTier,
             modifier =
                 Modifier
                     .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
@@ -871,7 +870,6 @@ private fun DashboardOverlays(
         }
         Motion.Presence(
             visible = mapShown,
-            tier = motionTier,
             modifier =
                 Modifier
                     .align(if (mirror) Alignment.CenterEnd else Alignment.CenterStart)
@@ -1284,7 +1282,6 @@ private fun DashboardOverlays(
         // session ending mid-collapse still fades its last frame.
         Motion.Presence(
             visible = nowPlayingExpanded && expandedNowPlaying != null,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelNowPlaying?.let { nowPlaying ->
@@ -1309,7 +1306,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = calendarExpanded && expandedCalendar != null,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelCalendar?.let { snapshot ->
@@ -1328,7 +1324,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = weatherExpanded && expandedWeather != null,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelWeather?.let { snapshot ->
@@ -1350,7 +1345,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = tripExpanded,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             // The trip flyover's native path is a media-overlay SurfaceView that
@@ -1371,7 +1365,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = videoExpanded && video.windowEnabled,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             VideoPanel(
@@ -1391,7 +1384,6 @@ private fun DashboardOverlays(
         // "has data" gate: an empty app list renders its own "No apps" state.
         Motion.Presence(
             visible = appsExpanded,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             AppDrawerPanelHost(
@@ -1411,7 +1403,6 @@ private fun DashboardOverlays(
         // has turned: what the close ends must end as the flag turns.
         Motion.Presence(
             visible = destinationExpanded,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             DestinationPanelHost(

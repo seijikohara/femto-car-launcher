@@ -118,7 +118,6 @@ internal fun WeatherCard(
     // own and whose forecast keeps its scroll state.
     Motion.ContentCrossfade(
         targetState = snapshot,
-        tier = motionTier,
         label = "weatherCardState",
         contentKey = { it != null },
     ) { shown ->
@@ -163,10 +162,10 @@ internal fun WeatherCard(
                 // nodes rather than one wrapping both. Keyed on the data, they stop
                 // above the scrolling forecast, which they would otherwise recreate on
                 // every refresh (see Motion.ContentCrossfade).
-                Motion.ContentCrossfade(targetState = shown, tier = motionTier, label = "weatherHead") { current ->
+                Motion.ContentCrossfade(targetState = shown, label = "weatherHead") { current ->
                     Head(current, temperatureUnit, asOf)
                 }
-                Motion.ContentCrossfade(targetState = shown, tier = motionTier, label = "weatherMetrics") { current ->
+                Motion.ContentCrossfade(targetState = shown, label = "weatherMetrics") { current ->
                     Metrics(current, temperatureUnit, speedUnit)
                 }
                 // The hourly forecast scrolls beneath the fixed hero: weight(1f) bounds

@@ -347,7 +347,7 @@ private fun HorizontalDock(
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             // Entering and leaving edit mode dissolves the bar's content in place.
-            Motion.ContentCrossfade(targetState = editing, tier = motionTier, label = "dockEdit") { editStrip ->
+            Motion.ContentCrossfade(targetState = editing, label = "dockEdit") { editStrip ->
                 if (editStrip) {
                     DockNavEditStrip(
                         navOrder = dockConfig.navOrder,
@@ -514,7 +514,7 @@ private fun VerticalDock(
         val showStatusCluster = dockShowsStatus(maxHeight, visibleNav.size, dockConfig.visibleStatus.size)
         // Entering and leaving edit mode dissolves the rail's content in place;
         // the toolbar below comes and goes at once.
-        Motion.ContentCrossfade(targetState = editing, tier = motionTier, label = "dockEdit") { editStrip ->
+        Motion.ContentCrossfade(targetState = editing, label = "dockEdit") { editStrip ->
             if (editStrip) {
                 DockNavEditStrip(
                     navOrder = dockConfig.navOrder,

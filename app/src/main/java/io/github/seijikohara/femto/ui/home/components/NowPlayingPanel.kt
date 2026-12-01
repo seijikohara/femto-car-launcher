@@ -491,7 +491,6 @@ private fun ExpandedMeta(
     showAlbum: Boolean = true,
 ) = Motion.ContentCrossfade(
     targetState = Triple(nowPlaying.title, nowPlaying.artist, nowPlaying.album),
-    tier = motionTier,
     label = "expandedMeta",
     modifier = modifier,
 ) { (title, artist, album) ->

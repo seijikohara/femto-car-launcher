@@ -154,7 +154,6 @@ internal fun TurnCard(
                 TurnCardBody(content, form, voiceSlot = true, tier = tier)
                 Motion.ContentCrossfade(
                     targetState = spoken,
-                    tier = tier,
                     label = "turnCardVoice",
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = CardPaddingHorizontal),
                 ) { on ->
@@ -408,7 +407,6 @@ private fun TurnCardBody(
     modifier: Modifier = Modifier,
 ) = Motion.ContentCrossfade(
     targetState = content,
-    tier = tier,
     label = "turnCardBody",
     modifier = modifier,
     // The row centres its content vertically, and the turn after next coming or going in a compact form changes the

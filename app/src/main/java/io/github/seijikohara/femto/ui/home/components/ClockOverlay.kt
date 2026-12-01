@@ -75,7 +75,6 @@ internal fun ClockOverlay(
     val timeText = now.format(formatter)
     Motion.ContentCrossfade(
         targetState = timeText,
-        tier = motionTier,
         label = "clock",
         // Glass chrome + padding stay on the stable outer frame so only the time
         // text crossfades inside it, rather than dissolving the whole glass card.

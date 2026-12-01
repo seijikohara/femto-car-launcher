@@ -205,7 +205,6 @@ private fun AgendaDay(
     // stays consistent across the swap; isToday derives from the faded day so the
     // outgoing frame stays internally consistent.
     targetState = day,
-    tier = motionTier,
     label = "agendaDay",
     modifier = modifier,
 ) { current ->

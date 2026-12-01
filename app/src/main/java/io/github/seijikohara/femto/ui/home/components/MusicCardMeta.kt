@@ -112,7 +112,7 @@ internal fun AlbumArt(
         // The dissolve targets the held art, so it fires only on a real artwork
         // change (track switch, or art conceded after the grace window) — never on
         // the per-emission re-wrap or a transient gap mid-track-change.
-        Motion.ContentCrossfade(targetState = shownArt, tier = motionTier, label = "albumArt") { art ->
+        Motion.ContentCrossfade(targetState = shownArt, label = "albumArt") { art ->
             if (art != null) {
                 Image(
                     bitmap = art,
@@ -431,7 +431,6 @@ private fun MetaLine(
     marquee: Boolean = false,
 ) = Motion.ContentCrossfade(
     targetState = text,
-    tier = tier,
     label = "musicMetaLine",
     modifier = modifier,
 ) { lineText ->
