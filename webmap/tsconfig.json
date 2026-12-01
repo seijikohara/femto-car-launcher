@@ -17,7 +17,10 @@
     // types the import.
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["vite/client", "node"]
+    // The page runs in a WebView, not Node: no "node" types here, so a Node
+    // global (process, Buffer, require) in src fails the type-check.
+    // vite.config.ts runs in Node and is checked by tsconfig.node.json.
+    "types": ["vite/client"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src"]
 }

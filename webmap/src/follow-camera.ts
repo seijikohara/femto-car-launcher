@@ -155,7 +155,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // after the last gesture — or an explicit host setFollow(true) —
         // re-attaches.
         following: true,
-        refollowTimer: 0 as ReturnType<typeof setTimeout> | 0,
+        refollowTimer: 0,
         // North-up pins the map to north and rotates the chevron to the
         // heading instead of rotating the map; pushed by the host from the
         // persisted setting.

@@ -331,7 +331,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // dead key must not inflate the diagnostics failure count.
         authFailed: false,
         following: true,
-        refollowTimer: 0 as ReturnType<typeof setTimeout> | 0,
+        refollowTimer: 0,
         // North-up vs heading-up; only meaningful on a VECTOR map (a raster
         // map is always north-up). The chevron and the vector-map camera read
         // this.
