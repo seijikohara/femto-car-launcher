@@ -20,6 +20,7 @@ import io.github.seijikohara.femto.testfixtures.FakeRegionFeed
 import io.github.seijikohara.femto.testfixtures.RequestedFileDownload
 import io.github.seijikohara.femto.testfixtures.pendingDownloadRecord
 import io.github.seijikohara.femto.testfixtures.region
+import io.github.seijikohara.femto.testfixtures.regionIndexCache
 import io.github.seijikohara.femto.testfixtures.resizeSparse
 import io.github.seijikohara.femto.testfixtures.sampleRegionCatalog
 import io.github.seijikohara.femto.testfixtures.sampleShortbreadSizes
@@ -63,9 +64,8 @@ class OfflineRegionRepositoryTest {
     private var limit = OfflineStorageLimit.NONE
     private var freeBytes = 100_000_000_000L
 
-    // Getters: the rule creates its folder only once each test starts.
+    // A getter: the rule creates its folder only once each test starts.
     private val root: File get() = File(folder.root, "offline_map")
-    private val indexCache: File get() = File(folder.root, "cache/offline_map/index-v1.json")
 
     private fun files(root: File = this.root) = OfflineRegionFiles(root, usableBytes = { freeBytes })
 
@@ -81,7 +81,7 @@ class OfflineRegionRepositoryTest {
             limit = { limit },
             index = RegionIndexCache(
                 feed,
-                indexCache,
+                regionIndexCache(folder),
                 { sampleShortbreadSizes() },
                 StandardTestDispatcher(testScheduler),
             ),

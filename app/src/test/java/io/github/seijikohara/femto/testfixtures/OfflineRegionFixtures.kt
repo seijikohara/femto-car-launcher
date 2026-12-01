@@ -13,6 +13,8 @@ import io.github.seijikohara.femto.data.map.offline.SavedRegion
 import io.github.seijikohara.femto.data.map.offline.SavedRegionRecord
 import io.github.seijikohara.femto.data.map.offline.regionCatalogOrNull
 import io.github.seijikohara.femto.data.map.offline.shortbreadSizesOrNull
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.util.Locale
 
 private object OfflineRegionResources
@@ -32,6 +34,12 @@ internal fun sampleShortbreadSizes(): Map<String, Long> =
 /** The catalogue built from the two sample files under `app/src/test/resources/offlinemap/regions/`. */
 internal fun sampleRegionCatalog(): RegionCatalog =
     requireNotNull(regionCatalogOrNull(index = sampleRegionIndex().inputStream(), sizes = sampleShortbreadSizes()))
+
+/**
+ * Return the cached region index inside [folder]; call it once a test runs, because the rule creates its folder only
+ * then.
+ */
+internal fun regionIndexCache(folder: TemporaryFolder): File = File(folder.root, "cache/offline_map/index-v1.json")
 
 /** Return the region [id], which the catalogue must hold. */
 internal fun RegionCatalog.region(id: String): CatalogRegion = requireNotNull(regionOrNull(id)) { "No region $id" }

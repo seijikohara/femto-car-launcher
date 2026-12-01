@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import io.github.seijikohara.femto.testfixtures.FakeRegionFeed
+import io.github.seijikohara.femto.testfixtures.regionIndexCache
 import io.github.seijikohara.femto.testfixtures.sampleRegionIndex
 import io.github.seijikohara.femto.testfixtures.sampleShortbreadSizes
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -9,7 +10,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -20,11 +20,13 @@ class RegionIndexCacheTest {
 
     private val feed = FakeRegionFeed()
 
-    // A getter: the rule creates its folder only once each test starts.
-    private val indexCache: File get() = File(folder.root, "cache/offline_map/index-v1.json")
-
     private fun TestScope.cache(): RegionIndexCache =
-        RegionIndexCache(feed, indexCache, { sampleShortbreadSizes() }, StandardTestDispatcher(testScheduler))
+        RegionIndexCache(
+            feed,
+            regionIndexCache(folder),
+            { sampleShortbreadSizes() },
+            StandardTestDispatcher(testScheduler),
+        )
 
     @Test
     fun `the catalogue falls back to the cached index when the network fails`() =
@@ -53,7 +55,7 @@ class RegionIndexCacheTest {
             val cache = cache()
             cache.catalogOrNull()
             cache.catalogOrNull()
-            indexCache.delete()
+            regionIndexCache(folder).delete()
 
             assertNotNull(cache.catalogOrNull())
             assertEquals(listOf(null, FakeRegionFeed.INDEX_ETAG, null), feed.indexEtags)
