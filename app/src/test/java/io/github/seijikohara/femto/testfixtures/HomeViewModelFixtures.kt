@@ -57,8 +57,9 @@ internal const val TEST_PROVIDER = "test"
  * Build a [HomeViewModel] on the sources and callbacks most tests use: every source emits one fake value, the two
  * settings stores are in-memory fakes, and every port field is inert: callbacks do nothing, so no test that leaves
  * them reaches an updater, a player, the rerouter or a speech engine, and the flows show no update, no route and a
- * speaker that can speak. The port classes declare no defaults, so this builder holds the only ones. A test passes
- * only what it stages or reads back.
+ * speaker that can speak. The network reads online, the trip reset does nothing, and received places go to an inbox
+ * of the test's own, so a test receives none. Neither the ports nor the view model's wired parameters declare
+ * defaults, so this builder holds the only ones. A test passes only what it stages or reads back.
  *
  * [routeDispatcher] defaults to a test dispatcher rather than the view model's Dispatchers.Default. A worker thread
  * of that pool can still be handing a value to Dispatchers.Main when MainDispatcherRule resets it, which the test

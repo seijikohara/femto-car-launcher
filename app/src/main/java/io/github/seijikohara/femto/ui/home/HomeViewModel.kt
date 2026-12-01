@@ -100,23 +100,22 @@ internal class HomeViewModel(
     private val displayStore: DisplaySettingsStore,
     private val dockStore: DockSettingsStore,
     // Whether the default network has validated internet
-    // (SystemStatusRepository.onlineFlow); backs [online]. Defaults to
-    // always-online so previews and tests that do not exercise recovery are
-    // unaffected.
-    private val onlineFlow: Flow<Boolean> = flowOf(ASSUMED_ONLINE),
+    // (SystemStatusRepository.onlineFlow); backs [online].
+    private val onlineFlow: Flow<Boolean>,
     updatePort: UpdatePort,
     // The boot clock the motion gate judges a fix's age against; tests pin it,
     // because Robolectric's clock starts at zero.
+    // The factory relies on this default: production judges fixes against the device's real boot clock.
     private val nowElapsedRealtimeNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
     private val musicPort: MusicPort,
-    private val resetTrip: () -> Unit = {},
+    private val resetTrip: () -> Unit,
     private val routePort: RoutePort,
     // Where the active route's progress is worked out; tests pin it to their
     // scheduler.
+    // The factory relies on this default: production follows the route on Dispatchers.Default, off the main thread.
     routeDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    // Where a place another app sent waits for the dashboard. Defaults to an
-    // inbox of its own, so previews and tests receive nothing.
-    private val receivedPlaces: ReceivedPlaceInbox = ReceivedPlaceInbox(),
+    // Where a place another app sent waits for the dashboard.
+    private val receivedPlaces: ReceivedPlaceInbox,
     turnVoicePort: TurnVoicePort,
 ) : ViewModel() {
     // The music card's resume of the track that played last (in coreSignals below, and the card's tap).
