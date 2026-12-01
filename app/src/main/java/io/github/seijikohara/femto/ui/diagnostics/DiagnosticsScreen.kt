@@ -27,9 +27,9 @@ import io.github.seijikohara.femto.data.diagnostics.SectionId
 import io.github.seijikohara.femto.data.diagnostics.SectionPayload
 import io.github.seijikohara.femto.data.diagnostics.issueCount
 import io.github.seijikohara.femto.data.diagnostics.issues
+import io.github.seijikohara.femto.ui.common.BackButton
 import io.github.seijikohara.femto.ui.diagnostics.components.DiagnosticsSectionCard
 import io.github.seijikohara.femto.ui.diagnostics.components.DiagnosticsSummary
-import io.github.seijikohara.femto.ui.settings.components.BackButton
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 

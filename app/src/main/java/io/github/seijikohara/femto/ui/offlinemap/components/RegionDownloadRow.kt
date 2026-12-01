@@ -22,10 +22,10 @@ import io.github.seijikohara.femto.data.map.offline.RegionDownload
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadFailure
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadPhase
 import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.SettingRowHorizontalInset
+import io.github.seijikohara.femto.ui.common.SettingRowVerticalInset
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsAction
-import io.github.seijikohara.femto.ui.settings.components.SettingRowHorizontalInset
-import io.github.seijikohara.femto.ui.settings.components.SettingRowVerticalInset
 import io.github.seijikohara.femto.ui.theme.FemtoLinearProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark

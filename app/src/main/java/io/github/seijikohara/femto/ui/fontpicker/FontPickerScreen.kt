@@ -35,8 +35,8 @@ import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.data.fonts.FontSource
 import io.github.seijikohara.femto.data.fonts.GoogleFontFamily
 import io.github.seijikohara.femto.data.fonts.SystemFontFamily
+import io.github.seijikohara.femto.ui.common.BackButton
 import io.github.seijikohara.femto.ui.common.ExpandedSearch
-import io.github.seijikohara.femto.ui.settings.components.BackButton
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon

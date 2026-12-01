@@ -29,12 +29,12 @@ import com.composables.icons.lucide.Trash2
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.InstalledRoutingTile
 import io.github.seijikohara.femto.ui.common.MessageDialog
+import io.github.seijikohara.femto.ui.common.SettingRow
+import io.github.seijikohara.femto.ui.common.SettingRowHorizontalInset
+import io.github.seijikohara.femto.ui.common.SettingRowVerticalInset
 import io.github.seijikohara.femto.ui.common.SheetCard
+import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.common.fileSize
-import io.github.seijikohara.femto.ui.settings.components.SettingRow
-import io.github.seijikohara.femto.ui.settings.components.SettingRowHorizontalInset
-import io.github.seijikohara.femto.ui.settings.components.SettingRowVerticalInset
-import io.github.seijikohara.femto.ui.settings.components.TrailingIcon
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
