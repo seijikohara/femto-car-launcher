@@ -36,7 +36,6 @@ import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.calendarWeekday
 import io.github.seijikohara.femto.ui.theme.cardMeta
 import io.github.seijikohara.femto.ui.theme.eyebrow
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -223,7 +222,7 @@ private fun AgendaDay(
                     // The full locale short form; FitText shrinks the rare longer
                     // form instead of truncating it to three letters.
                     text = current.weekdayLetter.uppercase(),
-                    style = MaterialTheme.typography.sectionLabel(12),
+                    style = MaterialTheme.typography.eyebrow(),
                     color = weekdayColor,
                     minFontSize = FemtoDimens.TextXs,
                 )

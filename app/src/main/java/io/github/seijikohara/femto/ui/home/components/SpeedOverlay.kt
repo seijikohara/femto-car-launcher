@@ -67,10 +67,10 @@ import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.TabularFigures
 import io.github.seijikohara.femto.ui.theme.consumePointerInput
 import io.github.seijikohara.femto.ui.theme.dividerColor
+import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.glanceMetric
 import io.github.seijikohara.femto.ui.theme.heroNumeral
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import io.github.seijikohara.femto.ui.theme.strongWeight
 import kotlinx.coroutines.delay
@@ -426,7 +426,7 @@ private fun SecondaryMetric(
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(
         text = key,
-        style = MaterialTheme.typography.sectionLabel(12),
+        style = MaterialTheme.typography.eyebrow(),
         // Mockup .speed-overlay .k { opacity: 0.62 } — the metric key is the
         // dimmest tier so the value beside it reads first.
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
@@ -498,13 +498,13 @@ private fun SinceCell(timestamp: String) =
         val dim = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
         Text(
             text = stringResource(R.string.speed_trip_since_label),
-            style = MaterialTheme.typography.sectionLabel(12),
+            style = MaterialTheme.typography.eyebrow(),
             color = dim,
             maxLines = 1,
         )
         Text(
             text = timestamp,
-            style = MaterialTheme.typography.sectionLabel(12),
+            style = MaterialTheme.typography.eyebrow(),
             color = dim,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -560,7 +560,7 @@ private fun AddressRow(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = stringResource(R.string.speed_altitude, metres),
-                    style = MaterialTheme.typography.sectionLabel(12),
+                    style = MaterialTheme.typography.eyebrow(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.86f),
                     maxLines = 1,
                     modifier = Modifier.alignByBaseline(),

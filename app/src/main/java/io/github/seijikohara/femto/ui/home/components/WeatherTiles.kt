@@ -33,8 +33,8 @@ import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.windLabel
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.cardMeta
+import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.panelMetric
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import io.github.seijikohara.femto.ui.theme.weatherDataColors
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import java.time.Duration
@@ -99,7 +99,7 @@ private fun Tile(
 ) {
     Text(
         text = label,
-        style = MaterialTheme.typography.sectionLabel(12),
+        style = MaterialTheme.typography.eyebrow(),
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
         maxLines = 1,
     )

@@ -71,7 +71,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.panelMetric
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import kotlin.math.roundToInt
 
 private const val PLAY_SECONDS = 22f
@@ -341,7 +340,7 @@ private fun TripChip(
         onClick = onClick,
         label = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = label, style = MaterialTheme.typography.sectionLabel(12), maxLines = 1)
+                Text(text = label, style = MaterialTheme.typography.eyebrow(), maxLines = 1)
                 Text(
                     text =
                         if (trip.isCurrent) {
@@ -435,7 +434,7 @@ private fun StatCell(
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(
         text = label,
-        style = MaterialTheme.typography.sectionLabel(12),
+        style = MaterialTheme.typography.eyebrow(),
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

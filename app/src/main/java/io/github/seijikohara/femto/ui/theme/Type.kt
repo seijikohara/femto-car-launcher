@@ -389,33 +389,33 @@ internal fun Typography.monoReference(): TextStyle =
     )
 
 /**
- * Return an uppercase eyebrow / section-label style derived from
- * [Typography.labelSmall]. Callers pass the explicit size the design SSOT
- * specifies for each strip, so the small sub-floor label sizes stay
- * parameterised rather than hardcoded per card; callers snap [sizeSp] to a scale
- * step — 12 for [FemtoDimens.TextSm], or 8 for [FemtoDimens.TextXs] where a label
- * must stay tiny. Carries tabular figures so labels that embed a number (e.g. the
- * "09h" forecast hour) keep a fixed digit advance; the feature is a no-op on
- * letter-only labels.
+ * Return the uppercase eyebrow / section-label base derived from
+ * [Typography.labelSmall], at [size] — the [FemtoDimens.TextSm] scale step, so a
+ * re-based type scale moves the labels with it. Carries tabular figures so labels
+ * that embed a number (e.g. the "09h" forecast hour) keep a fixed digit advance;
+ * the feature is a no-op on letter-only labels. Private: callers use [eyebrow] or
+ * [eyebrowTight].
  */
-internal fun Typography.sectionLabel(
-    sizeSp: Int,
+private fun Typography.sectionLabel(
+    size: TextUnit = FemtoDimens.TextSm,
     fontWeight: FontWeight = strongWeight,
     // Defaults to the inherited labelSmall leading; a caller packing a label into a
     // fixed band passes the font size to drop the extra leading (see [eyebrowTight]).
     lineHeight: TextUnit = labelSmall.lineHeight,
 ): TextStyle =
     labelSmall.copy(
-        fontSize = sizeSp.sp,
+        fontSize = size,
         fontWeight = fontWeight,
         fontFeatureSettings = TabularFigures,
         lineHeight = lineHeight,
     )
 
-// Uppercase section eyebrow (e.g. the music source, the calendar month) at one
-// shared size, so every eyebrow reads identically. Built on [sectionLabel] so
-// it inherits the labelSmall + tabular base.
-internal fun Typography.eyebrow(): TextStyle = sectionLabel(EYEBROW_SIZE_SP)
+// Uppercase section eyebrow (e.g. the music source, the calendar month, the
+// dashboard's metric keys) at one shared size, so every eyebrow reads
+// identically. Built on [sectionLabel] so it inherits the labelSmall + tabular
+// base; [fontWeight] defaults to the strong tier.
+internal fun Typography.eyebrow(fontWeight: FontWeight = strongWeight): TextStyle =
+    sectionLabel(fontWeight = fontWeight)
 
 /**
  * Return the [eyebrow] with its leading tightened to its own font size, for a
@@ -424,10 +424,7 @@ internal fun Typography.eyebrow(): TextStyle = sectionLabel(EYEBROW_SIZE_SP)
  * [eyebrow] so the size / leading equality lives in one place rather than being
  * reassembled from two tokens at the call site.
  */
-internal fun Typography.eyebrowTight(): TextStyle = sectionLabel(EYEBROW_SIZE_SP, lineHeight = EYEBROW_SIZE_SP.sp)
-
-// The one eyebrow size, snapped to the FemtoDimens.TextSm scale step.
-private const val EYEBROW_SIZE_SP = 12
+internal fun Typography.eyebrowTight(): TextStyle = sectionLabel(lineHeight = FemtoDimens.TextSm)
 
 // The calendar head's weekday name: titleLarge tightened a notch for the head
 // unit. Rendered through [FitText] so a long localized weekday ("Wednesday",

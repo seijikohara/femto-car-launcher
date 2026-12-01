@@ -50,7 +50,7 @@ import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.attributionCredit
 import io.github.seijikohara.femto.ui.theme.bigNumber
 import io.github.seijikohara.femto.ui.theme.cardMeta
-import io.github.seijikohara.femto.ui.theme.sectionLabel
+import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.weatherDataColors
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import java.time.Instant
@@ -230,7 +230,7 @@ private fun Hero(
                             temperatureUnit.fromCelsius(today.tempMaxC).roundToInt(),
                             temperatureUnit.fromCelsius(today.tempMinC).roundToInt(),
                         ),
-                    style = MaterialTheme.typography.sectionLabel(12),
+                    style = MaterialTheme.typography.eyebrow(),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
