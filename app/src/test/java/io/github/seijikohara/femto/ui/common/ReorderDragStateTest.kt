@@ -36,6 +36,14 @@ class ReorderDragStateTest {
     }
 
     @Test
+    fun `a single frame of exactly one slot counts as travelled and commits on lift`() {
+        // The swap rebases the offset to 0, so the slop check must see the offset before the rebase.
+        dragB(STEP)
+        state.end(order, { it }, committed::add)
+        assertEquals(listOf(listOf("a", "c", "b", "d")), committed)
+    }
+
+    @Test
     fun `a drop within the touch slop commits nothing`() {
         dragB(5f, -3f)
         state.end(order, { it }, committed::add)

@@ -74,7 +74,6 @@ import io.github.seijikohara.femto.ui.common.RemoveBadge
 import io.github.seijikohara.femto.ui.common.ReorderDragState
 import io.github.seijikohara.femto.ui.common.UpdateBadge
 import io.github.seijikohara.femto.ui.common.glassChrome
-import io.github.seijikohara.femto.ui.common.reorderByDrag
 import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -699,7 +698,7 @@ private fun EditableNavButton(
 }
 
 // The tile size for the dock's edit strip: the tap-target floor, so the fixed
-// drag step ([reorderByDrag]) is one whole tile plus its gap. The gap matches
+// drag step (`reorderByDrag`) is one whole tile plus its gap. The gap matches
 // the normal pill's per-button spacing (a DockButtonMargin on each side) so
 // entering edit mode neither shifts the buttons nor tightens their gaps.
 private val DockEditTileSize: Dp = FemtoDimens.MinTouchTarget

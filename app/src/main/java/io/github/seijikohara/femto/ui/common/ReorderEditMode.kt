@@ -154,8 +154,12 @@ internal class ReorderDragState<K> {
  * Reorder [order] by an immediate press-drag on the tile of [key]: the tile's
  * item swaps as it crosses neighbours along the [vertical] or horizontal axis,
  * [onCommit] receives the new key order on lift, and a cancelled drag restores
- * [revertTo]. [key], [stepPx] and [vertical] are the gesture's restart keys;
- * every other argument is captured when the gesture starts.
+ * [revertTo]. [key], [stepPx] and [vertical] are the detector's restart keys.
+ * Every other argument is captured when the detector coroutine launches (on
+ * the first pointer event after the `pointerInput` block is attached or
+ * reset) and is reused by every gesture until one of those keys changes. So
+ * after a committed drop re-seeds the caller's order list, a later drag in
+ * the same edit session still works on the list captured at launch.
  */
 internal fun <T, K> Modifier.reorderDrag(
     state: ReorderDragState<K>,
