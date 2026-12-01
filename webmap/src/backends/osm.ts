@@ -22,7 +22,6 @@ import { errorMessage, replayPendingCalls, webglRenderer, webglSupport } from ".
 import { chevronHandles } from "../chevron";
 import { createFollowEngine } from "../follow-camera";
 import { createNoTileWatchdog, createStyleLoadWatchdog, initFailureDetail } from "../load-outcome";
-import { createLongPressRecognizer, longPressDetail, touchPoints } from "../long-press";
 import { requestStatusOf } from "../request-status";
 import {
     decodeRoute,
@@ -39,6 +38,7 @@ import {
     rewriteHost,
     UPSTREAM_TILE_HOST,
 } from "../style";
+import { installLongPress } from "./osm-long-press";
 import { createStyleFade } from "./osm-style-fade";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -221,37 +221,8 @@ export function init(reporter: PageReporter, pending: PendingBridgeCalls): void 
                     .addTo(liveMap),
         });
 
-        // A touch held still picks a point as a destination (long-press.ts);
-        // the host acts on it only where routing is offered. The listeners are
-        // passive and only watch, so MapLibre's own gestures and the follow
-        // camera see the touches as before. Only a user's gesture cancels a
-        // press: the follow camera's own eases carry no originalEvent.
-        const canvasContainer = liveMap.getCanvasContainer();
-        const longPress = createLongPressRecognizer((x, y) => {
-            const rect = canvasContainer.getBoundingClientRect();
-            const point = liveMap.unproject([x - rect.left, y - rect.top]).wrap();
-            report("longpress", longPressDetail(point.lat, point.lng));
-        });
-        const passive = { passive: true };
-        canvasContainer.addEventListener(
-            "touchstart",
-            (e) => longPress.start(touchPoints(e.touches)),
-            passive,
-        );
-        canvasContainer.addEventListener(
-            "touchmove",
-            (e) => longPress.move(touchPoints(e.touches)),
-            passive,
-        );
-        canvasContainer.addEventListener("touchend", longPress.end, passive);
-        canvasContainer.addEventListener("touchcancel", longPress.end, passive);
-        const cancelOnGesture = (e: { originalEvent?: unknown }): void => {
-            if (e.originalEvent) longPress.cancel();
-        };
-        liveMap.on("dragstart", cancelOnGesture);
-        liveMap.on("zoomstart", cancelOnGesture);
-        liveMap.on("rotatestart", cancelOnGesture);
-        liveMap.on("pitchstart", cancelOnGesture);
+        // The long press that picks a destination (osm-long-press.ts).
+        installLongPress(liveMap, report);
 
         window.updateCamera = engine.updateCamera;
         window.setFollow = engine.setFollow;
