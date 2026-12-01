@@ -9,7 +9,14 @@ import type { MapEventKind, PageReporter } from "../bridge";
 import { emptyPendingCalls } from "../bridge";
 import { LAYOUT_REFLOW_MS, shortestBearingDelta, smoothedBearing } from "../camera";
 import { markerDrop, markerXFraction } from "../style";
+import { seeded } from "../testing/seeded";
+import { mercatorNorth } from "../testing/web-mercator-oracle";
 import { init } from "./googlemaps";
+
+// The fake map's Web Mercator. vi.hoisted runs its factory before the file's
+// imports are evaluated, so the factory below cannot read a static import. It
+// reads the oracle from this dynamic import, which vi.hoisted places ahead of it.
+const oracle = await vi.hoisted(async () => import("../testing/web-mercator-oracle"));
 
 // A fake google.maps.Map: moveCamera applies at once (as the real one does)
 // and fires the change events the page listens to, so the page's gesture
@@ -94,11 +101,6 @@ const fake = vi.hoisted(() => {
         onRemove(): void {}
     }
     class FakeMap {
-        // A latitude's Mercator y as a fraction of the world's height,
-        // growing north.
-        static mercatorNorth(lat: number): number {
-            return Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
-        }
         static viewport(): { width: number; height: number } {
             return { width: window.innerWidth, height: window.innerHeight };
         }
@@ -189,7 +191,7 @@ const fake = vi.hoisted(() => {
             const east =
                 (((((loc.lng - this.center.lng) % 360) + 540) % 360) - 180) * (worldPx / 360);
             const north =
-                (FakeMap.mercatorNorth(loc.lat) - FakeMap.mercatorNorth(this.center.lat)) * worldPx;
+                (oracle.mercatorNorth(loc.lat) - oracle.mercatorNorth(this.center.lat)) * worldPx;
             return FakeMap.fromRows([
                 [1, 0, 0, east],
                 [0, 1, 0, north],
@@ -240,7 +242,7 @@ const fake = vi.hoisted(() => {
             const east =
                 (((((loc.lng - this.center.lng) % 360) + 540) % 360) - 180) * (worldPx / 360);
             const south =
-                (FakeMap.mercatorNorth(this.center.lat) - FakeMap.mercatorNorth(loc.lat)) * worldPx;
+                (oracle.mercatorNorth(this.center.lat) - oracle.mercatorNorth(loc.lat)) * worldPx;
             const th = ((vector ? this.heading : 0) * Math.PI) / 180;
             const x = Math.cos(th) * east + Math.sin(th) * south;
             const forward = Math.sin(th) * east - Math.cos(th) * south;
@@ -349,7 +351,7 @@ function offsetBy(
     zoom: number,
 ): { lat: number; lng: number } {
     const worldPx = 256 * 2 ** zoom;
-    const north = fake.FakeMap.mercatorNorth(loc.lat) + northPx / worldPx;
+    const north = mercatorNorth(loc.lat) + northPx / worldPx;
     return {
         lat: (360 / Math.PI) * Math.atan(Math.exp(2 * Math.PI * north)) - 90,
         lng: loc.lng + (eastPx * 360) / worldPx,
@@ -551,18 +553,6 @@ function tickingClock(): () => void {
         return base + clock.calls;
     });
     return () => spy.mockRestore();
-}
-
-// A deterministic stand-in for Math.random (mulberry32), so a failure
-// reproduces.
-function seeded(seed: number): () => number {
-    const s = { v: seed >>> 0 };
-    return () => {
-        s.v = (s.v + 0x6d2b79f5) >>> 0;
-        const a = Math.imul(s.v ^ (s.v >>> 15), 1 | s.v);
-        const b = (a + Math.imul(a ^ (a >>> 7), 61 | a)) ^ a;
-        return ((b ^ (b >>> 14)) >>> 0) / 4294967296;
-    };
 }
 
 beforeEach(() => {
@@ -787,10 +777,7 @@ describe("the Google Maps page", () => {
             page.advance(16);
             const worldPx = 256 * 2 ** page.map.zoom;
             const east = (page.map.center.lng - was.lng) * (worldPx / 360);
-            const north =
-                (fake.FakeMap.mercatorNorth(page.map.center.lat) -
-                    fake.FakeMap.mercatorNorth(was.lat)) *
-                worldPx;
+            const north = (mercatorNorth(page.map.center.lat) - mercatorNorth(was.lat)) * worldPx;
             return Math.hypot(east, north);
         });
         // The road alone moves the camera 40 px over the second (0.64 px a
