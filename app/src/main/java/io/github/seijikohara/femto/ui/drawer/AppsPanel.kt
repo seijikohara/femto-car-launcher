@@ -57,6 +57,7 @@ import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.ui.common.ExpandedSearch
+import io.github.seijikohara.femto.ui.drawer.components.AppItemActions
 import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.PanelIconButton
 import io.github.seijikohara.femto.ui.home.components.glassChrome
@@ -106,11 +107,16 @@ internal fun AppsPanel(
 ) {
     BackHandler(onBack = onClose)
     val (layout, iconSize, pinned, hidden) = uiState.options
-    val onLaunch: (ComponentName) -> Unit = { onAction(AppDrawerAction.Launch(it)) }
-    val onTogglePin: (ComponentName) -> Unit = { onAction(AppDrawerAction.TogglePin(it)) }
-    val onToggleHide: (ComponentName) -> Unit = { onAction(AppDrawerAction.ToggleHide(it)) }
-    val onOpenAppInfo: (ComponentName) -> Unit = { onAction(AppDrawerAction.OpenAppInfo(it)) }
-    val onRequestUninstall: (ComponentName) -> Unit = { onAction(AppDrawerAction.RequestUninstall(it)) }
+    val actions =
+        remember(onAction) {
+            AppItemActions(
+                launch = { onAction(AppDrawerAction.Launch(it)) },
+                togglePin = { onAction(AppDrawerAction.TogglePin(it)) },
+                toggleHide = { onAction(AppDrawerAction.ToggleHide(it)) },
+                openAppInfo = { onAction(AppDrawerAction.OpenAppInfo(it)) },
+                requestUninstall = { onAction(AppDrawerAction.RequestUninstall(it)) },
+            )
+        }
     val onReorderPins: (List<String>) -> Unit = { onAction(AppDrawerAction.ReorderPins(it)) }
     val onRetry = { onAction(AppDrawerAction.Refresh) }
     // Reset per open: the panel leaves composition on collapse, which drops even
@@ -122,6 +128,16 @@ internal fun AppsPanel(
     val query = rememberTextFieldState()
     var showHidden by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // A launch from the search results also collapses the search view.
+    val searchActions =
+        remember(actions, searchBarState, scope) {
+            actions.copy(
+                launch = { component ->
+                    actions.launch(component)
+                    scope.launch { searchBarState.animateToCollapsed() }
+                },
+            )
+        }
     // The header shows the collapsed search bar only while a search runs: the
     // expanded view grows out of it and shrinks back into it, then the header
     // returns to the eyebrow and its buttons.
@@ -173,14 +189,7 @@ internal fun AppsPanel(
                             hidden = hidden,
                             showHidden = showHidden,
                             query = query.text.toString(),
-                            onLaunch = { component ->
-                                onLaunch(component)
-                                scope.launch { searchBarState.animateToCollapsed() }
-                            },
-                            onTogglePin = onTogglePin,
-                            onToggleHide = onToggleHide,
-                            onOpenAppInfo = onOpenAppInfo,
-                            onRequestUninstall = onRequestUninstall,
+                            actions = searchActions,
                             onReorderPins = onReorderPins,
                             onRetry = onRetry,
                             modifier =
@@ -200,11 +209,7 @@ internal fun AppsPanel(
                 hidden = hidden,
                 showHidden = showHidden,
                 query = "",
-                onLaunch = onLaunch,
-                onTogglePin = onTogglePin,
-                onToggleHide = onToggleHide,
-                onOpenAppInfo = onOpenAppInfo,
-                onRequestUninstall = onRequestUninstall,
+                actions = actions,
                 onReorderPins = onReorderPins,
                 onRetry = onRetry,
                 modifier = Modifier.fillMaxWidth().weight(1f),

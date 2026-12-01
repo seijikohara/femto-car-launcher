@@ -16,7 +16,8 @@ import io.github.seijikohara.femto.ui.home.components.GlassConfig
  * (self-contained — it launches apps, records the launch in the recent
  * history, and reads and writes the persisted [DrawerPreferences]).
  *
- * Dispatched from [DashboardOverlays] inside the maximize-panel AnimatedVisibility.
+ * Dispatched from [io.github.seijikohara.femto.ui.home.components.DashboardPanelHosts]
+ * inside the maximize-panel AnimatedVisibility.
  * A [AppDrawerAction.Refresh] runs on every open because the view-model outlives
  * collapse, so installs/uninstalls since the last open appear. A launch collapses
  * the panel via [onClose] so returning to the launcher shows the dashboard.

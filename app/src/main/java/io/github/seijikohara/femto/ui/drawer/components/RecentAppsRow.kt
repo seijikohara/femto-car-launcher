@@ -63,11 +63,7 @@ internal fun RecentAppsRow(
     iconSize: DrawerIconSize,
     pinned: Set<String>,
     hidden: Set<String>,
-    onLaunch: (ComponentName) -> Unit,
-    onTogglePin: (ComponentName) -> Unit,
-    onToggleHide: (ComponentName) -> Unit,
-    onOpenAppInfo: (ComponentName) -> Unit,
-    onRequestUninstall: (ComponentName) -> Unit,
+    actions: AppItemActions,
     modifier: Modifier = Modifier,
     // ScreenPadding when the row stands alone; the drawer passes 0 when it embeds
     // the row inside the app grid, whose contentPadding already insets the row.
@@ -86,11 +82,7 @@ internal fun RecentAppsRow(
                 dimensions = dimensions,
                 isPinned = entry.componentName.flattenToString() in pinned,
                 isHidden = entry.componentName.flattenToString() in hidden,
-                onLaunch = onLaunch,
-                onTogglePin = onTogglePin,
-                onToggleHide = onToggleHide,
-                onOpenAppInfo = onOpenAppInfo,
-                onRequestUninstall = onRequestUninstall,
+                actions = actions,
             )
         }
     }
@@ -129,11 +121,7 @@ private fun RecentTile(
     dimensions: DrawerDimensions,
     isPinned: Boolean,
     isHidden: Boolean,
-    onLaunch: (ComponentName) -> Unit,
-    onTogglePin: (ComponentName) -> Unit,
-    onToggleHide: (ComponentName) -> Unit,
-    onOpenAppInfo: (ComponentName) -> Unit,
-    onRequestUninstall: (ComponentName) -> Unit,
+    actions: AppItemActions,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -147,7 +135,7 @@ private fun RecentTile(
                     // tile like any other, so it carries the same long-press
                     // management menu as the grid, list, and dock surfaces.
                     .combinedClickable(
-                        onClick = { onLaunch(entry.componentName) },
+                        onClick = { actions.launch(entry.componentName) },
                         onLongClick = { menuOpen = true },
                     ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -178,10 +166,7 @@ private fun RecentTile(
             isHidden = isHidden,
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
-            onTogglePin = onTogglePin,
-            onToggleHide = onToggleHide,
-            onOpenAppInfo = onOpenAppInfo,
-            onRequestUninstall = onRequestUninstall,
+            actions = actions,
         )
     }
 }
@@ -201,11 +186,14 @@ private fun RecentAppsRowPreview() {
             iconSize = DrawerIconSize.MEDIUM,
             pinned = setOf("com.maps/.Main"),
             hidden = emptySet(),
-            onLaunch = {},
-            onTogglePin = {},
-            onToggleHide = {},
-            onOpenAppInfo = {},
-            onRequestUninstall = {},
+            actions =
+                AppItemActions(
+                    launch = {},
+                    togglePin = {},
+                    toggleHide = {},
+                    openAppInfo = {},
+                    requestUninstall = {},
+                ),
         )
     }
 }
