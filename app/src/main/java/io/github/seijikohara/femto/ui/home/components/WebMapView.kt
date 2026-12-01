@@ -73,9 +73,6 @@ import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import java.math.RoundingMode
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /**
  * Live map in a WebView — the only path that renders a smooth, animated map
@@ -1269,117 +1266,9 @@ private const val WEB_BASE = "$APPASSETS_ORIGIN/assets/web/"
 // MapLibre's tile Worker can fetch it (and the asset's OpenFreeMap sources) cross-origin.
 private fun appAssetsUrl(asset: String): String = "$APPASSETS_ORIGIN/assets/$asset"
 
-// The setStyleUrl bridge call for a resolved style: the URL the page loads
-// plus the accent palette (empty = no recolour) and the attribution flag. The
-// URL is quoted as a JS string literal: a custom style URL is user input, and
-// a stray quote in it must not become code.
-internal fun setStyleUrlScript(
-    url: String,
-    accent: AccentMapColors?,
-    pageAttribution: Boolean,
-): String =
-    "window.setStyleUrl && setStyleUrl(${url.toJsStringLiteral()}, " +
-        "'${accent?.background ?: ""}', '${accent?.water ?: ""}', '${accent?.land ?: ""}', " +
-        "'${accent?.roadMajor ?: ""}', '${accent?.roadMinor ?: ""}', '${accent?.roadCasing ?: ""}', " +
-        "'${accent?.building ?: ""}', '${accent?.label ?: ""}', $pageAttribution)"
-
-// The setRoute bridge call for [points]: a flat [lat, lon, lat, lon, …] number
-// array literal, which carries nothing a script could misread, plus the two
-// colours (the theme's own hex, quoted like the style push's palette). A route
-// the page could not draw — fewer than two points, or a coordinate that is not
-// finite or out of range — becomes the clear call: NaN or Infinity would
-// otherwise land in the script as identifiers. The page validates the payload
-// again (webmap/src/route.ts decodeRoute).
-internal fun setRouteScript(
-    points: List<RoutePoint>,
-    lineColor: String,
-    casingColor: String,
-): String =
-    if (points.size < 2 || !points.all { it.isDrawable() }) {
-        CLEAR_ROUTE_SCRIPT
-    } else {
-        buildString {
-            append("window.setRoute && setRoute([")
-            points.forEachIndexed { index, point ->
-                if (index > 0) append(',')
-                appendDegrees(point.latitude).append(',').appendDegrees(point.longitude)
-            }
-            append("], '")
-                .append(lineColor)
-                .append("', '")
-                .append(casingColor)
-                .append("')")
-        }
-    }
-
-internal const val CLEAR_ROUTE_SCRIPT = "window.clearRoute && clearRoute()"
-
-// The setRouteAlternatives bridge call for [lines]: one flat lat, lon array per
-// route, encoded as setRouteScript encodes the route, plus the colour. A route
-// the page could not draw is left out, and with none left the call is the
-// clear call (the page validates the payload again: route.ts
-// decodeRouteAlternatives).
-internal fun setRouteAlternativesScript(
-    lines: List<List<RoutePoint>>,
-    color: String,
-): String =
-    lines
-        .filter { line -> line.size >= 2 && line.all { it.isDrawable() } }
-        .takeIf { it.isNotEmpty() }
-        ?.let { drawable ->
-            buildString {
-                append("window.setRouteAlternatives && setRouteAlternatives([")
-                drawable.forEachIndexed { lineIndex, line ->
-                    if (lineIndex > 0) append(',')
-                    append('[')
-                    line.forEachIndexed { index, point ->
-                        if (index > 0) append(',')
-                        appendDegrees(point.latitude).append(',').appendDegrees(point.longitude)
-                    }
-                    append(']')
-                }
-                append("], '").append(color).append("')")
-            }
-        } ?: CLEAR_ROUTE_ALTERNATIVES_SCRIPT
-
-internal const val CLEAR_ROUTE_ALTERNATIVES_SCRIPT = "window.clearRouteAlternatives && clearRouteAlternatives()"
-
-// The setRouteOverview bridge call for [request]: the four side shares to the
-// thousandth (under a pixel on any map this launcher draws) and the zoom
-// steps. The page validates them again (camera.ts decodeOverviewRequest).
-internal fun setRouteOverviewScript(request: RouteOverviewRequest): String =
-    listOf(request.top, request.right, request.bottom, request.left)
-        .joinToString(separator = ",", postfix = ",${request.zoomSteps})") { it.toShareLiteral() }
-        .let { "window.setRouteOverview && window.setRouteOverview($it" }
-
-internal const val CLEAR_ROUTE_OVERVIEW_SCRIPT = "window.clearRouteOverview && window.clearRouteOverview()"
-
 // The page's event for the overview coming on screen or leaving it, named once
 // for RouteOverviewContractTest, which finds it in webmap/src/bridge.ts.
 internal const val OVERVIEW_EVENT_KIND = "overview"
-
-// [this] share in 0..1 cut off at the thousandth, as the shortest decimal: 0,
-// 0.1, 0.428, 1. Cut, never rounded: a share is what an overlay covers, and one
-// rounded up takes up to a thousandth of the map off the free rectangle, which
-// puts a rectangle of exactly the page's minimum under it (overviewFit refuses
-// that one, and the overview never shows). Cut the other way the routes may
-// reach under an overlay's edge by less than a pixel, inside the page's margin.
-//
-// The cut is made on the float's own decimal (toBigDecimal reads toString, the
-// shortest decimal that names it), so 0.06f goes out as 0.06 although its
-// binary value lies just under. Neither BigDecimal nor toPlainString consults
-// the device locale, and toPlainString writes no exponent.
-//
-// A share that is not a number (a map measured at no size) goes out as 0; such
-// a map has no rectangle to ask for anyway.
-private fun Float.toShareLiteral(): String =
-    (if (isNaN()) 0f else coerceIn(0f, 1f))
-        .toBigDecimal()
-        .setScale(SHARE_DECIMALS, RoundingMode.DOWN)
-        .stripTrailingZeros()
-        .toPlainString()
-
-private const val SHARE_DECIMALS = 3
 
 // The position updateCamera centres the map and the vehicle on: the point of the
 // route line the vehicle drives along ([vehiclePosition], which the dashboard
@@ -1398,38 +1287,6 @@ internal fun cameraKey(
     fix: RoutePoint,
     vehiclePosition: OnLinePoint?,
 ): Any = vehiclePosition ?: fix
-
-private fun RoutePoint.isDrawable() =
-    latitude.isFinite() && longitude.isFinite() && abs(latitude) <= 90.0 && abs(longitude) <= 180.0
-
-// [degrees] at six decimals (about 0.1 m), built from the rounded integer
-// micro-degrees rather than String.format or Double.toString: the format
-// follows the device locale (a decimal comma would split one number into two
-// array elements), and toString switches to exponent notation for small values.
-private fun StringBuilder.appendDegrees(degrees: Double): StringBuilder {
-    val micros = (degrees * MICROS_PER_DEGREE).roundToLong()
-    val whole = abs(micros) / MICROS_PER_DEGREE.toLong()
-    val fraction = (abs(micros) % MICROS_PER_DEGREE.toLong()).toString().padStart(6, '0')
-    return append(if (micros < 0) "-" else "").append(whole).append('.').append(fraction)
-}
-
-private const val MICROS_PER_DEGREE = 1_000_000.0
-
-// [this] as a double-quoted JS string literal. Only the URL needs it (the
-// palette values are the theme's own hex), so this covers exactly what a URL
-// can carry: the backslash, the quote, control characters, and the two Unicode
-// line terminators a JS source may not contain unescaped on the WebView floor.
-// Hand-rolled rather than org.json: the JVM unit tests run against the Android
-// stubs, where JSONObject.quote is a no-op returning null.
-internal fun String.toJsStringLiteral(): String =
-    map { ch ->
-        when {
-            ch == '\\' -> "\\\\"
-            ch == '"' -> "\\\""
-            ch < ' ' || ch == '\u2028' || ch == '\u2029' -> "\\u%04x".format(ch.code)
-            else -> ch.toString()
-        }
-    }.joinToString(separator = "", prefix = "\"", postfix = "\"")
 
 // A scheme's style ref as a URL the page can load: hosted directly, or the
 // bundled base served over appassets. The page re-points the upstream tile
