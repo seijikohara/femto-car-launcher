@@ -12,9 +12,11 @@ private const val STAGED_MANIFEST = "update.json"
 
 /**
  * The updater's staged download in [dir]: the APK, the manifest it was
- * verified against, and the integrity gate between them. It holds no lock and
- * switches no thread: [UpdateRepository] serialises the calls under its
- * staging lock and runs them on its IO dispatcher.
+ * verified against, and the integrity gate between them. The class takes no
+ * lock and assumes nothing about the thread. [UpdateRepository] holds its
+ * staging lock only around the download and its verification and around the
+ * deletion after a discard, so a download never finds a file a discard is
+ * about to delete.
  */
 internal class StagedUpdate(
     private val dir: File,
