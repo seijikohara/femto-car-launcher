@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
@@ -128,7 +129,7 @@ internal fun DashboardOverlays(
             visible = mapShown,
             modifier =
                 Modifier
-                    .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
+                    .align(oppositeTopCorner(mirror))
                     .padding(layout.outerPad)
                     .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.COMPASS),
         ) {
@@ -325,17 +326,22 @@ internal fun DashboardOverlays(
         // Where a route card goes between [cardMinWidth] and [cardMaxWidth]
         // (routeCardPlacement), from the overlays it keeps clear of.
         val density = LocalDensity.current
-
-        fun routeCardSlots(cardMaxWidth: Dp): RouteCardSlots =
+        val cornerRow =
             with(density) {
-                routeCardSlots(
+                mapCornerRow(
                     overlayWidth = maxWidth,
                     mapAreaWidth = if (layout.landscapeCards) maxWidth - layout.floatingCardWidth else maxWidth,
                     outerPad = layout.outerPad,
                     gap = layout.cardGap,
                     clockInset = layout.clockInset,
-                    clockWidth = clockSize.width.toDp(),
-                    clockHeight = clockSize.height.toDp(),
+                    clockSize = DpSize(clockSize.width.toDp(), clockSize.height.toDp()),
+                )
+            }
+
+        fun routeCardSlots(cardMaxWidth: Dp): RouteCardSlots =
+            with(density) {
+                routeCardSlots(
+                    row = cornerRow,
                     speedTop =
                         routeCardSpeedTop(
                             overlayHeight = maxHeight,
@@ -345,6 +351,7 @@ internal fun DashboardOverlays(
                             chevronReach = chevronReach,
                             gap = layout.cardGap,
                         ),
+                    gap = layout.cardGap,
                     cardMaxWidth = cardMaxWidth,
                 )
             }
@@ -360,17 +367,7 @@ internal fun DashboardOverlays(
         // draws the picture.
         val videoPlacement =
             if (video.state.windowEnabled && !panelsState.isOpen(DashboardPanel.VIDEO)) {
-                with(density) {
-                    videoWindowPlacement(
-                        overlayWidth = maxWidth,
-                        mapAreaWidth = if (layout.landscapeCards) maxWidth - layout.floatingCardWidth else maxWidth,
-                        outerPad = layout.outerPad,
-                        gap = layout.cardGap,
-                        clockInset = layout.clockInset,
-                        clockWidth = clockSize.width.toDp(),
-                        clockHeight = clockSize.height.toDp(),
-                    )
-                }
+                videoWindowPlacement(cornerRow)
             } else {
                 null
             }
@@ -420,14 +417,9 @@ internal fun DashboardOverlays(
                 modifier =
                     lastWindow?.let { placement ->
                         Modifier
-                            .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                            .padding(
-                                if (mirror) {
-                                    PaddingValues(end = placement.start, top = placement.top)
-                                } else {
-                                    PaddingValues(start = placement.start, top = placement.top)
-                                },
-                            ).width(placement.width)
+                            .align(oppositeTopCorner(mirror))
+                            .padding(placement.insets(mirror))
+                            .width(placement.width)
                             // Outside the fade's scale, and only while the window
                             // shows: a leaving window covers nothing.
                             .routeOverviewPart(
@@ -463,7 +455,7 @@ internal fun DashboardOverlays(
             modifier =
                 lastChoice?.let { (_, placement) ->
                     Modifier
-                        .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
+                        .align(oppositeTopCorner(mirror))
                         .padding(placement.insets(mirror))
                         .width(placement.width)
                         .heightIn(max = placement.maxHeight)
@@ -495,7 +487,7 @@ internal fun DashboardOverlays(
                 modifier =
                     lastTurn?.let { (_, place) ->
                         Modifier
-                            .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
+                            .align(oppositeTopCorner(mirror))
                             .padding(place.placement.insets(mirror))
                             .width(place.placement.width)
                     } ?: Modifier,
