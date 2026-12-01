@@ -229,6 +229,16 @@ internal fun TemperatureUnit.fromCelsius(celsius: Double): Double =
         TemperatureUnit.FAHRENHEIT -> celsius * 9 / 5 + 32
     }
 
+/**
+ * Return the whole number of degrees shown for [celsius] in this unit: converted
+ * first, then rounded. Every weather surface (the hero, the chips, the daily bars,
+ * the high / low line, the curve's spoken summary) reads it here, so they agree.
+ */
+internal fun TemperatureUnit.displayDegrees(celsius: Double): Int = fromCelsius(celsius).roundToInt()
+
+/** Return [displayDegrees] with a bare degree sign, for a reading printed without its scale. */
+internal fun TemperatureUnit.degreesLabel(celsius: Double): String = "${displayDegrees(celsius)}°"
+
 internal fun TemperatureUnit.label(): String =
     when (this) {
         TemperatureUnit.CELSIUS -> "°C"

@@ -45,7 +45,8 @@ import io.github.seijikohara.femto.ui.common.MaximizePanel
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.locale.fromCelsius
+import io.github.seijikohara.femto.ui.locale.degreesLabel
+import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -62,7 +63,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
-import kotlin.math.roundToInt
 
 /**
  * Full-screen weather panel, data-graphics first: a hero row (temperature,
@@ -195,7 +195,7 @@ private fun Hero(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
-                text = "${temperatureUnit.fromCelsius(snapshot.tempC).roundToInt()}",
+                text = "${temperatureUnit.displayDegrees(snapshot.tempC)}",
                 style = MaterialTheme.typography.bigNumber(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -237,8 +237,8 @@ private fun Hero(
                     text =
                         stringResource(
                             R.string.weather_high_low,
-                            temperatureUnit.fromCelsius(today.tempMaxC).roundToInt(),
-                            temperatureUnit.fromCelsius(today.tempMinC).roundToInt(),
+                            temperatureUnit.displayDegrees(today.tempMaxC),
+                            temperatureUnit.displayDegrees(today.tempMinC),
                         ),
                     style = MaterialTheme.typography.eyebrow(),
                     color = MaterialTheme.colorScheme.onSurface,
@@ -339,7 +339,7 @@ private fun DailyRangeList(
                     modifier = Modifier.size(FemtoDimens.WeatherGlyphLarge),
                 )
                 Text(
-                    text = "${temperatureUnit.fromCelsius(day.tempMinC).roundToInt()}°",
+                    text = temperatureUnit.degreesLabel(day.tempMinC),
                     style = MaterialTheme.typography.cardMeta(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(DailyTempLabelWidth),
@@ -355,7 +355,7 @@ private fun DailyRangeList(
                     modifier = Modifier.weight(1f).height(DailyBarHeight),
                 )
                 Text(
-                    text = "${temperatureUnit.fromCelsius(day.tempMaxC).roundToInt()}°",
+                    text = temperatureUnit.degreesLabel(day.tempMaxC),
                     style = MaterialTheme.typography.cardMeta(),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.width(DailyTempLabelWidth),

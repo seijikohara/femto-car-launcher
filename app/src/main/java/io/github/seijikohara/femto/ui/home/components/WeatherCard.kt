@@ -38,7 +38,8 @@ import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassSurface
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.locale.fromCelsius
+import io.github.seijikohara.femto.ui.locale.degreesLabel
+import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.locale.precipitationDryThresholdMm
 import io.github.seijikohara.femto.ui.locale.precipitationUnitLabel
@@ -63,7 +64,6 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 // The card's surface, whatever its state: the layout tests measure what the
 // state dissolve's layer hands the content against it.
@@ -235,7 +235,7 @@ private fun Head(
     temperatureUnit: TemperatureUnit,
     asOfLabel: String?,
 ) {
-    val tempLabel = "${temperatureUnit.fromCelsius(snapshot.tempC).roundToInt()}"
+    val tempLabel = "${temperatureUnit.displayDegrees(snapshot.tempC)}"
     val glyphs = weatherGlyphs()
     val tempStyle = MaterialTheme.typography.dashboardHeroNumber()
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -472,7 +472,7 @@ private fun ForecastChip(
             modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
         )
         Text(
-            text = "${temperatureUnit.fromCelsius(forecast.tempC).roundToInt()}°",
+            text = temperatureUnit.degreesLabel(forecast.tempC),
             style =
                 MaterialTheme.typography.glanceCaption(
                     base = MaterialTheme.typography.bodyMedium,

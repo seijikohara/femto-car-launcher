@@ -151,6 +151,18 @@ class SystemUnitsTest {
     }
 
     @Test
+    fun `displayDegrees converts before it rounds`() {
+        // 21.4 °C is 70.52 °F, shown as 71; rounding the Celsius first would give
+        // 21 °C, which is 69.8 °F, shown as 70.
+        assertEquals(71, TemperatureUnit.FAHRENHEIT.displayDegrees(21.4))
+    }
+
+    @Test
+    fun `degreesLabel rounds a half degree up and adds the degree sign`() {
+        assertEquals("0°", TemperatureUnit.CELSIUS.degreesLabel(-0.5))
+    }
+
+    @Test
     fun `label returns degrees celsius when celsius`() {
         assertEquals("°C", TemperatureUnit.CELSIUS.label())
     }
