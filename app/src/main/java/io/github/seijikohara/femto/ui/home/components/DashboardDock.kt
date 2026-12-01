@@ -69,6 +69,7 @@ import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DockWidth
 import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.data.dock.DockStatusId
+import io.github.seijikohara.femto.data.dock.mergeVisibleOrder
 import io.github.seijikohara.femto.data.system.SystemStatus
 import io.github.seijikohara.femto.ui.common.UpdateBadge
 import io.github.seijikohara.femto.ui.home.HomeAction
@@ -772,7 +773,7 @@ private fun DockNavEditStrip(
                                         if (dragTravelled) {
                                             onAction(
                                                 HomeAction.SetDockNavOrder(
-                                                    mergeNavOrder(navOrder, navHidden, order.toList()),
+                                                    mergeVisibleOrder(navOrder, navHidden, order.toList()),
                                                 ),
                                             )
                                         }
@@ -818,19 +819,6 @@ private fun DockNavEditStrip(
             horizontalArrangement = Arrangement.spacedBy(DockEditTileGap, Alignment.CenterHorizontally),
         ) { tiles() }
     }
-}
-
-// Merge a reordered VISIBLE nav list back into the full order, keeping hidden
-// ids at their original absolute slots (so an unhide later restores them where
-// they were) — the same invariant DockPreferences.moveWithinVisible enforces for
-// step-moves, here for a whole-list drag commit.
-private fun mergeNavOrder(
-    fullOrder: List<DockNavId>,
-    hidden: Set<DockNavId>,
-    reorderedVisible: List<DockNavId>,
-): List<DockNavId> {
-    val next = reorderedVisible.iterator()
-    return fullOrder.map { id -> if (id in hidden) id else next.next() }
 }
 
 // One edit-strip tile: the nav icon under a × (hide) badge, sized to the
