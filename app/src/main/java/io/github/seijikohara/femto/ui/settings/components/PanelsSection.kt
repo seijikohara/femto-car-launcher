@@ -17,7 +17,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +34,7 @@ import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarInfo
 import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.MessageDialog
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.VideoFileSummary
@@ -194,25 +194,16 @@ private fun VideoPictureGateRow(
         modifier = modifier,
     )
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.settings_video_show_picture_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_video_show_picture_confirm_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirming = false
-                        onAction(SettingsAction.SetVideoHidePicture(false))
-                    },
-                ) {
-                    Text(stringResource(R.string.settings_video_show_picture_confirm))
-                }
+        MessageDialog(
+            title = stringResource(R.string.settings_video_show_picture_confirm_title),
+            text = stringResource(R.string.settings_video_show_picture_confirm_message),
+            confirmLabel = stringResource(R.string.settings_video_show_picture_confirm),
+            onConfirm = {
+                confirming = false
+                onAction(SettingsAction.SetVideoHidePicture(false))
             },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) {
-                    Text(stringResource(R.string.settings_cancel))
-                }
-            },
+            onDismiss = { confirming = false },
+            dismissLabel = stringResource(R.string.settings_cancel),
         )
     }
 }
@@ -356,6 +347,6 @@ private fun MultiSelectDialog(
         }
     },
     confirmButton = {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_dialog_close)) }
+        DialogButton(label = stringResource(R.string.settings_dialog_close), onClick = onDismiss)
     },
 )

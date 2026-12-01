@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * A plain message with one or two actions, as the sheets over settings ask their confirmations (the Saved map regions
- * and Routing data sheets); [dismissLabel] null leaves the confirm action alone.
+ * A plain message with one or two actions, as settings and the sheets over it (Saved map regions, Routing data) ask
+ * their confirmations; [dismissLabel] null leaves the confirm action alone.
  */
 @Composable
 internal fun MessageDialog(

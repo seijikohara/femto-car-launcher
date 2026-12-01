@@ -33,7 +33,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
@@ -69,6 +68,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.BackButton
 import io.github.seijikohara.femto.ui.common.ChoiceDialog
 import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.MessageDialog
 import io.github.seijikohara.femto.ui.common.SettingsSubheader
 import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -160,14 +160,16 @@ internal fun SettingsCategoryDetail(
         }
     }
     if (onReset != null && resetDialogOpen) {
-        ResetConfirmDialog(
+        MessageDialog(
             title = stringResource(R.string.settings_reset_section_confirm_title, title),
-            message = stringResource(R.string.settings_reset_section_confirm_message),
+            text = stringResource(R.string.settings_reset_section_confirm_message),
+            confirmLabel = stringResource(R.string.settings_reset_confirm),
             onConfirm = {
                 onReset()
                 resetDialogOpen = false
             },
             onDismiss = { resetDialogOpen = false },
+            dismissLabel = stringResource(R.string.settings_cancel),
         )
     }
 }
@@ -711,42 +713,19 @@ internal fun ResetRow(
         TrailingIcon(icon)
     }
     if (dialogOpen) {
-        ResetConfirmDialog(
+        MessageDialog(
             title = confirmTitle,
-            message = confirmMessage,
+            text = confirmMessage,
+            confirmLabel = stringResource(R.string.settings_reset_confirm),
             onConfirm = {
                 onConfirm()
                 dialogOpen = false
             },
             onDismiss = { dialogOpen = false },
+            dismissLabel = stringResource(R.string.settings_cancel),
         )
     }
 }
-
-// Shared confirm dialog for ResetRow and the per-category reset
-// (SettingsCategoryDetail's SectionResetButton) — title and message vary by
-// caller, the Reset / Cancel actions do not.
-@Composable
-private fun ResetConfirmDialog(
-    title: String,
-    message: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(text = title) },
-    text = { Text(text = message) },
-    confirmButton = {
-        TextButton(onClick = onConfirm) {
-            Text(text = stringResource(R.string.settings_reset_confirm))
-        }
-    },
-    dismissButton = {
-        TextButton(onClick = onDismiss) {
-            Text(text = stringResource(R.string.settings_cancel))
-        }
-    },
-)
 
 // Whether a typed value is a URL the map WebView can actually load. A bare
 // hostname would resolve against the page's own appassets origin and an http one
