@@ -252,7 +252,7 @@ internal fun WebMapView(
     var rendererGeneration by remember { mutableIntStateOf(0) }
     var rendererGaveUp by remember { mutableStateOf(false) }
     var lastRendererDeath by remember { mutableStateOf<String?>(null) }
-    val rendererDeathsMs = remember { mutableListOf<Long>() }
+    val rendererDeaths = remember { RendererDeathLog() }
     val crashedViews = remember { mutableSetOf<WebView>() }
     // A death's rebuild, due until the launcher is on screen (the renderer
     // effect beside the reload effect).
@@ -443,12 +443,10 @@ internal fun WebMapView(
                 rendererGeneration++
             }
 
-            // The last recorded death is the one that tripped the give-up.
-            rendererGaveUp &&
-                SystemClock.elapsedRealtime() - rendererDeathsMs.last() >= RENDERER_GIVE_UP_SETTLE_MS -> {
+            rendererGaveUp && rendererDeaths.canLift(SystemClock.elapsedRealtime()) -> {
                 Log.i(TAG, "LIVE map renderer give-up lifted")
                 rendererGaveUp = false
-                rendererDeathsMs.clear()
+                rendererDeaths.clear()
                 rendererGeneration++
             }
         }
@@ -575,12 +573,7 @@ internal fun WebMapView(
                             // cannot loop: only deaths on screen feed the
                             // crash-loop count.
                             val onScreen = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-                            if (onScreen) {
-                                val now = SystemClock.elapsedRealtime()
-                                rendererDeathsMs.removeAll { now - it > RENDERER_DEATH_WINDOW_MS }
-                                rendererDeathsMs += now
-                            }
-                            if (onScreen && rendererDeathsMs.size >= MAX_RENDERER_DEATHS) {
+                            if (rendererDeaths.record(SystemClock.elapsedRealtime(), onScreen)) {
                                 rendererGaveUp = true
                             } else {
                                 rendererRebuildDue = true

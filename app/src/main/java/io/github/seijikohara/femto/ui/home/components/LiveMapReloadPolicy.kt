@@ -197,7 +197,7 @@ internal const val MAX_LIVE_RELOAD_RETRIES = 6
 // inside this window means a crash loop, so the rebuild stops and the notice
 // shows instead. A death while the launcher is hidden is never counted.
 internal const val RENDERER_DEATH_WINDOW_MS = 5 * 60_000L
-internal const val MAX_RENDERER_DEATHS = 2
+private const val MAX_RENDERER_DEATHS = 2
 
 // How long the renderer give-up holds before a return to the launcher may lift
 // it: the crash-loop window itself, so the deaths that tripped it have aged out
@@ -207,3 +207,36 @@ internal const val MAX_RENDERER_DEATHS = 2
 // an unlucky pair of kills on screen does not outlast the next return after the
 // window.
 internal const val RENDERER_GIVE_UP_SETTLE_MS = RENDERER_DEATH_WINDOW_MS
+
+// The renderer deaths WebMapView's crash-loop rule counts, at the times the
+// caller passes in (SystemClock.elapsedRealtime()). Plain state, not Compose
+// state: only the death callback and the renderer effect read it, and the
+// give-up they derive from it is the composable's.
+internal class RendererDeathLog {
+    private val deathsMs = mutableListOf<Long>()
+
+    // Records a death at [nowMs] and returns whether the rebuilds must stop.
+    // Only a death [onScreen] counts: it first drops the deaths older than
+    // the window, then joins the log. A death behind another app is neither
+    // recorded nor a reason to stop.
+    fun record(
+        nowMs: Long,
+        onScreen: Boolean,
+    ): Boolean {
+        if (onScreen) {
+            deathsMs.removeAll { nowMs - it > RENDERER_DEATH_WINDOW_MS }
+            deathsMs += nowMs
+        }
+        return onScreen && deathsMs.size >= MAX_RENDERER_DEATHS
+    }
+
+    // Whether a give-up may lift at [nowMs]: its settle period has passed
+    // since the last recorded death, the one that tripped it. Asked only
+    // while a give-up holds, so the log is never empty here.
+    fun canLift(nowMs: Long): Boolean = nowMs - deathsMs.last() >= RENDERER_GIVE_UP_SETTLE_MS
+
+    // Forgets every death, when a give-up lifts.
+    fun clear() {
+        deathsMs.clear()
+    }
+}
