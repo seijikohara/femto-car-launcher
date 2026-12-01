@@ -45,6 +45,7 @@ import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.ROUTE_LONGITUDE
 import io.github.seijikohara.femto.testfixtures.RecordedVoice
 import io.github.seijikohara.femto.testfixtures.TEST_PROVIDER
+import io.github.seijikohara.femto.testfixtures.collectUiState
 import io.github.seijikohara.femto.testfixtures.fakeAddress
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
@@ -66,7 +67,6 @@ import io.github.seijikohara.femto.testfixtures.virtualNowNanos
 import io.github.seijikohara.femto.ui.home.components.AppsBarShortcut
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -104,14 +104,10 @@ class HomeViewModelTest {
     @get:Rule
     val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())
 
-    // The view model follows a route on Dispatchers.Default unless it is given another dispatcher. A worker thread of
-    // that pool can still be handing a value to Dispatchers.Main when mainRule resets it, which the test dispatcher
-    // reports as "Dispatchers.Main is used concurrently with setting it" in whichever test is running. So every view
-    // model in this file follows the route on the test's own thread.
-    private fun testRouteDispatcher(): CoroutineDispatcher = UnconfinedTestDispatcher()
-
-    // A view model a test builds without it would bring the worker thread back, and fail a test only once in a long
-    // while. Every test file is read, so a direct construction anywhere, homeViewModel's own included, must pass a
+    // The view model follows a route on Dispatchers.Default unless it is given another dispatcher, and a worker thread
+    // of that pool races mainRule's reset (see homeViewModel, which passes a test dispatcher). A view model a test
+    // builds without one would bring the worker thread back, and fail a test only once in a long while. Every test
+    // file is read, so a direct construction anywhere, homeViewModel's own included, must pass a
     // route dispatcher; finding none at all fails too, so a moved fixture cannot leave the guard checking nothing.
     @Test
     fun `every view model in this file follows the route on a test dispatcher`() {
@@ -151,7 +147,7 @@ class HomeViewModelTest {
             val systemStatus = fakeSystemStatus()
             val tripState = fakeTripState()
             val viewModel =
-                HomeViewModel(
+                homeViewModel(
                     locationFlow = flowOf(location),
                     addressFlow = flowOf(address),
                     weatherFlow = flowOf(weather),
@@ -159,7 +155,6 @@ class HomeViewModelTest {
                     calendarFlow = flowOf(calendar),
                     systemStatusFlow = flowOf(systemStatus),
                     tripStateFlow = flowOf(tripState),
-                    routeDispatcher = testRouteDispatcher(),
                 )
             viewModel.uiState.test {
                 val state = awaitItem()
@@ -181,17 +176,10 @@ class HomeViewModelTest {
     fun `the online reading reaches the map while another dashboard source has not emitted`() =
         runTest {
             val viewModel =
-                HomeViewModel(
-                    locationFlow = flowOf(fakeLocation()),
-                    addressFlow = flowOf(fakeAddress()),
-                    weatherFlow = flowOf(fakeWeatherSnapshot()),
-                    musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
+                homeViewModel(
                     // A source still loading, like a slow calendar query.
                     calendarFlow = flow { awaitCancellation() },
-                    systemStatusFlow = flowOf(fakeSystemStatus()),
-                    tripStateFlow = flowOf(fakeTripState()),
                     onlineFlow = flowOf(false),
-                    routeDispatcher = testRouteDispatcher(),
                 )
             backgroundScope.launch { viewModel.uiState.collect {} }
             backgroundScope.launch { viewModel.online.collect {} }
@@ -208,15 +196,9 @@ class HomeViewModelTest {
             // would otherwise cancel the shared combine and kill the HOME process.
             val weather = fakeWeatherSnapshot()
             val viewModel =
-                HomeViewModel(
-                    locationFlow = flowOf(fakeLocation()),
-                    addressFlow = flowOf(fakeAddress()),
+                homeViewModel(
                     weatherFlow = flowOf(weather),
-                    musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
-                    calendarFlow = flowOf(fakeCalendarSnapshot()),
                     systemStatusFlow = flow { throw SecurityException("system status source broke") },
-                    tripStateFlow = flowOf(fakeTripState()),
-                    routeDispatcher = testRouteDispatcher(),
                 )
             viewModel.uiState.test {
                 val state = awaitItem()
@@ -237,19 +219,12 @@ class HomeViewModelTest {
             // last good value.
             val systemStatus = fakeSystemStatus()
             val viewModel =
-                HomeViewModel(
-                    locationFlow = flowOf(fakeLocation()),
-                    addressFlow = flowOf(fakeAddress()),
-                    weatherFlow = flowOf(fakeWeatherSnapshot()),
-                    musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
-                    calendarFlow = flowOf(fakeCalendarSnapshot()),
+                homeViewModel(
                     systemStatusFlow =
                         flow {
                             emit(systemStatus)
                             throw IllegalStateException("system status source broke after emitting")
                         },
-                    tripStateFlow = flowOf(fakeTripState()),
-                    routeDispatcher = testRouteDispatcher(),
                 )
             viewModel.uiState.test {
                 val state = awaitItem()
@@ -283,17 +258,7 @@ class HomeViewModelTest {
     fun `onAction OpenMaps emits LaunchGeo at the latest location when present`() =
         runTest {
             val location = fakeLocation()
-            val viewModel =
-                HomeViewModel(
-                    locationFlow = flowOf(location),
-                    addressFlow = flowOf(fakeAddress()),
-                    weatherFlow = flowOf(fakeWeatherSnapshot()),
-                    musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
-                    calendarFlow = flowOf(fakeCalendarSnapshot()),
-                    systemStatusFlow = flowOf(fakeSystemStatus()),
-                    tripStateFlow = flowOf(fakeTripState()),
-                    routeDispatcher = testRouteDispatcher(),
-                )
+            val viewModel = homeViewModel(locationFlow = flowOf(location))
             // uiState uses WhileSubscribed, so collect it first to make the
             // StateFlow value live before onAction reads uiState.value.location.
             viewModel.uiState.test {
@@ -668,20 +633,14 @@ class HomeViewModelTest {
             var calendarCollections = 0
             val attemptPlays = CompletableDeferred<Boolean>()
             val viewModel =
-                HomeViewModel(
-                    locationFlow = flowOf(fakeLocation()),
-                    addressFlow = flowOf(fakeAddress()),
-                    weatherFlow = flowOf(fakeWeatherSnapshot()),
+                homeViewModel(
                     musicStateFlow = flowOf(fakeLastPlayedState()),
                     calendarFlow =
                         flow {
                             calendarCollections++
                             emit(fakeCalendarSnapshot())
                         },
-                    systemStatusFlow = flowOf(fakeSystemStatus()),
-                    tripStateFlow = flowOf(fakeTripState()),
                     resumeLastPlayed = { attemptPlays.await() },
-                    routeDispatcher = testRouteDispatcher(),
                 )
             val dashboard = backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
@@ -885,16 +844,9 @@ class HomeViewModelTest {
         runTest {
             val weather = fakeWeatherSnapshot()
             val viewModel =
-                HomeViewModel(
-                    locationFlow = flowOf(fakeLocation()),
-                    addressFlow = flowOf(fakeAddress()),
+                homeViewModel(
                     weatherFlow = flowOf(weather),
-                    musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
-                    calendarFlow = flowOf(fakeCalendarSnapshot()),
-                    systemStatusFlow = flowOf(fakeSystemStatus()),
-                    tripStateFlow = flowOf(fakeTripState()),
                     updateStateFlow = flow { throw IllegalStateException("updater broke") },
-                    routeDispatcher = testRouteDispatcher(),
                 )
             val state = settledState(viewModel)
             assertFalse(state.updateBadge)
@@ -908,16 +860,9 @@ class HomeViewModelTest {
             // it speaks, the badge slot's seed must keep the dashboard flowing.
             val weather = fakeWeatherSnapshot()
             val viewModel =
-                HomeViewModel(
-                    locationFlow = flowOf(fakeLocation()),
-                    addressFlow = flowOf(fakeAddress()),
+                homeViewModel(
                     weatherFlow = flowOf(weather),
-                    musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
-                    calendarFlow = flowOf(fakeCalendarSnapshot()),
-                    systemStatusFlow = flowOf(fakeSystemStatus()),
-                    tripStateFlow = flowOf(fakeTripState()),
                     updateStateFlow = flow { awaitCancellation() },
-                    routeDispatcher = testRouteDispatcher(),
                 )
             val state = settledState(viewModel)
             assertEquals(weather, state.weather)
@@ -1298,7 +1243,7 @@ class HomeViewModelTest {
     fun `an active route shows its line and what is left of it from the fix`() =
         runTest {
             val viewModel = routeViewModel(location = fakeLocation(latitude = 0.0, longitude = 0.1), available = true)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             val route = assertNotNull(viewModel.uiState.value.activeRoute)
             assertEquals(EQUATOR_ROUTE.points, route.line)
@@ -1310,7 +1255,7 @@ class HomeViewModelTest {
     fun `an active route counts from its start until a fix arrives`() =
         runTest {
             val viewModel = routeViewModel(location = null, available = true)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(
                 RouteProgress(22_000.0, 1_200.0),
@@ -1324,7 +1269,7 @@ class HomeViewModelTest {
         runTest {
             // A stable build, or the Google backend: the route stays set but hidden.
             val viewModel = routeViewModel(location = fakeLocation(latitude = 0.0, longitude = 0.1), available = false)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(fakeAddress(), viewModel.uiState.value.address, "the dashboard state has arrived")
             assertNull(viewModel.uiState.value.activeRoute)
@@ -1334,7 +1279,7 @@ class HomeViewModelTest {
     fun `the dashboard knows where routing is offered, so a long press can pick a destination`() =
         runTest {
             val viewModel = routeViewModel(available = true)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertTrue(viewModel.uiState.value.routingAvailable)
         }
@@ -1343,7 +1288,7 @@ class HomeViewModelTest {
     fun `where routing is not offered a long press picks nothing`() =
         runTest {
             val viewModel = routeViewModel(available = false)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(fakeAddress(), viewModel.uiState.value.address, "the dashboard state has arrived")
             assertFalse(viewModel.uiState.value.routingAvailable)
@@ -1357,7 +1302,7 @@ class HomeViewModelTest {
             val location = MutableStateFlow<Location?>(fakeLocation(latitude = 0.0, longitude = 0.029))
             val viewModel =
                 routeViewModel(locationFlow = location, available = true, route = fakeOutAndBackRoute())
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             location.value = fakeLocation(latitude = 0.00015, longitude = 0.03)
 
@@ -1392,7 +1337,7 @@ class HomeViewModelTest {
                     available = true,
                     onLeftRoute = { session, fix -> left += session to fix },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             leaveTheRoute(location)
 
@@ -1416,7 +1361,7 @@ class HomeViewModelTest {
             val location = MutableStateFlow<Location?>(null)
             val back = mutableListOf<Long>()
             val viewModel = routeViewModel(locationFlow = location, available = true, onBackOnRoute = { back += it })
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             leaveTheRoute(location)
 
             // On the line again for two seconds.
@@ -1432,7 +1377,7 @@ class HomeViewModelTest {
             val location = MutableSharedFlow<Location?>()
             val active = MutableStateFlow<ActiveRoute?>(activeRouteOf(EQUATOR_ROUTE))
             val viewModel = routeViewModel(locationFlow = location, available = true, activeRouteFlow = active)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             location.emit(fakeLocation(latitude = 0.0, longitude = 0.1))
 
             active.value = active.value?.copy(reroute = RerouteStatus.REROUTING)
@@ -1447,7 +1392,7 @@ class HomeViewModelTest {
         runTest {
             val settings = MutableStateFlow(NavigationSettings.Default)
             val viewModel = routeViewModel(available = true, navigationSettingsFlow = settings)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             assertEquals(
                 RouteRowTime.ARRIVAL,
                 viewModel.uiState.value.activeRoute
@@ -1468,7 +1413,7 @@ class HomeViewModelTest {
     fun `a route row time not yet read shows the route with the arrival time`() =
         runTest {
             val viewModel = routeViewModel(available = true, navigationSettingsFlow = flow { awaitCancellation() })
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(RouteRowTime.ARRIVAL, assertNotNull(viewModel.uiState.value.activeRoute).rowTime)
         }
@@ -1479,7 +1424,7 @@ class HomeViewModelTest {
     fun `the route carries the point of the line the map draws the vehicle at`() =
         runTest {
             val viewModel = routeViewModel(location = besideTheRoute(), available = true)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertOnTheLineHalfway(assertNotNull(viewModel.uiState.value.activeRoute).vehicleOnLine)
         }
@@ -1493,7 +1438,7 @@ class HomeViewModelTest {
                     available = true,
                     navigationSettingsFlow = flowOf(NavigationSettings.Default.copy(vehicleOnRouteLine = false)),
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             val route = assertNotNull(viewModel.uiState.value.activeRoute)
             assertEquals(11_000.0, route.progress.remainingMeters, 1.0, "the route follows the fix")
@@ -1509,7 +1454,7 @@ class HomeViewModelTest {
             val location = MutableSharedFlow<Location?>()
             val settings = MutableStateFlow(NavigationSettings.Default)
             val viewModel = routeViewModel(locationFlow = location, available = true, navigationSettingsFlow = settings)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             location.emit(besideTheRoute())
 
             settings.value = settings.value.copy(vehicleOnRouteLine = false)
@@ -1532,7 +1477,7 @@ class HomeViewModelTest {
                     tripState = fakeTripState(currentSpeedMs = TRIP_SPEED_MS),
                     onLeftRoute = { session, fix -> left += session to fix },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             leaveTheRoute(location, hasSpeed = false)
 
@@ -1557,7 +1502,7 @@ class HomeViewModelTest {
                     tripState = fakeTripState(currentSpeedMs = TRIP_SPEED_MS),
                     onLeftRoute = { session, fix -> left += session to fix },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             leaveTheRoute(location, hasSpeed = false, provider = LocationManager.NETWORK_PROVIDER)
 
@@ -1575,7 +1520,7 @@ class HomeViewModelTest {
                     available = true,
                     route = TURNING_ROUTE,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             val card = assertNotNull(assertNotNull(viewModel.uiState.value.activeRoute).turnCard)
             assertEquals(TurnManeuver.Turn(TurnKind.LEFT), card.maneuver)
@@ -1592,7 +1537,7 @@ class HomeViewModelTest {
                     available = true,
                     route = EQUATOR_ROUTE,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             val route = assertNotNull(viewModel.uiState.value.activeRoute)
             assertEquals(16_500.0, route.progress.remainingMeters, 1.0, "the route follows the fix")
@@ -1607,7 +1552,7 @@ class HomeViewModelTest {
             // A receiver that has not fixed yet: the dashboard has no position.
             val location = MutableStateFlow<Location?>(null)
             val viewModel = routeViewModel(locationFlow = location, available = true, route = TURNING_ROUTE)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val beforeTheFix = assertNotNull(viewModel.uiState.value.activeRoute, "the route shows before the fix")
 
             location.value = beforeTheTurn()
@@ -1635,7 +1580,7 @@ class HomeViewModelTest {
                     route = TURNING_ROUTE,
                     navigationSettingsFlow = settings,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val notReadYet = assertNotNull(viewModel.uiState.value.activeRoute, "the route shows before the read")
 
             settings.emit(NavigationSettings.Default)
@@ -1652,7 +1597,7 @@ class HomeViewModelTest {
         runTest {
             val active = MutableStateFlow<ActiveRoute?>(choosingRoute().copy(route = TURNING_ROUTE))
             val viewModel = routeViewModel(location = beforeTheTurn(), available = true, activeRouteFlow = active)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val whileChoosing = viewModel.uiState.value.activeRoute
 
             active.value = active.value?.copy(choosing = false, finding = false)
@@ -1676,7 +1621,7 @@ class HomeViewModelTest {
         runTest {
             val location = MutableStateFlow<Location?>(null)
             val viewModel = routeViewModel(locationFlow = location, available = true, route = TURNING_ROUTE)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             leaveTheRoute(location)
             val offTheRoute = viewModel.uiState.value.activeRoute
 
@@ -1698,7 +1643,7 @@ class HomeViewModelTest {
         runTest {
             val active = MutableStateFlow<ActiveRoute?>(activeRouteOf(TURNING_ROUTE))
             val viewModel = routeViewModel(location = beforeTheTurn(), available = true, activeRouteFlow = active)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             assertNotNull(
                 viewModel.uiState.value.activeRoute
                     ?.turnCard,
@@ -1719,7 +1664,7 @@ class HomeViewModelTest {
             // A quarter of the way along the second leg, past the turn at its start.
             val location = MutableStateFlow<Location?>(fakeLocation(latitude = 0.0, longitude = 0.15))
             val viewModel = routeViewModel(locationFlow = location, available = true, route = TURNING_ROUTE)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val pastTheTurn = assertNotNull(
                 viewModel.uiState.value.activeRoute
                     ?.turnCard,
@@ -1746,7 +1691,7 @@ class HomeViewModelTest {
                     route = TURNING_ROUTE,
                     navigationSettingsFlow = flowOf(NavigationSettings.Default.copy(turnCard = false)),
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(
                 true to null,
@@ -1768,7 +1713,7 @@ class HomeViewModelTest {
                     route = STRAIGHT_THEN_LEFT_ROUTE,
                     navigationSettingsFlow = settings,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val shown =
                 listOf(
                     NavigationSettings.Default,
@@ -1806,7 +1751,7 @@ class HomeViewModelTest {
                     route = TURNING_ROUTE,
                     navigationSettingsFlow = settings,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             location.emit(fakeLocation(latitude = 0.0, longitude = ROUTE_LONGITUDE))
 
             settings.value = settings.value.copy(turnCard = false)
@@ -1849,7 +1794,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = stillOpenSettings,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(
                 Triple(listOf("FINAL" to "final at 40 m"), 1, 0),
@@ -1869,7 +1814,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = flowOf(NavigationSettings.Default.copy(spokenPrompts = false)),
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals<Any>(Triple(emptyList<Any>(), 0, 0), Triple(voice.spoken, voice.opens, voice.closes))
         }
@@ -1889,7 +1834,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = settings,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val whileOn = Pair(voice.opens, voice.closes)
 
             settings.value = settings.value.copy(spokenPrompts = false)
@@ -1912,7 +1857,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = flowOf(NavigationSettings.Default.copy(turnCard = false)),
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals<Any>(Triple(emptyList<Any>(), 0, 0), Triple(voice.spoken, voice.opens, voice.closes))
         }
@@ -1930,7 +1875,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = settings,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val beforeTheRead = Pair(voice.spoken.toList(), voice.opens)
 
             settings.emit(NavigationSettings.Default)
@@ -1948,7 +1893,7 @@ class HomeViewModelTest {
             val voice = RecordedVoice()
             val viewModel =
                 routeViewModel(locationFlow = location, available = true, route = TURNING_ROUTE, voice = voice)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             location.emit(insideTheFinalLead())
             location.emit(insideTheFinalLead())
@@ -1968,7 +1913,7 @@ class HomeViewModelTest {
                     activeRouteFlow = active,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val whileChoosing = voice.spoken.toList()
 
             active.value = active.value?.copy(choosing = false, finding = false)
@@ -1989,7 +1934,7 @@ class HomeViewModelTest {
                     voice = voice,
                 )
             val collection =
-                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+                collectUiState(viewModel)
             val whileShown = voice.closes
 
             collection.cancel()
@@ -2012,7 +1957,7 @@ class HomeViewModelTest {
                     voice = voice,
                 )
             val collection =
-                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+                collectUiState(viewModel)
             collection.cancel()
             advanceUntilIdle()
 
@@ -2033,11 +1978,11 @@ class HomeViewModelTest {
                     navigationSettingsFlow = stillOpenSettings,
                     voice = voice,
                 )
-            val first = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            val first = collectUiState(viewModel)
             first.cancel()
             advanceUntilIdle()
 
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             // Opened again for the second collection, and the one prompt was spoken once.
             assertEquals(Pair(1, 2), Pair(voice.spoken.size, voice.opens))
@@ -2056,7 +2001,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = stillOpenSettings,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val beforeTheReroute = voice.spoken.size
 
             active.value =
@@ -2079,7 +2024,7 @@ class HomeViewModelTest {
                     speedUnitFlow = unit,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val beforeTheRead = Pair(voice.spoken.size, voice.opens)
 
             unit.emit(SpeedUnit.KILOMETERS_PER_HOUR)
@@ -2102,7 +2047,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = stillOpenSettings,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             location.value = movingFix(latitude = 0.0, second = 0)
             (1..6).forEach { second -> location.value = movingFix(OFF_ROUTE_LATITUDE, second) }
             location.value = movingFix(OFF_ROUTE_LATITUDE, second = 7, longitude = NEAR_TURN_LONGITUDE)
@@ -2130,7 +2075,7 @@ class HomeViewModelTest {
                     navigationSettingsFlow = stillOpenSettings,
                     voice = voice,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val whileRerouting = voice.spoken.toList()
 
             active.value = active.value?.copy(reroute = RerouteStatus.NONE)
@@ -2151,7 +2096,7 @@ class HomeViewModelTest {
                     route = TURNING_ROUTE,
                     navigationSettingsFlow = settings,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val shown = mutableListOf<Boolean?>()
 
             shown += viewModel.uiState.value.activeRoute
@@ -2176,7 +2121,7 @@ class HomeViewModelTest {
                     route = TURNING_ROUTE,
                     voiceUnavailableFlow = unavailable,
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val whileUnavailable = viewModel.uiState.value.activeRoute
                 ?.turnCard
 
@@ -2204,13 +2149,13 @@ class HomeViewModelTest {
                     route = TURNING_ROUTE,
                     voiceUnavailableFlow = MutableStateFlow(true),
                 )
-            val first = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            val first = collectUiState(viewModel)
             val before = viewModel.uiState.value.activeRoute
                 ?.turnCard
             first.cancel()
             advanceUntilIdle()
 
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(
                 Pair(null, null),
@@ -2239,7 +2184,7 @@ class HomeViewModelTest {
                         settings.value = settings.value.copy(spokenPrompts = value)
                     },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             viewModel.onAction(HomeAction.ToggleSpokenPrompts)
             advanceUntilIdle()
@@ -2261,7 +2206,7 @@ class HomeViewModelTest {
                     voiceUnavailableFlow = flowOf(true),
                     setSpokenPrompts = { written += it },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             viewModel.onAction(HomeAction.ToggleSpokenPrompts)
             advanceUntilIdle()
@@ -2275,7 +2220,7 @@ class HomeViewModelTest {
             val written = mutableListOf<Boolean>()
             val viewModel =
                 routeViewModel(available = true, route = EQUATOR_ROUTE, setSpokenPrompts = { written += it })
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             viewModel.onAction(HomeAction.ToggleSpokenPrompts)
             advanceUntilIdle()
@@ -2303,7 +2248,7 @@ class HomeViewModelTest {
                     onGpsFix = { times += it },
                     nowElapsedRealtimeNanos = { BADGE_NOW },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             assertEquals(listOf(GPS_TIME_MS), times)
         }
@@ -2322,7 +2267,7 @@ class HomeViewModelTest {
                     onGpsFix = { times += it },
                     nowElapsedRealtimeNanos = { BADGE_NOW },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             location.value =
                 fakeLocation(
@@ -2352,7 +2297,7 @@ class HomeViewModelTest {
     fun `the choice shows the session's candidates and selection`() =
         runTest {
             val viewModel = routeViewModel(available = true, activeRouteFlow = flowOf(choosingRoute()))
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             val route = assertNotNull(viewModel.uiState.value.activeRoute)
             assertEquals(
@@ -2379,7 +2324,7 @@ class HomeViewModelTest {
             val alone = choosingRoute().copy(route = EQUATOR_ROUTE, candidates = choosingRoute().candidates.take(1))
             val active = MutableStateFlow<ActiveRoute?>(alone.copy(selected = 0, finding = false))
             val viewModel = routeViewModel(available = true, activeRouteFlow = active)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
             val afterAStop = viewModel.uiState.value.activeRoute
                 ?.choice
                 ?.noOtherRoute
@@ -2400,7 +2345,7 @@ class HomeViewModelTest {
         runTest {
             val closed = choosingRoute().copy(choosing = false, finding = false)
             val viewModel = routeViewModel(available = true, activeRouteFlow = flowOf(closed))
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             val route = assertNotNull(viewModel.uiState.value.activeRoute)
             assertEquals(null to emptyList(), route.choice to route.alternativeLines)
@@ -2416,7 +2361,7 @@ class HomeViewModelTest {
                     activeRouteFlow = flowOf(choosingRoute()),
                     selectRouteCandidate = { session, index -> selections += session to index },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             viewModel.onAction(HomeAction.SelectRouteCandidate(0))
 
@@ -2433,7 +2378,7 @@ class HomeViewModelTest {
                     activeRouteFlow = flowOf(choosingRoute()),
                     closeRouteChoice = { closes += it },
                 )
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            collectUiState(viewModel)
 
             viewModel.onAction(HomeAction.CloseRouteChoice)
 
