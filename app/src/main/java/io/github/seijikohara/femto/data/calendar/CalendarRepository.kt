@@ -1,15 +1,13 @@
 package io.github.seijikohara.femto.data.calendar
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentUris
 import android.content.Context
-import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import android.util.Log
-import androidx.core.content.ContextCompat
 import io.github.seijikohara.femto.data.clock.ClockTick
+import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -68,7 +66,7 @@ internal class CalendarRepository(
             // pickup of a runtime grant or a timezone change that the per-tick
             // rebuild provided.
             clockFlow
-                .map { Triple(it.date, hasPermission(), zoneProvider()) }
+                .map { Triple(it.date, context.hasReadCalendarPermission(), zoneProvider()) }
                 .distinctUntilChanged(),
             calendarChangeFlow(context).onStart { emit(Unit) },
             hiddenCalendarIds,
@@ -132,10 +130,6 @@ internal class CalendarRepository(
                 locale,
             ),
         )
-
-    private fun hasPermission(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
-            PackageManager.PERMISSION_GRANTED
 
     /**
      * Build the `Instances` content URI for the `today .. today + WINDOW_DAYS`

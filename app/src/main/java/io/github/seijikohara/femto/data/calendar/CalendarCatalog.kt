@@ -1,11 +1,9 @@
 package io.github.seijikohara.femto.data.calendar
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.compose.runtime.Immutable
-import androidx.core.content.ContextCompat
+import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -34,17 +32,13 @@ internal class CalendarCatalog(
         calendarChangeFlow(context)
             .onStart { emit(Unit) }
             .map {
-                val hasAccess = hasPermission()
+                val hasAccess = context.hasReadCalendarPermission()
                 CalendarCatalogState(
                     hasAccess = hasAccess,
                     calendars = if (hasAccess) readCalendars() else emptyList(),
                 )
             }.distinctUntilChanged()
             .flowOn(Dispatchers.IO)
-
-    private fun hasPermission(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
-            PackageManager.PERMISSION_GRANTED
 
     private fun readCalendars(): List<CalendarInfo> {
         val projection =
