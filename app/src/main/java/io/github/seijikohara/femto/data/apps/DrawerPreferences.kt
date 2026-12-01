@@ -25,7 +25,7 @@ internal enum class DrawerIconSize { EXTRA_SMALL, SMALL, MEDIUM, LARGE, EXTRA_LA
  * Persisted app-drawer preferences: the tile [layout], the [iconSize] preset, and
  * the [pinned] apps (each a flattened [android.content.ComponentName]) in the
  * order they were pinned. Pinned apps surface in the dock fixed at the bottom of
- * the drawer sheet.
+ * the apps panel.
  */
 internal interface DrawerSettingsStore {
     val layout: Flow<DrawerLayout>

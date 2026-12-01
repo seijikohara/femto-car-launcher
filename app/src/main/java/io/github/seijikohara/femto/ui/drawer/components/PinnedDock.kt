@@ -40,7 +40,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 
 /**
- * Pinned-apps dock fixed at the bottom of the drawer sheet: a horizontally
+ * Pinned-apps dock fixed at the bottom of the apps panel: a horizontally
  * scrolling row of icon + label tiles in pin order, separated from the
  * scrolling app grid by a hairline seam over the panel glass. Tap launches.
  *
