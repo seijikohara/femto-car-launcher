@@ -508,7 +508,7 @@ private fun ErrorState(
                 ),
     ) {
         // Button content defaults to labelLarge, not bodyLarge — already exactly
-        // at the 18sp floor in this type scale, so this is not a drawerBody()
+        // at the 16sp floor in this type scale, so this is not a drawerBody()
         // site despite the visual similarity to its siblings above (verified:
         // the previous fontSize override here was a no-op against that default).
         Text(text = stringResource(R.string.drawer_retry), style = MaterialTheme.typography.labelLarge)

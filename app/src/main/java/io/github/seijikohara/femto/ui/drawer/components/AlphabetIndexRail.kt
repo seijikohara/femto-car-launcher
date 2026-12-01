@@ -97,7 +97,7 @@ internal fun AlphabetIndexRail(
         letters.forEach { letter ->
             Text(
                 text = letter,
-                // titleSmall (18sp) keeps the rail's letters on the automotive body-text
+                // titleSmall (16sp) keeps the rail's letters on the automotive body-text
                 // floor (AGENTS.md#automotive-overrides) — this drawer is not one of the
                 // sanctioned relaxation surfaces. The letters distribute via weight(1f).
                 style = MaterialTheme.typography.titleSmall,

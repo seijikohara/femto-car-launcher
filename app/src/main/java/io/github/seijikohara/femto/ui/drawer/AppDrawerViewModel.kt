@@ -177,8 +177,7 @@ internal class AppDrawerViewModel(
 
     // A list already showing stays up while it is re-queried: the panel opens
     // on it and the new list replaces it in place. Without a list, flip to
-    // Loading first so a retry shows progress rather than a stale error,
-    // mirroring the pre-ViewModel sheet behavior.
+    // Loading first so a retry shows progress rather than a stale error.
     private fun refresh() {
         if (appsState.value !is AppDrawerUiState.Content) appsState.value = AppDrawerUiState.Loading
         requestQuery(rerunIfRunning = false)

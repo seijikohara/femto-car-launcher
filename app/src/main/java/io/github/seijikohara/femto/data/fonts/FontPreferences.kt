@@ -51,7 +51,7 @@ internal class FontPreferences(
     }
 
     // Clearing the keys makes the read path fall back to the system font,
-    // mirroring DisplayPreferences.resetToDefaults.
+    // mirroring DisplayPreferences.resetKeys.
     override suspend fun resetToDefaults() {
         context.fontDataStore.editOrLog(TAG) { it.clear() }
     }

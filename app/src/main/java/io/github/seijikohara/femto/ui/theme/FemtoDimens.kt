@@ -244,10 +244,11 @@ object FemtoDimens {
 
     /**
      * Padding / section rhythm shared by the dashboard info cards (calendar,
-     * weather, music) and the clock overlay's vertical inset. Kept a touch tighter
-     * than the full [CardPadding] for the head-unit info pane, but roomy enough
-     * that the content breathes from the card edge rather than crowding it — one
-     * value so every card reads as a consistent set.
+     * weather, music) and the clock overlay's vertical inset. A token of its own
+     * for the head-unit info pane, separate from the full [CardPadding] so either
+     * can move without the other; the two currently hold the same value, roomy
+     * enough that the content breathes from the card edge rather than crowding
+     * it — one value so every card reads as a consistent set.
      */
     val CardPaddingCompact = 14.dp
     val CardSectionGapCompact = 8.dp
