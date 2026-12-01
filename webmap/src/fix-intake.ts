@@ -160,19 +160,20 @@ export function createRefollowTimer(
     onRefollow: () => void,
     schedule: Schedule = defaultSchedule,
 ): RefollowTimer {
-    // The timer seam (Schedule) has no cancel, so a generation retires the
-    // pending timer instead, as createBearingReporter does: a retired timer
-    // still fires, and does nothing.
-    const timer = { generation: 0 };
+    // The pending timer's cancel, null while none is pending: at most one
+    // re-follow is ever pending, since arm() cancels the last before it
+    // schedules the next.
+    const timer = { cancelPending: null as (() => void) | null };
     const cancel = (): void => {
-        timer.generation += 1;
+        timer.cancelPending?.();
+        timer.cancelPending = null;
     };
     return {
         arm(): void {
             cancel();
-            const generation = timer.generation;
-            schedule(() => {
-                if (generation === timer.generation) onRefollow();
+            timer.cancelPending = schedule(() => {
+                timer.cancelPending = null;
+                onRefollow();
             }, AUTO_REFOLLOW_MS);
         },
         cancel,

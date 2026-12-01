@@ -215,6 +215,25 @@ describe("the re-follow timer", () => {
         expect(onRefollow).toHaveBeenCalledTimes(1);
     });
 
+    it("keeps one timer pending however often it is armed", () => {
+        const { clock, onRefollow, timer } = setupTimer();
+        for (const _ of Array.from({ length: 50 })) {
+            timer.arm();
+            clock.advance(100);
+        }
+        expect(clock.pending()).toBe(1);
+        clock.advance(REFOLLOW_DELAY_MS);
+        expect(onRefollow).toHaveBeenCalledTimes(1);
+        expect(clock.pending()).toBe(0);
+    });
+
+    it("leaves no timer pending once cancelled", () => {
+        const { clock, timer } = setupTimer();
+        timer.arm();
+        timer.cancel();
+        expect(clock.pending()).toBe(0);
+    });
+
     it("takes a cancel with nothing armed in its stride", () => {
         const { clock, onRefollow, timer } = setupTimer();
         timer.cancel();

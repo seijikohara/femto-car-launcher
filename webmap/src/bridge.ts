@@ -217,12 +217,15 @@ export function createReporter(prefix: string): PageReporter {
 export const BEARING_REPORT_INTERVAL_MS = 150;
 
 // The timer seam of the page's timed logic (the bearing report, the load
-// watchdogs, the long press): the page runs it on setTimeout, and the tests
-// inject a fake clock to drive time.
-export type Schedule = (callback: () => void, delayMs: number) => void;
+// watchdogs, the long press, the auto re-follow): the page runs it on
+// setTimeout, and the tests inject a fake clock to drive time. It returns a
+// cancel that drops the timer before it runs (clearTimeout on the page);
+// callers that never cancel ignore it.
+export type Schedule = (callback: () => void, delayMs: number) => () => void;
 
 export const defaultSchedule: Schedule = (callback, delayMs) => {
-    setTimeout(callback, delayMs);
+    const id = setTimeout(callback, delayMs);
+    return () => clearTimeout(id);
 };
 
 export function createBearingReporter(
