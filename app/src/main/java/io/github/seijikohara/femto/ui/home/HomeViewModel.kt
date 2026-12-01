@@ -104,20 +104,20 @@ internal class HomeViewModel(
     // always-online so previews and tests that do not exercise recovery are
     // unaffected.
     private val onlineFlow: Flow<Boolean> = flowOf(ASSUMED_ONLINE),
-    updatePort: UpdatePort = UpdatePort(),
+    updatePort: UpdatePort,
     // The boot clock the motion gate judges a fix's age against; tests pin it,
     // because Robolectric's clock starts at zero.
     private val nowElapsedRealtimeNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
-    private val musicPort: MusicPort = MusicPort(),
+    private val musicPort: MusicPort,
     private val resetTrip: () -> Unit = {},
-    private val routePort: RoutePort = RoutePort(),
+    private val routePort: RoutePort,
     // Where the active route's progress is worked out; tests pin it to their
     // scheduler.
     routeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     // Where a place another app sent waits for the dashboard. Defaults to an
     // inbox of its own, so previews and tests receive nothing.
     private val receivedPlaces: ReceivedPlaceInbox = ReceivedPlaceInbox(),
-    turnVoicePort: TurnVoicePort = TurnVoicePort(),
+    turnVoicePort: TurnVoicePort,
 ) : ViewModel() {
     // The music card's resume of the track that played last (in coreSignals below, and the card's tap).
     private val lastPlayedResume = LastPlayedResume(musicPort.resumeLastPlayed, viewModelScope)

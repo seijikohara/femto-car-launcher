@@ -36,7 +36,8 @@ import kotlinx.coroutines.flow.transformLatest
  * The dashboard's route follow: the active route followed along each fix, the route choice card's auto-close, and
  * what shapes the route on the dashboard, as one [frames] flow. Built once per [HomeViewModel], so a follow keeps its
  * number across collection restarts; every flow stays cold and runs only while the dashboard collects
- * [HomeViewModel.uiState]. The parameters are the view model's own.
+ * [HomeViewModel.uiState]. The parameters come from the view model's [RoutePort] and [TurnVoicePort.speedUnit],
+ * beside its own location, trip state, motion and route dispatcher.
  */
 internal class DashboardRouteFollow(
     locationFlow: Flow<Location?>,

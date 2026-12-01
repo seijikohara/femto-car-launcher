@@ -5,7 +5,7 @@ import io.github.seijikohara.femto.ui.locale.SpeedUnit
 /**
  * The dashboard's spoken turn prompts: one per [HomeViewModel], stepped from the one collection of the route follow
  * that [HomeViewModel.uiState] makes, and closed when that collection ends. Built once per view model, so the
- * planner's memory survives a collection restart. The callbacks are the view model's own voice parameters.
+ * planner's memory survives a collection restart. The callbacks are the view model's [TurnVoicePort].
  */
 internal class TurnVoice(
     private val openTurnVoice: () -> Unit,
