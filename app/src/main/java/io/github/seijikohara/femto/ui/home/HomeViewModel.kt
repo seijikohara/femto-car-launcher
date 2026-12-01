@@ -218,8 +218,8 @@ internal class HomeViewModel(
     private val cardMusic = MutableStateFlow(HomeUiState.Initial.musicState)
 
     // The motion verdict as each fix or trip update arrives (vehicleMotionFlow),
-    // for the update dot and the route choice card; each reader collects it
-    // afresh.
+    // for the update dot, the update prompt and the route choice card; each
+    // reader collects it afresh.
     private val vehicleMotion: Flow<VehicleMotion> =
         vehicleMotionFlow(locationFlow, tripStateFlow, nowElapsedRealtimeNanos)
 
@@ -541,8 +541,7 @@ internal class HomeViewModel(
             // after a restart, while the answers kept in this process hold.
             updateSettingsFlow.catchAsDefault(TAG, "update settings", UpdateSettings.Default),
             answeredVersionCodes,
-            vehicleMotionFlow(locationFlow, tripStateFlow, nowElapsedRealtimeNanos)
-                .withParkedDwell(UPDATE_PROMPT_PARKED_DWELL_MS),
+            vehicleMotion.withParkedDwell(UPDATE_PROMPT_PARKED_DWELL_MS),
         ) { state, settings, answered, reading ->
             state.promptableOfferOrNull()?.takeIf { offer ->
                 reading.parkedThroughDwell &&
