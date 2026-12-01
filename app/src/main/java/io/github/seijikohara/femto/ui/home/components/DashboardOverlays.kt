@@ -449,34 +449,30 @@ internal fun DashboardOverlays(
             uiState.activeRoute?.choice?.let { choice ->
                 choice to routeCardPlacementFor(RouteChoiceCardMinWidth, RouteChoiceCardMaxWidth)
             }
-        val lastChoice = Motion.rememberLastNonNull(shownChoice)
-        Motion.Presence(
-            visible = shownChoice != null,
-            modifier =
-                lastChoice?.let { (_, placement) ->
-                    Modifier
-                        .align(oppositeTopCorner(mirror))
-                        .padding(placement.insets(mirror))
-                        .width(placement.width)
-                        .heightIn(max = placement.maxHeight)
-                        // Outside the fade's scale, so the card's settled place.
-                        .routeOverviewPart(
-                            overviewBounds.takeIf { shownChoice != null },
-                            RouteOverviewPart.ROUTE_CHOICE,
-                        )
-                } ?: Modifier,
-        ) {
-            lastChoice?.let { (choice, _) ->
-                RouteChoiceCard(
-                    choice = choice,
-                    speedUnit = speedUnit,
-                    onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
-                    onClose = { onAction(HomeAction.CloseRouteChoice) },
-                    hazeState = hazeState,
-                    glassConfig = glassConfig,
-                    modifier = Modifier.testTag(DashboardTags.ROUTE_CHOICE),
-                )
-            }
+        Motion.PresenceOf(
+            value = shownChoice,
+            placement = { (_, placement), leaving ->
+                Modifier
+                    .align(oppositeTopCorner(mirror))
+                    .padding(placement.insets(mirror))
+                    .width(placement.width)
+                    .heightIn(max = placement.maxHeight)
+                    // Outside the fade's scale, so the card's settled place.
+                    .routeOverviewPart(
+                        overviewBounds.takeIf { !leaving },
+                        RouteOverviewPart.ROUTE_CHOICE,
+                    )
+            },
+        ) { (choice, _) ->
+            RouteChoiceCard(
+                choice = choice,
+                speedUnit = speedUnit,
+                onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
+                onClose = { onAction(HomeAction.CloseRouteChoice) },
+                hazeState = hazeState,
+                glassConfig = glassConfig,
+                modifier = Modifier.testTag(DashboardTags.ROUTE_CHOICE),
+            )
         }
 
         val shownTurn = turn?.let { state -> turnLayout.card?.let { place -> state to place } }
