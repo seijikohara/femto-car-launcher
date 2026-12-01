@@ -33,19 +33,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
-import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 
 internal const val UPDATE_REPOSITORY_TAG = "UpdateRepository"
-
-// The staged download: the APK and the manifest it was verified against, side
-// by side so the system reclaims them together. Fixed names — the manifest's
-// asset name is remote input and never becomes a path.
-private const val STAGED_APK = "update.apk"
-private const val STAGED_MANIFEST = "update.json"
 
 // Two confirmations for one session must never stack. A tap on "show again"
 // while the dialog is still coming up, a double tap on a head unit's touch
@@ -100,12 +93,11 @@ internal class UpdateRepository internal constructor(
     private val scope: CoroutineScope,
     // The updater's own directory, deleted wholesale whenever the staged
     // download goes: never one that other files share.
-    private val stagingDir: File,
+    stagingDir: File,
     // Hashing and file IO run here; tests inject their scheduler's dispatcher.
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : InstallVerdicts {
-    private val stagedApk = File(stagingDir, STAGED_APK)
-    private val stagedManifest = File(stagingDir, STAGED_MANIFEST)
+    private val staging = StagedUpdate(stagingDir)
 
     private val _state =
         MutableStateFlow<UpdateState>(if (enabled) UpdateState.Idle(lastAttemptAt = null) else UpdateState.Disabled)
@@ -249,7 +241,7 @@ internal class UpdateRepository internal constructor(
 
     /** The user declined session [sessionId]'s install, or it was abandoned: offer the same verified file again. */
     override fun onInstallCancelled(sessionId: Int): Job? =
-        settleInstall(sessionId) { UpdateState.Ready(it, stagedApk) }
+        settleInstall(sessionId) { UpdateState.Ready(it, staging.apk) }
 
     /**
      * The platform refused session [sessionId]'s install for [reason]. The
@@ -353,19 +345,19 @@ internal class UpdateRepository internal constructor(
     // when the system trimmed the APK. Anything else staged is deleted, the APK
     // of an install that has since landed included.
     private fun restoreStaged(): UpdateState? {
-        val manifest = stagedManifestOrNull()?.takeIf { it.isOffer() }
+        val manifest = staging.manifestOrNull()?.takeIf { it.isOffer() }
         return when {
             manifest == null -> {
-                clearStaged()
+                staging.clear()
                 null
             }
 
-            stagedApk.hasSizeOf(manifest) -> {
-                UpdateState.Ready(manifest, stagedApk)
+            staging.hasApkSizedFor(manifest) -> {
+                UpdateState.Ready(manifest, staging.apk)
             }
 
             else -> {
-                clearStagedApk()
+                staging.clearApk()
                 UpdateState.Available(manifest)
             }
         }
@@ -581,10 +573,12 @@ internal class UpdateRepository internal constructor(
         stagingLock.withLock {
             // A copy already staged for this very manifest — kept after a refused
             // install — needs no second transfer; the hand-off checks its hash.
-            if (withContext(ioDispatcher) { isStaged(manifest) }) return@withLock UpdateState.Ready(manifest, stagedApk)
-            withContext(ioDispatcher) { clearStaged() }
+            if (withContext(ioDispatcher) { staging.holds(manifest) }) {
+                return@withLock UpdateState.Ready(manifest, staging.apk)
+            }
+            withContext(ioDispatcher) { staging.clear() }
             val result =
-                feed.download(manifest.apk.url, stagedApk, manifest.apk.size) { fraction ->
+                feed.download(manifest.apk.url, staging.apk, manifest.apk.size) { fraction ->
                     reportProgress(manifest, fraction)
                 }
             when (result) {
@@ -600,12 +594,12 @@ internal class UpdateRepository internal constructor(
     // the moments since the manifest was read (its APK URL never changes), and
     // only a new check can tell which.
     private fun verifyStaged(manifest: UpdateManifest): UpdateState =
-        if (stagedApk.matches(manifest)) {
-            writeStagedManifest(manifest)
-            UpdateState.Ready(manifest, stagedApk)
+        if (staging.apkMatches(manifest)) {
+            staging.writeManifest(manifest)
+            UpdateState.Ready(manifest, staging.apk)
         } else {
             Log.w(UPDATE_REPOSITORY_TAG, "download of ${manifest.versionName} does not match its manifest; deleted")
-            clearStaged()
+            staging.clear()
             UpdateState.Failed(UpdateFailure.VERIFY, manifest = null)
         }
 
@@ -627,9 +621,9 @@ internal class UpdateRepository internal constructor(
     // went bad — so a retry downloads it afresh.
     private suspend fun handOff(installing: UpdateState.Installing) {
         val manifest = installing.manifest
-        if (!withContext(ioDispatcher) { stagedApk.matches(manifest) }) {
+        if (!withContext(ioDispatcher) { staging.apkMatches(manifest) }) {
             Log.w(UPDATE_REPOSITORY_TAG, "staged ${manifest.versionName} no longer matches its manifest; deleted")
-            withContext(ioDispatcher) { clearStagedApk() }
+            withContext(ioDispatcher) { staging.clearApk() }
             claim { current -> UpdateState.Failed(UpdateFailure.VERIFY, manifest).takeIf { current == installing } }
             return
         }
@@ -656,7 +650,7 @@ internal class UpdateRepository internal constructor(
     // alone), so the attach is written plainly. Null when the platform took no
     // session.
     private suspend fun stageSession(installing: UpdateState.Installing): UpdateState.Installing? =
-        platformCall("staging the update") { installer.stage(stagedApk) }
+        platformCall("staging the update") { installer.stage(staging.apk) }
             ?.let { sessionId -> installing.copy(sessionId = sessionId).also { _state.value = it } }
 
     // A confirmation left unanswered (dismissed with Home, or held while the
@@ -671,7 +665,7 @@ internal class UpdateRepository internal constructor(
             installing.confirmation?.let { present(sessionId, it) }
             return
         }
-        claim { current -> UpdateState.Ready(installing.manifest, stagedApk).takeIf { current == installing } }
+        claim { current -> UpdateState.Ready(installing.manifest, staging.apk).takeIf { current == installing } }
             ?: return
         syncPendingRecord()
     }
@@ -781,7 +775,7 @@ internal class UpdateRepository internal constructor(
     // of finding the file about to go.
     private fun launchDroppingStaged(offer: UpdateState.Available) =
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            stagingLock.withLock { withContext(ioDispatcher) { clearStaged() } }
+            stagingLock.withLock { withContext(ioDispatcher) { staging.clear() } }
             recordOffer(offer)
             syncPendingRecord()
         }
@@ -794,7 +788,7 @@ internal class UpdateRepository internal constructor(
     // A build signed with another key, already noted in memory (noteRefused):
     // its file goes, and the refusal is persisted for later processes.
     private suspend fun refuse() {
-        clearStaged()
+        staging.clear()
         store.setRefusedVersionCode(refusedVersionCode)
     }
 
@@ -806,36 +800,6 @@ internal class UpdateRepository internal constructor(
         pendingRecordLock.withLock {
             store.setPendingInstallVersionCode((_state.value as? UpdateState.Installing)?.manifest?.versionCode)
         }
-
-    private fun isStaged(manifest: UpdateManifest): Boolean =
-        stagedManifestOrNull() == manifest && stagedApk.hasSizeOf(manifest)
-
-    private fun stagedManifestOrNull(): UpdateManifest? =
-        stagedManifest.takeIf { it.isFile }?.let { file ->
-            runCatching { parseUpdateManifest(file.readText()) }
-                .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staged manifest unreadable", it) }
-                .getOrNull()
-        }
-
-    // Written only once the APK verified: while the APK stays it vouches for
-    // it, and if the system trims the APK it still carries the offer across a
-    // restart. A failed write costs only that restore.
-    private fun writeStagedManifest(manifest: UpdateManifest) {
-        runCatching { stagedManifest.writeText(manifest.toJson()) }
-            .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staging the manifest failed", it) }
-    }
-
-    // Everything under [stagingDir] belongs to the staged download, a
-    // transfer's leftover part file included.
-    private fun clearStaged() {
-        stagingDir.deleteRecursively()
-    }
-
-    // The staged APK and any transfer leftover go; the manifest stays, so the
-    // offer outlives the file.
-    private fun clearStagedApk() {
-        stagingDir.listFiles()?.filterNot { it == stagedManifest }?.forEach { it.deleteRecursively() }
-    }
 
     companion object {
         @Volatile
@@ -925,21 +889,3 @@ private fun UpdateState.offerOrNull(): UpdateManifest? =
         is UpdateState.Failed -> manifest
         else -> null
     }
-
-private fun File.hasSizeOf(manifest: UpdateManifest): Boolean = isFile && length() == manifest.apk.size
-
-// Size first: a mismatch there settles it without reading ~45 MB. A file that
-// cannot be read counts as a mismatch, so the gate fails closed.
-private fun File.matches(manifest: UpdateManifest): Boolean =
-    hasSizeOf(manifest) && runCatching { sha256Hex() }.getOrNull() == manifest.apk.sha256
-
-private fun File.sha256Hex(): String =
-    MessageDigest
-        .getInstance("SHA-256")
-        .apply {
-            inputStream().use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                generateSequence { input.read(buffer).takeIf { it != -1 } }.forEach { update(buffer, 0, it) }
-            }
-        }.digest()
-        .toHexString()
