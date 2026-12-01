@@ -16,7 +16,6 @@ import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
 import io.github.seijikohara.femto.testfixtures.fakeTripState
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
-import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -67,7 +66,11 @@ internal class DashboardResponsiveTest(
                 Box(modifier = Modifier.requiredSize(geometry.width.dp, geometry.height.dp)) {
                     DashboardScaffold(
                         uiState = uiState,
-                        settings = DashboardSettings(panels = geometry.panels, dockPosition = geometry.dockPosition),
+                        settings =
+                            PreviewDashboardSettings.copy(
+                                panels = geometry.panels,
+                                dockPosition = geometry.dockPosition,
+                            ),
                         onAction = {},
                     )
                 }

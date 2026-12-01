@@ -8,12 +8,12 @@ import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.data.places.ReceivedPlace
-import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
 import io.github.seijikohara.femto.ui.home.components.MapConfig
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
+import io.github.seijikohara.femto.ui.home.components.PreviewDashboardSettings
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoAction
@@ -25,7 +25,8 @@ import java.time.Clock
  * Compose [DashboardScaffold] with the inputs the JVM tests share, so a test passes only what it varies. The wrappers
  * around it (theme, size box, font scale) stay at each call site, because they differ per test.
  *
- * A setting defaults to the [DashboardSettings] default, and any other parameter to the [DashboardScaffold] default.
+ * A setting defaults to its value in [PreviewDashboardSettings], and any other parameter to the [DashboardScaffold]
+ * default.
  * [clock] is the system clock unless a test holds [DashboardFixtures.fixedClock], and a null
  * [mapSurface] runs the real WebMapView, which some tests depend on.
  */
@@ -33,16 +34,16 @@ import java.time.Clock
 internal fun TestDashboard(
     modifier: Modifier = Modifier.fillMaxSize(),
     uiState: HomeUiState = DashboardFixtures.state,
-    is24Hour: Boolean = true,
-    speedUnit: SpeedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-    mapConfig: MapConfig = MapConfig(),
-    panels: PanelVisibility = PanelVisibility(),
+    is24Hour: Boolean = PreviewDashboardSettings.is24Hour,
+    speedUnit: SpeedUnit = PreviewDashboardSettings.speedUnit,
+    mapConfig: MapConfig = PreviewDashboardSettings.map,
+    panels: PanelVisibility = PreviewDashboardSettings.panels,
     onAction: (HomeAction) -> Unit = {},
-    dockPosition: DockPosition = DockPosition.BOTTOM,
-    driverSide: DriverSide = DriverSide.RIGHT,
-    calendarDateOnly: Boolean = false,
-    musicShowAlbum: Boolean = true,
-    musicShowArt: Boolean = true,
+    dockPosition: DockPosition = PreviewDashboardSettings.dockPosition,
+    driverSide: DriverSide = PreviewDashboardSettings.driverSide,
+    calendarDateOnly: Boolean = PreviewDashboardSettings.calendarDateOnly,
+    musicShowAlbum: Boolean = PreviewDashboardSettings.musicShowAlbum,
+    musicShowArt: Boolean = PreviewDashboardSettings.musicShowArt,
     clock: Clock = Clock.systemDefaultZone(),
     mapSurface: (@Composable (Location, MapConfig) -> Unit)? = null,
     video: VideoUiState = VideoUiState.Off,
@@ -53,7 +54,7 @@ internal fun TestDashboard(
 ) = DashboardScaffold(
     uiState = uiState,
     settings =
-        DashboardSettings(
+        PreviewDashboardSettings.copy(
             is24Hour = is24Hour,
             speedUnit = speedUnit,
             map = mapConfig,

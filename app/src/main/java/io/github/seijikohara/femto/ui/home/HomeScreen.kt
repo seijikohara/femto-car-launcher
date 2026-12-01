@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.update.UpdateManifest
 import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
+import io.github.seijikohara.femto.ui.home.components.PreviewDashboardSettings
 import io.github.seijikohara.femto.ui.home.components.UpdatePromptDialog
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
@@ -68,7 +69,7 @@ private fun HomeScreenPreview() =
     FemtoTheme {
         HomeScreen(
             uiState = HomeUiState.Initial,
-            settings = DashboardSettings(),
+            settings = PreviewDashboardSettings,
             onAction = {},
         )
     }

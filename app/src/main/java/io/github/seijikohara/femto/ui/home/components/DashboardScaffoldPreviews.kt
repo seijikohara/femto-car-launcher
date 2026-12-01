@@ -5,8 +5,25 @@ import androidx.compose.ui.tooling.preview.Preview
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeUiState
+import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
+
+/**
+ * Sample settings for the dashboard previews and tests, which vary a field with `copy`. Not the product default:
+ * MainActivity builds the settings from the user's choices.
+ */
+internal val PreviewDashboardSettings =
+    DashboardSettings(
+        is24Hour = true,
+        showClockSeconds = true,
+        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+        temperatureUnit = TemperatureUnit.CELSIUS,
+        map = MapConfig(),
+        panels = PanelVisibility(),
+        glass = GlassConfig(),
+    )
 
 // Responsive previews. HomeUiState.Initial renders the empty/loading states (no
 // network/GL in a preview), which is enough to lock the responsive arrangement
@@ -18,7 +35,7 @@ private fun DashboardScaffoldLandscapePreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            settings = DashboardSettings(),
+            settings = PreviewDashboardSettings,
             onAction = {},
         )
     }
@@ -31,7 +48,7 @@ private fun DashboardScaffoldUltraWidePreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            settings = DashboardSettings(),
+            settings = PreviewDashboardSettings,
             onAction = {},
         )
     }
@@ -47,7 +64,7 @@ private fun DashboardScaffoldHeadUnitPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            settings = DashboardSettings(),
+            settings = PreviewDashboardSettings,
             onAction = {},
         )
     }
@@ -60,7 +77,7 @@ private fun DashboardScaffoldPortraitPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            settings = DashboardSettings(),
+            settings = PreviewDashboardSettings,
             onAction = {},
         )
     }
@@ -75,7 +92,7 @@ private fun DashboardScaffoldLeftRailPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            settings = DashboardSettings(dockPosition = DockPosition.LEFT),
+            settings = PreviewDashboardSettings.copy(dockPosition = DockPosition.LEFT),
             onAction = {},
         )
     }
@@ -90,7 +107,7 @@ private fun DashboardScaffoldHiddenPanelPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial,
-            settings = DashboardSettings(panels = PanelVisibility(calendar = false)),
+            settings = PreviewDashboardSettings.copy(panels = PanelVisibility(calendar = false)),
             onAction = {},
         )
     }
@@ -107,7 +124,10 @@ private fun DashboardScaffoldDateOnlyPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial.copy(calendar = PreviewCalendarSnapshot),
-            settings = DashboardSettings(panels = PanelVisibility(weather = false), calendarDateOnly = true),
+            settings = PreviewDashboardSettings.copy(
+                panels = PanelVisibility(weather = false),
+                calendarDateOnly = true,
+            ),
             onAction = {},
         )
     }
@@ -122,7 +142,10 @@ private fun DashboardScaffoldDateOnlyPortraitPreview() {
     FemtoTheme {
         DashboardScaffold(
             uiState = HomeUiState.Initial.copy(calendar = PreviewCalendarSnapshot),
-            settings = DashboardSettings(panels = PanelVisibility(weather = false), calendarDateOnly = true),
+            settings = PreviewDashboardSettings.copy(
+                panels = PanelVisibility(weather = false),
+                calendarDateOnly = true,
+            ),
             onAction = {},
         )
     }

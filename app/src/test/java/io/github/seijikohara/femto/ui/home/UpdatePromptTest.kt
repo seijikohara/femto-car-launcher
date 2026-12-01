@@ -18,6 +18,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.FakeLifecycleOwner
 import io.github.seijikohara.femto.testfixtures.fakeUpdateManifest
+import io.github.seijikohara.femto.ui.home.components.PreviewDashboardSettings
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -157,7 +158,7 @@ class UpdatePromptTest {
                 FemtoTheme {
                     HomeScreen(
                         uiState = HomeUiState.Initial,
-                        settings = DashboardSettings(),
+                        settings = PreviewDashboardSettings,
                         onAction = { actions += it },
                         updatePrompt = UPDATE,
                         sheetOpen = sheetOpen,

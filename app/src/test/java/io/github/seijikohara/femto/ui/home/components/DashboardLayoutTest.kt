@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DriverSide
-import io.github.seijikohara.femto.ui.home.DashboardSettings
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -67,7 +66,7 @@ class DashboardLayoutTest {
             dashboardLayout(
                 viewport = viewport,
                 settings =
-                    DashboardSettings(
+                    PreviewDashboardSettings.copy(
                         driverSide = driverSide,
                         dockPosition = dockPosition,
                         panels = PanelVisibility(calendar = cards, weather = cards, music = cards),
@@ -75,7 +74,7 @@ class DashboardLayoutTest {
             )
     }
 
-    private fun layoutAt(viewport: DpSize): DashboardLayout = dashboardLayout(viewport, DashboardSettings())
+    private fun layoutAt(viewport: DpSize): DashboardLayout = dashboardLayout(viewport, PreviewDashboardSettings)
 
     private companion object {
         const val TOLERANCE = 1e-3f

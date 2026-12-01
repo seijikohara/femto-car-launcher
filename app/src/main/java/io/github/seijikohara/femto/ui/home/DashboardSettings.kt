@@ -13,7 +13,9 @@ import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 
 /**
  * The user's settings the dashboard renders, built in MainActivity from DisplaySettings and the dock's own store.
- * MainActivity passes every field; the defaults serve previews and tests.
+ * MainActivity passes every field. The first seven have no default because no value here is the product's (units
+ * follow the locale, for one), so a caller that drops one fails to compile instead of rendering a wrong setting;
+ * previews and tests take them from PreviewDashboardSettings.
  *
  * `@Immutable` because [dock] holds a `List` and a `Set`: without it the compiler compares the group by identity, and
  * MainActivity builds a new instance on each recomposition, so the dashboard would stop skipping. As a data class it
@@ -21,13 +23,13 @@ import io.github.seijikohara.femto.ui.locale.TemperatureUnit
  */
 @Immutable
 internal data class DashboardSettings(
-    val is24Hour: Boolean = true,
-    val showClockSeconds: Boolean = true,
-    val speedUnit: SpeedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
-    val map: MapConfig = MapConfig(),
-    val panels: PanelVisibility = PanelVisibility(),
-    val glass: GlassConfig = GlassConfig(),
+    val is24Hour: Boolean,
+    val showClockSeconds: Boolean,
+    val speedUnit: SpeedUnit,
+    val temperatureUnit: TemperatureUnit,
+    val map: MapConfig,
+    val panels: PanelVisibility,
+    val glass: GlassConfig,
     val dockPosition: DockPosition = DockPosition.BOTTOM,
     val dockWidth: DockWidth = DockWidth.COMPACT,
     val dock: DockConfig = DockConfig(),

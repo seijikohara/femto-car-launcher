@@ -14,7 +14,6 @@ import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.testfixtures.fakeAddress
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
-import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -42,7 +41,7 @@ class DashboardScaffoldTest {
             FemtoTheme {
                 DashboardScaffold(
                     uiState = uiState,
-                    settings = DashboardSettings(),
+                    settings = PreviewDashboardSettings,
                     onAction = {},
                 )
             }
@@ -67,7 +66,9 @@ class DashboardScaffoldTest {
                 DashboardScaffold(
                     uiState = uiState,
                     settings =
-                        DashboardSettings(panels = PanelVisibility(calendar = false, weather = false, music = false)),
+                        PreviewDashboardSettings.copy(
+                            panels = PanelVisibility(calendar = false, weather = false, music = false),
+                        ),
                     onAction = {},
                 )
             }
@@ -91,7 +92,7 @@ class DashboardScaffoldTest {
             FemtoTheme(motionTier = MotionTier.OFF) {
                 DashboardScaffold(
                     uiState = uiState,
-                    settings = DashboardSettings(),
+                    settings = PreviewDashboardSettings,
                     onAction = {},
                 )
             }
@@ -119,7 +120,7 @@ class DashboardScaffoldTest {
             FemtoTheme(motionTier = MotionTier.OFF) {
                 DashboardScaffold(
                     uiState = uiState,
-                    settings = DashboardSettings(),
+                    settings = PreviewDashboardSettings,
                     onAction = {},
                 )
             }
