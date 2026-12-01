@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 
+private val SeekTrackHeight = 6.dp
+
 /**
  * Draggable playback progress for the Now Playing panel, keeping the music
  * card's thin-track aesthetic rather than adopting the M3 Slider. Display-only
@@ -80,15 +82,15 @@ internal fun PlaybackSeekBar(
                     }
                 }.pointerInput(durationMs) {
                     detectTapGestures { offset ->
-                        onSeek(seekTargetMs(offset.x / size.width, durationMs))
+                        onSeek(seekTargetMs(fractionAt(offset.x), durationMs))
                     }
                 }.pointerInput(durationMs) {
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
-                            dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            dragFraction = fractionAt(offset.x)
                         },
                         onHorizontalDrag = { change, _ ->
-                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                            dragFraction = fractionAt(change.position.x)
                             change.consume()
                         },
                         onDragEnd = {
@@ -118,21 +120,11 @@ internal fun PlaybackSeekBar(
                     .then(gestureModifier),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-            )
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+            ThinProgressTrack(
+                fraction = fraction,
+                height = SeekTrackHeight,
+                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                fillColor = MaterialTheme.colorScheme.primary,
             )
             if (canSeek) {
                 Box(

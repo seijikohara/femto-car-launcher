@@ -499,12 +499,12 @@ private fun FlyoverScrubBar(
                         true
                     }
                 }.pointerInput(Unit) {
-                    detectTapGestures { offset -> onScrub((offset.x / size.width).coerceIn(0f, 1f)) }
+                    detectTapGestures { offset -> onScrub(fractionAt(offset.x)) }
                 }.pointerInput(Unit) {
                     detectHorizontalDragGestures(
-                        onDragStart = { offset -> drag = (offset.x / size.width).coerceIn(0f, 1f) },
+                        onDragStart = { offset -> drag = fractionAt(offset.x) },
                         onHorizontalDrag = { change, _ ->
-                            val f = (change.position.x / size.width).coerceIn(0f, 1f)
+                            val f = fractionAt(change.position.x)
                             drag = f
                             onScrub(f)
                             change.consume()
@@ -515,24 +515,16 @@ private fun FlyoverScrubBar(
                 },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth(shown)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+        ThinProgressTrack(
+            fraction = shown,
+            height = ScrubTrackHeight,
+            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+            fillColor = MaterialTheme.colorScheme.primary,
         )
     }
 }
+
+private val ScrubTrackHeight = 4.dp
 
 @Composable
 private fun GlassCircleButton(
