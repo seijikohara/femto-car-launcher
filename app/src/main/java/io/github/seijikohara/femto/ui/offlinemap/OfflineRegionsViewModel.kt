@@ -11,7 +11,7 @@ import io.github.seijikohara.femto.data.display.DisplaySettingsStore
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.map.offline.CatalogRegion
 import io.github.seijikohara.femto.data.map.offline.OfflineRegionRepository
-import io.github.seijikohara.femto.data.map.offline.OfflineRegionsState
+import io.github.seijikohara.femto.data.map.offline.OfflineRegionsPort
 import io.github.seijikohara.femto.data.map.offline.OfflineStorageLimit
 import io.github.seijikohara.femto.data.map.offline.RegionCatalog
 import io.github.seijikohara.femto.data.map.offline.RegionCatalogResult
@@ -32,32 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 
 // The dashboard keeps the location flow hot, so a known fix arrives at once; without one the picker opens unsuggested.
 private val PositionTimeout = 2.seconds
-
-/**
- * Narrow port for the saved-regions repository the sheet drives. The factory binds it to
- * [OfflineRegionRepository]; tests substitute an in-memory fake. [start], [resume] and [cancel] return before the
- * state changes: the sheet follows [state], never a value read right after one of them.
- */
-internal interface OfflineRegionsPort {
-    val state: StateFlow<OfflineRegionsState>
-
-    suspend fun load()
-
-    suspend fun catalog(
-        longitude: Double?,
-        latitude: Double?,
-    ): RegionCatalogResult
-
-    suspend fun offer(region: CatalogRegion): RegionOffer
-
-    fun start(offer: RegionOffer.Ready)
-
-    fun resume()
-
-    fun cancel()
-
-    suspend fun delete(regionId: String)
-}
 
 /**
  * Binds the saved-regions repository to the sheet. The repository holds the saved regions and the one download, so
@@ -377,7 +351,7 @@ internal class OfflineRegionsViewModelFactory(
     ): T {
         @Suppress("UNCHECKED_CAST")
         return OfflineRegionsViewModel(
-            port = OfflineRegionRepository.get(application).asPort(),
+            port = OfflineRegionRepository.get(application),
             displayPreferences = DisplayPreferences(application),
             position = { latestPositionOrNull() },
         ) as T
@@ -387,28 +361,4 @@ internal class OfflineRegionsViewModelFactory(
     private suspend fun latestPositionOrNull(): Pair<Double, Double>? =
         withTimeoutOrNull(PositionTimeout) { LocationGraph.get(application).locationFlow().first() }
             ?.let { it.longitude to it.latitude }
-
-    private fun OfflineRegionRepository.asPort(): OfflineRegionsPort {
-        val repository = this
-        return object : OfflineRegionsPort {
-            override val state: StateFlow<OfflineRegionsState> = repository.state
-
-            override suspend fun load() = repository.load()
-
-            override suspend fun catalog(
-                longitude: Double?,
-                latitude: Double?,
-            ): RegionCatalogResult = repository.catalog(longitude, latitude)
-
-            override suspend fun offer(region: CatalogRegion): RegionOffer = repository.offer(region)
-
-            override fun start(offer: RegionOffer.Ready) = repository.start(offer)
-
-            override fun resume() = repository.resume()
-
-            override fun cancel() = repository.cancel()
-
-            override suspend fun delete(regionId: String) = repository.delete(regionId)
-        }
-    }
 }

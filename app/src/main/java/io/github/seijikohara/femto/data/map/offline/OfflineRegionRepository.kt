@@ -69,9 +69,9 @@ internal class OfflineRegionRepository internal constructor(
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
-) {
+) : OfflineRegionsPort {
     private val _state = MutableStateFlow(OfflineRegionsState())
-    val state: StateFlow<OfflineRegionsState> = _state.asStateFlow()
+    override val state: StateFlow<OfflineRegionsState> = _state.asStateFlow()
 
     // Not reentrant: entry points call load() before they take it.
     private val lock = Mutex()
@@ -84,7 +84,7 @@ internal class OfflineRegionRepository internal constructor(
     private var transferJob: Job? = null
 
     /** Repair what a stopped process left, list the saved regions, and restore a pending download; idempotent. */
-    suspend fun load() {
+    override suspend fun load() {
         if (_state.value.loaded) return
         lock.withLock {
             if (_state.value.loaded) return@withLock
@@ -103,7 +103,7 @@ internal class OfflineRegionRepository internal constructor(
      * The suggestion is the smallest region with a file around the position, unless that region or one above it is
      * saved.
      */
-    suspend fun catalog(
+    override suspend fun catalog(
         longitude: Double?,
         latitude: Double?,
     ): RegionCatalogResult {
@@ -115,7 +115,7 @@ internal class OfflineRegionRepository internal constructor(
     }
 
     /** Judge what saving [region] would take now; a download starts only from a [RegionOffer.Ready]. */
-    suspend fun offer(region: CatalogRegion): RegionOffer {
+    override suspend fun offer(region: CatalogRegion): RegionOffer {
         load()
         return when {
             isSaved(region.id) -> {
@@ -164,7 +164,7 @@ internal class OfflineRegionRepository internal constructor(
         }
 
     /** Start the download [offer] describes, unless a download exists or its region has been saved since. */
-    fun start(offer: RegionOffer.Ready) {
+    override fun start(offer: RegionOffer.Ready) {
         scope.launch {
             load()
             lock.withLock {
@@ -174,7 +174,7 @@ internal class OfflineRegionRepository internal constructor(
     }
 
     /** Continue a paused download from its part, when the rest of its file still fits the free space. */
-    fun resume() {
+    override fun resume() {
         scope.launch {
             load()
             lock.withLock {
@@ -185,7 +185,7 @@ internal class OfflineRegionRepository internal constructor(
     }
 
     /** Stop the download in any phase, discard its part and its record, and clear it from the state. */
-    fun cancel() {
+    override fun cancel() {
         scope.launch {
             load()
             lock.withLock {
@@ -206,7 +206,7 @@ internal class OfflineRegionRepository internal constructor(
     }
 
     /** Remove a saved region's files; an id that is not saved changes nothing. */
-    suspend fun delete(regionId: String) {
+    override suspend fun delete(regionId: String) {
         load()
         lock.withLock {
             if (isSaved(regionId)) {
