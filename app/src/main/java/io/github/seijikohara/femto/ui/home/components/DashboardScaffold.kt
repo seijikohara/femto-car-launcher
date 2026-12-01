@@ -150,9 +150,10 @@ internal fun DashboardScaffold(
     // marker reserve (bottomSafeFraction) and the route cards' bound read it.
     var speedHeightPx by remember { mutableIntStateOf(0) }
 
-    // Every maximize panel's expanded state lives HERE, one level above the
-    // overlay tree, so one dismiss definition can drive catchers on both sides
-    // of the dock inset: the inner catcher (inside DashboardOverlays) covers
+    // Which maximize panel is open (at most one: opening a panel replaces the
+    // open one in the same frame) lives HERE, one level above the overlay
+    // tree, so one dismiss definition can drive catchers on both sides of the
+    // dock inset: the inner catcher (inside DashboardOverlays) covers
     // the overlay box, the outer catcher below covers the dock-margin slivers
     // outside it. The apps and destination panels' triggers are dock buttons
     // (APPS, NAVIGATION) — siblings of the overlays — so their OpenAppDrawer /
@@ -189,23 +190,10 @@ internal fun DashboardScaffold(
     LaunchedEffect(video.windowEnabled) {
         if (!video.windowEnabled) panelsState.close(DashboardPanel.VIDEO)
     }
-    // The dock-opened panels (apps, destination) are the only ones reachable
-    // while another panel is open — the dock stays operable — so opening one
-    // collapses whatever is underneath, mirroring how the old drawer sheet
-    // covered everything. Keyed on the flag, not the holder, so each effect
-    // restarts when its panel opens or closes.
-    val appsOpen = panelsState.isOpen(DashboardPanel.APPS)
-    LaunchedEffect(appsOpen) {
-        if (appsOpen) panelsState.closeAllBut(DashboardPanel.APPS)
-    }
-    val destinationOpen = panelsState.isOpen(DashboardPanel.DESTINATION)
-    LaunchedEffect(destinationOpen) {
-        if (destinationOpen) panelsState.closeAllBut(DashboardPanel.DESTINATION)
-    }
     // A tap outside an open panel's body dismisses it, matching the modal
     // sheets' scrim-tap behavior. One definition shared by both catchers: the
-    // first open panel, which also keys their gesture detectors.
-    val firstOpenPanel = panelsState.firstOpen
+    // open panel, which also keys their gesture detectors.
+    val openPanel = panelsState.open
     val overlayAction =
         remember(onAction) {
             { action: HomeAction ->
@@ -363,13 +351,13 @@ internal fun DashboardScaffold(
     // map's own tap (OpenMaps) can no longer fire underneath an open panel.
     // Composed under DashboardOverlays so panel bodies and overlay content keep
     // winning hit-testing; the dock, a later sibling, stays operable above.
-    if (firstOpenPanel != null) {
+    if (openPanel != null) {
         Box(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .pointerInput(firstOpenPanel) {
-                        detectTapGestures { panelsState.close(firstOpenPanel) }
+                    .pointerInput(openPanel) {
+                        detectTapGestures { panelsState.close(openPanel) }
                     },
         )
     }

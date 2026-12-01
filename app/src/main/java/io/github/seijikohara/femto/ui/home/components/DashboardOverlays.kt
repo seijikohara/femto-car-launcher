@@ -545,15 +545,15 @@ internal fun DashboardOverlays(
         // visible) and no semantics node (the back gesture and the collapse
         // button remain the accessible dismiss paths). The dock-margin sliver
         // outside this Box is covered by the outer catcher in DashboardScaffold,
-        // driven by the same first open panel ([DashboardPanelsState.firstOpen]).
-        val firstOpenPanel = panelsState.firstOpen
-        if (firstOpenPanel != null) {
+        // driven by the same open panel ([DashboardPanelsState.open]).
+        val openPanel = panelsState.open
+        if (openPanel != null) {
             Box(
                 modifier =
                     Modifier
                         .matchParentSize()
-                        .pointerInput(firstOpenPanel) {
-                            detectTapGestures { panelsState.close(firstOpenPanel) }
+                        .pointerInput(openPanel) {
+                            detectTapGestures { panelsState.close(openPanel) }
                         },
             )
         }

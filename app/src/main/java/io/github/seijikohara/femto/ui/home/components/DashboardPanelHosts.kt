@@ -65,8 +65,8 @@ internal fun DashboardPanelHosts(
     musicShowAlbum: Boolean,
     musicShowArt: Boolean,
 ) {
-    // Render-caches for the exit animations, derived from uiState (the expanded
-    // booleans themselves live in DashboardScaffold). Hold the last live value so
+    // Render-caches for the exit animations, derived from uiState (which panel
+    // is open lives in DashboardScaffold). Hold the last live value so
     // the collapse still renders content when the backing data goes null the
     // same frame the panel starts fading out, rather than flashing empty
     // mid-exit.

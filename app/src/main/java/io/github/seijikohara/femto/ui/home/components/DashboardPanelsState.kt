@@ -6,59 +6,58 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import io.github.seijikohara.femto.data.places.PlaceTarget
 
 /**
- * The dashboard's seven maximize panels. The order is the order an outside tap
- * dismisses them in ([DashboardPanelsState.firstOpen]) and the order the saved
- * state lists them in.
+ * The dashboard's seven maximize panels. The saved state stores the open one
+ * by its constant's name ([DashboardPanelsState.Saver]), so a constant's name
+ * must not change; the order may.
  */
 internal enum class DashboardPanel { NOW_PLAYING, CALENDAR, WEATHER, TRIP, VIDEO, APPS, DESTINATION }
 
 /**
- * Hold which maximize panels are open, one flag per [DashboardPanel], and the
- * map point a long press picked for the destination panel ([mapPick]).
- * DashboardScaffold holds one through [rememberDashboardPanelsState], one level
- * above the overlay tree, so one dismiss definition drives the outside-tap
- * catchers on both sides of the dock inset.
+ * Hold which maximize panel is [open], at most one, and the map point a long
+ * press picked for the destination panel ([mapPick]). DashboardScaffold holds
+ * one through [rememberDashboardPanelsState], one level above the overlay tree,
+ * so one dismiss definition drives the outside-tap catchers on both sides of
+ * the dock inset.
  */
 internal class DashboardPanelsState(
-    open: List<Boolean> = DashboardPanel.entries.map { false },
+    initiallyOpen: DashboardPanel? = null,
 ) {
-    // One snapshot state per panel, so a reader of one panel's flag does not
-    // recompose when another panel opens or closes.
-    private val flags = DashboardPanel.entries.map { mutableStateOf(open[it.ordinal]) }
+    /** The open panel, or null while none is: the one an outside tap closes. */
+    var open: DashboardPanel? by mutableStateOf(initiallyOpen)
+        private set
 
-    fun isOpen(panel: DashboardPanel): Boolean = flags[panel.ordinal].value
+    fun isOpen(panel: DashboardPanel): Boolean = open == panel
 
+    /** Open [panel] in place of the open one, whose exit starts in the same frame. */
     fun open(panel: DashboardPanel) {
-        flags[panel.ordinal].value = true
+        open = panel
     }
 
+    /**
+     * Close [panel] if it is the open one. A panel that is leaving because
+     * another replaced it (its exit still composes it) closes nothing.
+     */
     fun close(panel: DashboardPanel) {
-        flags[panel.ordinal].value = false
+        if (open == panel) open = null
     }
-
-    /** The panel an outside tap closes: the first open one, in [DashboardPanel] order. */
-    val firstOpen: DashboardPanel? get() = DashboardPanel.entries.firstOrNull(::isOpen)
-
-    /** Close every panel but [keep]: what opening a dock panel does to the one underneath. */
-    fun closeAllBut(keep: DashboardPanel) = DashboardPanel.entries.filter { it != keep }.forEach(::close)
 
     // Not saved: the destination panel's ViewModel takes the point and keeps it
     // from then on, across a rotation too (see DestinationPanelHost).
     var mapPick: PlaceTarget.Point? by mutableStateOf(null)
 
     companion object {
-        // The flags as booleans in [DashboardPanel] order, so no enum name
-        // enters the saved state.
-        val Saver: Saver<DashboardPanelsState, Any> =
-            listSaver(
-                save = { state -> DashboardPanel.entries.map(state::isOpen) },
-                restore = ::DashboardPanelsState,
+        // The open panel's constant name, nothing while none is open. A name
+        // this build does not know (one saved before a rename) restores no
+        // open panel rather than failing.
+        val Saver: Saver<DashboardPanelsState, String> =
+            Saver(
+                save = { state -> state.open?.name },
+                restore = { name -> DashboardPanelsState(DashboardPanel.entries.firstOrNull { it.name == name }) },
             )
     }
 }
