@@ -160,37 +160,7 @@ internal fun SpeedOverlay(
     // monotonic timestamps, so the time constant holds at any cadence.
     val smoother = remember { SpeedSmoothState() }
     val smoothedSpeedMs =
-        remember(location) {
-            if (location == null) {
-                smoother.estimateMs = null
-            } else {
-                // dt is meaningful only once an estimate exists (the seed
-                // path ignores it); gating on the estimate rather than a
-                // zero-timestamp sentinel keeps a legitimate
-                // elapsedRealtimeNanos == 0 fix from stalling a tick.
-                val dtMillis =
-                    if (smoother.estimateMs == null) {
-                        0L
-                    } else {
-                        (location.elapsedRealtimeNanos - smoother.basisElapsedNanos) / 1_000_000L
-                    }
-                // A fix whose monotonic timestamp sits behind the basis is a
-                // REPLAYED older fix (the location flow re-seeds
-                // getLastKnownLocation on every re-subscribe, and this holder
-                // outlives that teardown because the Activity is stopped, not
-                // destroyed). Skip it entirely rather than clamping dt to 0:
-                // clamping while still re-anchoring the basis would move the
-                // basis backwards and inflate the next legitimate fix's dt.
-                // TripRepository re-anchors without accruing for the same
-                // reason (issue #351).
-                if (dtMillis >= 0L) {
-                    smoother.basisElapsedNanos = location.elapsedRealtimeNanos
-                    smoother.estimateMs =
-                        speedSmoothingStep(smoother.estimateMs, tripState.currentSpeedMs.toFloat(), dtMillis)
-                }
-            }
-            smoother.estimateMs
-        }
+        remember(location) { smoother.advance(location?.elapsedRealtimeNanos, tripState.currentSpeedMs.toFloat()) }
     val currentSpeedText =
         smoothedSpeedMs
             ?.let { "${speedUnit.fromMetersPerSecond(it).roundToInt()}" }
@@ -861,9 +831,49 @@ private const val SPEED_SMOOTHING_TAU_MS = 350f
 
 // Smoothing state for the hero numeral: the displayed estimate and the
 // monotonic timestamp of the fix it was last advanced by.
-private class SpeedSmoothState {
+internal class SpeedSmoothState {
     var estimateMs: Float? = null
     var basisElapsedNanos: Long = 0L
+
+    /**
+     * Advance the estimate by the fix taken at [fixElapsedNanos] (its
+     * `elapsedRealtimeNanos`, or null for no fix) whose speed is [sampleMs],
+     * and return the estimate to display: null resets it, and the first fix
+     * after that seeds it.
+     */
+    fun advance(
+        fixElapsedNanos: Long?,
+        sampleMs: Float,
+    ): Float? {
+        if (fixElapsedNanos == null) {
+            estimateMs = null
+        } else {
+            // dt is meaningful only once an estimate exists (the seed
+            // path ignores it); gating on the estimate rather than a
+            // zero-timestamp sentinel keeps a legitimate
+            // elapsedRealtimeNanos == 0 fix from stalling a tick.
+            val dtMillis =
+                if (estimateMs == null) {
+                    0L
+                } else {
+                    (fixElapsedNanos - basisElapsedNanos) / 1_000_000L
+                }
+            // A fix whose monotonic timestamp sits behind the basis is a
+            // REPLAYED older fix (the location flow re-seeds
+            // getLastKnownLocation on every re-subscribe, and this holder
+            // outlives that teardown because the Activity is stopped, not
+            // destroyed). Skip it entirely rather than clamping dt to 0:
+            // clamping while still re-anchoring the basis would move the
+            // basis backwards and inflate the next legitimate fix's dt.
+            // TripRepository re-anchors without accruing for the same
+            // reason (issue #351).
+            if (dtMillis >= 0L) {
+                basisElapsedNanos = fixElapsedNanos
+                estimateMs = speedSmoothingStep(estimateMs, sampleMs, dtMillis)
+            }
+        }
+        return estimateMs
+    }
 }
 
 // Width samples for the value cells (see [WidthReserve]). Three integer
