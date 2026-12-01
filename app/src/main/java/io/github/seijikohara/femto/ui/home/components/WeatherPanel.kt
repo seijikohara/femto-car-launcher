@@ -296,6 +296,28 @@ private val DailyBarHeight = 6.dp
 // Probability below this is noise at a glance; the curve carries the detail.
 private const val PRECIP_BADGE_MIN_PERCENT = 30
 
+// A flat week (every day at one temperature) still needs a scale to divide by.
+private const val MIN_WEEK_SPAN_C = 1.0
+
+/**
+ * The one week-wide scale every daily range bar is drawn on, so relative warmth
+ * compares down the column: from the week's lowest minimum across a [span] of at
+ * least [MIN_WEEK_SPAN_C] degrees Celsius.
+ */
+internal data class WeekTempScale(
+    val min: Double,
+    val span: Double,
+) {
+    /** Return where [tempC] sits on the scale, clamped to the bar's 0..1. */
+    fun fractionOf(tempC: Double): Float = ((tempC - min) / span).toFloat().coerceIn(0f, 1f)
+}
+
+/** Return the scale spanning [daily], or null when there is no day to span. */
+internal fun weekTempScaleOrNull(daily: List<DailyForecast>): WeekTempScale? =
+    daily.minOfOrNull { it.tempMinC }?.let { weekMin ->
+        WeekTempScale(min = weekMin, span = (daily.maxOf { it.tempMaxC } - weekMin).coerceAtLeast(MIN_WEEK_SPAN_C))
+    }
+
 /**
  * The 7-day outlook as shared-scale temperature range bars: each day's min→max
  * spans a bar coloured by the temperature ramp, all rows on one week-wide
@@ -315,9 +337,7 @@ private fun DailyRangeList(
     // the latter does not read observable Compose state, so the weekday labels
     // would not recompose if the user changes the system locale mid-session.
     val locale = LocalLocale.current.platformLocale
-    val weekMin = daily.minOf { it.tempMinC }
-    val weekMax = daily.maxOf { it.tempMaxC }
-    val span = (weekMax - weekMin).coerceAtLeast(1.0)
+    val scale = weekTempScaleOrNull(daily) ?: return
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         daily.forEachIndexed { index, day ->
             Row(
@@ -348,8 +368,7 @@ private fun DailyRangeList(
                 )
                 DailyRangeBar(
                     day = day,
-                    weekMin = weekMin,
-                    span = span,
+                    scale = scale,
                     // The current day anchors "you are here" on the shared scale.
                     currentTempC = snapshot.tempC.takeIf { index == 0 },
                     modifier = Modifier.weight(1f).height(DailyBarHeight),
@@ -382,8 +401,7 @@ private fun DailyRangeList(
 @Composable
 private fun DailyRangeBar(
     day: DailyForecast,
-    weekMin: Double,
-    span: Double,
+    scale: WeekTempScale,
     currentTempC: Double?,
     modifier: Modifier = Modifier,
 ) {
@@ -393,8 +411,8 @@ private fun DailyRangeBar(
     Canvas(modifier = modifier) {
         val radius = CornerRadius(size.height / 2f)
         drawRoundRect(trackColor, cornerRadius = radius)
-        val startFraction = ((day.tempMinC - weekMin) / span).toFloat().coerceIn(0f, 1f)
-        val endFraction = ((day.tempMaxC - weekMin) / span).toFloat().coerceIn(0f, 1f)
+        val startFraction = scale.fractionOf(day.tempMinC)
+        val endFraction = scale.fractionOf(day.tempMaxC)
         // Keep at least a pill's length visible, shifting it back inside the
         // track when the day sits at the week's hot edge (Canvas does not clip,
         // so an overshoot would paint into the neighbouring label).
@@ -417,7 +435,7 @@ private fun DailyRangeBar(
             cornerRadius = radius,
         )
         currentTempC?.let { current ->
-            val fraction = ((current - weekMin) / span).toFloat().coerceIn(0f, 1f)
+            val fraction = scale.fractionOf(current)
             drawCircle(dotColor, radius = size.height * 0.66f, center = Offset(fraction * size.width, size.height / 2f))
         }
     }
