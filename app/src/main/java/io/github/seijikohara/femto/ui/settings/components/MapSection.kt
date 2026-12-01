@@ -331,15 +331,9 @@ private fun routingDataSummary(routing: RoutingDataSummary): String =
 private fun mapTileHostSummary(host: String): String =
     host.ifBlank { stringResource(R.string.settings_map_tile_host_unset, BuildConfig.MAP_TILE_HOST) }
 
-// Masks all but the last four characters of the key so it is not fully visible
-// on a shared in-car screen, while still letting the user confirm which key is set.
 @Composable
 private fun googleMapsKeySummary(key: String): String =
-    if (key.isBlank()) {
-        stringResource(R.string.settings_google_maps_key_unset)
-    } else {
-        "••••" + key.takeLast(4)
-    }
+    maskedKey(key) ?: stringResource(R.string.settings_google_maps_key_unset)
 
 // The Map ID is not secret (it only names a console-defined style), so it is
 // shown verbatim — no masking, unlike the API key above.

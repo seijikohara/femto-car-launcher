@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.ExternalLink
@@ -903,6 +904,21 @@ internal fun TrailingIcon(
 internal fun isHttpsUrl(value: String): Boolean = HTTPS_URL_PATTERN.matches(value.trim())
 
 private val HTTPS_URL_PATTERN = Regex("""^https://[^\s/]+(/\S*)?$""")
+
+// Masks all but the last four characters of the key so it is not fully visible
+// on a shared in-car screen, while still letting the user confirm which key is set.
+// Null for a blank key, which the row names as not set.
+internal fun maskedKey(key: String): String? = key.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) }
+
+// The row summary never shows the URL itself: a provider key may ride in its
+// query, and the row is on screen whenever Appearance is open. Scheme and
+// host are enough to tell which style is in use; the dialog shows the rest.
+// Null for a blank URL, which the row names as not set.
+internal fun styleUrlShownPart(url: String): String? =
+    url
+        .trim()
+        .takeIf { it.isNotBlank() }
+        ?.let { it.toUri().host ?: it.substringBefore('?') }
 
 // The entry dialog for a single text setting (the tile host, the custom style
 // URL, the Google Maps key and Map ID): a hint, one field, Save enabled only for

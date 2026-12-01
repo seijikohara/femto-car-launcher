@@ -27,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.AccentColor
 import io.github.seijikohara.femto.data.display.MapBackend
@@ -448,14 +447,8 @@ private fun AccentColor.labelRes(): Int =
         AccentColor.PINK -> R.string.settings_accent_pink
     }
 
-// The row summary never shows the URL itself: a provider key may ride in its
-// query, and the row is on screen whenever Appearance is open. Scheme and
-// host are enough to tell which style is in use; the dialog shows the rest.
 @Composable
 private fun mapCustomStyleUrlSummary(url: String): String =
-    url
-        .trim()
-        .takeIf { it.isNotBlank() }
-        ?.let { it.toUri().host ?: it.substringBefore('?') }
+    styleUrlShownPart(url)
         ?.let { stringResource(R.string.settings_map_custom_style_url_set, it) }
         ?: stringResource(R.string.settings_map_custom_style_url_unset)
