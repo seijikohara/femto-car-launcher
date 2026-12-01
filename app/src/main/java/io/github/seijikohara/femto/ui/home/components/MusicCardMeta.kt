@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -32,8 +31,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -44,6 +41,7 @@ import com.composables.icons.lucide.Music
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.trackKey
+import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -68,15 +66,11 @@ internal fun AlbumArt(
     onTap: (() -> Unit)? = null,
 ) {
     // Optional tap: on the dashboard card the art is the expand-to-panel
-    // affordance (the TransportButton idiom: clickable + explicit content
-    // description); in the panel itself the art is inert, so no tap modifier
+    // affordance; in the panel itself the art is inert, so no tap modifier
     // and no misleading action semantics.
     val tapModifier =
         onTap?.let { tap ->
-            val label = stringResource(R.string.music_expand_player)
-            Modifier
-                .clickable(onClick = tap)
-                .semantics { contentDescription = label }
+            Modifier.expandOnClick(stringResource(R.string.music_expand_player), tap)
         } ?: Modifier
     Box(
         modifier =
@@ -363,11 +357,9 @@ private fun EyebrowLine(
 ) {
     val eyebrowTap =
         onExpand?.let { tap ->
-            val label = stringResource(R.string.music_expand_player_header)
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = tap)
-                .semantics { contentDescription = label }
+                .expandOnClick(stringResource(R.string.music_expand_player_header), tap)
         } ?: Modifier
     Row(
         modifier = eyebrowTap,

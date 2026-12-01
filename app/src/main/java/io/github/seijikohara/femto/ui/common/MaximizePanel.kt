@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.common
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -15,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Lucide
@@ -96,3 +99,15 @@ internal fun PanelTopBar(
     )
     actions()
 }
+
+/**
+ * The tap that expands a card or an overlay into its full panel, announced as
+ * [label]. The label is the node's content description, not an `onClickLabel`:
+ * a click label names only the click action, so TalkBack users and the tests
+ * would not find the entry by it. The caller resolves [label] first, since the
+ * semantics block is not composable.
+ */
+internal fun Modifier.expandOnClick(
+    label: String,
+    onClick: () -> Unit,
+): Modifier = clickable(onClick = onClick).semantics { contentDescription = label }

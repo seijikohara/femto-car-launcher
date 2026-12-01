@@ -29,8 +29,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +53,7 @@ import io.github.seijikohara.femto.data.routing.RouteProgress
 import io.github.seijikohara.femto.data.routing.RouteRowTime
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.home.ActiveRouteState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -192,13 +191,10 @@ internal fun SpeedOverlay(
                 .widthIn(max = FemtoDimens.SpeedOverlayMaxWidth)
                 // Whole-overlay tap to maximize (the reset button consumes its own
                 // taps). Applied before the glass chrome so the ripple stays within
-                // the card shape; the explicit contentDescription is hoisted because
-                // the semantics lambda is not @Composable.
+                // the card shape.
                 .then(
                     if (onExpand != null) {
-                        Modifier
-                            .clickable(onClick = onExpand)
-                            .semantics { contentDescription = expandLabel }
+                        Modifier.expandOnClick(expandLabel, onExpand)
                     } else {
                         Modifier
                     },

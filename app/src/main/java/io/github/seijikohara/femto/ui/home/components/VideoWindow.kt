@@ -16,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,6 +29,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.PanelIconButtonShape
+import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -76,9 +75,7 @@ internal fun VideoWindow(
                 .clip(MaterialTheme.shapes.large)
                 .then(
                     if (state.fileReady) {
-                        Modifier
-                            .clickable(onClick = onExpand)
-                            .semantics { contentDescription = expandLabel }
+                        Modifier.expandOnClick(expandLabel, onExpand)
                     } else {
                         Modifier.clickable { onAction(VideoAction.PickFile) }
                     },

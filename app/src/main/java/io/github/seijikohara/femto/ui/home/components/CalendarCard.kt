@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -24,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,6 +36,7 @@ import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassSurface
+import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
@@ -168,9 +167,7 @@ private fun DateOnlyContent(
                 .heightIn(min = FemtoDimens.MinTouchTarget)
                 .then(
                     if (snapshot?.hasAgenda == true) {
-                        Modifier
-                            .clickable { onExpand() }
-                            .semantics { contentDescription = calendarExpandLabel }
+                        Modifier.expandOnClick(calendarExpandLabel, onExpand)
                     } else {
                         // No panel to open, so no click action rather than a tap
                         // that does nothing. The merge still reads the day, weekday
@@ -189,14 +186,11 @@ private fun CalendarContent(
     is24Hour: Boolean,
     onExpand: () -> Unit,
 ) {
-    // clickable + an explicit contentDescription (the AlbumArt idiom in
-    // MusicCardMeta): onClickLabel alone sets only the OnClick action label, not
-    // the node's content description, so the maximize entry stays discoverable.
-    // Hoisted out of the semantics lambda, which is not @Composable. Applied to
-    // the whole card (not just the head) so tapping anywhere opens the full-screen
-    // panel; the scrollable agenda below has no other clickable children, so
-    // Compose routes a tap to this maximize click and a vertical drag to the
-    // agenda's scroll without a nested-gesture conflict.
+    // The expand tap covers the whole card (not just the head) so tapping
+    // anywhere opens the full-screen panel; the scrollable agenda below has no
+    // other clickable children, so Compose routes a tap to this maximize click
+    // and a vertical drag to the agenda's scroll without a nested-gesture
+    // conflict.
     val calendarExpandLabel = stringResource(R.string.calendar_expand)
     // Remembered at the content level (not keyed on the snapshot) so a data refresh
     // re-emitting the agenda keeps the user's scroll position rather than snapping
@@ -206,8 +200,7 @@ private fun CalendarContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .clickable { onExpand() }
-                .semantics { contentDescription = calendarExpandLabel }
+                .expandOnClick(calendarExpandLabel, onExpand)
                 // Tighter than the shared card padding/gap: the head-unit info-pane
                 // card is short, so pack the head and the list to avoid a clip.
                 .padding(FemtoDimens.CardPaddingCompact),

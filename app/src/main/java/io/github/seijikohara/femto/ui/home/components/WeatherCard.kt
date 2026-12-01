@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +39,7 @@ import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.data.weather.isStale
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassSurface
+import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.locale.fromCelsius
@@ -128,13 +126,10 @@ internal fun WeatherCard(
                 } else {
                     stringResource(R.string.weather_as_of, asOfTimeLabel(shown.fetchedAt, is24Hour))
                 }
-            // clickable + an explicit contentDescription (the AlbumArt idiom in
-            // MusicCardMeta): onClickLabel alone sets only the OnClick action label, not
-            // the node's content description, so the maximize entry stays discoverable.
-            // Hoisted out of the semantics lambda, which is not @Composable. Applied to
-            // the whole card (not just the head) so tapping anywhere opens the full-screen
-            // panel; the forecast below has no other clickable children, so Compose routes
-            // a tap to this maximize click and a vertical drag to the forecast scroll.
+            // The expand tap covers the whole card (not just the head) so tapping
+            // anywhere opens the full-screen panel; the forecast below has no other
+            // clickable children, so Compose routes a tap to this maximize click and
+            // a vertical drag to the forecast scroll.
             val weatherExpandLabel = stringResource(R.string.weather_expand)
             // Remembered in the data layer, which the card's dissolve keys on there
             // being data, not on the snapshot: a refresh keeps the user's forecast
@@ -145,8 +140,7 @@ internal fun WeatherCard(
                     Modifier
                         .fillMaxWidth()
                         .fillMaxHeight()
-                        .clickable { onExpand() }
-                        .semantics { contentDescription = weatherExpandLabel }
+                        .expandOnClick(weatherExpandLabel, onExpand)
                         // Compact padding/gap so head + metrics + forecast pack into the
                         // short head-unit info-pane card.
                         .padding(FemtoDimens.CardPaddingCompact),
