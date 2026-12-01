@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.ui.drawer.components
 
 import android.content.ComponentName
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,14 +42,14 @@ import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.ui.common.EditDoneButton
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.RemoveBadge
-import io.github.seijikohara.femto.ui.common.reorderByDrag
+import io.github.seijikohara.femto.ui.common.ReorderDragState
+import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.drawer.DrawerDimensions
 import io.github.seijikohara.femto.ui.drawer.dimensions
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.tileLabel
-import kotlin.math.abs
 
 private val DockIconLabelGap = 4.dp
 private val DockVerticalPadding = 8.dp
@@ -93,9 +90,7 @@ internal fun PinnedDock(
     // frame; the persisted order arrives back through [apps] and re-seeds it.
     val order = remember(apps) { apps.toMutableStateList() }
     var editing by remember { mutableStateOf(false) }
-    var draggingKey by remember { mutableStateOf<String?>(null) }
-    var dragDelta by remember { mutableFloatStateOf(0f) }
-    var dragTravelled by remember { mutableStateOf(false) }
+    val drag = remember { ReorderDragState<String>() }
     val stepPx = with(LocalDensity.current) { (dimensions.tileWidth + FemtoDimens.GridGutter).toPx() }
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
@@ -112,7 +107,7 @@ internal fun PinnedDock(
     ) {
         items(items = order, key = { it.componentName.flattenToString() }) { entry ->
             val key = entry.componentName.flattenToString()
-            val dragging = draggingKey == key
+            val dragging = drag.draggingKey == key
             DockTile(
                 entry = entry,
                 dimensions = dimensions,
@@ -126,51 +121,22 @@ internal fun PinnedDock(
                         // the finger; everyone else stays put (the swap
                         // animation is the position change itself).
                         .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer { translationX = if (dragging) dragDelta else 0f }
+                        .graphicsLayer { translationX = if (dragging) drag.dragDelta else 0f }
                         // Immediate drag ONLY in edit mode (entered by the tile's
                         // long-press below), matching the dashboard dock: a plain
                         // press-drag on a tile reorders — no second long-press.
                         .then(
                             if (editing) {
-                                Modifier.pointerInput(key, stepPx) {
-                                    detectDragGestures(
-                                        onDragStart = {
-                                            draggingKey = key
-                                            dragDelta = 0f
-                                            dragTravelled = false
-                                        },
-                                        onDrag = { change, amount ->
-                                            change.consume()
-                                            dragDelta += amount.x
-                                            if (abs(dragDelta) > viewConfiguration.touchSlop) {
-                                                dragTravelled = true
-                                            }
-                                            val index = order.indexOfFirst { it.componentName.flattenToString() == key }
-                                            val (reordered, residual) =
-                                                reorderByDrag(order.toList(), index, dragDelta, stepPx)
-                                            if (reordered.size == order.size && reordered != order.toList()) {
-                                                order.clear()
-                                                order.addAll(reordered)
-                                            }
-                                            dragDelta = residual
-                                        },
-                                        onDragEnd = {
-                                            if (dragTravelled) {
-                                                onReorder(order.map { it.componentName.flattenToString() })
-                                            }
-                                            draggingKey = null
-                                            dragDelta = 0f
-                                        },
-                                        onDragCancel = {
-                                            if (dragTravelled) {
-                                                order.clear()
-                                                order.addAll(apps)
-                                            }
-                                            draggingKey = null
-                                            dragDelta = 0f
-                                        },
-                                    )
-                                }
+                                Modifier.reorderDrag(
+                                    state = drag,
+                                    key = key,
+                                    order = order,
+                                    keyOf = { it.componentName.flattenToString() },
+                                    stepPx = stepPx,
+                                    vertical = false,
+                                    revertTo = apps,
+                                    onCommit = onReorder,
+                                )
                             } else {
                                 Modifier
                             },

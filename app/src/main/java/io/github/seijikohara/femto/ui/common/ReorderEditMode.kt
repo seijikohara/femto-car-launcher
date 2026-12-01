@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -13,11 +14,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +36,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.cardCta
+import kotlin.math.abs
 
 // The shared edit-mode primitives for reorderable icon collections — the drawer's
 // pinned dock and the dashboard dock's nav row. One long-press enters edit mode,
@@ -73,6 +81,110 @@ internal fun <T> reorderByDrag(
     }
     return reordered to delta
 }
+
+/**
+ * The in-flight drag of one reorderable row: the held item's [draggingKey],
+ * its along-axis [dragDelta] since its last swap, and whether the finger has
+ * passed the touch slop (only then does a drop commit or a cancel revert).
+ * Callers remember it without keys: a drag that reorders changes the row's
+ * source list, and a holder keyed on that list would reset the drag mid-gesture.
+ */
+internal class ReorderDragState<K> {
+    var draggingKey by mutableStateOf<K?>(null)
+        private set
+    var dragDelta by mutableFloatStateOf(0f)
+        private set
+    private var travelled by mutableStateOf(false)
+
+    fun start(key: K) {
+        draggingKey = key
+        dragDelta = 0f
+        travelled = false
+    }
+
+    /**
+     * Add one frame's along-axis [delta] and swap the [key] item through [order]
+     * for every half slot ([stepPx]) it crosses ([reorderByDrag]).
+     */
+    fun <T> dragBy(
+        key: K,
+        delta: Float,
+        touchSlop: Float,
+        order: SnapshotStateList<T>,
+        keyOf: (T) -> K,
+        stepPx: Float,
+    ) {
+        dragDelta += delta
+        if (abs(dragDelta) > touchSlop) travelled = true
+        val index = order.indexOfFirst { keyOf(it) == key }
+        val (reordered, residual) = reorderByDrag(order.toList(), index, dragDelta, stepPx)
+        if (reordered.size == order.size && reordered != order.toList()) {
+            order.clear()
+            order.addAll(reordered)
+        }
+        dragDelta = residual
+    }
+
+    /** Commit [order]'s keys through [onCommit] if the drag travelled, then drop the held item. */
+    fun <T> end(
+        order: List<T>,
+        keyOf: (T) -> K,
+        onCommit: (List<K>) -> Unit,
+    ) {
+        if (travelled) onCommit(order.map(keyOf))
+        draggingKey = null
+        dragDelta = 0f
+    }
+
+    /** Restore [order] to [revertTo] if the drag travelled, then drop the held item. */
+    fun <T> cancel(
+        order: SnapshotStateList<T>,
+        revertTo: List<T>,
+    ) {
+        if (travelled) {
+            order.clear()
+            order.addAll(revertTo)
+        }
+        draggingKey = null
+        dragDelta = 0f
+    }
+}
+
+/**
+ * Reorder [order] by an immediate press-drag on the tile of [key]: the tile's
+ * item swaps as it crosses neighbours along the [vertical] or horizontal axis,
+ * [onCommit] receives the new key order on lift, and a cancelled drag restores
+ * [revertTo]. [key], [stepPx] and [vertical] are the gesture's restart keys;
+ * every other argument is captured when the gesture starts.
+ */
+internal fun <T, K> Modifier.reorderDrag(
+    state: ReorderDragState<K>,
+    key: K,
+    order: SnapshotStateList<T>,
+    keyOf: (T) -> K,
+    stepPx: Float,
+    vertical: Boolean,
+    revertTo: List<T>,
+    onCommit: (List<K>) -> Unit,
+): Modifier =
+    pointerInput(key, stepPx, vertical) {
+        detectDragGestures(
+            onDragStart = { state.start(key) },
+            onDrag = { change, amount ->
+                change.consume()
+                state.dragBy(
+                    key = key,
+                    delta = if (vertical) amount.y else amount.x,
+                    touchSlop = viewConfiguration.touchSlop,
+                    order = order,
+                    keyOf = keyOf,
+                    stepPx = stepPx,
+                )
+            },
+            onDragEnd = { state.end(order, keyOf, onCommit) },
+            onDragCancel = { state.cancel(order, revertTo) },
+        )
+    }
 
 /**
  * The edit-mode remove (×) badge: an error-tinted circle tapped to drop the
