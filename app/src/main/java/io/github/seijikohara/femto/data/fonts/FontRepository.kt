@@ -94,10 +94,7 @@ internal class FontRepository internal constructor(
     private val api: FontCatalogSource,
     private val cache: FontFaceStore,
     private val preferences: FontSelectionStore,
-    // Defaulted (unlike the other collaborators) so the many existing tests
-    // that do not care about installed fonts need no change; tests that do
-    // pass a fake explicitly.
-    private val systemFontSource: SystemFontSource = SystemFontSource { emptyList() },
+    private val systemFontSource: SystemFontSource,
     private val catalogFile: File,
     private val scope: CoroutineScope,
 ) {

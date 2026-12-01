@@ -170,7 +170,6 @@
     <string name="weather_cond_rain">Rain</string>
     <string name="weather_cond_freezing_rain">Freezing rain</string>
     <string name="weather_cond_snow">Snow</string>
-    <string name="weather_cond_snow_grains">Snow grains</string>
     <string name="weather_cond_rain_showers">Rain showers</string>
     <string name="weather_cond_snow_showers">Snow showers</string>
     <string name="weather_cond_thunderstorm">Thunderstorm</string>

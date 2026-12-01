@@ -5,11 +5,10 @@ import io.github.seijikohara.femto.data.geocoding.NominatimApi.NominatimAddress
 /**
  * Compose a readable [ShortAddress] from a Nominatim structured address.
  *
- * This object is the single source of truth for address composition. It never
- * trims `display_name`; it reads the structured slots, picks the first
- * non-blank candidate per slot, de-duplicates overlapping values (suburb /
- * neighbourhood / quarter commonly repeat), and orders the slots by
- * [NominatimAddress.countryCode]:
+ * This object is the single source of truth for address composition. It reads
+ * only the structured slots, picks the first non-blank candidate per slot,
+ * de-duplicates overlapping values (suburb / neighbourhood / quarter commonly
+ * repeat), and orders the slots by [NominatimAddress.countryCode]:
  *
  * - East-Asian markets emit slots LARGE-to-SMALL with no separator
  *   (e.g. "東京都新宿区新宿三丁目").
