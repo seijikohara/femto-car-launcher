@@ -36,9 +36,15 @@ import io.github.seijikohara.femto.data.update.UpdateManifest
 import io.github.seijikohara.femto.data.update.UpdateSettings
 import io.github.seijikohara.femto.data.update.UpdateState
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.BADGE_NOW
+import io.github.seijikohara.femto.testfixtures.EAST
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
+import io.github.seijikohara.femto.testfixtures.FIX_ACCURACY_M
 import io.github.seijikohara.femto.testfixtures.FakeUpdateSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
+import io.github.seijikohara.femto.testfixtures.ROUTE_LONGITUDE
+import io.github.seijikohara.femto.testfixtures.RecordedVoice
+import io.github.seijikohara.femto.testfixtures.TEST_PROVIDER
 import io.github.seijikohara.femto.testfixtures.fakeAddress
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
@@ -53,6 +59,10 @@ import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
 import io.github.seijikohara.femto.testfixtures.fakeTripState
 import io.github.seijikohara.femto.testfixtures.fakeUpdateManifest
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.homeViewModel
+import io.github.seijikohara.femto.testfixtures.liveGpsFixes
+import io.github.seijikohara.femto.testfixtures.movingFix
+import io.github.seijikohara.femto.testfixtures.virtualNowNanos
 import io.github.seijikohara.femto.ui.home.components.AppsBarShortcut
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -61,7 +71,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,14 +110,29 @@ class HomeViewModelTest {
     // model in this file follows the route on the test's own thread.
     private fun testRouteDispatcher(): CoroutineDispatcher = UnconfinedTestDispatcher()
 
-    // A view model built here without it would bring the worker thread back, and fail a test only once in a long while.
+    // A view model a test builds without it would bring the worker thread back, and fail a test only once in a long
+    // while. Every test file is read, so a direct construction anywhere, homeViewModel's own included, must pass a
+    // route dispatcher; finding none at all fails too, so a moved fixture cannot leave the guard checking nothing.
     @Test
     fun `every view model in this file follows the route on a test dispatcher`() {
-        val source = File("src/test/java/io/github/seijikohara/femto/ui/home/HomeViewModelTest.kt").readText()
+        val sources =
+            listOf("src/test/java", "src/sharedTest/java")
+                .flatMap { root -> File(root).walk().filter { it.extension == "kt" }.toList() }
+                .associate { it.path to it.readText() }
+        // A construction runs from its opening line to the closing parenthesis at that line's indent.
+        val construction = Regex("""(?m)^( *)(?:\S.*)?\bHomeViewModel\(\n[\s\S]*?^\1\)""")
+        val routeDispatcher = Regex("""\brouteDispatcher\s=\s""")
 
+        val constructions =
+            sources
+                .mapValues { (_, source) -> Regex("""\bHomeViewModel\(\n""").findAll(source).count() }
+                .filterValues { it > 0 }
+        assertTrue(constructions.isNotEmpty(), "no HomeViewModel construction found")
         assertEquals(
-            Regex("""\bHomeViewModel\(\n""").findAll(source).count(),
-            Regex("""\brouteDispatcher\s=\s""").findAll(source).count(),
+            constructions,
+            sources
+                .mapValues { (_, source) -> construction.findAll(source).count { routeDispatcher in it.value } }
+                .filterValues { it > 0 },
         )
     }
 
@@ -1172,18 +1196,12 @@ class HomeViewModelTest {
         tripState: TripState = fakeTripState(currentSpeedMs = 0.0),
         settings: UpdateSettings = UpdateSettings.Default,
     ): HomeViewModel =
-        HomeViewModel(
+        homeViewModel(
             locationFlow = flowOf(location),
-            addressFlow = flowOf(fakeAddress()),
-            weatherFlow = flowOf(fakeWeatherSnapshot()),
-            musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
-            calendarFlow = flowOf(fakeCalendarSnapshot()),
-            systemStatusFlow = flowOf(fakeSystemStatus()),
             tripStateFlow = flowOf(tripState),
             updateStateFlow = flowOf(update),
             updateSettingsFlow = flowOf(settings),
             nowElapsedRealtimeNanos = { BADGE_NOW },
-            routeDispatcher = testRouteDispatcher(),
         )
 
     // Subscribes the way the dashboard does, to its combined state and to the
@@ -1210,23 +1228,6 @@ class HomeViewModelTest {
         runCurrent()
     }
 
-    // The boot clock, read off the virtual one, so each fix is judged live.
-    private fun TestScope.virtualNowNanos(): Long = BADGE_NOW + currentTime * 1_000_000
-
-    // A GPS receiver fixing once a second on the virtual clock, silent in the
-    // [silentSeconds] since the test started.
-    private fun TestScope.liveGpsFixes(silentSeconds: LongRange = LongRange.EMPTY): Flow<Location?> =
-        flow {
-            while (true) {
-                if (currentTime / 1_000 !in silentSeconds) {
-                    emit(
-                        fakeLocation(provider = LocationManager.GPS_PROVIDER, elapsedRealtimeNanos = virtualNowNanos()),
-                    )
-                }
-                delay(1_000)
-            }
-        }
-
     // badgeViewModel's sources, plus the updater's own store (the record the
     // prompt reads and its answers write), on the virtual clock: [fixes]
     // defaults to a receiver fixing once a second, since a single fix ages out
@@ -1240,19 +1241,14 @@ class HomeViewModelTest {
         settings: Flow<UpdateSettings> = store.settings,
         record: suspend (Int) -> Unit = store::recordPrompted,
     ): HomeViewModel =
-        HomeViewModel(
+        homeViewModel(
             locationFlow = fixes,
-            addressFlow = flowOf(fakeAddress()),
             weatherFlow = weather,
-            musicStateFlow = flowOf(MusicCardState.Playing(fakeNowPlaying())),
-            calendarFlow = flowOf(fakeCalendarSnapshot()),
-            systemStatusFlow = flowOf(fakeSystemStatus()),
             tripStateFlow = tripState,
             updateStateFlow = flowOf(update),
             updateSettingsFlow = settings,
             recordUpdatePrompted = record,
             nowElapsedRealtimeNanos = { virtualNowNanos() },
-            routeDispatcher = testRouteDispatcher(),
         )
 
     private fun liveGpsFix(): Location =
@@ -1271,17 +1267,10 @@ class HomeViewModelTest {
         // Every source must emit: the uiState combine (which the spectrum gate
         // derives its music state from) holds Initial until all sources have a
         // first value, and an emptyFlow source would keep the gate shut.
-        HomeViewModel(
-            locationFlow = flowOf(fakeLocation()),
-            addressFlow = flowOf(fakeAddress()),
-            weatherFlow = flowOf(fakeWeatherSnapshot()),
+        homeViewModel(
             musicStateFlow = flowOf(musicState),
-            calendarFlow = flowOf(fakeCalendarSnapshot()),
-            systemStatusFlow = flowOf(fakeSystemStatus()),
-            tripStateFlow = flowOf(fakeTripState()),
             spectrumEnabledFlow = flowOf(enabled),
             spectrumBandsFor = { active -> active.map { if (it) bands else null } },
-            routeDispatcher = testRouteDispatcher(),
         )
 
     // Every source emits, so the card holds [musicState]; subscribed the way the
@@ -1290,17 +1279,7 @@ class HomeViewModelTest {
         musicStateFlow: Flow<MusicCardState> = flowOf(fakeLastPlayedState()),
         resume: suspend (String) -> Boolean,
     ): HomeViewModel =
-        HomeViewModel(
-            locationFlow = flowOf(fakeLocation()),
-            addressFlow = flowOf(fakeAddress()),
-            weatherFlow = flowOf(fakeWeatherSnapshot()),
-            musicStateFlow = musicStateFlow,
-            calendarFlow = flowOf(fakeCalendarSnapshot()),
-            systemStatusFlow = flowOf(fakeSystemStatus()),
-            tripStateFlow = flowOf(fakeTripState()),
-            resumeLastPlayed = resume,
-            routeDispatcher = testRouteDispatcher(),
-        ).also { settledState(it) }
+        homeViewModel(musicStateFlow = musicStateFlow, resumeLastPlayed = resume).also { settledState(it) }
 
     private suspend fun HomeViewModel.assertEvent(
         action: HomeAction,
@@ -2124,13 +2103,15 @@ class HomeViewModelTest {
                     voice = voice,
                 )
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-            location.value = fixAt(ROUTE_LONGITUDE, latitude = 0.0, second = 0)
-            (1..6).forEach { second -> location.value = fixAt(ROUTE_LONGITUDE, OFF_ROUTE_LATITUDE, second) }
-            location.value = fixAt(NEAR_TURN_LONGITUDE, OFF_ROUTE_LATITUDE, second = 7)
-            location.value = fixAt(NEAR_TURN_LONGITUDE, OFF_ROUTE_LATITUDE, second = 8)
+            location.value = movingFix(latitude = 0.0, second = 0)
+            (1..6).forEach { second -> location.value = movingFix(OFF_ROUTE_LATITUDE, second) }
+            location.value = movingFix(OFF_ROUTE_LATITUDE, second = 7, longitude = NEAR_TURN_LONGITUDE)
+            location.value = movingFix(OFF_ROUTE_LATITUDE, second = 8, longitude = NEAR_TURN_LONGITUDE)
             val whileOff = voice.spoken.toList()
 
-            (9..12).forEach { second -> location.value = fixAt(NEAR_TURN_LONGITUDE, latitude = 0.0, second = second) }
+            (9..12).forEach { second ->
+                location.value = movingFix(latitude = 0.0, second = second, longitude = NEAR_TURN_LONGITUDE)
+            }
 
             assertEquals(Pair(emptyList<Pair<String, String>>(), 1), Pair(whileOff, voice.spoken.size))
         }
@@ -2156,22 +2137,6 @@ class HomeViewModelTest {
 
             assertEquals(Pair(emptyList<Pair<String, String>>(), 1), Pair(whileRerouting, voice.spoken.size))
         }
-
-    // A fix at [longitude] and [latitude], [second] seconds into the boot clock, at 10 m/s heading east.
-    private fun fixAt(
-        longitude: Double,
-        latitude: Double,
-        second: Int,
-    ): Location =
-        fakeLocation(
-            latitude = latitude,
-            longitude = longitude,
-            speedMps = 10f,
-            elapsedRealtimeNanos = second * 1_000_000_000L,
-            bearingDeg = EAST,
-            accuracyM = FIX_ACCURACY_M,
-            provider = TEST_PROVIDER,
-        )
 
     // --- The turn card's control for the spoken prompts -----------------------------
 
@@ -2554,23 +2519,6 @@ class HomeViewModelTest {
         }
     }
 
-    private fun movingFix(
-        latitude: Double,
-        second: Int,
-        hasSpeed: Boolean = true,
-        provider: String = TEST_PROVIDER,
-    ): Location =
-        fakeLocation(
-            latitude = latitude,
-            longitude = ROUTE_LONGITUDE,
-            speedMps = 10f,
-            elapsedRealtimeNanos = second * 1_000_000_000L,
-            hasSpeed = hasSpeed,
-            bearingDeg = EAST,
-            accuracyM = FIX_ACCURACY_M,
-            provider = provider,
-        )
-
     // On the equator route a quarter of the way along it, 5.5 km before its halfway turn.
     private fun beforeTheTurn(): Location = fakeLocation(latitude = 0.0, longitude = ROUTE_LONGITUDE)
 
@@ -2610,13 +2558,11 @@ class HomeViewModelTest {
         voiceUnavailableFlow: Flow<Boolean> = flowOf(false),
         setSpokenPrompts: suspend (Boolean) -> Unit = {},
     ): HomeViewModel =
-        HomeViewModel(
+        homeViewModel(
             locationFlow = locationFlow,
-            addressFlow = flowOf(fakeAddress()),
             weatherFlow = flowOf(null),
             musicStateFlow = flowOf(MusicCardState.NeedsPermission),
             calendarFlow = flowOf(null),
-            systemStatusFlow = flowOf(fakeSystemStatus()),
             tripStateFlow = tripStateFlow,
             activeRouteFlow = activeRouteFlow,
             routingAvailable = flowOf(available),
@@ -2639,13 +2585,6 @@ class HomeViewModelTest {
             closeTurnVoice = { voice.closes++ },
         )
 
-    // What the dashboard asked of the voice: the engine openings and closings, and each prompt with its label.
-    private class RecordedVoice {
-        var opens = 0
-        var closes = 0
-        val spoken = mutableListOf<Pair<String, String>>()
-    }
-
     private fun stubViewModel(
         sendMusicCommand: (MusicCommand) -> Unit = {},
         resumeLastMusicSession: () -> Unit = {},
@@ -2653,7 +2592,7 @@ class HomeViewModelTest {
         resolveMusicSourceComponent: (String) -> ComponentName? = { null },
         receivedPlaces: ReceivedPlaceInbox = ReceivedPlaceInbox(),
     ): HomeViewModel =
-        HomeViewModel(
+        homeViewModel(
             locationFlow = emptyFlow(),
             addressFlow = emptyFlow(),
             weatherFlow = emptyFlow(),
@@ -2666,7 +2605,6 @@ class HomeViewModelTest {
             resetTrip = resetTrip,
             resolveMusicSourceComponent = resolveMusicSourceComponent,
             receivedPlaces = receivedPlaces,
-            routeDispatcher = testRouteDispatcher(),
         )
 
     private companion object {
@@ -2709,24 +2647,17 @@ class HomeViewModelTest {
         const val SESSION = 7L
         val ROUTE_DESTINATION = RoutePoint(latitude = 0.0, longitude = 0.2)
 
-        // A quarter of the way along the equator route, and about 110 m north of it.
-        const val ROUTE_LONGITUDE = 0.05
-
         // About 40 m before the turn at the equator route's halfway point.
         const val NEAR_TURN_LONGITUDE = 0.0996403
+
+        // About 110 m north of the equator route.
         const val OFF_ROUTE_LATITUDE = 0.001
-        const val EAST = 90f
-        const val FIX_ACCURACY_M = 5f
 
         // The precision of an engine route's points.
         const val MICRODEGREE = 1e-6
 
-        // A provider that counts as GPS (anything but the network provider), and the trip's speed from the positions.
-        const val TEST_PROVIDER = "test"
+        // The trip's speed from the positions.
         const val TRIP_SPEED_MS = 12.0
-
-        // An hour into the boot clock, so a fix can be dated before "now".
-        const val BADGE_NOW = 3_600_000_000_000L
 
         // A minute old: a cached seed from before this subscription.
         const val STALE_FIX_AGE_NANOS = 60_000_000_000L

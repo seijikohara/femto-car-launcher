@@ -1,0 +1,185 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
+package io.github.seijikohara.femto.testfixtures
+
+import android.content.ComponentName
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
+import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
+import io.github.seijikohara.femto.data.geocoding.ShortAddress
+import io.github.seijikohara.femto.data.location.TripState
+import io.github.seijikohara.femto.data.music.MusicCardState
+import io.github.seijikohara.femto.data.music.MusicCommand
+import io.github.seijikohara.femto.data.places.ReceivedPlaceInbox
+import io.github.seijikohara.femto.data.routing.ActiveRoute
+import io.github.seijikohara.femto.data.routing.NavigationSettings
+import io.github.seijikohara.femto.data.routing.RouteFix
+import io.github.seijikohara.femto.data.system.SystemStatus
+import io.github.seijikohara.femto.data.update.UpdateSettings
+import io.github.seijikohara.femto.data.update.UpdateState
+import io.github.seijikohara.femto.data.weather.WeatherSnapshot
+import io.github.seijikohara.femto.ui.home.HomeViewModel
+import io.github.seijikohara.femto.ui.home.TurnPrompt
+import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.currentTime
+
+/** An hour into the boot clock, so a fix can be dated before "now". */
+internal const val BADGE_NOW = 3_600_000_000_000L
+
+/** A quarter of the way along [fakeEquatorRoute]. */
+internal const val ROUTE_LONGITUDE = 0.05
+
+/** The heading and the accuracy of a [movingFix]. */
+internal const val EAST = 90f
+internal const val FIX_ACCURACY_M = 5f
+
+/** A provider that counts as GPS (anything but the network provider). */
+internal const val TEST_PROVIDER = "test"
+
+/**
+ * Build a [HomeViewModel] on the sources and callbacks most tests use: every source emits one fake value, and every
+ * other dependency is the view model's own default. A test passes only what it stages or reads back.
+ *
+ * [routeDispatcher] defaults to a test dispatcher rather than the view model's Dispatchers.Default. A worker thread
+ * of that pool can still be handing a value to Dispatchers.Main when MainDispatcherRule resets it, which the test
+ * dispatcher reports as "Dispatchers.Main is used concurrently with setting it" in whichever test is running; so a
+ * test's view model follows the route on the test's own thread.
+ */
+internal fun homeViewModel(
+    locationFlow: Flow<Location?> = flowOf(fakeLocation()),
+    addressFlow: Flow<ShortAddress?> = flowOf(fakeAddress()),
+    weatherFlow: Flow<WeatherSnapshot?> = flowOf(fakeWeatherSnapshot()),
+    musicStateFlow: Flow<MusicCardState> = flowOf(MusicCardState.Playing(fakeNowPlaying())),
+    calendarFlow: Flow<CalendarSnapshot?> = flowOf(fakeCalendarSnapshot()),
+    systemStatusFlow: Flow<SystemStatus> = flowOf(fakeSystemStatus()),
+    tripStateFlow: Flow<TripState> = flowOf(fakeTripState()),
+    onlineFlow: Flow<Boolean> = flowOf(true),
+    updateStateFlow: Flow<UpdateState> = flowOf(UpdateState.Disabled),
+    updateSettingsFlow: Flow<UpdateSettings> = flowOf(UpdateSettings.Default),
+    recordUpdatePrompted: suspend (Int) -> Unit = {},
+    nowElapsedRealtimeNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
+    sendMusicCommand: (MusicCommand) -> Unit = {},
+    resumeLastMusicSession: () -> Unit = {},
+    resumeLastPlayed: suspend (packageName: String) -> Boolean = { false },
+    resetTrip: () -> Unit = {},
+    resolveMusicSourceComponent: (String) -> ComponentName? = { null },
+    spectrumEnabledFlow: Flow<Boolean> = flowOf(false),
+    spectrumBandsFor: (Flow<Boolean>) -> Flow<FloatArray?> = { flowOf(null) },
+    activeRouteFlow: Flow<ActiveRoute?> = flowOf(null),
+    routingAvailable: Flow<Boolean> = flowOf(false),
+    clearRoute: () -> Unit = {},
+    onLeftRoute: (session: Long, fix: RouteFix) -> Unit = { _, _ -> },
+    onBackOnRoute: (session: Long) -> Unit = {},
+    selectRouteCandidate: (session: Long, index: Int) -> Unit = { _, _ -> },
+    closeRouteChoice: (session: Long) -> Unit = {},
+    routeDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+    onGpsFix: (timeEpochMs: Long) -> Unit = {},
+    receivedPlaces: ReceivedPlaceInbox = ReceivedPlaceInbox(),
+    navigationSettingsFlow: Flow<NavigationSettings> = flowOf(NavigationSettings.Default),
+    speedUnitFlow: Flow<SpeedUnit> = flowOf(SpeedUnit.KILOMETERS_PER_HOUR),
+    turnPromptText: (TurnPrompt, SpeedUnit) -> String = { _, _ -> "" },
+    openTurnVoice: () -> Unit = {},
+    speakTurnPrompt: (text: String, label: String) -> Unit = { _, _ -> },
+    closeTurnVoice: () -> Unit = {},
+    voiceUnavailableFlow: Flow<Boolean> = flowOf(false),
+    setSpokenPrompts: suspend (Boolean) -> Unit = {},
+): HomeViewModel =
+    HomeViewModel(
+        locationFlow = locationFlow,
+        addressFlow = addressFlow,
+        weatherFlow = weatherFlow,
+        musicStateFlow = musicStateFlow,
+        calendarFlow = calendarFlow,
+        systemStatusFlow = systemStatusFlow,
+        tripStateFlow = tripStateFlow,
+        onlineFlow = onlineFlow,
+        updateStateFlow = updateStateFlow,
+        updateSettingsFlow = updateSettingsFlow,
+        recordUpdatePrompted = recordUpdatePrompted,
+        nowElapsedRealtimeNanos = nowElapsedRealtimeNanos,
+        sendMusicCommand = sendMusicCommand,
+        resumeLastMusicSession = resumeLastMusicSession,
+        resumeLastPlayed = resumeLastPlayed,
+        resetTrip = resetTrip,
+        resolveMusicSourceComponent = resolveMusicSourceComponent,
+        spectrumEnabledFlow = spectrumEnabledFlow,
+        spectrumBandsFor = spectrumBandsFor,
+        activeRouteFlow = activeRouteFlow,
+        routingAvailable = routingAvailable,
+        clearRoute = clearRoute,
+        onLeftRoute = onLeftRoute,
+        onBackOnRoute = onBackOnRoute,
+        selectRouteCandidate = selectRouteCandidate,
+        closeRouteChoice = closeRouteChoice,
+        routeDispatcher = routeDispatcher,
+        onGpsFix = onGpsFix,
+        receivedPlaces = receivedPlaces,
+        navigationSettingsFlow = navigationSettingsFlow,
+        speedUnitFlow = speedUnitFlow,
+        turnPromptText = turnPromptText,
+        openTurnVoice = openTurnVoice,
+        speakTurnPrompt = speakTurnPrompt,
+        closeTurnVoice = closeTurnVoice,
+        voiceUnavailableFlow = voiceUnavailableFlow,
+        setSpokenPrompts = setSpokenPrompts,
+    )
+
+/**
+ * Subscribe to [viewModel]'s dashboard state for the rest of the test, on the test scheduler, so the state reads
+ * current as soon as a source emits. Cancel the returned job to take the dashboard off screen.
+ */
+internal fun TestScope.collectUiState(viewModel: HomeViewModel): Job =
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+/** What the dashboard asked of the voice: the engine openings and closings, and each prompt with its label. */
+internal class RecordedVoice {
+    var opens = 0
+    var closes = 0
+    val spoken = mutableListOf<Pair<String, String>>()
+}
+
+/** The boot clock, read off the virtual one, so each fix is judged live. */
+internal fun TestScope.virtualNowNanos(): Long = BADGE_NOW + currentTime * 1_000_000
+
+/** A GPS receiver fixing once a second on the virtual clock, silent in the [silentSeconds] since the test started. */
+internal fun TestScope.liveGpsFixes(silentSeconds: LongRange = LongRange.EMPTY): Flow<Location?> =
+    flow {
+        while (true) {
+            if (currentTime / 1_000 !in silentSeconds) {
+                emit(
+                    fakeLocation(provider = LocationManager.GPS_PROVIDER, elapsedRealtimeNanos = virtualNowNanos()),
+                )
+            }
+            delay(1_000)
+        }
+    }
+
+/** A fix at [latitude] and [longitude], [second] seconds into the boot clock, at 10 m/s heading east. */
+internal fun movingFix(
+    latitude: Double,
+    second: Int,
+    longitude: Double = ROUTE_LONGITUDE,
+    hasSpeed: Boolean = true,
+    provider: String = TEST_PROVIDER,
+): Location =
+    fakeLocation(
+        latitude = latitude,
+        longitude = longitude,
+        speedMps = 10f,
+        elapsedRealtimeNanos = second * 1_000_000_000L,
+        hasSpeed = hasSpeed,
+        bearingDeg = EAST,
+        accuracyM = FIX_ACCURACY_M,
+        provider = provider,
+    )
