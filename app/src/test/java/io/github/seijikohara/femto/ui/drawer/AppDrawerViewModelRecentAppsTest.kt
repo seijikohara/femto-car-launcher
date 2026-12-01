@@ -2,6 +2,8 @@ package io.github.seijikohara.femto.ui.drawer
 
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.apps.AppEntry
+import io.github.seijikohara.femto.data.common.UI_SUBSCRIPTION_GRACE_MS
+import io.github.seijikohara.femto.testfixtures.FakeAppQuery
 import io.github.seijikohara.femto.testfixtures.FakeDrawerSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -179,6 +182,90 @@ class AppDrawerViewModelRecentAppsTest {
                 assertEquals(listOf(maps, music), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
             }
             assertEquals(2, queryCount)
+        }
+
+    @Test
+    fun `package changes during a query get one more query that reads the newer list`() =
+        runTest {
+            val appQuery = FakeAppQuery()
+            val packageChanges = MutableSharedFlow<Unit>()
+            val viewModel =
+                AppDrawerViewModel(
+                    queryApps = appQuery::query,
+                    drawerSettings = FakeDrawerSettingsStore(),
+                    packageChanges = packageChanges,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
+                viewModel.onAction(AppDrawerAction.Refresh)
+
+                // Two installs land while the open's query runs: it may have
+                // read the list before them.
+                packageChanges.emit(Unit)
+                packageChanges.emit(Unit)
+                appQuery.answer(listOf(maps))
+                assertEquals(listOf(maps), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+
+                appQuery.answer(listOf(maps, music))
+                assertEquals(listOf(maps, music), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+            }
+            assertEquals(2, appQuery.calls)
+        }
+
+    @Test
+    fun `a panel left open while the launcher was stopped re-queries the apps in place on its return`() =
+        runTest {
+            val appQuery = FakeAppQuery()
+            val packageChanges = MutableSharedFlow<Unit>()
+            val viewModel =
+                AppDrawerViewModel(
+                    queryApps = appQuery::query,
+                    drawerSettings = FakeDrawerSettingsStore(),
+                    packageChanges = packageChanges,
+                )
+            viewModel.uiState.test {
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
+                viewModel.onAction(AppDrawerAction.Refresh)
+                appQuery.answer(listOf(maps))
+                assertEquals(listOf(maps), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+            }
+
+            // The launcher stays stopped past the grace, so nothing collects
+            // the install of music, and the panel, still composed, sends no
+            // Refresh on its return.
+            advanceTimeBy(UI_SUBSCRIPTION_GRACE_MS + 1)
+            viewModel.uiState.test {
+                assertEquals(listOf(maps), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+                assertEquals(2, appQuery.calls)
+                expectNoEvents()
+
+                appQuery.answer(listOf(maps, music))
+                assertEquals(listOf(maps, music), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+            }
+        }
+
+    @Test
+    fun `a reopen shows the cached list until the refreshed one replaces it`() =
+        runTest {
+            val appQuery = FakeAppQuery()
+            val viewModel = AppDrawerViewModel(queryApps = appQuery::query, drawerSettings = FakeDrawerSettingsStore())
+            viewModel.uiState.test {
+                assertEquals(AppDrawerUiState.Loading, awaitItem().apps)
+                viewModel.onAction(AppDrawerAction.Refresh)
+                appQuery.answer(listOf(maps))
+                assertEquals(listOf(maps), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+            }
+
+            viewModel.uiState.test {
+                assertEquals(listOf(maps), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+                viewModel.onAction(AppDrawerAction.Refresh)
+                expectNoEvents()
+
+                appQuery.answer(listOf(maps, music))
+                assertEquals(listOf(maps, music), assertIs<AppDrawerUiState.Content>(awaitItem().apps).apps)
+            }
+            assertEquals(2, appQuery.calls)
         }
 
     @Test

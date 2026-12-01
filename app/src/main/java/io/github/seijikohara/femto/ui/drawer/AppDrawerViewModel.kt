@@ -14,6 +14,7 @@ import io.github.seijikohara.femto.data.apps.DrawerPreferences
 import io.github.seijikohara.femto.data.apps.DrawerSettingsStore
 import io.github.seijikohara.femto.data.apps.RecentAppsPreferences
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,9 +57,12 @@ private const val TAG = "AppDrawerViewModel"
  * [uiState] is shared [WhileUiSubscribed], so the launch history, the package
  * changes and the options are read only while the panel shows (and for the
  * grace after it closes). The ViewModel outlives the panel, so a reopened
- * panel starts from the state it last showed, the stored options included,
- * and the [AppDrawerAction.Refresh] sent on every open picks up the installs
- * and uninstalls made while it was closed.
+ * panel starts from the state it last showed, the stored options and the app
+ * list included. A list already showing is then re-queried in place, with no
+ * Loading in between: on the [AppDrawerAction.Refresh] sent on every open, and
+ * on every restart of the shared upstream, which also covers a panel left open
+ * while the launcher was stopped past the grace. Either way the installs and
+ * uninstalls made while no package change was collected appear.
  */
 internal class AppDrawerViewModel(
     private val queryApps: suspend () -> List<AppEntry>,
@@ -70,17 +74,36 @@ internal class AppDrawerViewModel(
     private val requestUninstall: (ComponentName) -> Unit = {},
     packageChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
-    // Written by refresh() whether or not the panel shows: the Refresh of an
-    // open must land even if it arrives before the panel subscribes.
+    // Written by refresh() and the query whether or not the panel shows: the
+    // Refresh of an open must land even if it arrives before the panel
+    // subscribes.
     private val appsState = MutableStateFlow<AppDrawerUiState>(AppDrawerUiState.Loading)
 
     // Snapshot of the latest launch-history read: resolved into Content the
-    // next time refresh() succeeds, and re-resolved in place below whenever
+    // next time a query succeeds, and re-resolved in place below whenever
     // it changes while Content is already showing.
     private var latestRecentComponents: List<String> = emptyList()
 
+    // The app query is single-flight: at most one queryApps() runs. A Refresh
+    // or an upstream restart that finds one running joins it, because a query
+    // started on the open or on the restart reads every change made while no
+    // package change was collected. A package change that finds one running
+    // sets rerunQuery, and exactly one more query follows the running one
+    // (several changes collapse into it), because the running query may have
+    // read the list before the change. Both fields are read and written only
+    // on the main thread: onAction comes from the UI, and the upstream-start
+    // hook, the package-change collector and the query loop all run on
+    // viewModelScope (Dispatchers.Main.immediate).
+    private var queryJob: Job? = null
+    private var rerunQuery = false
+
     val uiState: StateFlow<AppsPanelUiState> =
         channelFlow {
+            // Runs on every start of the shared upstream. Package changes went
+            // uncollected while it was stopped, and a panel left open across
+            // the stop gets no Refresh on its return, so a list already showing
+            // is re-queried here.
+            if (appsState.value is AppDrawerUiState.Content) requestQuery(rerunIfRunning = false)
             launch {
                 recentComponents.collect { recent ->
                     latestRecentComponents = recent
@@ -100,7 +123,7 @@ internal class AppDrawerViewModel(
                     }
                 }
             }
-            launch { packageChanges.collect { refresh(silent = true) } }
+            launch { packageChanges.collect { requestQuery(rerunIfRunning = true) } }
             combine(
                 appsState,
                 combine(
@@ -153,29 +176,53 @@ internal class AppDrawerViewModel(
         }
     }
 
-    // Flip back to Loading first so a retry shows progress rather than a stale
-    // error, mirroring the pre-ViewModel sheet behavior. A silent refresh (a
-    // package-change while the panel is open) skips that flip and, on failure,
-    // keeps the current grid — the stale list beats blanking an open panel.
-    private fun refresh(silent: Boolean = false) {
-        if (!silent) appsState.value = AppDrawerUiState.Loading
-        viewModelScope.launch {
-            runCatching { queryApps() }
-                .onSuccess { apps ->
-                    appsState.value =
-                        AppDrawerUiState.Content(
-                            apps = apps,
-                            recentApps =
-                                resolveByOrder(apps, latestRecentComponents) { it.componentName.flattenToString() },
-                        )
-                }.onFailure {
-                    // runCatching also traps cancellation; rethrow so it never
-                    // renders as the Error state.
-                    if (it is CancellationException) throw it
-                    Log.e(TAG, "app query failed", it)
-                    if (!silent) appsState.value = AppDrawerUiState.Error
+    // A list already showing stays up while it is re-queried: the panel opens
+    // on it and the new list replaces it in place. Without a list, flip to
+    // Loading first so a retry shows progress rather than a stale error,
+    // mirroring the pre-ViewModel sheet behavior.
+    private fun refresh() {
+        if (appsState.value !is AppDrawerUiState.Content) appsState.value = AppDrawerUiState.Loading
+        requestQuery(rerunIfRunning = false)
+    }
+
+    // rerunQuery resets as each query starts: a change that arrived before
+    // the start is read by that query, so only a later one asks for a rerun.
+    private fun requestQuery(rerunIfRunning: Boolean) {
+        if (queryJob?.isActive == true) {
+            if (rerunIfRunning) rerunQuery = true
+        } else {
+            queryJob =
+                viewModelScope.launch {
+                    do {
+                        rerunQuery = false
+                        queryOnce()
+                    } while (rerunQuery)
                 }
         }
+    }
+
+    // The outcome follows what shows when the query ends, not who asked for
+    // it: a failure turns Loading into Error, so a retry that joined a package
+    // change's query never stays on Loading, and keeps a list already showing,
+    // since the stale list beats blanking an open panel.
+    private suspend fun queryOnce() {
+        runCatching { queryApps() }
+            .onSuccess { apps ->
+                appsState.value =
+                    AppDrawerUiState.Content(
+                        apps = apps,
+                        recentApps =
+                            resolveByOrder(apps, latestRecentComponents) { it.componentName.flattenToString() },
+                    )
+            }.onFailure {
+                // runCatching also traps cancellation; rethrow so it never
+                // renders as the Error state.
+                if (it is CancellationException) throw it
+                Log.e(TAG, "app query failed", it)
+                appsState.update { state ->
+                    if (state == AppDrawerUiState.Loading) AppDrawerUiState.Error else state
+                }
+            }
     }
 }
 
