@@ -98,13 +98,19 @@ internal fun TurnCard(
     glassConfig: GlassConfig = GlassConfig(),
     onToggleVoice: () -> Unit = {},
 ) {
-    val (value, unit) = turnDistance(state.distanceMeters, speedUnit)
-    val text = turnText(state.maneuver)
+    val content = turnCardContent(state, speedUnit)
     val description =
         state.then?.let { then ->
-            stringResource(R.string.turn_card_description_then, text, value, unit, turnText(then))
-        } ?: stringResource(R.string.turn_card_description, text, value, unit)
+            stringResource(
+                R.string.turn_card_description_then,
+                content.text,
+                content.value,
+                content.unit,
+                turnText(then),
+            )
+        } ?: stringResource(R.string.turn_card_description, content.text, content.value, content.unit)
     val spoken = state.spoken
+    val metrics = turnCardMetrics(spoken)
     val voiceState =
         spoken?.let { on ->
             stringResource(if (on) R.string.turn_card_voice_on else R.string.turn_card_voice_off)
@@ -115,10 +121,9 @@ internal fun TurnCard(
             voiceState?.let { stateDescription = it }
         }
     }
-    val content = TurnCardContent(maneuver = state.maneuver, then = state.then, value = value, unit = unit, text = text)
     if (spoken == null) {
         Box(modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig).withSemantics()) {
-            TurnCardBody(content, form, voiceSlot = false)
+            TurnCardBody(content, form, metrics)
         }
     } else {
         // The switch is the outer node: it measures at least the touch floor tall and reports the card's own height,
@@ -149,7 +154,7 @@ internal fun TurnCard(
                         .clip(MaterialTheme.shapes.large)
                         .indication(interactionSource, LocalIndication.current),
             ) {
-                TurnCardBody(content, form, voiceSlot = true)
+                TurnCardBody(content, form, metrics)
                 Motion.ContentCrossfade(
                     targetState = spoken,
                     label = "turnCardVoice",
@@ -234,6 +239,50 @@ private data class TurnCardContent(
     val text: String,
 )
 
+// The content for [state], which the card draws and rememberTurnCardSizes measures alike.
+@Composable
+private fun turnCardContent(
+    state: TurnCardState,
+    speedUnit: SpeedUnit,
+): TurnCardContent {
+    val (value, unit) = turnDistance(state.distanceMeters, speedUnit)
+    return TurnCardContent(
+        maneuver = state.maneuver,
+        then = state.then,
+        value = value,
+        unit = unit,
+        text = turnText(state.maneuver),
+    )
+}
+
+// What the card draws its content with, besides the content itself: the styles of its lines, the "Then" caption, and
+// the slot the speaker takes at its end. rememberTurnCardSizes measures with the same values, so the form it decides
+// fits what the row lays out. Kept out of TurnCardContent, whose every change dissolves: these change in place. A data
+// class of values, so rememberTurnCardSizes keys on it by equality.
+private data class TurnCardMetrics(
+    val distanceStyle: TextStyle,
+    // The style UnitSuffix draws the distance's unit with.
+    val unitStyle: TextStyle,
+    val captionStyle: TextStyle,
+    val textStyle: TextStyle,
+    val caption: String,
+    // The speaker's slot, where the card has the control for the spoken prompts.
+    val endSlot: Dp,
+)
+
+@Composable
+private fun turnCardMetrics(spoken: Boolean?): TurnCardMetrics {
+    val typography = MaterialTheme.typography
+    return TurnCardMetrics(
+        distanceStyle = typography.heroNumeral(),
+        unitStyle = typography.unitLabel(),
+        captionStyle = typography.glanceCaption(),
+        textStyle = typography.titleMedium,
+        caption = stringResource(R.string.turn_card_then),
+        endSlot = if (spoken != null) VoiceSlotWidth else 0.dp,
+    )
+}
+
 /**
  * The width and the height each form of a turn card needs, measured in the current font and Display size, so a larger
  * font asks for more room just as a larger Display size does. Everything that can be cut counts: the line of text at
@@ -293,20 +342,21 @@ internal fun rememberTurnCardSizes(
     state: TurnCardState,
     speedUnit: SpeedUnit,
 ): TurnCardSizes {
-    val typography = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val distanceStyle = typography.heroNumeral()
-    val unitStyle = typography.unitLabel()
-    val captionStyle = typography.glanceCaption()
-    val textStyle = typography.titleMedium
+    val metrics = turnCardMetrics(state.spoken)
+    val distanceStyle = metrics.distanceStyle
+    val unitStyle = metrics.unitStyle
+    val captionStyle = metrics.captionStyle
+    val textStyle = metrics.textStyle
     // The line of text as narrow as it may shrink: FitText's floor.
     val textFloorStyle = textStyle.copy(fontSize = FemtoDimens.MinBodyTextSize)
-    val text = turnText(state.maneuver)
-    val (value, unit) = turnDistance(state.distanceMeters, speedUnit)
-    val caption = stringResource(R.string.turn_card_then)
+    val content = turnCardContent(state, speedUnit)
+    val text = content.text
+    val value = content.value
+    val unit = content.unit
+    val caption = metrics.caption
     val hasThen = state.then != null
-    val hasVoice = state.spoken != null
     // The widest value below 1,000: the style's widest digit, three times. Not "999": a face without tabular figures
     // can set another digit wider than 9. Measured once per style.
     val widestValue =
@@ -319,18 +369,15 @@ internal fun rememberTurnCardSizes(
                 }.toString()
                 .repeat(WIDEST_VALUE_DIGITS)
         }
+    // The metrics by equality: the styles, the caption and the speaker's slot.
     return remember(
         text,
         value,
         unit,
-        caption,
         hasThen,
-        hasVoice,
         speedUnit,
         widestValue,
-        distanceStyle,
-        textStyle,
-        captionStyle,
+        metrics,
         density,
     ) {
         fun widthOf(
@@ -359,7 +406,7 @@ internal fun rememberTurnCardSizes(
         val thenWidth = maxOf(widthOf(caption, captionStyle), ThenArrowSize)
         val thenHeight = lineBoxHeight(captionStyle, density) + ThenArrowSize
         // The speaker's slot at the end of every form, where the card has the control.
-        val voiceWidth = if (hasVoice) VoiceSlotWidth else 0.dp
+        val voiceWidth = metrics.endSlot
         val compactWidth = CardPaddingHorizontal * 2 + CompactArrowSize + ContentGap + distanceWidth + voiceWidth
         val compactHeight = maxOf(CompactArrowSize, distanceLine) + CompactPaddingVertical * 2
         TurnCardSizes(
@@ -394,7 +441,7 @@ private const val WIDEST_VALUE_DIGITS = 3
 private fun TurnCardBody(
     content: TurnCardContent,
     form: TurnCardForm,
-    voiceSlot: Boolean,
+    metrics: TurnCardMetrics,
     modifier: Modifier = Modifier,
 ) = Motion.ContentCrossfade(
     targetState = content,
@@ -404,14 +451,14 @@ private fun TurnCardBody(
     // height mid-dissolve: centred, the arrow and the distance stay at one height in both layers.
     contentAlignment = Alignment.CenterStart,
 ) { shown ->
-    TurnCardRow(shown, form, voiceSlot)
+    TurnCardRow(shown, form, metrics)
 }
 
 @Composable
 private fun TurnCardRow(
     content: TurnCardContent,
     form: TurnCardForm,
-    voiceSlot: Boolean,
+    metrics: TurnCardMetrics,
     modifier: Modifier = Modifier,
 ) {
     val contentColor = MaterialTheme.colorScheme.onSurface
@@ -424,7 +471,7 @@ private fun TurnCardRow(
                 .padding(
                     start = CardPaddingHorizontal,
                     // The speaker is drawn over the card at its end padding: the content ends before its slot.
-                    end = CardPaddingHorizontal + if (voiceSlot) VoiceSlotWidth else 0.dp,
+                    end = CardPaddingHorizontal + metrics.endSlot,
                     top = if (full) CardPaddingVertical else CompactPaddingVertical,
                     bottom = if (full) CardPaddingVertical else CompactPaddingVertical,
                 ),
@@ -438,24 +485,38 @@ private fun TurnCardRow(
         )
         if (full) {
             Column(modifier = Modifier.weight(1f)) {
-                TurnDistance(value = content.value, unit = content.unit, color = contentColor)
-                val textStyle = MaterialTheme.typography.titleMedium
+                TurnDistance(
+                    value = content.value,
+                    unit = content.unit,
+                    distanceStyle = metrics.distanceStyle,
+                    color = contentColor,
+                )
                 FitText(
                     text = content.text,
-                    style = textStyle,
+                    style = metrics.textStyle,
                     color = contentColor,
-                    modifier = Modifier.singleLineBox(textStyle),
+                    modifier = Modifier.singleLineBox(metrics.textStyle),
                 )
             }
         } else {
-            TurnDistance(value = content.value, unit = content.unit, color = contentColor)
+            TurnDistance(
+                value = content.value,
+                unit = content.unit,
+                distanceStyle = metrics.distanceStyle,
+                color = contentColor,
+            )
         }
         if (form.withThen && content.then != null) {
             if (!full) {
                 // Carries the turn after next to the end of the compact card.
                 Spacer(modifier = Modifier.weight(1f))
             }
-            ThenColumn(then = content.then, color = contentColor)
+            ThenColumn(
+                then = content.then,
+                caption = metrics.caption,
+                captionStyle = metrics.captionStyle,
+                color = contentColor,
+            )
         }
     }
 }
@@ -465,10 +526,10 @@ private fun TurnCardRow(
 private fun TurnDistance(
     value: String,
     unit: String,
+    distanceStyle: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val distanceStyle = MaterialTheme.typography.heroNumeral()
     // Pinned to the numeral's line, as the speed readout pins its own: a fallback face would otherwise grow the line
     // and push the text out of the card's height.
     Row(
@@ -490,12 +551,13 @@ private fun TurnDistance(
 @Composable
 private fun ThenColumn(
     then: TurnManeuver.Turn,
+    caption: String,
+    captionStyle: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-    val captionStyle = MaterialTheme.typography.glanceCaption()
     Text(
-        text = stringResource(R.string.turn_card_then),
+        text = caption,
         style = captionStyle,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
