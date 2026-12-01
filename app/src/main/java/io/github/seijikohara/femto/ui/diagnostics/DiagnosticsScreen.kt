@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.diagnostics
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,7 +25,7 @@ import io.github.seijikohara.femto.data.diagnostics.SectionId
 import io.github.seijikohara.femto.data.diagnostics.SectionPayload
 import io.github.seijikohara.femto.data.diagnostics.issueCount
 import io.github.seijikohara.femto.data.diagnostics.issues
-import io.github.seijikohara.femto.ui.common.BackButton
+import io.github.seijikohara.femto.ui.common.ScreenHeader
 import io.github.seijikohara.femto.ui.diagnostics.components.DiagnosticsSectionCard
 import io.github.seijikohara.femto.ui.diagnostics.components.DiagnosticsSummary
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -64,7 +62,7 @@ internal fun DiagnosticsScreen(
                 .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Header(onBack = onBack) }
+        item { ScreenHeader(title = stringResource(R.string.diagnostics_title), onBack = onBack) }
         item { DiagnosticsSummary(uiState = uiState, onAction = onAction) }
         items(visibleSections, key = { it.id.name }) { section ->
             DiagnosticsSectionCard(
@@ -102,17 +100,6 @@ private val ToggledSectionsSaver =
         save = { it.toList() },
         restore = { it.toSet() },
     )
-
-@Composable
-private fun Header(onBack: () -> Unit) =
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        BackButton(onClick = onBack)
-        Text(
-            text = stringResource(R.string.diagnostics_title),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-    }
 
 @PreviewLightDark
 @Composable

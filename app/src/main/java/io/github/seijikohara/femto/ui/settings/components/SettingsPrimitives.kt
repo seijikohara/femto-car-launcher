@@ -90,23 +90,6 @@ private val SegmentContentSpacing = 8.dp
 // buttons no longer fit a phone-width row at the automotive tap-target size.
 private const val MAX_CONNECTED_CHOICES = 3
 
-@Composable
-internal fun Header(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) = Row(
-    modifier = modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    BackButton(onClick = onBack)
-    Text(
-        text = stringResource(R.string.settings_title),
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-}
-
 // The master-detail layout's right pane (wide) / detail view (narrow list-detail):
 // a header row (an optional back arrow for the narrow flow's return-to-list,
 // the category title, and an optional reset affordance) over the category's
