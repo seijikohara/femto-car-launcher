@@ -41,6 +41,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.TurnKind
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.home.TurnCardState
 import io.github.seijikohara.femto.ui.home.TurnManeuver
 import io.github.seijikohara.femto.ui.locale.SpeedUnit

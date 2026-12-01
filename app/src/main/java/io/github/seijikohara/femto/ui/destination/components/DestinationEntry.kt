@@ -35,11 +35,11 @@ import com.composables.icons.lucide.Search
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.destination.DESTINATION_QUERY_TEST_TAG
 import io.github.seijikohara.femto.ui.destination.DestinationAction
 import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.LastFix
-import io.github.seijikohara.femto.ui.home.components.PanelIconButton
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.drawerBody

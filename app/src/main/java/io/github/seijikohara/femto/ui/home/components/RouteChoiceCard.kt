@@ -47,7 +47,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.CANDIDATE_COUNT
+import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.TextButtonTouchTarget
+import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.home.CandidateSummary
 import io.github.seijikohara.femto.ui.home.RouteChoiceState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit

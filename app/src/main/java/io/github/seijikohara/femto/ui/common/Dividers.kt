@@ -1,4 +1,4 @@
-package io.github.seijikohara.femto.ui.home.components
+package io.github.seijikohara.femto.ui.common
 
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider

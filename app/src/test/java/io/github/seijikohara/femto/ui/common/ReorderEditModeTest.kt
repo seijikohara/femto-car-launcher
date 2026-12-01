@@ -1,12 +1,11 @@
-package io.github.seijikohara.femto.ui.drawer.components
+package io.github.seijikohara.femto.ui.common
 
-import io.github.seijikohara.femto.ui.home.components.reorderByDrag
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 private const val STEP = 100f
 
-class ReorderByDragTest {
+class ReorderEditModeTest {
     private val items = listOf("a", "b", "c", "d")
 
     @Test

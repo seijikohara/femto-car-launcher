@@ -19,7 +19,7 @@ import io.github.seijikohara.femto.data.common.hasRecordAudioPermission
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.voice.VoiceState
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassConfig
 
 /**
  * Binds [DestinationViewModel] to [DestinationPanel] and owns the

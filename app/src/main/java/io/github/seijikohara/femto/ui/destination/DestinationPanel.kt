@@ -22,13 +22,13 @@ import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.MaximizePanel
 import io.github.seijikohara.femto.ui.destination.components.DestinationEntry
 import io.github.seijikohara.femto.ui.destination.components.PickedPointEntry
 import io.github.seijikohara.femto.ui.destination.components.RouteConditionChips
 import io.github.seijikohara.femto.ui.destination.components.RouteStatus
 import io.github.seijikohara.femto.ui.destination.components.SavedPlaces
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MaximizePanel
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark

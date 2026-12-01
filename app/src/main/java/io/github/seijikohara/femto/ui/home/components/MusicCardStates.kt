@@ -26,6 +26,7 @@ import com.composables.icons.lucide.Music
 import com.composables.icons.lucide.Play
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCardState
+import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.cardCta

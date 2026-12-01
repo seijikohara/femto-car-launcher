@@ -31,6 +31,7 @@ app/src/
 │   │       │   ├── <Area>UiState.kt  # data class + Action sealed (when stateful)
 │   │       │   ├── <Area>ViewModel.kt# StateFlow<UiState>; handles Action
 │   │       │   └── components/       # Area-private widgets
+│   │       ├── common/               # Widgets more than one area uses (sheet rows, dialogs, glass chrome, panel buttons)
 │   │       └── theme/                # FemtoTheme + tokens + PreviewLightDark
 │   └── res/                          # themes (values{,-night}/), strings (per-locale once locales are wired up), icon drawables, xml/
 ├── nightly/...                       # nightly-channel overrides: app_name string + badged ic_launcher_foreground; sample tiles (assets/offline-bench/) for the nightly tile conversion benchmark; the resource boolean `offline_regions_enabled` (`res/values/bools.xml`), which shows the Saved map regions row in the nightly build only

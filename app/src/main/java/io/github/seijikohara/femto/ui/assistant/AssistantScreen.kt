@@ -36,7 +36,7 @@ import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Sparkles
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.voice.VoiceState
-import io.github.seijikohara.femto.ui.home.components.FemtoHorizontalDivider
+import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme

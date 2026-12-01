@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.IntSize
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.places.ReceivedPlace
+import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit

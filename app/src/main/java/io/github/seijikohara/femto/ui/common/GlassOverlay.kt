@@ -1,4 +1,4 @@
-package io.github.seijikohara.femto.ui.home.components
+package io.github.seijikohara.femto.ui.common
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.preferKeepClear

@@ -42,12 +42,12 @@ import androidx.core.graphics.createBitmap
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
+import io.github.seijikohara.femto.ui.common.EditDoneButton
+import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
+import io.github.seijikohara.femto.ui.common.RemoveBadge
+import io.github.seijikohara.femto.ui.common.reorderByDrag
 import io.github.seijikohara.femto.ui.drawer.DrawerDimensions
 import io.github.seijikohara.femto.ui.drawer.dimensions
-import io.github.seijikohara.femto.ui.home.components.EditDoneButton
-import io.github.seijikohara.femto.ui.home.components.FemtoHorizontalDivider
-import io.github.seijikohara.femto.ui.home.components.RemoveBadge
-import io.github.seijikohara.femto.ui.home.components.reorderByDrag
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
