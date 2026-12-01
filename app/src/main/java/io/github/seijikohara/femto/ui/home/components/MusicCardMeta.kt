@@ -239,7 +239,7 @@ internal fun MusicMetaAndProgress(
             MetaLine(
                 // Radio / stream tracks often carry no artist; show an em dash so the
                 // line height stays stable rather than the title jumping down.
-                text = artist?.takeUnless { it.isBlank() } ?: "—",
+                text = artist.orMissing(),
                 style = secondaryStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 marquee = stationary,
@@ -252,7 +252,7 @@ internal fun MusicMetaAndProgress(
                 MetaLine(
                     // Album is absent for many radio / stream sessions; show an em
                     // dash rather than substituting another field, matching artist.
-                    text = album?.takeUnless { it.isBlank() } ?: "—",
+                    text = album.orMissing(),
                     style = secondaryStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     marquee = stationary,

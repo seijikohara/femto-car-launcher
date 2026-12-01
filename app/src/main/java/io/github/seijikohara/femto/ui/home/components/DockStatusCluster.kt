@@ -379,7 +379,7 @@ private fun BatteryIndicator(
         Text(
             // Render an em-dash while the percent is unknown (cold start / battery-less
             // unit) so the cluster never reads as a dead 0% battery.
-            text = if (pct == null) "—" else stringResource(R.string.battery_percent, pct),
+            text = if (pct == null) MISSING_VALUE else stringResource(R.string.battery_percent, pct),
             style = MaterialTheme.typography.glanceCaption(),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,

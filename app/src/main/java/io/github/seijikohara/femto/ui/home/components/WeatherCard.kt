@@ -305,7 +305,7 @@ private fun Metrics(
     temperatureUnit: TemperatureUnit,
     speedUnit: SpeedUnit,
 ) {
-    val humidityLabel = snapshot.humidityPercent?.let { "$it%" } ?: "—"
+    val humidityLabel = snapshot.humidityPercent?.let { "$it%" } ?: MISSING_VALUE
     // Precipitation for the hour ahead. This slot used to show a "feels like"
     // temperature, but MET publishes no apparent temperature and the card simply
     // repeated the air temperature — a second reading that could never differ from
@@ -324,7 +324,7 @@ private fun Metrics(
             is PrecipReading.Chance -> "${precip.percent}%"
             is PrecipReading.Amount -> precipitationValueLabel(precip.mm, speedUnit)
             PrecipReading.Dry -> stringResource(R.string.weather_precip_none)
-            PrecipReading.Unknown -> "—"
+            PrecipReading.Unknown -> MISSING_VALUE
         }
     Row(
         modifier = Modifier.fillMaxWidth(),

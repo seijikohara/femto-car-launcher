@@ -893,11 +893,11 @@ private const val DISTANCE_WIDTH_SAMPLE = 888.8
 // Em-dash stands in for the live speed when there is no fix, mirroring
 // the WeatherCard convention and the permissions contract (location
 // panels read empty until granted). It avoids the ambiguous "0".
-private const val NO_SPEED_PLACEHOLDER = "—"
+private const val NO_SPEED_PLACEHOLDER = MISSING_VALUE
 
 // Shown in the address row until a fix / reverse-geocode resolves, so the overlay
 // reserves the row instead of collapsing (and the MapPin still reads as "location").
-private const val NO_ADDRESS_PLACEHOLDER = "—"
+private const val NO_ADDRESS_PLACEHOLDER = MISSING_VALUE
 
 @PreviewLightDark
 @PreviewTextStress

@@ -297,7 +297,7 @@ private fun HumidityTile(
 @Composable
 private fun EmDashBody(modifier: Modifier = Modifier) =
     Text(
-        text = "—",
+        text = MISSING_VALUE,
         style = MaterialTheme.typography.panelMetric(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,

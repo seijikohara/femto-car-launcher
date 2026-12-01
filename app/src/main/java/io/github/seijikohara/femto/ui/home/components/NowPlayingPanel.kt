@@ -452,13 +452,13 @@ private fun ExpandedMeta(
             modifier = Modifier.fillMaxWidth(),
         )
         PanelMetaLine(
-            text = artist?.takeUnless { it.isBlank() } ?: "—",
+            text = artist.orMissing(),
             color = MaterialTheme.colorScheme.onSurface,
             scrolling = stationary,
         )
         if (showAlbum) {
             PanelMetaLine(
-                text = album?.takeUnless { it.isBlank() } ?: "—",
+                text = album.orMissing(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 scrolling = stationary,
             )
