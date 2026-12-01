@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import io.github.seijikohara.femto.data.location.TripGeometry
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
 import org.junit.Test
 import kotlin.math.abs

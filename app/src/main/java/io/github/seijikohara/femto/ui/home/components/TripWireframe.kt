@@ -1,7 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import io.github.seijikohara.femto.data.location.TripGeometry
-
 /**
  * Expands a [TripGeometry] into a flat GL_LINES vertex list — track polyline +
  * elevation curtain + ground grid — shared byte-for-byte by both renderers: the

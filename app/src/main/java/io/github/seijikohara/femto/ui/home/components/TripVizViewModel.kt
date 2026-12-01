@@ -7,9 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.TrackPointEntity
-import io.github.seijikohara.femto.data.location.TripGeometry
 import io.github.seijikohara.femto.data.location.TripStatePreferences
-import io.github.seijikohara.femto.data.location.TripStats
 import io.github.seijikohara.femto.data.location.TripSummaryRow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

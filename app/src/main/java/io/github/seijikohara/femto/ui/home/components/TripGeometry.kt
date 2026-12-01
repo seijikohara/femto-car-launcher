@@ -1,5 +1,7 @@
-package io.github.seijikohara.femto.data.location
+package io.github.seijikohara.femto.ui.home.components
 
+import io.github.seijikohara.femto.data.location.MAX_GAP_SECONDS
+import io.github.seijikohara.femto.data.location.TrackPointEntity
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot

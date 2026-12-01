@@ -5,11 +5,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.seijikohara.femto.data.location.TripGeometry
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
 import io.github.seijikohara.femto.testfixtures.goldenPath
+import io.github.seijikohara.femto.ui.home.components.TripGeometry
 import io.github.seijikohara.femto.ui.home.components.TripListItem
 import io.github.seijikohara.femto.ui.home.components.TripPanel
 import io.github.seijikohara.femto.ui.home.components.TripSelection
