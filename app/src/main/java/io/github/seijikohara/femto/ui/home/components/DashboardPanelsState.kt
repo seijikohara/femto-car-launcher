@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,7 +25,6 @@ internal enum class DashboardPanel { NOW_PLAYING, CALENDAR, WEATHER, TRIP, VIDEO
  * above the overlay tree, so one dismiss definition drives the outside-tap
  * catchers on both sides of the dock inset.
  */
-@Stable
 internal class DashboardPanelsState(
     open: List<Boolean> = DashboardPanel.entries.map { false },
 ) {
@@ -75,7 +73,6 @@ internal fun rememberDashboardPanelsState(): DashboardPanelsState =
  * the camera [following] the vehicle, the map's [bearingDeg], and the
  * [recenterNonce] the locate button bumps to ask the map to follow again.
  */
-@Stable
 internal class MapCameraBridge {
     var following by mutableStateOf(true)
     var bearingDeg by mutableFloatStateOf(0f)
