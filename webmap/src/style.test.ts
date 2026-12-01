@@ -1,5 +1,6 @@
 import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { describe, expect, it } from "vite-plus/test";
+import markerAnchorCases from "./marker-anchor-cases.json";
 import {
     decodeRoute,
     decodeRouteAlternatives,
@@ -631,5 +632,21 @@ describe("clampMarkerPos", () => {
 
     it("treats a missing (NaN / falsy) value as 0", () => {
         expect(clampMarkerPos(Number.NaN)).toBe(0);
+    });
+});
+
+// The golden fixture SelfMarkerAnchor (Kotlin) mirrors markerDrop and
+// markerSpot's x and checks itself against the same file, so a formula change
+// here has to update the cases, which fails the mirror until it follows.
+describe("marker-anchor-cases.json", () => {
+    it.each(markerAnchorCases.drop)("$name", ({ markerPos, bottomSafe, drop }) => {
+        expect(markerDrop(markerPos, bottomSafe)).toBeCloseTo(drop, 6);
+    });
+
+    it.each(markerAnchorCases.xShift)("$name", ({ leftSafe, rightSafe, xShift }) => {
+        expect(markerSpot({ markerPos: 0, bottomSafe: 0, leftSafe, rightSafe }).x).toBeCloseTo(
+            xShift,
+            6,
+        );
     });
 });
