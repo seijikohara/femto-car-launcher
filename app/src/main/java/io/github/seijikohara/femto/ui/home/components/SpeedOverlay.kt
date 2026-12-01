@@ -539,21 +539,18 @@ private fun AddressRow(
     // room). Hidden when the fix carries no altitude; it comes and goes by
     // fading only, taking its room at once and keeping it until it has faded,
     // and a leaving readout shows the last altitude it had.
-    val shownAltitudeM = Motion.rememberLastNonNull(altitudeM)
-    Motion.Presence(visible = altitudeM != null, fadeOnly = true) {
-        shownAltitudeM?.let { metres ->
-            // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
-            // always metres), matching the shared dashboard value/unit treatment.
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.speed_altitude, metres),
-                    style = MaterialTheme.typography.eyebrow(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                UnitSuffix("m", modifier = Modifier.alignByBaseline())
-            }
+    Motion.PresenceOf(altitudeM, fadeOnly = true) { metres ->
+        // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
+        // always metres), matching the shared dashboard value/unit treatment.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.speed_altitude, metres),
+                style = MaterialTheme.typography.eyebrow(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+            UnitSuffix("m", modifier = Modifier.alignByBaseline())
         }
     }
 }
