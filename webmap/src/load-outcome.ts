@@ -14,8 +14,8 @@
 // no reload fixes, and so is an exception thrown once the map library has
 // loaded — on Google, every reload after the map object exists is a billed
 // map load on the user's key.
-import type { PageReporter } from "./bridge";
-import { errorMessage, MAX_DETAIL_CHARS } from "./bridge";
+import type { PageReporter, Schedule } from "./bridge";
+import { defaultSchedule, errorMessage, MAX_DETAIL_CHARS } from "./bridge";
 
 // Whether a failed request's HTTP status (MapLibre's AJAXError `status`) says
 // the data could not be reached: 0 is fetch failing without any response
@@ -25,17 +25,6 @@ import { errorMessage, MAX_DETAIL_CHARS } from "./bridge";
 // parse) means the server answered: configuration failures, both.
 export function isNetworkStatus(status: number | null): boolean {
     return status === 0 || status === 408 || status === 429 || (status !== null && status >= 500);
-}
-
-type Schedule = (callback: () => void, delayMs: number) => void;
-
-function scheduleOrDefault(schedule: Schedule | undefined): Schedule {
-    return (
-        schedule ??
-        ((callback, delayMs) => {
-            setTimeout(callback, delayMs);
-        })
-    );
 }
 
 // One outcome gate's evidence: the error that armed it (the fatal's detail)
@@ -100,7 +89,7 @@ export function createNoTileWatchdog(deps: {
     reporter: Pick<PageReporter, "log" | "report">;
     schedule?: Schedule;
 }): NoTileWatchdog {
-    const schedule = scheduleOrDefault(deps.schedule);
+    const schedule = deps.schedule ?? defaultSchedule;
     // Mutable state in a const holder (let/var are banned — see the lint block
     // in vite.config.ts and no-let.js).
     const state = {
@@ -183,7 +172,7 @@ export function createStyleLoadWatchdog(deps: {
     reporter: Pick<PageReporter, "log" | "report">;
     schedule?: Schedule;
 }): StyleLoadWatchdog {
-    const schedule = scheduleOrDefault(deps.schedule);
+    const schedule = deps.schedule ?? defaultSchedule;
     const state = {
         styleLoaded: false,
         // Bumped by every swap, retiring the timers armed before it.

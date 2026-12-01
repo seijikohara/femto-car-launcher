@@ -216,19 +216,24 @@ export function createReporter(prefix: string): PageReporter {
 // a float compare would re-send visually identical bearings.
 export const BEARING_REPORT_INTERVAL_MS = 150;
 
+// The timer seam of the page's timed logic (the bearing report, the load
+// watchdogs, the long press): the page runs it on setTimeout, and the tests
+// inject a fake clock to drive time.
+export type Schedule = (callback: () => void, delayMs: number) => void;
+
+export const defaultSchedule: Schedule = (callback, delayMs) => {
+    setTimeout(callback, delayMs);
+};
+
 export function createBearingReporter(
     report: (kind: MapEventKind, detail: string) => void,
     deps: {
         now?: () => number;
-        schedule?: (callback: () => void, delayMs: number) => void;
+        schedule?: Schedule;
     } = {},
 ): (bearingDeg: number) => void {
     const now = deps.now ?? (() => Date.now());
-    const schedule =
-        deps.schedule ??
-        ((callback: () => void, delayMs: number) => {
-            setTimeout(callback, delayMs);
-        });
+    const schedule = deps.schedule ?? defaultSchedule;
     // Mutable throttle state in a const holder (let/var are banned — see the
     // lint block in vite.config.ts and no-let.js). held is the bearing
     // waiting for the interval to end; armed, whether a timer is pending for

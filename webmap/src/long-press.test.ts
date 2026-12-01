@@ -33,7 +33,10 @@ describe("createLongPressRecognizer", () => {
     const fired: { x: number; y: number }[] = [];
     const setup = (): { recognizer: LongPressRecognizer; advance: (ms: number) => void } => {
         const clock = fakeTimer();
-        const recognizer = createLongPressRecognizer((x, y) => fired.push({ x, y }), clock.timer);
+        const recognizer = createLongPressRecognizer(
+            (x, y) => fired.push({ x, y }),
+            clock.timer.schedule,
+        );
         return { recognizer, advance: clock.advance };
     };
 
