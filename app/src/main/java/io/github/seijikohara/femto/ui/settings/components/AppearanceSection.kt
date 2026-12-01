@@ -188,7 +188,7 @@ internal fun AppearanceSection(
     }
     // A sibling of the rows, as in MapSection.
     if (showStyleUrlDialog) {
-        HttpsUrlDialog(
+        TextEntryDialog(
             title = stringResource(R.string.settings_map_custom_style_url),
             hint = stringResource(R.string.settings_map_custom_style_url_hint),
             initialValue = uiState.display.mapCustomStyleUrl,
@@ -203,6 +203,8 @@ internal fun AppearanceSection(
                 showStyleUrlDialog = false
             },
             onDismiss = { showStyleUrlDialog = false },
+            isValid = ::isHttpsUrl,
+            flagsInvalid = true,
         )
     }
     SettingsGroup(header = stringResource(R.string.settings_subheader_glass)) {

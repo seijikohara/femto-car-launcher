@@ -907,14 +907,17 @@ internal fun isHttpsUrl(value: String): Boolean = HTTPS_URL_PATTERN.matches(valu
 
 private val HTTPS_URL_PATTERN = Regex("""^https://[^\s/]+(/\S*)?$""")
 
-// The entry dialog for a single https URL setting (the tile host, the custom
-// style URL): a hint, one field that flags anything but an https URL, Save
-// enabled only for a valid one, and a clear action that restores the default.
+// The entry dialog for a single text setting (the tile host, the custom style
+// URL, the Google Maps key and Map ID): a hint, one field, Save enabled only for
+// a draft [isValid] accepts, and a clear action that restores the default. With
+// [flagsInvalid] the field also marks a non-blank draft [isValid] rejects (the
+// URL dialogs, which accept only an https URL). Each caller closes the dialog
+// in its own [onSave] / [onClear].
 // The field is not a password field on purpose — a URL is checked by reading
 // it — so a key it carries is visible while the dialog is open; the row summary
 // behind it is what stays masked.
 @Composable
-internal fun HttpsUrlDialog(
+internal fun TextEntryDialog(
     title: String,
     hint: String,
     initialValue: String,
@@ -923,6 +926,8 @@ internal fun HttpsUrlDialog(
     onSave: (String) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
+    isValid: (String) -> Boolean = { true },
+    flagsInvalid: Boolean = false,
 ) {
     var draft by remember { mutableStateOf(initialValue) }
     AlertDialog(
@@ -942,14 +947,14 @@ internal fun HttpsUrlDialog(
                     value = draft,
                     onValueChange = { draft = it },
                     singleLine = true,
-                    isError = draft.isNotBlank() && !isHttpsUrl(draft),
+                    isError = flagsInvalid && draft.isNotBlank() && !isValid(draft),
                     label = { Text(title) },
                 )
             }
         },
         confirmButton = {
             TextButton(
-                enabled = isHttpsUrl(draft),
+                enabled = isValid(draft),
                 onClick = { onSave(draft) },
                 modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
             ) { Text(saveLabel) }
