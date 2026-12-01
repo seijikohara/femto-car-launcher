@@ -1,18 +1,8 @@
 package io.github.seijikohara.femto.catalog
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.testfixtures.DashboardForCapture
 import io.github.seijikohara.femto.testfixtures.MapBackdrop
-import io.github.seijikohara.femto.testfixtures.RobolectricHaze
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.experimental.categories.Category
@@ -52,26 +42,12 @@ internal class DashboardCatalogTest(
         // instance, so no stale window carries over.
         RuntimeEnvironment.setQualifiers(entry.geometry.qualifiers)
         captureRoboImage(filePath = "${CatalogRun.OUTPUT_DIR}/${entry.file}") {
-            RobolectricHaze {
-                FemtoTheme(uiScale = entry.scale, darkTheme = entry.darkTheme) {
-                    DashboardScaffold(
-                        uiState = DashboardFixtures.state,
-                        is24Hour = true,
-                        showClockSeconds = true,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        temperatureUnit = TemperatureUnit.CELSIUS,
-                        mapConfig = MapConfig(),
-                        panels = PanelVisibility(),
-                        glassConfig = GlassConfig(),
-                        onAction = {},
-                        modifier = Modifier.fillMaxSize(),
-                        dockPosition = entry.dockPosition,
-                        driverSide = entry.driverSide,
-                        clock = DashboardFixtures.fixedClock,
-                        mapSurface = { _, config -> MapBackdrop(darkTheme = entry.darkTheme, mapConfig = config) },
-                    )
-                }
-            }
+            DashboardForCapture(
+                uiScale = entry.scale,
+                darkTheme = entry.darkTheme,
+                driverSide = entry.driverSide,
+                dockPosition = entry.dockPosition,
+            )
         }
     }
 

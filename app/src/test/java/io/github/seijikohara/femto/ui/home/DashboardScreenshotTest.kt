@@ -1,24 +1,15 @@
 package io.github.seijikohara.femto.ui.home
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
+import io.github.seijikohara.femto.testfixtures.DashboardForCapture
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
-import io.github.seijikohara.femto.testfixtures.MapBackdrop
 import io.github.seijikohara.femto.testfixtures.RobolectricHaze
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.goldenPath
-import io.github.seijikohara.femto.ui.home.components.DashboardScaffold
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -259,25 +250,7 @@ class DashboardScreenshotTest {
             filePath = goldenPath("dashboard-$name"),
             roborazziOptions = ScreenshotCompareOptions,
         ) {
-            RobolectricHaze {
-                FemtoTheme(uiScale = uiScale, darkTheme = darkTheme) {
-                    DashboardScaffold(
-                        uiState = uiState,
-                        is24Hour = true,
-                        showClockSeconds = true,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        temperatureUnit = TemperatureUnit.CELSIUS,
-                        mapConfig = MapConfig(),
-                        panels = PanelVisibility(),
-                        glassConfig = GlassConfig(),
-                        onAction = {},
-                        modifier = Modifier.fillMaxSize(),
-                        driverSide = driverSide,
-                        clock = DashboardFixtures.fixedClock,
-                        mapSurface = { _, config -> MapBackdrop(darkTheme = darkTheme, mapConfig = config) },
-                    )
-                }
-            }
+            DashboardForCapture(uiScale = uiScale, darkTheme = darkTheme, driverSide = driverSide, uiState = uiState)
         }
     }
 }
