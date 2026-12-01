@@ -250,7 +250,9 @@ internal fun DashboardOverlays(
 
         // The info cards step aside for the route overview (infoCardsAside)
         // through Presence, which takes away their drawing and, once they have
-        // faded, their nodes, so they take no touch while they are away. Nothing
+        // faded, their nodes, so they take no touch once they are away; during
+        // the fade their controls still act, as every leaving element's do but
+        // the speed readout's route group (consumePointerInput). Nothing
         // placed relative to them moves: the clock, the speed readout, the route
         // cards and the map's safe area all read landscapeCards, bottomCards and
         // the sizes DashboardScaffold computes, never whether the cards are
