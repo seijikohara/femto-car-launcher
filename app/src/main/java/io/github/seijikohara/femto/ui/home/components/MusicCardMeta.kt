@@ -165,11 +165,8 @@ private val BlankSlot = Modifier.clearAndSetSemantics {}.drawWithContent {}
  * Title, artist, album, source eyebrow, and the playback progress row, laid
  * out to fit whatever height the music card's row allocates. The title and
  * the progress row are mandatory; the artist, source eyebrow, and album lines
- * are dropped — album first, then the eyebrow, then the artist — once the
- * available height is too tight for all of them. The artist is the most
- * protected of the three; the eyebrow outranks the album because it also
- * carries the tap-to-expand affordance ([onExpand]), so dropping it would cost
- * the card its full-screen-player entry when the album art is hidden.
+ * stay only as far as the height allows, by the rule in
+ * [musicMetaSlotsThatFit].
  *
  * With [captionInsteadOfProgress] set, the block keeps the same slots and
  * heights but shows that caption where the progress row would be and leaves
@@ -311,8 +308,14 @@ internal fun MusicMetaAndProgress(
 }
 
 /**
- * Return the meta block's slots that fit [budgetPx], sorted top to bottom: the title and the progress row always, then
- * the artist, the source eyebrow and (with [showAlbum]) the album, each kept when the block with it still fits.
+ * Return the meta block's slots that fit [budgetPx], sorted top to bottom. The title and the progress row always stay,
+ * even past the budget. The artist, the source eyebrow and (with [showAlbum]) the album are then tried in that order,
+ * and each stays when the block with it still fits. A line that does not fit is skipped and the next one is still
+ * tried, so on a short card the eyebrow, shorter than the artist line, can stay where the artist no longer fits. The
+ * artist is tried first as the most protected line; the eyebrow is tried before the album because it also carries the
+ * tap-to-expand affordance, so dropping it would cost the card its full-screen-player entry when the album art is
+ * hidden.
+ *
  * [heights] holds each slot's natural height by slot index; [progressGapPx] sits above the progress row and
  * [lineGapPx] between the other lines.
  */
