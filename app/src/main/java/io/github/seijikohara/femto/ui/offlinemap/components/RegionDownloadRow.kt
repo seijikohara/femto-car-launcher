@@ -24,6 +24,7 @@ import io.github.seijikohara.femto.data.map.offline.RegionDownloadPhase
 import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.common.SettingRowHorizontalInset
 import io.github.seijikohara.femto.ui.common.SettingRowVerticalInset
+import io.github.seijikohara.femto.ui.common.downloadFraction
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsAction
 import io.github.seijikohara.femto.ui.theme.FemtoLinearProgressIndicator
@@ -59,7 +60,7 @@ internal fun RegionDownloadRow(
             // Not announced byte by byte: the bar reports the progress to accessibility services itself.
             Line(text = progressText(download))
             FemtoLinearProgressIndicator(
-                progress = { download.fraction() },
+                progress = { downloadFraction(download.receivedBytes, download.totalBytes) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             )
             Buttons {
@@ -123,10 +124,6 @@ private fun downloadTitle(download: RegionDownload): String =
             download.name
         }
     }
-
-// Two Longs to the end: a 58 GB file overflows an Int, so the fraction is taken in floating point.
-private fun RegionDownload.fraction(): Float =
-    if (totalBytes > 0) (receivedBytes.toDouble() / totalBytes).toFloat().coerceIn(0f, 1f) else 0f
 
 @Composable
 private fun progressText(download: RegionDownload): String =
