@@ -281,6 +281,10 @@ private fun Head(head: CalendarHead) =
         }
     }
 
+// One leading for the agenda's dense lines, the gutter's day numeral and each
+// event time, so the two keep one rhythm down the card.
+private val AgendaLineHeight = 18.sp
+
 // One agenda row: a fixed-width date gutter on the left (today tinted primary) and
 // the day's events on the right — every event for the day, or a muted dash when the
 // day is free.
@@ -325,7 +329,7 @@ private fun DayRow(
         )
         Text(
             text = "${day.date.dayOfMonth}",
-            style = MaterialTheme.typography.glanceMetric().copy(lineHeight = 18.sp),
+            style = MaterialTheme.typography.glanceMetric(lineHeight = AgendaLineHeight),
             color = accent,
             maxLines = 1,
             softWrap = false,
@@ -390,7 +394,7 @@ private fun EventRow(
             } else {
                 Modifier
             },
-        style = MaterialTheme.typography.glanceCaption(lineHeight = 18.sp),
+        style = MaterialTheme.typography.glanceCaption(lineHeight = AgendaLineHeight),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         softWrap = false,
