@@ -7,8 +7,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.Call
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import java.io.Closeable
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 /** How long, in real time, a cancellation test waits for each step before it fails. */
 internal const val CANCEL_WAIT_MS = 5_000L
@@ -47,3 +55,74 @@ internal fun <T> cancelOnceReady(
         withTimeout(CANCEL_WAIT_MS) { job.join() }
         outcome.await()
     }
+
+/**
+ * A one-connection HTTP/1.1 server whose answer stalls mid-body: a 200 with [headers] and a Content-Length of
+ * [bodyLength], then only the first bytes of the body, [sentBytes], and then nothing, with the connection held open
+ * until the client hangs up or the server is closed. A client reading on blocks until its call is cancelled.
+ */
+internal class StalledBodyServer(
+    headers: Map<String, String> = emptyMap(),
+    bodyLength: Long,
+    private val sentBytes: ByteArray,
+) : Closeable {
+    private val serverSocket = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+    private val connection = AtomicReference<Socket?>()
+    private val head =
+        (listOf("HTTP/1.1 200 OK") + headers.map { (name, value) -> "$name: $value" } + "Content-Length: $bodyLength")
+            .joinToString(separator = "\r\n", postfix = "\r\n\r\n")
+            .toByteArray(Charsets.US_ASCII)
+
+    init {
+        thread(isDaemon = true, name = "StalledBodyServer") { serve() }
+    }
+
+    /** The URL of [path] on this server. */
+    fun url(path: String): String =
+        HttpUrl
+            .Builder()
+            .scheme("http")
+            .host(serverSocket.inetAddress.hostAddress)
+            .port(serverSocket.localPort)
+            .encodedPath(path)
+            .build()
+            .toString()
+
+    // A socket error ends the thread quietly: it comes from close(), or from a client that hung up.
+    private fun serve() {
+        runCatching {
+            serverSocket.accept().also(connection::set).use { socket ->
+                val input = socket.getInputStream()
+                input.skipRequestHead()
+                socket.getOutputStream().run {
+                    write(head)
+                    write(sentBytes)
+                    flush()
+                }
+                // Held until the client hangs up or close() ends it.
+                while (input.read() != -1) Unit
+            }
+        }
+    }
+
+    override fun close() {
+        connection.get()?.close()
+        serverSocket.close()
+    }
+}
+
+// Reads up to the blank line that ends the request head; a GET sends nothing after it.
+private fun InputStream.skipRequestHead() {
+    val end = "\r\n\r\n".toByteArray(Charsets.US_ASCII)
+    var matched = 0
+    while (matched < end.size) {
+        val next = read()
+        if (next == -1) return
+        matched =
+            when (next.toByte()) {
+                end[matched] -> matched + 1
+                end[0] -> 1
+                else -> 0
+            }
+    }
+}

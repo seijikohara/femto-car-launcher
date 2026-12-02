@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.update
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
 import io.github.seijikohara.femto.data.common.await
+import io.github.seijikohara.femto.data.common.awaitUse
 import io.github.seijikohara.femto.data.common.download.FileWriteException
 import io.github.seijikohara.femto.data.common.download.copyChunks
 import io.github.seijikohara.femto.data.common.download.openForWriting
@@ -180,10 +181,10 @@ internal class UpdateFeedApi(
             val part = File(target.parentFile, target.name + ".part")
             runCatching {
                 val request = requestTo(url, userAgent).build()
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).awaitUse { response ->
                     if (!response.isSuccessful) {
                         Log.w(TAG, "download HTTP ${response.code}")
-                        return@use DownloadResult.Failed(UpdateFailure.NETWORK)
+                        return@awaitUse DownloadResult.Failed(UpdateFailure.NETWORK)
                     }
                     // At most one byte past expectedSize: that byte already proves
                     // the body cannot match the manifest, and reading on would only

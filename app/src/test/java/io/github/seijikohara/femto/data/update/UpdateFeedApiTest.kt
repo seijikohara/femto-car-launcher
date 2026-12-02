@@ -1,5 +1,10 @@
 package io.github.seijikohara.femto.data.update
 
+import io.github.seijikohara.femto.testfixtures.CallRecorder
+import io.github.seijikohara.femto.testfixtures.StalledBodyServer
+import io.github.seijikohara.femto.testfixtures.cancelOnceReady
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -325,6 +330,34 @@ class UpdateFeedApiTest {
             assertFalse(partOf(target).exists())
         }
 
+    // Real threads: the read blocks on a stalled body while the cancel arrives from another thread.
+    @Test
+    fun `a cancel during a stalled body cancels the call and leaves neither the target nor a part file`() {
+        val body = apkBody(STALLED_BODY_LENGTH).encodeToByteArray()
+        val sent = body.copyOf(STALLED_SENT_BYTES)
+        StalledBodyServer(bodyLength = body.size.toLong(), sentBytes = sent).use { stalled ->
+            val recorder = CallRecorder()
+            val api =
+                UpdateFeedApi(
+                    client = recorder.client,
+                    feedBase = stalled.url("/releases"),
+                    userAgent = USER_AGENT,
+                    ioDispatcher = Dispatchers.IO,
+                )
+            val target = target()
+
+            val outcome =
+                cancelOnceReady(ready = { partOf(target).length() == sent.size.toLong() }) {
+                    api.download(stalled.url("/releases/download/nightly/app.apk"), target, body.size.toLong()) {}
+                }
+
+            assertIs<CancellationException>(outcome.exceptionOrNull())
+            assertTrue(recorder.calls.single().isCanceled())
+            assertFalse(target.exists())
+            assertFalse(partOf(target).exists())
+        }
+    }
+
     @Test
     fun `a target directory that cannot be created is a storage failure`() =
         runTest {
@@ -408,6 +441,10 @@ class UpdateFeedApiTest {
         const val USER_AGENT = "FemtoCarLauncher/test (+https://example.test)"
         const val RELEASES = "https://example.test/owner/repo/releases"
         const val DAY_MS = 24L * 60 * 60 * 1000
+
+        // More than one 64 KB chunk and less than the body: the copy has written and is blocked on the rest.
+        const val STALLED_BODY_LENGTH = 1_000_000
+        const val STALLED_SENT_BYTES = 100_000
         const val REDIRECTED_MANIFEST_PATH = "/assets/femto-car-launcher-update.json"
         const val MANIFEST_SHA256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         const val MANIFEST_APK_URL =

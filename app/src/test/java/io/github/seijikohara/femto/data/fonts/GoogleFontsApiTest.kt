@@ -1,5 +1,11 @@
 package io.github.seijikohara.femto.data.fonts
 
+import io.github.seijikohara.femto.testfixtures.CallRecorder
+import io.github.seijikohara.femto.testfixtures.StalledBodyServer
+import io.github.seijikohara.femto.testfixtures.cancelOnceReady
+import io.github.seijikohara.femto.testfixtures.digitBytes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -14,6 +20,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -130,6 +137,28 @@ class GoogleFontsApiTest {
             )
         }
 
+    // Real threads: the read blocks on a stalled body while the cancel arrives from another thread.
+    @Test
+    fun `a cancel during a stalled body cancels the call and leaves neither the target nor a part file`() {
+        val sent = digitBytes(STALLED_SENT_BYTES)
+        StalledBodyServer(bodyLength = STALLED_BODY_LENGTH, sentBytes = sent).use { stalled ->
+            val recorder = CallRecorder()
+            val api = GoogleFontsApi(recorder.client, metadataBaseUrl = stalled.url("/"), ioDispatcher = Dispatchers.IO)
+            val target = File(tempFolder.root, "roboto/variable.ttf")
+            val part = File(target.parentFile, "variable.ttf.part")
+
+            val outcome =
+                cancelOnceReady(ready = { part.length() == sent.size.toLong() }) {
+                    api.downloadTo(stalled.url("/vf.ttf"), target)
+                }
+
+            assertIs<CancellationException>(outcome.exceptionOrNull())
+            assertTrue(recorder.calls.single().isCanceled())
+            assertFalse(target.exists())
+            assertFalse(part.exists())
+        }
+    }
+
     private fun TestScope.newApi(): GoogleFontsApi =
         GoogleFontsApi(
             client,
@@ -139,6 +168,10 @@ class GoogleFontsApiTest {
 
     private companion object {
         const val FONT_BYTES = "not really a ttf"
+
+        // More than one 64 KB chunk and less than the body: the copy has written and is blocked on the rest.
+        const val STALLED_BODY_LENGTH = 1_000_000L
+        const val STALLED_SENT_BYTES = 100_000
 
         const val CATALOG_BODY = """
             {

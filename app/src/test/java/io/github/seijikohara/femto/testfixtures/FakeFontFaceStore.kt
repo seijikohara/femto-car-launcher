@@ -11,8 +11,9 @@ import java.io.File
  * In-memory [FontFaceStore] for repository tests. Downloads succeed instantly by
  * default; a family in [failing] resolves to null (the offline path), and
  * [gateDownload] holds a download in flight until the test releases it. The gate
- * waits inside [NonCancellable] to model the real cache's blocking OkHttp write,
- * which a cancelled resolve pass cannot interrupt mid-stream.
+ * waits inside [NonCancellable], so a cancelled resolve pass stays in flight until
+ * the test releases it: a stretched stand-in for the moment the real download
+ * takes to stop after a cancel cancels its call.
  */
 internal class FakeFontFaceStore : FontFaceStore {
     private val store = mutableMapOf<String, CachedFont>()
