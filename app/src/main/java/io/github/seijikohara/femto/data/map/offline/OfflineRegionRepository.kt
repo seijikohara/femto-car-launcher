@@ -4,11 +4,11 @@ import android.content.Context
 import android.os.storage.StorageManager
 import android.util.Log
 import androidx.core.content.getSystemService
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.download.TransferResult
 import io.github.seijikohara.femto.data.common.download.allocatableBytesOrZero
-import io.github.seijikohara.femto.data.common.download.downloadHttpClient
 import io.github.seijikohara.femto.data.common.download.hasRoomFor
 import io.github.seijikohara.femto.data.common.femtoUserAgent
 import io.github.seijikohara.femto.data.display.DisplayPreferences
@@ -444,7 +444,7 @@ internal class OfflineRegionRepository internal constructor(
             val snapshotSizes by lazy { snapshotSizesOf(app) }
             val noBackupDir = app.noBackupFilesDir
             val storage = app.getSystemService<StorageManager>()
-            val feed = RegionFeedApi(downloadHttpClient(), femtoUserAgent)
+            val feed = RegionFeedApi(HttpClients.download, femtoUserAgent)
             return OfflineRegionRepository(
                 files =
                     OfflineRegionFiles(

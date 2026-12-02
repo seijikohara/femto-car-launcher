@@ -5,6 +5,7 @@ package io.github.seijikohara.femto.data.fonts
 import android.content.Context
 import android.util.Log
 import io.github.seijikohara.femto.BuildConfig
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.LenientJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
-import okhttp3.OkHttpClient
 import java.io.File
 
 private const val TAG = "FontRepository"
@@ -331,8 +331,7 @@ internal class FontRepository internal constructor(
 
         private fun create(context: Context): FontRepository {
             val app = context.applicationContext
-            val client = OkHttpClient()
-            val api = GoogleFontsApi(client, metadataBaseUrl = BuildConfig.FONTS_METADATA_BASE_URL)
+            val api = GoogleFontsApi(HttpClients.plain, metadataBaseUrl = BuildConfig.FONTS_METADATA_BASE_URL)
             val cacheRoot = File(app.filesDir, "google_fonts")
             return FontRepository(
                 api = FontCatalogSource(api::catalog),

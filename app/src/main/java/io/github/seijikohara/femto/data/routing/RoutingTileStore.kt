@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.routing
 import android.content.Context
 import android.os.storage.StorageManager
 import androidx.core.content.getSystemService
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.allOrNull
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
@@ -11,7 +12,6 @@ import io.github.seijikohara.femto.data.common.download.RemoteFileFeed
 import io.github.seijikohara.femto.data.common.download.RevalidationResult
 import io.github.seijikohara.femto.data.common.download.TransferResult
 import io.github.seijikohara.femto.data.common.download.allocatableBytesOrZero
-import io.github.seijikohara.femto.data.common.download.downloadHttpClient
 import io.github.seijikohara.femto.data.common.download.hasRoomFor
 import io.github.seijikohara.femto.data.common.femtoUserAgent
 import io.github.seijikohara.femto.data.common.syncToDisk
@@ -464,7 +464,7 @@ internal class RoutingTileStore(
                             root = routingDir(app),
                             feed =
                                 RemoteFileApi(
-                                    downloadHttpClient(),
+                                    HttpClients.download,
                                     femtoUserAgent,
                                     hostPrefix = ROUTING_TILE_HOST_PREFIX,
                                 ),

@@ -256,16 +256,6 @@ internal class RemoteFileApi(
             }.build()
 }
 
-/** The client the app uses for these hosts: no cache, no redirects. */
-internal fun downloadHttpClient(): OkHttpClient =
-    OkHttpClient
-        .Builder()
-        .cache(null)
-        // A redirect could lead off the one host every request is pinned to; it is a failure instead.
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
-
 /** A request to [url] that names the app. */
 internal fun requestTo(
     url: String,

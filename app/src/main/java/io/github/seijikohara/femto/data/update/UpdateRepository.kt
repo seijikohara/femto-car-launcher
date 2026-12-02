@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.clock.ClockRepository
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.femtoUserAgent
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.VehicleMotion
@@ -31,7 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -832,11 +832,11 @@ internal class UpdateRepository internal constructor(
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val repository =
                 UpdateRepository(
-                    // Its own client, without the shared 5 MiB HTTP disk cache: a
+                    // The plain client, without the shared 5 MiB HTTP disk cache: a
                     // ~45 MB APK would only churn it.
                     feed =
                         UpdateFeedApi(
-                            client = OkHttpClient(),
+                            client = HttpClients.plain,
                             feedBase = feedBase,
                             userAgent = femtoUserAgent,
                         ),
