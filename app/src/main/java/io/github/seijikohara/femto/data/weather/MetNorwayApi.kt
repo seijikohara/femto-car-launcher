@@ -2,12 +2,12 @@ package io.github.seijikohara.femto.data.weather
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
+import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.download.requestTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.net.HttpURLConnection
 import java.util.Locale
@@ -54,8 +54,6 @@ internal class MetNorwayApi(
     // java.time.Instant so the name never collides with the DTO's nested type.
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
-
     // Epoch-millis horizon announced by a 429 Retry-After; no request leaves
     // before it. Not synchronized: forecast() runs serialized under the
     // repository's refresh mutex.
@@ -109,7 +107,7 @@ internal class MetNorwayApi(
                             if (response.code == HttpURLConnection.HTTP_NOT_AUTHORITATIVE) {
                                 Log.w(TAG, "forecast served with 203 — beta/deprecated product")
                             }
-                            json.decodeFromString<MetForecast>(response.body.string())
+                            LenientJson.decodeFromString<MetForecast>(response.body.string())
                         }
                     }
                 }

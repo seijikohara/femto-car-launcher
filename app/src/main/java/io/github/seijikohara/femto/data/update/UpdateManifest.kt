@@ -1,7 +1,7 @@
 package io.github.seijikohara.femto.data.update
 
+import io.github.seijikohara.femto.data.common.LenientJson
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -12,10 +12,6 @@ internal const val SUPPORTED_MANIFEST_SCHEMA_VERSION = 1
 
 // A SHA-256 digest as CI's sha256sum prints it: 64 lowercase hex digits.
 private val Sha256Hex = Regex("[0-9a-f]{64}")
-
-// ignoreUnknownKeys: a schema-1 manifest may gain fields this build does not
-// know, and those must not make it unreadable.
-private val ManifestJson = Json { ignoreUnknownKeys = true }
 
 /**
  * The manifest CI publishes beside every release APK: which build the
@@ -76,6 +72,6 @@ private fun isServedBy(
     } == true
 
 /** Decode [text] as a manifest; throws when it is not one. */
-internal fun parseUpdateManifest(text: String): UpdateManifest = ManifestJson.decodeFromString<UpdateManifest>(text)
+internal fun parseUpdateManifest(text: String): UpdateManifest = LenientJson.decodeFromString<UpdateManifest>(text)
 
-internal fun UpdateManifest.toJson(): String = ManifestJson.encodeToString(this)
+internal fun UpdateManifest.toJson(): String = LenientJson.encodeToString(this)

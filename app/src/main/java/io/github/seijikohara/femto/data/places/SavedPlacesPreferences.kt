@@ -7,12 +7,12 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 private const val TAG = "SavedPlacesPreferences"
 
@@ -82,10 +82,6 @@ internal const val SAVED_PLACES_STORE_NAME = "saved_places"
 internal val Context.savedPlacesDataStore: DataStore<Preferences> by
     preferencesDataStore(name = SAVED_PLACES_STORE_NAME)
 
-// ignoreUnknownKeys: a later build may add fields, and a downgrade must still
-// read the places it understands.
-private val PlacesJson = Json { ignoreUnknownKeys = true }
-
 /**
  * The destination panel's saved places, in insertion order (newest last, so a
  * place keeps its position as others are added). Location data: the store
@@ -135,7 +131,7 @@ internal class SavedPlacesPreferences(
         context.savedPlacesDataStore.editOrLog(TAG) { prefs ->
             prefs.placesOrNull()?.let { current ->
                 val id = maxOf(prefs[NEXT_ID_KEY] ?: 1L, (current.maxOfOrNull { it.id } ?: 0L) + 1)
-                prefs[PLACES_KEY] = PlacesJson.encodeToString(current + SavedPlace(id, label, target))
+                prefs[PLACES_KEY] = LenientJson.encodeToString(current + SavedPlace(id, label, target))
                 prefs[NEXT_ID_KEY] = id + 1
             }
         }
@@ -144,7 +140,7 @@ internal class SavedPlacesPreferences(
     override suspend fun delete(id: Long) {
         context.savedPlacesDataStore.editOrLog(TAG) { prefs ->
             prefs.placesOrNull()?.let { current ->
-                prefs[PLACES_KEY] = PlacesJson.encodeToString(current.filterNot { it.id == id })
+                prefs[PLACES_KEY] = LenientJson.encodeToString(current.filterNot { it.id == id })
             }
         }
     }
@@ -161,7 +157,7 @@ internal class SavedPlacesPreferences(
                 .placesOrNull()
                 ?.takeIf { current -> current.any { it.id == id } }
                 ?.let { current ->
-                    prefs[PLACES_KEY] = PlacesJson.encodeToString(
+                    prefs[PLACES_KEY] = LenientJson.encodeToString(
                         current.map { if (it.id == id) it.copy(name = placeNameOrNull(name, it.label)) else it },
                     )
                 }
@@ -187,6 +183,6 @@ internal class SavedPlacesPreferences(
 
 // The log names the failure class only: the stored text is location data.
 private fun storedPlacesOrNull(json: String): List<SavedPlace>? =
-    runCatching { PlacesJson.decodeFromString<List<SavedPlace>>(json) }
+    runCatching { LenientJson.decodeFromString<List<SavedPlace>>(json) }
         .onFailure { Log.w(TAG, "saved places unreadable: ${it.javaClass.simpleName}") }
         .getOrNull()

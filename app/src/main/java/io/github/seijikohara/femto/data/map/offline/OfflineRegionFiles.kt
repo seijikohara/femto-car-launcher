@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import io.github.seijikohara.femto.data.common.ATOMIC_WRITE_TEMP_SUFFIX
+import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.syncToDisk
 import io.github.seijikohara.femto.data.common.writeAtomically
 import kotlinx.serialization.KSerializer
@@ -56,11 +57,7 @@ internal fun PendingDownloadRecord.toSavedRecord(savedAtEpochMs: Long): SavedReg
     )
 
 // encodeDefaults keeps `version` in every written record; the default alone would drop it from the file.
-private val RecordJson =
-    Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+private val RecordJson = Json(LenientJson) { encodeDefaults = true }
 
 private const val REGIONS_DIR = "regions"
 private const val PENDING_FILE_NAME = "pending.json"

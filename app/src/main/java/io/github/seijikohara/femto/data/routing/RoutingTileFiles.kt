@@ -1,10 +1,10 @@
 package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
+import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.writeAtomically
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.json.Json
 import java.io.File
 
 private const val ROUTING_DIR = "routing"
@@ -14,8 +14,6 @@ private const val DOWNLOADS_DIR = "downloads"
 internal const val TILE_SUFFIX = ".rd5"
 private const val PART_SUFFIX = ".rd5.part"
 private const val RECORD_SUFFIX = ".json"
-
-private val RecordJson = Json { ignoreUnknownKeys = true }
 
 /**
  * The routing data's files under [root]: the tiles, the record beside each, and the parts and pending records of
@@ -51,14 +49,14 @@ internal class RoutingTileFiles(
     ): Boolean =
         writeAtomically(
             recordFile(name),
-            RecordJson.encodeToString(RoutingTileRecord.serializer(), RoutingTileRecord(file, clock())).toByteArray(),
+            LenientJson.encodeToString(RoutingTileRecord.serializer(), RoutingTileRecord(file, clock())).toByteArray(),
         )
 
     fun writePending(
         name: String,
         file: RemoteFile,
     ): Boolean =
-        writeAtomically(pendingFile(name), RecordJson.encodeToString(RemoteFile.serializer(), file).toByteArray())
+        writeAtomically(pendingFile(name), LenientJson.encodeToString(RemoteFile.serializer(), file).toByteArray())
 
     fun discardDownload(name: String) = listOf(partFile(name), pendingFile(name)).forEach(File::delete)
 }
@@ -71,5 +69,5 @@ internal fun File.deletedOrAbsent(): Boolean = delete() || !exists()
 // A record that cannot be read counts as none: the tile is then fetched or checked again, which rewrites it.
 private fun <T> File.decodedOrNull(serializer: KSerializer<T>): T? =
     takeIf { it.isFile }?.let { file ->
-        runCatching { RecordJson.decodeFromString(serializer, file.readText()) }.getOrNull()
+        runCatching { LenientJson.decodeFromString(serializer, file.readText()) }.getOrNull()
     }

@@ -5,6 +5,7 @@ package io.github.seijikohara.femto.data.fonts
 import android.content.Context
 import android.util.Log
 import io.github.seijikohara.femto.BuildConfig
+import io.github.seijikohara.femto.data.common.LenientJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.io.File
 
@@ -99,7 +99,6 @@ internal class FontRepository internal constructor(
     private val catalogFile: File,
     private val scope: CoroutineScope,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
     private val catalogSerializer = ListSerializer(GoogleFontFamily.serializer())
 
     val selection: StateFlow<FontSelection> =
@@ -308,14 +307,17 @@ internal class FontRepository internal constructor(
     private suspend fun readCatalogDisk(): List<GoogleFontFamily>? =
         withContext(Dispatchers.IO) {
             runCatching {
-                catalogFile.takeIf { it.isFile }?.readText()?.let { json.decodeFromString(catalogSerializer, it) }
+                catalogFile
+                    .takeIf { it.isFile }
+                    ?.readText()
+                    ?.let { LenientJson.decodeFromString(catalogSerializer, it) }
             }.onFailure { Log.w(TAG, "catalog disk read failed", it) }
                 .getOrNull()
         }
 
     private suspend fun writeCatalogDisk(families: List<GoogleFontFamily>) =
         withContext(Dispatchers.IO) {
-            runCatching { catalogFile.writeText(json.encodeToString(catalogSerializer, families)) }
+            runCatching { catalogFile.writeText(LenientJson.encodeToString(catalogSerializer, families)) }
                 .onFailure { Log.w(TAG, "catalog disk write failed", it) }
             Unit
         }
