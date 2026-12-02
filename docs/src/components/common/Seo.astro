@@ -1,5 +1,5 @@
 ---
-import siteConfig, { resolvedOgLocale } from "@/site.config";
+import siteConfig from "@/site.config";
 import { withBase } from "@/lib/url";
 
 export interface Props {
@@ -53,7 +53,7 @@ const jsonLd = {
 <meta property="og:url" content={canonicalURL} />
 <meta property="og:site_name" content={siteConfig.name} />
 <meta property="og:image" content={ogImageURL} />
-<meta property="og:locale" content={resolvedOgLocale} />
+<meta property="og:locale" content={siteConfig.ogLocale} />
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image" />
