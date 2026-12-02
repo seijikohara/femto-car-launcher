@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { entry, siteManifest, value } from "./fixtures";
 import type { SiteManifest } from "./manifest";
 import {
     buildMatrix,
@@ -8,22 +9,7 @@ import {
     serializeState,
 } from "./matrix";
 
-const value = (id: string) => ({ id, label: id });
-const entry = (geometry: string, scale: string, theme: string) => ({
-    id: `${geometry}__${scale}__${theme}`,
-    widthDp: 800,
-    heightDp: 480,
-    values: { geometry, scale, theme },
-    full: `full/${geometry}__${scale}__${theme}.webp`,
-    thumb: `thumb/${geometry}__${scale}__${theme}.webp`,
-    widthPx: 800,
-    heightPx: 480,
-});
-
-const manifest: SiteManifest = {
-    schemaVersion: 1,
-    generatedAt: "2026-09-20T12:00:00Z",
-    gitSha: "abc1234",
+const manifest: SiteManifest = siteManifest({
     axes: [
         {
             id: "geometry",
@@ -43,14 +29,14 @@ const manifest: SiteManifest = {
     ],
     // A filtered subset: head-unit has no "large" light render.
     entries: [
-        entry("floor", "small", "light"),
-        entry("floor", "medium", "light"),
-        entry("floor", "large", "light"),
-        entry("head-unit", "small", "light"),
-        entry("head-unit", "medium", "light"),
-        entry("floor", "small", "dark"),
+        entry({ geometry: "floor", scale: "small", theme: "light" }),
+        entry({ geometry: "floor", scale: "medium", theme: "light" }),
+        entry({ geometry: "floor", scale: "large", theme: "light" }),
+        entry({ geometry: "head-unit", scale: "small", theme: "light" }),
+        entry({ geometry: "head-unit", scale: "medium", theme: "light" }),
+        entry({ geometry: "floor", scale: "small", theme: "dark" }),
     ],
-};
+});
 
 const withOpen = (id: string) => ({ ...defaultState(manifest), open: id });
 
@@ -196,10 +182,7 @@ describe("serializeState", () => {
         // The 3-axis fixture above always leaves exactly one remaining axis,
         // which can never expose an ordering bug in the per-remaining-axis
         // loop; this local 4-axis manifest leaves two (theme, dock).
-        const fourAxisManifest: SiteManifest = {
-            schemaVersion: 1,
-            generatedAt: "2026-09-20T12:00:00Z",
-            gitSha: "abc1234",
+        const fourAxisManifest: SiteManifest = siteManifest({
             axes: [
                 {
                     id: "geometry",
@@ -223,38 +206,20 @@ describe("serializeState", () => {
                 },
             ],
             entries: [
-                {
-                    id: "floor__small__dark__left",
-                    widthDp: 800,
-                    heightDp: 480,
-                    values: {
-                        geometry: "floor",
-                        scale: "small",
-                        theme: "dark",
-                        dock: "left",
-                    },
-                    full: "full/floor__small__dark__left.webp",
-                    thumb: "thumb/floor__small__dark__left.webp",
-                    widthPx: 800,
-                    heightPx: 480,
-                },
-                {
-                    id: "floor__small__light__right",
-                    widthDp: 800,
-                    heightDp: 480,
-                    values: {
-                        geometry: "floor",
-                        scale: "small",
-                        theme: "light",
-                        dock: "right",
-                    },
-                    full: "full/floor__small__light__right.webp",
-                    thumb: "thumb/floor__small__light__right.webp",
-                    widthPx: 800,
-                    heightPx: 480,
-                },
+                entry({
+                    geometry: "floor",
+                    scale: "small",
+                    theme: "dark",
+                    dock: "left",
+                }),
+                entry({
+                    geometry: "floor",
+                    scale: "small",
+                    theme: "light",
+                    dock: "right",
+                }),
             ],
-        };
+        });
         const state = parseState("?theme=dark&dock=left", fourAxisManifest);
         expect(serializeState(state, fourAxisManifest)).toBe(
             "?rows=geometry&cols=scale&theme=dark&dock=left",
@@ -320,7 +285,11 @@ describe("buildMatrix", () => {
             ...manifest,
             entries: [
                 {
-                    ...entry("head-unit", "large", "dark"),
+                    ...entry({
+                        geometry: "head-unit",
+                        scale: "large",
+                        theme: "dark",
+                    }),
                     values: {
                         theme: "dark",
                         scale: "large",
@@ -349,11 +318,10 @@ describe("buildMatrix", () => {
         const partial: SiteManifest = {
             ...manifest,
             entries: [
-                {
-                    ...entry("floor", "small", "light"),
-                    id: "floor__small__",
-                    values: { geometry: "floor", scale: "small" },
-                },
+                entry(
+                    { geometry: "floor", scale: "small" },
+                    { id: "floor__small__" },
+                ),
             ],
         };
         const matrix = buildMatrix(partial, defaultState(partial));
@@ -368,11 +336,11 @@ describe("buildMatrix", () => {
         const duplicated: SiteManifest = {
             ...manifest,
             entries: [
-                entry("floor", "small", "light"),
-                {
-                    ...entry("floor", "small", "light"),
-                    full: "full/second.webp",
-                },
+                entry({ geometry: "floor", scale: "small", theme: "light" }),
+                entry(
+                    { geometry: "floor", scale: "small", theme: "light" },
+                    { full: "full/second.webp" },
+                ),
             ],
         };
         const matrix = buildMatrix(duplicated, defaultState(duplicated));
@@ -426,8 +394,8 @@ describe("neighbourId", () => {
         const gapManifest: SiteManifest = {
             ...manifest,
             entries: [
-                entry("floor", "small", "light"),
-                entry("floor", "large", "light"),
+                entry({ geometry: "floor", scale: "small", theme: "light" }),
+                entry({ geometry: "floor", scale: "large", theme: "light" }),
             ],
         };
         expect(
