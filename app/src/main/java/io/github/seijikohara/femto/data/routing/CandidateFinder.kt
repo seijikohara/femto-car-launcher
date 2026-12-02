@@ -7,7 +7,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -157,9 +156,12 @@ internal class CandidateFinder(
             mutableLastSearch.update { it?.copy(ending = CandidateSearchEnding.STOPPED) }
             return
         }
+        // A search for a choice that has closed, or a session that has ended, finds nothing anyone will see, and it
+        // holds the planner, so it stops at once.
         val ending =
             if (store.setFinding(session, true)) {
-                whileChoosing(session) { findAlternatives(active, origin, references) } ?: CandidateSearchEnding.STOPPED
+                store.runUntil({ it.choiceEnded(session) }) { findAlternatives(active, origin, references) }
+                    ?: CandidateSearchEnding.STOPPED
             } else {
                 CandidateSearchEnding.STOPPED
             }
@@ -174,7 +176,7 @@ internal class CandidateFinder(
         references: List<File>,
     ) {
         store.active
-            .first { it?.session != session || !it.choosing }
+            .first { it.choiceEnded(session) }
             ?.takeIf { it.session == session }
             ?.let { closed ->
                 references.filter { it != closed.reference }.forEach { it.delete() }
@@ -233,25 +235,6 @@ internal class CandidateFinder(
             RouteResult.Failed(e.message ?: e.toString())
         }
 
-    // A search for a choice that has closed, or a session that has ended, finds nothing anyone will see, and it holds
-    // the planner, so it stops at once; null then, else what [block] returned.
-    private suspend fun <T : Any> whileChoosing(
-        session: Long,
-        block: suspend () -> T,
-    ): T? =
-        coroutineScope {
-            var result: T? = null
-            val work = launch { result = block() }
-            val watch =
-                launch {
-                    store.active.first { it?.session != session || !it.choosing }
-                    work.cancel()
-                }
-            work.join()
-            watch.cancel()
-            result
-        }
-
     private class RunningSearch(
         val session: Long,
         val whole: Job,
@@ -288,6 +271,10 @@ internal class CandidateFinder(
             }
     }
 }
+
+// The choice of [session] has ended: it closed, or another session or none is active. The search stops and the
+// clean-up deletes the unchosen references at this one moment, so the two never disagree on when a choice is over.
+private fun ActiveRoute?.choiceEnded(session: Long): Boolean = this?.session != session || !choosing
 
 // The share of this route's points that lie on [other]'s line. BRouter places both on the same road nodes, so a
 // shared stretch of road gives the same points exactly.
