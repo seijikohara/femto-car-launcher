@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.storage.StorageManager
 import androidx.core.content.getSystemService
 import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.common.allOrNull
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
@@ -450,28 +451,24 @@ internal class RoutingTileStore(
     private fun tileUrl(name: String) = hostPrefix + name + TILE_SUFFIX
 
     companion object {
-        @Volatile
-        private var instance: RoutingTileStore? = null
-
         // Construction touches no file and opens no connection.
-        fun get(context: Context): RoutingTileStore =
-            instance ?: synchronized(this) {
-                instance ?: context.applicationContext
-                    .let { app ->
-                        val noBackupDir = app.noBackupFilesDir
-                        val storage = app.getSystemService<StorageManager>()
-                        RoutingTileStore(
-                            root = routingDir(app),
-                            feed =
-                                RemoteFileApi(
-                                    HttpClients.download,
-                                    femtoUserAgent,
-                                    hostPrefix = ROUTING_TILE_HOST_PREFIX,
-                                ),
-                            freeBytes = { storage?.allocatableBytesOrZero(noBackupDir) ?: 0L },
-                        )
-                    }.also { instance = it }
+        private val holder =
+            ProcessSingleton { app ->
+                val noBackupDir = app.noBackupFilesDir
+                val storage = app.getSystemService<StorageManager>()
+                RoutingTileStore(
+                    root = routingDir(app),
+                    feed =
+                        RemoteFileApi(
+                            HttpClients.download,
+                            femtoUserAgent,
+                            hostPrefix = ROUTING_TILE_HOST_PREFIX,
+                        ),
+                    freeBytes = { storage?.allocatableBytesOrZero(noBackupDir) ?: 0L },
+                )
             }
+
+        fun get(context: Context): RoutingTileStore = holder.get(context)
     }
 }
 
