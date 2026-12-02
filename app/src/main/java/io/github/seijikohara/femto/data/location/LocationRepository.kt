@@ -21,7 +21,6 @@ import io.github.seijikohara.femto.data.system.SystemStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
@@ -45,9 +44,10 @@ internal class LocationRepository(
     // User-tunable request parameters (see [LocationSettings]); a change while
     // collectors are live tears down and re-registers the platform listener.
     private val settings: Flow<LocationSettings>,
-    // Repository-scoped scope owns the single shared GPS subscription. The default keeps
-    // production wiring trivial; tests inject their own scope to drive shareIn deterministically.
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    // Owns the single shared GPS subscription. LocationGraph passes its own process-lifetime
+    // scope, so the whole location pipeline runs in one scope; tests inject theirs to drive
+    // shareIn deterministically.
+    private val scope: CoroutineScope,
     // Boot clock the recency baseline is judged against, injected for the same reason as the
     // scope: Robolectric's SystemClock starts at zero, so tests would otherwise be unable to
     // place a fix's stamp on either side of "now".
