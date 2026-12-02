@@ -16,6 +16,7 @@ import io.github.seijikohara.femto.data.calendar.CalendarPreferences
 import io.github.seijikohara.femto.data.calendar.CalendarRepository
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.clock.ClockRepository
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import io.github.seijikohara.femto.data.common.WhileUiSubscribedFresh
 import io.github.seijikohara.femto.data.common.catchAsDefault
@@ -76,9 +77,6 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import okhttp3.Cache
-import okhttp3.OkHttpClient
-import java.io.File
 
 // The dashboard's log tag, shared by the holders HomeViewModel builds.
 internal const val HOME_VIEW_MODEL_TAG = "HomeViewModel"
@@ -473,10 +471,6 @@ private data class CoreSignals(
     val updateBadge: Boolean,
 )
 
-// Shared HTTP disk cache size. A forecast response is ~50 KB and Nominatim
-// answers are tiny, so 5 MiB holds days of both with headroom.
-private const val HTTP_CACHE_BYTES = 5L * 1024 * 1024
-
 internal class HomeViewModelFactory(
     private val application: Application,
 ) : ViewModelProvider.Factory {
@@ -498,11 +492,7 @@ internal class HomeViewModelFactory(
         // OkHttp enforces exactly that against the cache — including across
         // process restarts, so a boot-time relaunch reuses a still-fresh entry
         // instead of re-fetching.
-        val httpClient =
-            OkHttpClient
-                .Builder()
-                .cache(Cache(File(application.cacheDir, "http_cache"), HTTP_CACHE_BYTES))
-                .build()
+        val httpClient = HttpClients.cached(application)
         // Default to the on-device platform geocoder: free, no ToS surface, and
         // degrades gracefully where no backend exists. A self-hosted
         // Nominatim-compatible host is opt-in via GEOCODER_BASE_URL (empty by

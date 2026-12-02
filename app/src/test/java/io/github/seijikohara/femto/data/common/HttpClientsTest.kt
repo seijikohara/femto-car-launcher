@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.common
 
 import android.app.Application
+import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,5 +50,14 @@ class HttpClientsTest {
         assertEquals(5L * 1024 * 1024, cached.cache?.maxSize())
         assertEquals("http_cache", cached.cache?.directory?.name)
         assertSame(cached, HttpClients.cached(application))
+    }
+
+    @Test
+    fun `another context of the same application gets the same client and cache`() {
+        val cached = HttpClients.cached(application)
+        val other = HttpClients.cached(ContextWrapper(application))
+
+        assertSame(cached, other)
+        assertSame(cached.cache, other.cache)
     }
 }

@@ -35,7 +35,7 @@ private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.4f
  *   caller — never defaulted.
  * - **Coordinates**: lat/lon go out rounded to four decimals — see [coordinate].
  * - **Caching**: the injected [client] is expected to carry a disk `Cache` (see
- *   `HomeViewModelFactory`); OkHttp then enforces standard HTTP semantics — no
+ *   `HttpClients.cached`); OkHttp then enforces standard HTTP semantics — no
  *   request before the server's `Expires` horizon, revalidation with
  *   `If-Modified-Since`, transparent 304 reuse — and the entries survive process
  *   restarts. Without a cache every refresh degrades to a full fetch.
