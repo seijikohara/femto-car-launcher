@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.data.common.download.FileWriteException
 import io.github.seijikohara.femto.data.common.download.copyChunks
 import io.github.seijikohara.femto.data.common.download.openForWriting
 import io.github.seijikohara.femto.data.common.download.requestTo
+import io.github.seijikohara.femto.data.common.retryAfterMsOrNull
 import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,11 +28,6 @@ private const val MANIFEST_ASSET_NAME = "femto-car-launcher-update.json"
 // does not send), wait a minute: GitHub's rate-limit guidance asks for at
 // least that.
 private const val RATE_LIMIT_FALLBACK_MS = 60_000L
-
-// A longer Retry-After is taken as a day: far beyond any wait GitHub asks for,
-// and it keeps the conversion to milliseconds from overflowing into a horizon
-// in the past.
-private const val MAX_RETRY_AFTER_SECONDS = 24L * 60 * 60
 
 /**
  * The largest manifest body read. A manifest is a few hundred bytes; a body
@@ -125,14 +121,7 @@ internal class UpdateFeedApi(
 
                         response.code == HttpURLConnection.HTTP_FORBIDDEN ||
                             response.code == HTTP_TOO_MANY_REQUESTS -> {
-                            val waitMs =
-                                response
-                                    .header("Retry-After")
-                                    ?.trim()
-                                    ?.toLongOrNull()
-                                    ?.takeIf { it >= 0 }
-                                    ?.coerceAtMost(MAX_RETRY_AFTER_SECONDS)
-                                    ?.let { it * 1000 } ?: RATE_LIMIT_FALLBACK_MS
+                            val waitMs = response.retryAfterMsOrNull() ?: RATE_LIMIT_FALLBACK_MS
                             retryAfterUntilMs = nowMs() + waitMs
                             Log.w(TAG, "manifest HTTP ${response.code}; lookups paused for ${waitMs / 1000}s")
                             FeedResult.Unavailable(UpdateFailure.RATE_LIMITED)

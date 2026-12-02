@@ -5,6 +5,7 @@ import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
 import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.await
 import io.github.seijikohara.femto.data.common.download.requestTo
+import io.github.seijikohara.femto.data.common.retryAfterMsOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,15 +84,10 @@ internal class MetNorwayApi(
                 client.newCall(request).await().use { response ->
                     when {
                         response.code == HTTP_TOO_MANY_REQUESTS -> {
-                            // Honour the server's horizon. Absent (or in the
-                            // HTTP-date form, which MET does not use), pacing
+                            // Honour the server's horizon. Absent, negative (or in
+                            // the HTTP-date form, which MET does not use), pacing
                             // falls to the repository's attempt floor alone.
-                            retryAfterUntilMs =
-                                response
-                                    .header("Retry-After")
-                                    ?.trim()
-                                    ?.toLongOrNull()
-                                    ?.let { nowMs() + it * 1000 }
+                            retryAfterUntilMs = response.retryAfterMsOrNull()?.let { nowMs() + it }
                             Log.w(TAG, "forecast HTTP 429; Retry-After horizon ${retryAfterUntilMs ?: "unset"}")
                             null
                         }

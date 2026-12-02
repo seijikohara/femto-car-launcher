@@ -142,6 +142,40 @@ class MetNorwayApiTest {
         }
 
     @Test
+    fun `a negative Retry-After announces no horizon`() =
+        runTest {
+            // Negative seconds whose conversion to milliseconds would wrap into
+            // a horizon in the future.
+            server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "${Long.MIN_VALUE / 10}"))
+            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+
+            val api = newApi(nowMs = { 0L })
+            assertNull(api.forecast(LAT, LON))
+            // Taken as absent: pacing falls to the repository's attempt floor.
+            assertNotNull(api.forecast(LAT, LON))
+            assertEquals(2, server.requestCount)
+        }
+
+    @Test
+    fun `a Retry-After past a day refuses requests for a day, not for ever`() =
+        runTest {
+            var now = 0L
+            val api = newApi(nowMs = { now })
+            // Seconds that would overflow once turned into milliseconds.
+            server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "${Long.MAX_VALUE / 10}"))
+
+            assertNull(api.forecast(LAT, LON))
+            now = DAY_MS - 1_000L
+            assertNull(api.forecast(LAT, LON))
+            assertEquals(1, server.requestCount)
+
+            now = DAY_MS
+            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            assertNotNull(api.forecast(LAT, LON))
+            assertEquals(2, server.requestCount)
+        }
+
+    @Test
     fun `parses a 203 beta-product response body`() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(203).setBody(FORECAST_BODY))
@@ -164,6 +198,7 @@ class MetNorwayApiTest {
         const val USER_AGENT = "FemtoCarLauncher/test (+https://example.com)"
         const val LAST_MODIFIED = "Fri, 01 May 2026 11:00:00 GMT"
         const val CACHE_BYTES = 1L * 1024 * 1024
+        const val DAY_MS = 24L * 60 * 60 * 1000
 
         fun httpDate(instant: Instant): String =
             DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).format(instant)
