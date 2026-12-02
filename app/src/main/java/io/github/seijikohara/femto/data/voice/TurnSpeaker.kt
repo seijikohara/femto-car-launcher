@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.voice
 
 import android.content.Context
 import android.util.Log
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.common.runCatchingExceptionsUnlessCancelled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -402,20 +403,16 @@ internal class TurnSpeaker(
     }
 
     companion object {
-        @Volatile
-        private var instance: TurnSpeaker? = null
-
-        fun get(context: Context): TurnSpeaker =
-            instance ?: synchronized(this) {
-                instance ?: context.applicationContext
-                    .let { app ->
-                        TurnSpeaker(
-                            engines = PlatformSpeechEnginePort(app),
-                            sessions = PlatformSpeechSessions(app),
-                            focus = PlatformSoundFocus(app),
-                            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-                        )
-                    }.also { instance = it }
+        private val holder =
+            ProcessSingleton { app ->
+                TurnSpeaker(
+                    engines = PlatformSpeechEnginePort(app),
+                    sessions = PlatformSpeechSessions(app),
+                    focus = PlatformSoundFocus(app),
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                )
             }
+
+        fun get(context: Context): TurnSpeaker = holder.get(context)
     }
 }
