@@ -71,6 +71,22 @@ class FontPickerViewModelTest {
         }
 
     @Test
+    fun `an empty search clears the query and lists the whole catalog again`() =
+        runTest {
+            val viewModel = viewModel(FontSlot.LATIN)
+            viewModel.uiState.test {
+                awaitUntil { it.status == PickerStatus.READY }
+                viewModel.onAction(FontPickerAction.Search("noTO"))
+                awaitUntil { it.query == "noTO" && it.status == PickerStatus.READY }
+
+                viewModel.onAction(FontPickerAction.Search(""))
+
+                val cleared = awaitUntil { it.query.isEmpty() }
+                assertEquals(listOf("Inter", "Noto Sans JP", "Roboto"), cleared.families.map { it.family })
+            }
+        }
+
+    @Test
     fun `a failed download is exposed for the affected family`() =
         runTest {
             val cache = FakeFontFaceStore().apply { failing += "Inter" }
