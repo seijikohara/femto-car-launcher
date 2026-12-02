@@ -1,13 +1,11 @@
 package io.github.seijikohara.femto.ui.home
 
-import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.seijikohara.femto.ui.video.VideoAction
@@ -27,7 +25,6 @@ internal fun HomeRoute(
     // windows above the dashboard and would hide the panel, so the host closes them here.
     onReceivePlace: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val online by viewModel.online.collectAsStateWithLifecycle()
@@ -46,8 +43,7 @@ internal fun HomeRoute(
     // The video window's player lives in its own ViewModel, so playback
     // outlives the composition while the launcher is off screen. Building it
     // builds no player: ExoPlayer comes with the first file the window loads.
-    val videoViewModel: VideoViewModel =
-        viewModel(factory = VideoViewModelFactory(context.applicationContext as Application))
+    val videoViewModel: VideoViewModel = viewModel(factory = VideoViewModelFactory)
     val video by videoViewModel.uiState.collectAsStateWithLifecycle()
     val videoPictureVisible by videoViewModel.pictureVisible.collectAsStateWithLifecycle()
     val pickVideo = rememberVideoPicker { uri -> videoViewModel.onAction(VideoAction.FilePicked(uri)) }
