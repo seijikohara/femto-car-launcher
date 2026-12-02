@@ -241,21 +241,36 @@ internal class OfflineRegionRepository internal constructor(
         fileUrl: String,
     ): RegionOffer {
         val limitBytes = limit().bytes
-        val (keptBytes, freeBytes) = withContext(ioDispatcher) { files.keptBytes() to files.freeBytes() }
+        return when (val fit = withContext(ioDispatcher) { fitOf(limitBytes, file.sizeBytes) }) {
+            is Fit.OverLimit -> {
+                RegionOffer.OverLimit(region, file.sizeBytes, fit.decision.overByBytes, fit.decision.limitBytes)
+            }
+
+            is Fit.NoSpace -> {
+                RegionOffer.NoSpace(region, file.sizeBytes, fit.freeBytes)
+            }
+
+            is Fit.Fits -> {
+                RegionOffer.Ready(region, file, fit.keptBytes + file.sizeBytes, limitBytes, fit.freeBytes, fileUrl)
+            }
+        }
+    }
+
+    // The admission rule of a new download, shared by its offer and a restart on another file: the limit is judged
+    // before the free space. Blocking: the callers run it on [ioDispatcher].
+    private fun fitOf(
+        limitBytes: Long?,
+        incomingBytes: Long,
+        extraFreeBytes: Long = 0,
+    ): Fit {
+        val keptBytes = files.keptBytes()
+        val freeBytes = files.freeBytes() + extraFreeBytes
         val decision =
-            storageDecision(limitBytes, keptBytes, reservedBytes = 0, replacedBytes = 0, incomingBytes = file.sizeBytes)
+            storageDecision(limitBytes, keptBytes, reservedBytes = 0, replacedBytes = 0, incomingBytes = incomingBytes)
         return when (decision) {
-            is StorageDecision.OverLimit -> {
-                RegionOffer.OverLimit(region, file.sizeBytes, decision.overByBytes, decision.limitBytes)
-            }
-
-            StorageDecision.Allowed if !hasRoomFor(file.sizeBytes, freeBytes) -> {
-                RegionOffer.NoSpace(region, file.sizeBytes, freeBytes)
-            }
-
-            StorageDecision.Allowed -> {
-                RegionOffer.Ready(region, file, keptBytes + file.sizeBytes, limitBytes, freeBytes, fileUrl)
-            }
+            is StorageDecision.OverLimit -> Fit.OverLimit(decision)
+            StorageDecision.Allowed if !hasRoomFor(incomingBytes, freeBytes) -> Fit.NoSpace(freeBytes)
+            StorageDecision.Allowed -> Fit.Fits(keptBytes, freeBytes)
         }
     }
 
@@ -339,22 +354,13 @@ internal class OfflineRegionRepository internal constructor(
     ): RegionDownloadFailure? {
         val limitBytes = limit().bytes
         return withContext(ioDispatcher) {
-            val decision =
-                storageDecision(
-                    limitBytes,
-                    files.keptBytes(),
-                    reservedBytes = 0,
-                    replacedBytes = 0,
-                    incomingBytes = file.sizeBytes,
-                )
             val part = files.partFile(record.id)
-            val freeBytes = files.freeBytes() + part.length()
-            when {
-                decision is StorageDecision.OverLimit -> OVER_LIMIT
+            when (fitOf(limitBytes, file.sizeBytes, extraFreeBytes = part.length())) {
+                is Fit.OverLimit -> OVER_LIMIT
 
-                !hasRoomFor(file.sizeBytes, freeBytes) -> NO_SPACE
+                is Fit.NoSpace -> NO_SPACE
 
-                else -> STORAGE.takeUnless {
+                is Fit.Fits -> STORAGE.takeUnless {
                     (part.delete() || !part.exists()) &&
                         files.writePending(record.forFile(file))
                 }
@@ -471,6 +477,22 @@ internal class OfflineRegionRepository internal constructor(
                 .getOrNull()
                 .orEmpty()
     }
+}
+
+/** Whether a file fits the storage limit and the free space, with the figures the answer was judged on. */
+private sealed interface Fit {
+    data class Fits(
+        val keptBytes: Long,
+        val freeBytes: Long,
+    ) : Fit
+
+    data class OverLimit(
+        val decision: StorageDecision.OverLimit,
+    ) : Fit
+
+    data class NoSpace(
+        val freeBytes: Long,
+    ) : Fit
 }
 
 private fun RegionOffer.Ready.pendingRecord(): PendingDownloadRecord =
