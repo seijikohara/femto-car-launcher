@@ -20,6 +20,7 @@ import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private enum class Sample { ALPHA, BETA }
@@ -41,6 +42,50 @@ class PreferencesSupportTest {
     @Test
     fun `toEnumOr falls back for a null (absent key)`() {
         assertEquals(Sample.ALPHA, null.toEnumOr(Sample.ALPHA))
+    }
+
+    // --- toEnumOrNull ----------------------------------------------------------
+
+    @Test
+    fun `toEnumOrNull decodes a known name`() {
+        assertEquals(Sample.BETA, "BETA".toEnumOrNull<Sample>())
+    }
+
+    @Test
+    fun `toEnumOrNull returns null for an unknown name`() {
+        assertNull("GAMMA".toEnumOrNull<Sample>())
+    }
+
+    // --- splitStoredList / joinStoredList --------------------------------------
+
+    @Test
+    fun `splitStoredList keeps the stored order`() {
+        assertEquals(listOf("b", "a"), "b\na".splitStoredList("\n"))
+    }
+
+    @Test
+    fun `splitStoredList reads a blank string as an empty list`() {
+        assertEquals(emptyList(), "".splitStoredList("\n"))
+    }
+
+    @Test
+    fun `splitStoredList drops the empty elements of a trailing or doubled separator`() {
+        assertEquals(listOf("a", "b"), "a\n\nb\n".splitStoredList("\n"))
+    }
+
+    @Test
+    fun `splitStoredList splits on the separator it is given only`() {
+        assertEquals(listOf("a", "b\nc"), "a|b\nc".splitStoredList("|"))
+    }
+
+    @Test
+    fun `joinStoredList joins in order with no trailing separator`() {
+        assertEquals("b\na", listOf("b", "a").joinStoredList("\n"))
+    }
+
+    @Test
+    fun `joinStoredList writes an empty list as a blank string`() {
+        assertEquals("", emptyList<String>().joinStoredList("\n"))
     }
 
     // --- catchIoAsDefaults -----------------------------------------------------
