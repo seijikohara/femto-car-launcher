@@ -28,6 +28,13 @@ private const val FORECAST_PATH = "/weatherapi/locationforecast/2.0/complete"
 // and rounding stays nearest the actual fix (a ~11 m grid either way).
 private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.4f", value)
 
+/** What one forecast request brought: the [Received] forecast, or a [WeatherOutcome.NoForecast] saying why none. */
+internal sealed interface ForecastResult {
+    data class Received(
+        val forecast: MetForecast,
+    ) : ForecastResult
+}
+
 /**
  * MET Norway Locationforecast 2.0 client. api.met.no is the only free global JSON
  * forecast usable in a commercial app (Open-Meteo's free tier is non-commercial).
@@ -68,12 +75,12 @@ internal class MetNorwayApi(
     suspend fun forecast(
         latitude: Double,
         longitude: Double,
-    ): MetForecast? =
+    ): ForecastResult =
         withContext(ioDispatcher) {
             val suppressedUntil = retryAfterUntilMs
             if (suppressedUntil != null && nowMs() < suppressedUntil) {
                 Log.w(TAG, "forecast suppressed by Retry-After for another ${(suppressedUntil - nowMs()) / 1000}s")
-                return@withContext null
+                return@withContext WeatherOutcome.Throttled
             }
             runCatching {
                 val request =
@@ -89,14 +96,14 @@ internal class MetNorwayApi(
                             // falls to the repository's attempt floor alone.
                             retryAfterUntilMs = response.retryAfterMsOrNull()?.let { nowMs() + it }
                             Log.w(TAG, "forecast HTTP 429; Retry-After horizon ${retryAfterUntilMs ?: "unset"}")
-                            null
+                            WeatherOutcome.Throttled
                         }
 
                         !response.isSuccessful -> {
                             // Status only; a sustained non-2xx (e.g. a 403 UA or
                             // coordinate rejection) is diagnosable instead of silent.
                             Log.w(TAG, "forecast HTTP ${response.code}")
-                            null
+                            WeatherOutcome.Refused(response.code)
                         }
 
                         else -> {
@@ -106,7 +113,7 @@ internal class MetNorwayApi(
                             if (response.code == HttpURLConnection.HTTP_NOT_AUTHORITATIVE) {
                                 Log.w(TAG, "forecast served with 203 — beta/deprecated product")
                             }
-                            LenientJson.decodeFromString<MetForecast>(response.body.string())
+                            ForecastResult.Received(LenientJson.decodeFromString<MetForecast>(response.body.string()))
                         }
                     }
                 }
@@ -115,7 +122,7 @@ internal class MetNorwayApi(
                 // propagates instead of logging as a phantom outage.
                 if (it is CancellationException) throw it
                 Log.w(TAG, "forecast failed", it)
-            }.getOrNull()
+            }.getOrElse { WeatherOutcome.Failed(it.javaClass.simpleName) }
         }
 }
 

@@ -16,8 +16,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import kotlin.test.assertIs
 
 class MetNorwayApiTest {
     @get:Rule
@@ -71,8 +70,8 @@ class MetNorwayApiTest {
             )
 
             val api = newApi()
-            val first = assertNotNull(api.forecast(LAT, LON))
-            val second = assertNotNull(api.forecast(LAT, LON))
+            val first = assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
+            val second = assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
 
             assertEquals(first, second)
             // The second answer came from the cache: the ToS forbids repeating
@@ -92,10 +91,10 @@ class MetNorwayApiTest {
             server.enqueue(MockResponse().setResponseCode(304))
 
             val api = newApi()
-            val first = assertNotNull(api.forecast(LAT, LON))
+            val first = assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
             server.takeRequest()
 
-            val second = assertNotNull(api.forecast(LAT, LON))
+            val second = assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
             val conditional = server.takeRequest()
 
             // The already-expired entry is revalidated, not re-downloaded: the
@@ -112,18 +111,18 @@ class MetNorwayApiTest {
             val api = newApi(nowMs = { now })
             server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "60"))
 
-            assertNull(api.forecast(LAT, LON))
+            assertEquals(WeatherOutcome.Throttled, api.forecast(LAT, LON))
             assertEquals(1, server.requestCount)
 
             // Still inside the horizon: no request may leave the client.
             now = 59_000L
-            assertNull(api.forecast(LAT, LON))
+            assertEquals(WeatherOutcome.Throttled, api.forecast(LAT, LON))
             assertEquals(1, server.requestCount)
 
             // Past the horizon the client resumes normally.
             now = 61_000L
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
-            assertNotNull(api.forecast(LAT, LON))
+            assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
             assertEquals(2, server.requestCount)
         }
 
@@ -134,10 +133,10 @@ class MetNorwayApiTest {
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
 
             val api = newApi()
-            assertNull(api.forecast(LAT, LON))
+            assertEquals(WeatherOutcome.Throttled, api.forecast(LAT, LON))
             // No horizon was announced, so pacing falls to the repository's
             // attempt floor; the API itself does not suppress the next call.
-            assertNotNull(api.forecast(LAT, LON))
+            assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
             assertEquals(2, server.requestCount)
         }
 
@@ -150,9 +149,9 @@ class MetNorwayApiTest {
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
 
             val api = newApi(nowMs = { 0L })
-            assertNull(api.forecast(LAT, LON))
+            assertEquals(WeatherOutcome.Throttled, api.forecast(LAT, LON))
             // Taken as absent: pacing falls to the repository's attempt floor.
-            assertNotNull(api.forecast(LAT, LON))
+            assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
             assertEquals(2, server.requestCount)
         }
 
@@ -164,14 +163,14 @@ class MetNorwayApiTest {
             // Seconds that would overflow once turned into milliseconds.
             server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "${Long.MAX_VALUE / 10}"))
 
-            assertNull(api.forecast(LAT, LON))
+            assertEquals(WeatherOutcome.Throttled, api.forecast(LAT, LON))
             now = DAY_MS - 1_000L
-            assertNull(api.forecast(LAT, LON))
+            assertEquals(WeatherOutcome.Throttled, api.forecast(LAT, LON))
             assertEquals(1, server.requestCount)
 
             now = DAY_MS
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
-            assertNotNull(api.forecast(LAT, LON))
+            assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
             assertEquals(2, server.requestCount)
         }
 
@@ -180,7 +179,23 @@ class MetNorwayApiTest {
         runTest {
             server.enqueue(MockResponse().setResponseCode(203).setBody(FORECAST_BODY))
 
-            assertNotNull(newApi().forecast(LAT, LON))
+            assertIs<ForecastResult.Received>(newApi().forecast(LAT, LON))
+        }
+
+    @Test
+    fun `a non-2xx answer other than 429 is refused with its code`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(403))
+
+            assertEquals(WeatherOutcome.Refused(403), newApi().forecast(LAT, LON))
+        }
+
+    @Test
+    fun `an answer that cannot be read fails with the exception's class name`() =
+        runTest {
+            server.enqueue(MockResponse().setBody("not json"))
+
+            assertEquals(WeatherOutcome.Failed("JsonDecodingException"), newApi().forecast(LAT, LON))
         }
 
     private fun TestScope.newApi(nowMs: () -> Long = System::currentTimeMillis): MetNorwayApi =
