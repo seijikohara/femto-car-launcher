@@ -1,7 +1,9 @@
 package io.github.seijikohara.femto.data.common
 
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 
 /** The suffix of the temporary file [writeAtomically] writes beside its target; a sweep may delete any it finds. */
@@ -20,7 +22,16 @@ internal fun File.atomicTempSibling(): File = File(parentFile, name + ATOMIC_WRI
 internal fun writeAtomically(
     target: File,
     bytes: ByteArray,
-): Boolean {
+): Boolean = writeAtomicallyCatching(target, bytes).isSuccess
+
+/**
+ * Replace [target] with [bytes] as [writeAtomically] does, and return the cause of a failure for the caller's log. A
+ * rename that fails throws nothing, so its failure carries an [IOException] naming the two files.
+ */
+internal fun writeAtomicallyCatching(
+    target: File,
+    bytes: ByteArray,
+): Result<Unit> {
     val temp = target.atomicTempSibling()
     return runCatching {
         target.parentFile?.mkdirs()
@@ -28,9 +39,8 @@ internal fun writeAtomically(
             output.write(bytes)
             output.fd.sync()
         }
-        temp.renameTo(target)
-    }.getOrDefault(false)
-        .also { written -> if (!written) temp.delete() }
+        if (!temp.renameTo(target)) throw IOException("${temp.name} not renamed to ${target.name}")
+    }.onFailure { temp.delete() }
 }
 
 /**
@@ -39,5 +49,15 @@ internal fun writeAtomically(
  * A rename can reach the disk before the bytes it names, so a downloaded file is synced before it is renamed into
  * place.
  */
-internal fun File.syncToDisk(): Boolean =
-    isFile && runCatching { RandomAccessFile(this, "rw").use { it.fd.sync() } }.isSuccess
+internal fun File.syncToDisk(): Boolean = syncToDiskCatching().isSuccess
+
+/**
+ * Flush the file's bytes to the disk as [syncToDisk] does, and return the cause of a failure for the caller's log; a
+ * missing file fails with a [FileNotFoundException].
+ */
+internal fun File.syncToDiskCatching(): Result<Unit> =
+    if (isFile) {
+        runCatching { RandomAccessFile(this, "rw").use { it.fd.sync() } }
+    } else {
+        Result.failure(FileNotFoundException(name))
+    }

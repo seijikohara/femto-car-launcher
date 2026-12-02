@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.data.common.download.FileWriteException
 import io.github.seijikohara.femto.data.common.download.copyChunks
 import io.github.seijikohara.femto.data.common.download.openForWriting
 import io.github.seijikohara.femto.data.common.download.requestTo
+import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -196,10 +197,17 @@ internal class UpdateFeedApi(
                             onChunk = percentReporter(expectedSize, onProgress),
                         )
                     }
-                    if (part.renameTo(target)) {
+                    // Synced first: a head unit stops by losing power, and a
+                    // rename can reach the disk before the bytes it names.
+                    val synced =
+                        part
+                            .syncToDiskCatching()
+                            .onFailure { Log.w(TAG, "${part.name} not synced: ${it.javaClass.simpleName}") }
+                            .isSuccess
+                    if (synced && part.renameTo(target)) {
                         DownloadResult.Saved
                     } else {
-                        Log.w(TAG, "rename to ${target.name} failed")
+                        if (synced) Log.w(TAG, "rename to ${target.name} failed")
                         DownloadResult.Failed(UpdateFailure.STORAGE)
                     }
                 }

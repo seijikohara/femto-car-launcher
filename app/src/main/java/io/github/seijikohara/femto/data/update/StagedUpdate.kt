@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.update
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.writeAtomicallyCatching
 import java.io.File
 import java.security.MessageDigest
 
@@ -40,9 +41,11 @@ internal class StagedUpdate(
 
     // Written only once the APK verified: while the APK stays it vouches for
     // it, and if the system trims the APK it still carries the offer across a
-    // restart. A failed write costs only that restore.
+    // restart. A failed write costs only that restore. Written whole or not at
+    // all: a manifest torn by a power cut would read as unreadable, and the
+    // next start would delete the verified APK it vouches for.
     fun writeManifest(manifest: UpdateManifest) {
-        runCatching { stagedManifest.writeText(manifest.toJson()) }
+        writeAtomicallyCatching(stagedManifest, manifest.toJson().toByteArray())
             .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staging the manifest failed", it) }
     }
 
