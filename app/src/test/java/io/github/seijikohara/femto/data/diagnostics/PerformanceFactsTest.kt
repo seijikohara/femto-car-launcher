@@ -59,21 +59,21 @@ class PerformanceFactsTest {
         }
 
     @Test
-    fun `a scale other than 100 prints the raw level`() =
+    fun `a scale other than 100 is scaled to a percent`() =
         runTest {
-            assertEquals("100%, unplugged, 0.0°C", batteryLine(batteryIntent(level = 100, scale = 200)))
+            assertEquals("50%, unplugged, 0.0°C", batteryLine(batteryIntent(level = 100, scale = 200)))
         }
 
     @Test
-    fun `a missing level prints minus one`() =
+    fun `a missing level reads unknown`() =
         runTest {
-            assertEquals("-1%, unplugged, 0.0°C", batteryLine(batteryIntent(level = null, scale = 100)))
+            assertEquals("unknown, unplugged, 0.0°C", batteryLine(batteryIntent(level = null, scale = 100)))
         }
 
     @Test
-    fun `a level above the scale prints uncapped`() =
+    fun `a level above the scale is capped at 100`() =
         runTest {
-            assertEquals("120%, unplugged, 0.0°C", batteryLine(batteryIntent(level = 120, scale = 100)))
+            assertEquals("100%, unplugged, 0.0°C", batteryLine(batteryIntent(level = 120, scale = 100)))
         }
 
     @Test

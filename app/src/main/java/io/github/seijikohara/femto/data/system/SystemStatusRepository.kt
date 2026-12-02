@@ -469,13 +469,8 @@ internal class SystemStatusRepository(
         context.broadcastFlow(IntentFilter(Intent.ACTION_BATTERY_CHANGED)) { it?.toBatteryReading() }
 
     private fun Intent.toBatteryReading(): BatteryReading {
-        val level = getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        // Null when the reading is unavailable; clamp the valid value here
-        // so this SSOT is the only place the 0..100 range is enforced.
-        val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
         val plugged = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-        return BatteryReading(percent = percent, charging = plugged != 0)
+        return BatteryReading(percent = batteryPercentOrNull(), charging = plugged != 0)
     }
 
     private data class BatteryReading(

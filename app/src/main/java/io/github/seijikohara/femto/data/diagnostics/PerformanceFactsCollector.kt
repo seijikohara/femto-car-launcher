@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.view.Choreographer
 import android.view.Display
 import androidx.core.content.getSystemService
+import io.github.seijikohara.femto.data.system.batteryPercentOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -269,9 +270,9 @@ internal class PerformanceFactsCollector(
                 }
 
                 else -> {
-                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val percent = intent.batteryPercentOrNull()?.let { "$it%" } ?: "unknown"
                     val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)
-                    "$level%, ${intent.plugLabel()}, ${temp / 10.0}°C"
+                    "$percent, ${intent.plugLabel()}, ${temp / 10.0}°C"
                 }
             }
         return DiagnosticFact("Battery", FactValue.Text(value))
