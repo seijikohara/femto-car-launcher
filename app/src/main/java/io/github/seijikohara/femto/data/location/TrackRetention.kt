@@ -53,7 +53,7 @@ internal class TrackRetention(
             // correctly-timestamped point on the first prune. Skip while the clock
             // reads implausibly far ahead of the newest recorded fix; normal
             // pruning resumes once the clock is sane.
-            val newest = dao.newestTimeMs()
+            val newest = dao.newestTimeMsOrNull()
             if (newest != null && now - newest > CLOCK_IMPLAUSIBLY_AHEAD_MS) {
                 Log.w(TRACK_LOG_TAG, "skipping prune: clock reads far ahead of the newest track point")
                 return@runCatchingUnlessCancelled
