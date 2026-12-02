@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.routing
 
 import io.github.seijikohara.femto.data.common.ATOMIC_WRITE_TEMP_SUFFIX
 import io.github.seijikohara.femto.data.common.writeAtomically
+import io.github.seijikohara.femto.testfixtures.blockAtomicWrite
 import io.github.seijikohara.femto.testfixtures.fakeKeptRoute
 import org.junit.Rule
 import org.junit.Test
@@ -93,7 +94,7 @@ class RouteSnapshotFilesTest {
     @Test
     fun `a write that fails keeps the old snapshot`() {
         files.write(KEPT)
-        File(dir, "route.json$ATOMIC_WRITE_TEMP_SUFFIX").apply { mkdirs() }.resolve("blocker").writeText("")
+        File(dir, "route.json").blockAtomicWrite()
 
         val replaced = files.write(KEPT.copy(conditions = RouteConditions(avoidMotorways = true)))
 

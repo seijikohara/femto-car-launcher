@@ -1,8 +1,8 @@
 package io.github.seijikohara.femto.data.update
 
 import android.util.Log
-import io.github.seijikohara.femto.data.common.atomicTempSibling
 import io.github.seijikohara.femto.testfixtures.FakeApkBody
+import io.github.seijikohara.femto.testfixtures.blockAtomicWrite
 import io.github.seijikohara.femto.testfixtures.fakeUpdateManifest
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -63,7 +63,7 @@ class StagedUpdateTest {
     fun `a manifest write that fails keeps the previous manifest whole`() {
         val dir = tempFolder.newFolder("update")
         val staged = StagedUpdate(dir).apply { writeManifest(fakeUpdateManifest(versionCode = 2)) }
-        dir.blockManifestTempFile()
+        File(dir, STAGED_MANIFEST_NAME).blockAtomicWrite()
 
         staged.writeManifest(fakeUpdateManifest(versionCode = 3))
 
@@ -72,7 +72,7 @@ class StagedUpdateTest {
 
     @Test
     fun `a manifest write that fails with none before leaves none`() {
-        val dir = tempFolder.newFolder("update").apply { blockManifestTempFile() }
+        val dir = tempFolder.newFolder("update").apply { File(this, STAGED_MANIFEST_NAME).blockAtomicWrite() }
         val staged = StagedUpdate(dir)
 
         staged.writeManifest(fakeUpdateManifest(versionCode = 3))
@@ -82,7 +82,7 @@ class StagedUpdateTest {
 
     @Test
     fun `a manifest write that fails logs its cause`() {
-        val dir = tempFolder.newFolder("update").apply { blockManifestTempFile() }
+        val dir = tempFolder.newFolder("update").apply { File(this, STAGED_MANIFEST_NAME).blockAtomicWrite() }
 
         StagedUpdate(dir).writeManifest(fakeUpdateManifest(versionCode = 3))
 
@@ -98,7 +98,7 @@ class StagedUpdateTest {
     fun `clearing the APK removes a temp file a failed write left and keeps the manifest`() {
         val dir = tempFolder.newFolder("update")
         val staged = StagedUpdate(dir).apply { writeManifest(fakeUpdateManifest(versionCode = 2)) }
-        dir.blockManifestTempFile()
+        File(dir, STAGED_MANIFEST_NAME).blockAtomicWrite()
         staged.writeManifest(fakeUpdateManifest(versionCode = 3))
 
         staged.clearApk()
@@ -108,7 +108,7 @@ class StagedUpdateTest {
 
     @Test
     fun `clearing the staged download removes a temp file a failed write left`() {
-        val dir = tempFolder.newFolder("update").apply { blockManifestTempFile() }
+        val dir = tempFolder.newFolder("update").apply { File(this, STAGED_MANIFEST_NAME).blockAtomicWrite() }
         val staged = StagedUpdate(dir).apply { writeManifest(fakeUpdateManifest(versionCode = 3)) }
 
         staged.clear()
@@ -118,13 +118,3 @@ class StagedUpdateTest {
 }
 
 private const val STAGED_MANIFEST_NAME = "update.json"
-
-// A non-empty directory where the manifest's temp file goes: the write cannot
-// open it, and the delete after the failure cannot remove it, so it stays as a
-// write cut short by a power loss would leave it.
-private fun File.blockManifestTempFile() {
-    File(this, STAGED_MANIFEST_NAME).atomicTempSibling().resolve("blocked").apply {
-        parentFile?.mkdirs()
-        writeText("x")
-    }
-}
