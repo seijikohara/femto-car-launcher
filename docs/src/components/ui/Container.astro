@@ -3,11 +3,10 @@ import { cn } from "@/lib/utils";
 
 export interface Props {
     size?: "sm" | "md" | "lg" | "xl" | "full";
-    as?: keyof HTMLElementTagNameMap;
     class?: string;
 }
 
-const { size = "lg", as: Tag = "div", class: className = "" } = Astro.props;
+const { size = "lg", class: className = "" } = Astro.props;
 
 const sizeMap: Record<string, string> = {
     sm: "max-w-3xl",
@@ -18,6 +17,6 @@ const sizeMap: Record<string, string> = {
 };
 ---
 
-<Tag class={cn("mx-auto w-full px-4 sm:px-6", sizeMap[size], className)}>
+<div class={cn("mx-auto w-full px-4 sm:px-6", sizeMap[size], className)}>
     <slot />
-</Tag>
+</div>
