@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.assistant
 
 import android.Manifest
-import android.app.Application
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -28,8 +27,7 @@ internal fun AssistantRoute(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val viewModel: AssistantViewModel =
-        viewModel(factory = AssistantViewModelFactory(context.applicationContext as Application))
+    val viewModel: AssistantViewModel = viewModel(factory = AssistantViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

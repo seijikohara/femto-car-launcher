@@ -1,12 +1,13 @@
 package io.github.seijikohara.femto.ui.assistant
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import io.github.seijikohara.femto.data.voice.VoiceRecognizer
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -18,10 +19,8 @@ import kotlinx.coroutines.flow.stateIn
  * Activity; the sheet falls back to delegation when recognition is unavailable.
  */
 internal class AssistantViewModel(
-    application: Application,
+    private val recognizer: VoiceRecognizer,
 ) : ViewModel() {
-    private val recognizer = VoiceRecognizer(application)
-
     val uiState: StateFlow<AssistantUiState> =
         recognizer.state
             .map { AssistantUiState(voice = it) }
@@ -44,14 +43,9 @@ internal class AssistantViewModel(
     }
 }
 
-internal class AssistantViewModelFactory(
-    private val application: Application,
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(
-        modelClass: Class<T>,
-        extras: CreationExtras,
-    ): T {
-        @Suppress("UNCHECKED_CAST")
-        return AssistantViewModel(application) as T
+internal val AssistantViewModelFactory: ViewModelProvider.Factory =
+    viewModelFactory {
+        initializer {
+            AssistantViewModel(recognizer = VoiceRecognizer(application()))
+        }
     }
-}
