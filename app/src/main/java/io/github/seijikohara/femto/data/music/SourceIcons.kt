@@ -1,9 +1,12 @@
 package io.github.seijikohara.femto.data.music
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+
+private const val TAG = "SourceIcons"
 
 internal class SourceIcons(
     private val context: Context,
@@ -34,6 +37,12 @@ internal class SourceIcons(
                         .getApplicationIcon(packageName)
                         .toBitmap(width = SOURCE_ICON_PIXELS, height = SOURCE_ICON_PIXELS)
                         .asImageBitmap()
+                }.onFailure {
+                    // getOrPut treats a stored null as absent, so a failed decode runs again on every call; the
+                    // package is a key only after its first failure, which keeps this to one line per package.
+                    if (packageName !in sourceIconCache) {
+                        Log.w(TAG, "source icon not decoded for $packageName: ${it.javaClass.simpleName}")
+                    }
                 }.getOrNull()
             }
         }
