@@ -1,13 +1,14 @@
 package io.github.seijikohara.femto.ui.routingdata
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import io.github.seijikohara.femto.data.routing.InstalledRoutingTile
 import io.github.seijikohara.femto.data.routing.RoutingTileStore
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,25 +83,19 @@ internal class RoutingDataViewModel(
     }
 }
 
-internal class RoutingDataViewModelFactory(
-    private val application: Application,
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(
-        modelClass: Class<T>,
-        extras: CreationExtras,
-    ): T {
-        val store = RoutingTileStore.get(application)
+internal val RoutingDataViewModelFactory: ViewModelProvider.Factory =
+    viewModelFactory {
+        initializer {
+            val store = RoutingTileStore.get(application())
+            RoutingDataViewModel(
+                port =
+                    object : RoutingDataPort {
+                        override val tiles: Flow<List<InstalledRoutingTile>> = store.installed
 
-        @Suppress("UNCHECKED_CAST")
-        return RoutingDataViewModel(
-            port =
-                object : RoutingDataPort {
-                    override val tiles: Flow<List<InstalledRoutingTile>> = store.installed
+                        override suspend fun delete(name: String) = store.delete(name)
 
-                    override suspend fun delete(name: String) = store.delete(name)
-
-                    override suspend fun deleteAll() = store.deleteAll()
-                },
-        ) as T
+                        override suspend fun deleteAll() = store.deleteAll()
+                    },
+            )
+        }
     }
-}
