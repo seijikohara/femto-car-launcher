@@ -1,4 +1,4 @@
-package io.github.seijikohara.femto
+package io.github.seijikohara.femto.ui.launch
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
