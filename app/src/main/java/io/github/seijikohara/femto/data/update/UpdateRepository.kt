@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.clock.ClockRepository
 import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.common.femtoUserAgent
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.VehicleMotion
@@ -802,11 +803,9 @@ internal class UpdateRepository internal constructor(
         }
 
     companion object {
-        @Volatile
-        private var instance: UpdateRepository? = null
+        private val holder = ProcessSingleton(::create)
 
-        fun get(context: Context): UpdateRepository =
-            instance ?: synchronized(this) { instance ?: create(context).also { instance = it } }
+        fun get(context: Context): UpdateRepository = holder.get(context)
 
         /**
          * [select] applied to the app's updater, which this resolves on first
