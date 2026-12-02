@@ -1,4 +1,5 @@
 {
   "site": "https://seijikohara.github.io",
-  "base": "/femto-car-launcher"
+  "base": "/femto-car-launcher",
+  "repository": "https://github.com/seijikohara/femto-car-launcher"
 }

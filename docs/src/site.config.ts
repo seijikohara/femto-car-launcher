@@ -1,6 +1,7 @@
-// Site identity and navigation. The canonical origin + base path live in
-// ../site.base.json (astro.config reads them).
+// Site identity and navigation. The canonical origin, base path and repository
+// URL live in ../site.base.json (astro.config reads them too).
 import dashboardLight from "../../app/src/test/screenshots/dashboard-head-unit-853x512.png";
+import siteBase from "../site.base.json";
 
 export interface SiteConfig {
     name: string;
@@ -32,6 +33,9 @@ export interface SiteConfig {
     nightlyRelease: string;
 }
 
+const { repository } = siteBase;
+const nightlyRelease = `${repository}/releases/tag/nightly`;
+
 const siteConfig: SiteConfig = {
     name: "Femto Car Launcher",
     title: "Femto Car Launcher — a glanceable Android home launcher for in-car displays",
@@ -62,23 +66,15 @@ const siteConfig: SiteConfig = {
     },
     footer: {
         links: [
-            {
-                name: "Source on GitHub",
-                href: "https://github.com/seijikohara/femto-car-launcher",
-            },
-            {
-                name: "Nightly build",
-                href: "https://github.com/seijikohara/femto-car-launcher/releases/tag/nightly",
-            },
+            { name: "Source on GitHub", href: repository },
+            { name: "Nightly build", href: nightlyRelease },
             { name: "Privacy Policy", href: "/privacy/" },
             { name: "Terms of Service", href: "/terms/" },
         ],
     },
-    repository: "https://github.com/seijikohara/femto-car-launcher",
-    stableRelease:
-        "https://github.com/seijikohara/femto-car-launcher/releases/latest",
-    nightlyRelease:
-        "https://github.com/seijikohara/femto-car-launcher/releases/tag/nightly",
+    repository,
+    stableRelease: `${repository}/releases/latest`,
+    nightlyRelease,
 };
 
 export default siteConfig;
