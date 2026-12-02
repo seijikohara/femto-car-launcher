@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest / transformLatest below.
+@file:OptIn(ExperimentalCoroutinesApi::class) // transformLatest below.
 
 package io.github.seijikohara.femto.data.system
 
@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -317,23 +316,18 @@ internal class SystemStatusRepository(
      * (minSdk 33), reading [SignalStrength.getLevel] reactively on a background
      * executor.
      *
-     * Re-registers on a late permission grant, mirroring [bluetoothFlow]'s use of
-     * [SystemPermissionSignals.refreshes]: that signal fires when a runtime
-     * permission result lands. A `READ_PHONE_STATE` grant from the in-app dialog
-     * leaves the activity PAUSED (not STOPPED), so the level would otherwise stay
+     * Re-registers on a late `READ_PHONE_STATE` grant
+     * ([SystemPermissionSignals.rerunOnGrant]); without it the level would stay
      * null until the next signal change. Unlike Bluetooth the level only arrives
-     * asynchronously via the callback, so each refresh restarts the underlying
-     * callbackFlow (which re-checks the permission and registers when now granted)
-     * rather than re-reading a synchronous value. The outer [statusFlow] keeps its
-     * `distinctUntilChanged`, so an unchanged value is suppressed.
+     * asynchronously via the callback, so each grant restarts the underlying
+     * callbackFlow rather than re-reading a synchronous value. The outer
+     * [statusFlow] keeps its `distinctUntilChanged`, so an unchanged value is
+     * suppressed.
      */
     private fun cellularLevelFlow(): Flow<Int?> {
         val tm = telephonyManager
         if (tm == null || !hasTelephony()) return flowOf(null)
-        // onStart(Unit) seeds an initial registration; each later refresh restarts it.
-        return SystemPermissionSignals.refreshes
-            .onStart { emit(Unit) }
-            .flatMapLatest { telephonySignalFlow(tm) }
+        return SystemPermissionSignals.rerunOnGrant { telephonySignalFlow(tm) }
     }
 
     @SuppressLint("MissingPermission") // Permission is checked via hasReadPhoneStatePermission().
@@ -391,21 +385,15 @@ internal class SystemStatusRepository(
      * satellite readout reflects the no-fix case. Needs ACCESS_FINE_LOCATION; the
      * map already gates on that grant, and without it this stays 0.
      *
-     * Re-registers on a late permission grant, mirroring [cellularLevelFlow]'s use
-     * of [SystemPermissionSignals.refreshes]: that signal fires when a runtime
-     * permission result lands. A fine-location grant from the in-app dialog leaves
-     * the activity PAUSED (not STOPPED), so a callback skipped at first collection
-     * would otherwise stay unregistered — the count stuck at the one-shot 0 — until
-     * an app restart. Each refresh restarts [gnssSatelliteCallbackFlow], which
-     * re-checks the permission and registers when now granted. onStart(Unit) seeds
-     * the first registration attempt, so the leading 0 the [gpsFlow] combine needs
-     * is preserved on both the granted and denied paths.
+     * Re-registers [gnssSatelliteCallbackFlow] on a late fine-location grant
+     * ([SystemPermissionSignals.rerunOnGrant]); without it the count would stay
+     * at the one-shot 0 until an app restart. The first run comes at once, so the
+     * leading 0 the [gpsFlow] combine needs is preserved on both the granted and
+     * denied paths.
      */
     private fun gnssSatelliteFlow(): Flow<Int> {
         val lm = locationManager ?: return flowOf(0)
-        return SystemPermissionSignals.refreshes
-            .onStart { emit(Unit) }
-            .flatMapLatest { gnssSatelliteCallbackFlow(lm) }
+        return SystemPermissionSignals.rerunOnGrant { gnssSatelliteCallbackFlow(lm) }
     }
 
     @SuppressLint("MissingPermission") // Gated on hasFineLocationPermission() below.
@@ -436,11 +424,10 @@ internal class SystemStatusRepository(
      * Connected-state stream merging two re-read triggers:
      * - [bluetoothBroadcastFlow] fires on BT adapter / connection broadcasts.
      * - [SystemPermissionSignals.refreshes] fires when a runtime permission
-     *   result lands. A `BLUETOOTH_CONNECT` grant from the in-app dialog leaves
-     *   the activity PAUSED (not STOPPED), so without this nudge the indicator
-     *   would stay dimmed until the next BT broadcast. The outer
-     *   [statusFlow] keeps its `distinctUntilChanged`, so an unchanged value is
-     *   suppressed.
+     *   result lands (see [SystemPermissionSignals.rerunOnGrant] for why), so a
+     *   `BLUETOOTH_CONNECT` grant re-reads at once instead of leaving the
+     *   indicator dimmed until the next BT broadcast. The outer [statusFlow]
+     *   keeps its `distinctUntilChanged`, so an unchanged value is suppressed.
      */
     private fun bluetoothFlow(): Flow<BluetoothReading> =
         merge(
