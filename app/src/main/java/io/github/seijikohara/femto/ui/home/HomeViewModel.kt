@@ -372,7 +372,7 @@ internal class HomeViewModel(
             HomeAction.OpenWeather -> {
                 // CATEGORY_APP_WEATHER ships exactly at the minSdk (API 33).
                 // Devices without a weather app declaring the category no-op
-                // gracefully via the host's tryStartActivity.
+                // gracefully via the host's ExternalIntents#tryStart.
                 mutableEvents.tryEmit(HomeEvent.LaunchAppCategory(Intent.CATEGORY_APP_WEATHER))
             }
 

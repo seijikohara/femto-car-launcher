@@ -69,7 +69,7 @@ internal class AppsRepository(
      * after an uninstall) and [SecurityException] (an OEM activity that turns
      * out to be non-exported or permission-guarded). Either would otherwise
      * crash the launcher process. Other errors still propagate
-     * (matches `MainActivity#tryStartActivity`).
+     * (matches `ExternalIntents#tryStart`).
      */
     fun launch(componentName: ComponentName): Boolean =
         runCatching { startActivity(componentName) }

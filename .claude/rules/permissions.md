@@ -38,7 +38,7 @@ A permission a library's manifest merges in is part of the APK too, so it either
    - **Special** (`SYSTEM_ALERT_WINDOW`, `MANAGE_EXTERNAL_STORAGE`) — declare **and** route the user through the matching `Settings.ACTION_*` Intent.
    - **Signature / system** — off-limits without system signing; stop and discuss before adding.
 3. **Edit `app/src/main/AndroidManifest.xml`** — add the tag to the alphabetized block before `<application>`. No per-permission comment: the block header already points here, and this audit log is the justification SSOT.
-4. **Wire runtime requests** for dangerous / special permissions. Never call a dangerous API without `ContextCompat.checkSelfPermission(...)`. Request at the interaction point, not startup — the one sanctioned startup request is the dashboard's core location set (`MainActivity.requestRuntimePermissions()`); design the denied-state degradation first either way.
+4. **Wire runtime requests** for dangerous / special permissions. Never call a dangerous API without `ContextCompat.checkSelfPermission(...)`. Request at the interaction point, not startup — the one sanctioned startup request is the dashboard's core location set (`requestRuntimePermissions` in `BackgroundRangingController.kt`, called from `MainActivity#onCreate`); design the denied-state degradation first either way.
 5. **Update the audit log above** (alphabetized).
 6. **Verify** with the [`verify-android-build`](../skills/verify-android-build/SKILL.md) skill.
 
