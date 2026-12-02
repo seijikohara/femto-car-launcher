@@ -8,7 +8,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
-import CatalogViewer, { type Channel } from "./CatalogViewer";
+import CatalogViewer from "./CatalogViewer";
+import type { Channel } from "./channels";
 import type { SiteManifest } from "./manifest";
 
 const value = (id: string, label = id) => ({ id, label });
