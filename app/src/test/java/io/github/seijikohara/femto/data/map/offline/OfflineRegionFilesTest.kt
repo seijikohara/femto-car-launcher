@@ -129,7 +129,7 @@ class OfflineRegionFilesTest {
         assertTrue(files.writePending(pending()))
         files.partFile("europe/norway").fill(3)
 
-        files.discardPending()
+        files.discardDownload("europe/norway")
 
         assertNull(files.pendingOrNull())
         assertFalse(files.partFile("europe/norway").exists())

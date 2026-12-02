@@ -194,10 +194,7 @@ internal class OfflineRegionRepository internal constructor(
                 transferJob = null
                 val download = _state.value.download ?: return@withLock
                 if (pendingRecord != null) {
-                    withContext(ioDispatcher) {
-                        files.partFile(download.regionId).delete()
-                        files.discardPending()
-                    }
+                    withContext(ioDispatcher) { files.discardDownload(download.regionId) }
                 }
                 pendingRecord = null
                 publish { null }
@@ -408,10 +405,7 @@ internal class OfflineRegionRepository internal constructor(
         record: PendingDownloadRecord,
         failure: RegionDownloadFailure,
     ) {
-        withContext(ioDispatcher) {
-            files.partFile(record.id).delete()
-            files.discardPending()
-        }
+        withContext(ioDispatcher) { files.discardDownload(record.id) }
         pendingRecord = null
         publish { record.download(receivedBytes = 0, FAILED, failure) }
     }

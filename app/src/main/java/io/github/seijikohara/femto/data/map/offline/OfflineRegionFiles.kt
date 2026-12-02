@@ -117,7 +117,9 @@ internal class OfflineRegionFiles(
     fun writePending(record: PendingDownloadRecord): Boolean =
         writeAtomically(pendingFile, RecordJson.encodeToString(PendingDownloadRecord.serializer(), record))
 
-    fun discardPending() {
+    /** Remove the part of [id]'s download, the part the pending record names, and the pending record. */
+    fun discardDownload(id: String) {
+        partFile(id).delete()
         pendingOrNull()?.let { partFile(it.id).delete() }
         pendingFile.delete()
     }
