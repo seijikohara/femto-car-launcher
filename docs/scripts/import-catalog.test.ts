@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, assert, beforeEach, describe, expect, it } from "vitest";
+import { siteManifest, value } from "../src/catalog/fixtures.ts";
 import { isSiteManifest } from "../src/catalog/schema.ts";
 import {
     importCatalog,
@@ -24,23 +25,19 @@ const axes = [
     {
         id: "geometry",
         label: "Geometry",
-        values: [{ id: "floor-800x480", label: "Floor 800×480" }],
+        values: [value("floor-800x480", "Floor 800×480")],
     },
     {
         id: "scale",
         label: "Display size",
-        values: [
-            { id: "small", label: "Small" },
-            { id: "medium", label: "Medium" },
-        ],
+        values: [value("small", "Small"), value("medium", "Medium")],
     },
 ];
 
+// The generator's manifest shares the site manifest's header fields; only its
+// entries differ (`file` in place of the WebP pair and the pixel size).
 const manifest: GeneratorManifest = {
-    schemaVersion: 1,
-    generatedAt: "2026-09-20T12:00:00Z",
-    gitSha: "abc1234",
-    axes,
+    ...siteManifest({ gitSha: "abc1234", axes }),
     entries: [
         {
             id: "floor-800x480__small",
