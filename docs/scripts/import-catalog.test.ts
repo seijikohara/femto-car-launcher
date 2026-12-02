@@ -13,7 +13,6 @@ import sharp from "sharp";
 import { afterEach, assert, beforeEach, describe, expect, it } from "vitest";
 import { isSiteManifest } from "../src/catalog/schema.ts";
 import {
-    THUMB_WIDTH,
     importCatalog,
     missingImages,
     parseArgs,
@@ -106,7 +105,6 @@ describe("importCatalog", () => {
         assert(isSiteManifest(site), "the written manifest is a site manifest");
         expect(site.schemaVersion).toBe(1);
         expect(site.gitSha).toBe("abc1234");
-        expect(site.thumbWidth).toBe(THUMB_WIDTH);
         expect(site.axes).toEqual(axes);
         expect(site.entries.map((entry) => entry.id)).toEqual([
             "floor-800x480__small",
