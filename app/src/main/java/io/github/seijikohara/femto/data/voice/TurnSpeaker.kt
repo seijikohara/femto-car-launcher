@@ -374,7 +374,10 @@ internal class TurnSpeaker(
         generation++
         opening?.cancel()
         opening = null
-        session?.let { open -> runCatching { open.close() } }
+        session?.let { open ->
+            runCatching { open.close() }
+                .onFailure { Log.w(TAG, "voice engine not closed: ${it.javaClass.simpleName}") }
+        }
         session = null
         if (playing != null) endLastPrompt(PromptOutcome.CUT_SHORT)
         playing = null
@@ -392,6 +395,7 @@ internal class TurnSpeaker(
         if (focusHeld) {
             focusHeld = false
             runCatching { focus.release() }
+                .onFailure { Log.w(TAG, "sound focus not released: ${it.javaClass.simpleName}") }
         }
     }
 

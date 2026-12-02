@@ -53,7 +53,16 @@ internal class PlatformResumePort(
                 trySend(
                     resumeWatchOf(
                         packageName,
-                        watched.values.map { it.packageName to runCatching { it.playbackState?.state }.getOrNull() },
+                        watched.values.map {
+                            it.packageName to
+                                runCatching { it.playbackState?.state }
+                                    .onFailure { e ->
+                                        Log.w(
+                                            TAG,
+                                            "playback state not read for ${it.packageName}: ${e.javaClass.simpleName}",
+                                        )
+                                    }.getOrNull()
+                        },
                     ),
                 )
             }
@@ -66,7 +75,11 @@ internal class PlatformResumePort(
             fun rewatch(sessions: List<MediaController>) {
                 val update = reconcileWatchSet(watched, sessions) { it.sessionToken }
                 update.removed.forEach { runCatching { it.unregisterCallback(callback) } }
-                update.added.forEach { runCatching { it.registerCallback(callback) } }
+                update.added.forEach { controller ->
+                    runCatching { controller.registerCallback(callback) }.onFailure {
+                        Log.w(TAG, "callback not registered for ${controller.packageName}: ${it.javaClass.simpleName}")
+                    }
+                }
                 watched = update.watched
                 publish()
             }
@@ -155,7 +168,8 @@ internal class PlatformResumePort(
                 ).firstOrNull()
                 ?.serviceInfo
                 ?.let { ComponentName(it.packageName, it.name) }
-        }.getOrNull()
+        }.onFailure { Log.w(TAG, "browser service query failed for $packageName: ${it.javaClass.simpleName}") }
+            .getOrNull()
 
     /**
      * Once connected, ask the session to prepare its recent item and play it, in that order, as Android's own

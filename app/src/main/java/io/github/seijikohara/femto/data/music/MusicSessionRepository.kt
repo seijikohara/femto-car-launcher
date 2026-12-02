@@ -538,6 +538,7 @@ internal class MusicSessionRepository(
 
     private fun MediaController.queueEntries(): List<QueueEntry> =
         runCatching { queue.orEmpty() }
+            .onFailure { Log.w(TAG, "queue not read for $packageName: ${it.javaClass.simpleName}") }
             .getOrDefault(emptyList())
             .map { item ->
                 QueueEntry(
