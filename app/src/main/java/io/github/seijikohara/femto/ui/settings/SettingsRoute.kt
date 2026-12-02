@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.settings
 
 import android.Manifest
-import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,8 +31,7 @@ internal fun SettingsRoute(
     startUpdate: Boolean = false,
 ) {
     val context = LocalContext.current
-    val viewModel: SettingsViewModel =
-        viewModel(factory = SettingsViewModelFactory(context.applicationContext as Application))
+    val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
     // The spectrum's Visualizer sits behind the RECORD_AUDIO runtime grant.
