@@ -64,16 +64,15 @@ export interface SiteManifest {
     schemaVersion: typeof CATALOG_SCHEMA_VERSION;
     generatedAt: string;
     gitSha: string;
-    thumbWidth: number;
     axes: Axis[];
     entries: SiteEntry[];
 }
 
 // Lossy WebP: the full matrix of lossless frames would weigh ~800 MB against GitHub Pages'
 // 1 GB site limit; UI screenshots at q85 stay visually clean at ~150 KB.
-export const FULL_QUALITY = 85;
+const FULL_QUALITY = 85;
 export const THUMB_WIDTH = 480;
-export const THUMB_QUALITY = 75;
+const THUMB_QUALITY = 75;
 // sharp is libvips-backed and multi-threaded per call; a handful of concurrent
 // files keeps the CPU busy without exhausting file handles.
 const CONCURRENCY = 4;
@@ -210,7 +209,6 @@ export async function importCatalog(
         schemaVersion: CATALOG_SCHEMA_VERSION,
         generatedAt: manifest.generatedAt,
         gitSha: manifest.gitSha,
-        thumbWidth: THUMB_WIDTH,
         axes: manifest.axes,
         entries,
     };

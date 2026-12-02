@@ -26,7 +26,6 @@ const manifest: SiteManifest = {
     schemaVersion: 1,
     generatedAt: "2026-09-20T12:00:00Z",
     gitSha: "abc1234def",
-    thumbWidth: 480,
     axes: [
         {
             id: "geometry",

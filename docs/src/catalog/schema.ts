@@ -62,6 +62,5 @@ export const isSiteManifest = (value: unknown): value is SiteManifest =>
     value.schemaVersion === CATALOG_SCHEMA_VERSION &&
     isString(value.generatedAt) &&
     isString(value.gitSha) &&
-    isNumber(value.thumbWidth) &&
     isArrayOf(value.axes, isAxis) &&
     isArrayOf(value.entries, isSiteEntry);
