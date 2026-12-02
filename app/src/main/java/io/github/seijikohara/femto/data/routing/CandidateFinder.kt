@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
 import android.os.SystemClock
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -242,13 +243,10 @@ internal class CandidateFinder(
     )
 
     companion object {
-        @Volatile
-        private var instance: CandidateFinder? = null
-
-        fun get(context: Context): CandidateFinder =
-            instance ?: synchronized(this) {
-                instance ?: RoutePlanner
-                    .get(context)
+        private val holder =
+            ProcessSingleton { app ->
+                RoutePlanner
+                    .get(app)
                     .let { planner ->
                         CandidateFinder(
                             route = { origin, destination, conditions, alternativeIndex ->
@@ -263,12 +261,14 @@ internal class CandidateFinder(
                             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
                             pruneReferences = planner::pruneReferences,
                             enabled =
-                                NavigationPreferences(context.applicationContext).settings.map {
+                                NavigationPreferences(app).settings.map {
                                     it.suggestOtherRoutes
                                 },
                         )
-                    }.also { instance = it }
+                    }
             }
+
+        fun get(context: Context): CandidateFinder = holder.get(context)
     }
 }
 
