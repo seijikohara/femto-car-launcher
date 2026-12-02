@@ -19,9 +19,13 @@ private const val HTTP_CACHE_BYTES = 5L * 1024 * 1024
 internal object HttpClients {
     private val base: OkHttpClient by lazy { OkHttpClient() }
 
-    // Written once under this object's monitor; volatile so a read outside the lock sees a fully built client.
-    @Volatile
-    private var cachedClient: OkHttpClient? = null
+    private val cachedClient =
+        ProcessSingleton { app ->
+            base
+                .newBuilder()
+                .cache(Cache(File(app.cacheDir, HTTP_CACHE_DIR), HTTP_CACHE_BYTES))
+                .build()
+        }
 
     /** OkHttp's defaults: no cache, and redirects are followed. */
     val plain: OkHttpClient get() = base
@@ -41,12 +45,5 @@ internal object HttpClients {
      * The client with the 5 MiB disk cache in the app's `http_cache` directory. The cache is created once per process,
      * whatever [context] is passed: OkHttp treats two caches on one directory as an error.
      */
-    fun cached(context: Context): OkHttpClient =
-        cachedClient ?: synchronized(this) {
-            cachedClient ?: base
-                .newBuilder()
-                .cache(Cache(File(context.applicationContext.cacheDir, HTTP_CACHE_DIR), HTTP_CACHE_BYTES))
-                .build()
-                .also { cachedClient = it }
-        }
+    fun cached(context: Context): OkHttpClient = cachedClient.get(context)
 }
