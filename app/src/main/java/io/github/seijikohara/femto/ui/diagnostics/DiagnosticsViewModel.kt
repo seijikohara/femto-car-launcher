@@ -111,7 +111,13 @@ internal class DiagnosticsViewModel(
             DiagnosticsAction.CopyReport -> copyReport()
             DiagnosticsAction.ToggleProblemsOnly -> problemsOnly.update { !it }
             DiagnosticsAction.RunTileBenchmark -> runBenchmark()
+            DiagnosticsAction.Reset -> reset()
         }
+
+    private fun reset() {
+        problemsOnly.value = false
+        refresh()
+    }
 
     private fun refresh() {
         collectionJob?.cancel()
