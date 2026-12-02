@@ -28,9 +28,10 @@ internal class ClockRepository(
     // no collector is live.
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
-    // One receiver serves every collector: tickFlow() feeds the ViewModel, the
-    // weather repository, and the calendar repository, and a cold flow would
-    // register three receivers for the same system broadcast.
+    // One receiver serves every collector of this instance: tickFlow() feeds
+    // the ViewModel, the weather repository, and the calendar repository, and a
+    // cold flow would register three receivers for the same system broadcast.
+    // The updater builds its own instance, so it registers a second receiver.
     // The read ignores the intent, so the first tick is the current minute
     // read right after registration.
     private val shared: Flow<ClockTick> =
