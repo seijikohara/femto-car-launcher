@@ -1,10 +1,8 @@
 package io.github.seijikohara.femto
 
-import android.Manifest
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.text.format.DateFormat
-import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,15 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import io.github.seijikohara.femto.data.apps.AppsRepository
-import io.github.seijikohara.femto.data.common.hasBluetoothConnectPermission
-import io.github.seijikohara.femto.data.common.hasPostNotificationsPermission
-import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
-import io.github.seijikohara.femto.data.common.hasReadPhoneStatePermission
 import io.github.seijikohara.femto.data.display.AssistantLaunchSetting
 import io.github.seijikohara.femto.data.display.ClockSetting
 import io.github.seijikohara.femto.data.display.DisplayPreferences
@@ -40,9 +32,6 @@ import io.github.seijikohara.femto.data.display.ThemeMode
 import io.github.seijikohara.femto.data.dock.DockPreferences
 import io.github.seijikohara.femto.data.fonts.FontRepository
 import io.github.seijikohara.femto.data.fonts.FontSlot
-import io.github.seijikohara.femto.data.location.LocationGraph
-import io.github.seijikohara.femto.data.location.hasFineLocationPermission
-import io.github.seijikohara.femto.data.location.hasLocationPermission
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import io.github.seijikohara.femto.data.update.dismissUpdateNotification
 import io.github.seijikohara.femto.ui.assistant.AssistantSheet
@@ -124,8 +113,8 @@ class MainActivity : ComponentActivity() {
             fontsReady = true
         }
         enableEdgeToEdge()
-        requestRuntimePermissions()
-        observeBackgroundRanging()
+        requestRuntimePermissions(permissionsLauncher)
+        BackgroundRangingController(this, permissionsLauncher).observeBackgroundRanging()
         setContent {
             // User display settings override the locale/system defaults; the theme
             // + font feed FemtoTheme, the units + clock feed the dashboard.
@@ -491,78 +480,6 @@ class MainActivity : ComponentActivity() {
             ClockSetting.TWELVE_HOUR -> false
             ClockSetting.TWENTY_FOUR_HOUR -> true
         }
-
-    /**
-     * Request the runtime permissions the dashboard surfaces depend on. This is
-     * the launcher's only location-request path; [permissionsLauncher]'s callback
-     * feeds [SystemPermissionSignals.refreshes] so permission-gated flows re-read
-     * once a grant lands.
-     *
-     * Each permission is requested only if not already granted. The minSdk-33 floor
-     * makes BLUETOOTH_CONNECT and READ_PHONE_STATE unconditional runtime grants.
-     */
-    private fun requestRuntimePermissions() {
-        val needed =
-            buildList {
-                // API 31+ ignores a request that contains FINE without COARSE, so the
-                // pair must always travel together for the dialog to appear.
-                if (!hasFineLocationPermission()) {
-                    add(Manifest.permission.ACCESS_FINE_LOCATION)
-                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-                if (!hasReadCalendarPermission()) add(Manifest.permission.READ_CALENDAR)
-                if (!hasReadPhoneStatePermission()) add(Manifest.permission.READ_PHONE_STATE)
-                if (!hasBluetoothConnectPermission()) add(Manifest.permission.BLUETOOTH_CONNECT)
-            }
-        if (needed.isNotEmpty()) permissionsLauncher.launch(needed.toTypedArray())
-    }
-
-    /**
-     * Start or stop the background-ranging foreground service to track the
-     * persisted opt-in toggle. The collection runs only in the STARTED state, so
-     * the service is always *started* from the foreground (Android forbids a
-     * background foreground-service start); when the launcher backgrounds the
-     * collection pauses without stopping a running service, which is the point —
-     * the trip keeps accruing behind a navigation app. Returning to the
-     * foreground re-asserts the toggle, restarting tracking after any
-     * out-of-process stop.
-     */
-    private fun observeBackgroundRanging() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                LocationGraph.get(this@MainActivity).backgroundRangingEnabled.collect { enabled ->
-                    // A location-typed foreground service throws on Android 14+ if
-                    // started without a location grant, so gate on it. The toggle
-                    // then takes effect on the next foreground once the user grants
-                    // location, rather than crashing the launcher here.
-                    if (enabled && hasLocationPermission()) {
-                        ensurePostNotificationsPermission()
-                        startBackgroundRanging()
-                    } else if (!enabled) {
-                        TripTrackingService.stop(this@MainActivity)
-                    }
-                }
-            }
-        }
-    }
-
-    // The platform can still reject a foreground-service start in rare timing
-    // windows (e.g. a race with the app leaving the foreground); a failed start
-    // must degrade to no background tracking, never crash the launcher.
-    private fun startBackgroundRanging() {
-        runCatching { TripTrackingService.start(this) }
-            .onFailure { Log.w(TAG, "background ranging service start rejected", it) }
-    }
-
-    // The foreground service runs without it, but the ongoing trip notification
-    // only shows once granted. Request at the opt-in point, never at startup.
-    // POST_NOTIFICATIONS is a runtime grant at the minSdk-33 floor, so no
-    // SDK_INT guard is needed.
-    private fun ensurePostNotificationsPermission() {
-        if (!hasPostNotificationsPermission()) {
-            permissionsLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-        }
-    }
 }
 
 // The one log tag of the launcher's Activity code, shared by the helpers split
