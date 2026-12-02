@@ -3,15 +3,14 @@ package io.github.seijikohara.femto.data.calendar
 import android.Manifest
 import android.app.Application
 import android.content.ContentProvider
-import android.content.ContentValues
 import android.database.Cursor
-import android.database.MatrixCursor
 import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.data.clock.ClockTick
+import io.github.seijikohara.femto.testfixtures.MatrixContentProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -67,20 +66,9 @@ class CalendarRepositoryTest {
             // events list rather than tearing down the dashboard StateFlow —
             // and a revoke is the documented permission-degradation path, so
             // it must NOT be flagged as a provider fault.
-            shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
             ThrowingCalendarProvider.failure = SecurityException("calendar permission revoked")
-            Robolectric
-                .buildContentProvider(ThrowingCalendarProvider::class.java)
-                .create(CalendarContract.AUTHORITY)
 
-            val repository =
-                CalendarRepository(
-                    application,
-                    clockFlow = flowOf(ClockTick(LocalTime.NOON, LocalDate.of(2026, 6, 3))),
-                    hiddenCalendarIds = flowOf(emptySet()),
-                )
-
-            val snapshot = repository.snapshotFlow().first()
+            val snapshot = snapshotWith(ThrowingCalendarProvider::class.java, LocalDate.of(2026, 6, 3))
 
             assertNotNull(snapshot)
             assertFalse(snapshot.queryFailed)
@@ -95,20 +83,9 @@ class CalendarRepositoryTest {
             // revoke) must surface in-band: the empty events list is a read
             // failure, not "granted but nothing scheduled", so the snapshot
             // carries queryFailed = true for the card to render the failure hint.
-            shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
             ThrowingCalendarProvider.failure = SQLiteException("disk I/O error")
-            Robolectric
-                .buildContentProvider(ThrowingCalendarProvider::class.java)
-                .create(CalendarContract.AUTHORITY)
 
-            val repository =
-                CalendarRepository(
-                    application,
-                    clockFlow = flowOf(ClockTick(LocalTime.NOON, LocalDate.of(2026, 6, 3))),
-                    hiddenCalendarIds = flowOf(emptySet()),
-                )
-
-            val snapshot = repository.snapshotFlow().first()
+            val snapshot = snapshotWith(ThrowingCalendarProvider::class.java, LocalDate.of(2026, 6, 3))
 
             assertNotNull(snapshot)
             assertTrue(snapshot.queryFailed)
@@ -154,20 +131,7 @@ class CalendarRepositoryTest {
             // Four events on today plus one two days out. Each lands on its day's
             // cell; today keeps all four in time order (no per-day cap); the day
             // between carries nothing.
-            shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
-            Robolectric
-                .buildContentProvider(MultiDayCalendarProvider::class.java)
-                .create(CalendarContract.AUTHORITY)
-
-            val repository =
-                CalendarRepository(
-                    application,
-                    clockFlow = flowOf(ClockTick(LocalTime.NOON, MultiDayCalendarProvider.TODAY)),
-                    hiddenCalendarIds = flowOf(emptySet()),
-                    zoneProvider = { ZoneOffset.UTC },
-                )
-
-            val snapshot = repository.snapshotFlow().first()
+            val snapshot = snapshotWith(MultiDayCalendarProvider::class.java, MultiDayCalendarProvider.TODAY)
             assertNotNull(snapshot)
 
             val today = snapshot.days.first { it.date == MultiDayCalendarProvider.TODAY }
@@ -187,22 +151,7 @@ class CalendarRepositoryTest {
     @Test
     fun `maps event end time and location`() =
         runTest {
-            shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
-            Robolectric
-                .buildContentProvider(MultiDayCalendarProvider::class.java)
-                .create(CalendarContract.AUTHORITY)
-
-            val repository =
-                CalendarRepository(
-                    application,
-                    clockFlow = flowOf(ClockTick(LocalTime.NOON, MultiDayCalendarProvider.TODAY)),
-                    hiddenCalendarIds = flowOf(emptySet()),
-                    zoneProvider = { ZoneOffset.UTC },
-                )
-
-            val today = repository
-                .snapshotFlow()
-                .first()!!
+            val today = snapshotWith(MultiDayCalendarProvider::class.java, MultiDayCalendarProvider.TODAY)!!
                 .days
                 .first { it.date == MultiDayCalendarProvider.TODAY }
             val first = today.events.first { it.title == "A" }
@@ -226,18 +175,7 @@ class CalendarRepositoryTest {
             // that reads a real cursor. Each of the seven columns carries a value
             // no other column holds, so a reordered projection or a wrong column
             // index changes the event or the gate.
-            shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
-            Robolectric
-                .buildContentProvider(MultiDayCalendarProvider::class.java)
-                .create(CalendarContract.AUTHORITY)
-
-            val snapshot =
-                CalendarRepository(
-                    application,
-                    clockFlow = flowOf(ClockTick(LocalTime.NOON, MultiDayCalendarProvider.TODAY)),
-                    hiddenCalendarIds = flowOf(emptySet()),
-                    zoneProvider = { ZoneOffset.UTC },
-                ).snapshotFlow().first()
+            val snapshot = snapshotWith(MultiDayCalendarProvider::class.java, MultiDayCalendarProvider.TODAY)
             assertNotNull(snapshot)
             // The permission is granted here, so the snapshot must report
             // access true (the mirror of the denied-path assertion above).
@@ -303,20 +241,9 @@ class CalendarRepositoryTest {
     @Test
     fun `hides events from hidden calendars`() =
         runTest {
-            shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
             HiddenCalendarProvider.lastSelection = null
-            Robolectric
-                .buildContentProvider(HiddenCalendarProvider::class.java)
-                .create(CalendarContract.AUTHORITY)
-
-            val repo =
-                CalendarRepository(
-                    application,
-                    clockFlow = flowOf(ClockTick(LocalTime.NOON, HiddenCalendarProvider.TODAY)),
-                    hiddenCalendarIds = flowOf(setOf(2L)),
-                    zoneProvider = { ZoneOffset.UTC },
-                )
-            val snapshot = repo.snapshotFlow().first()
+            val snapshot =
+                snapshotWith(HiddenCalendarProvider::class.java, HiddenCalendarProvider.TODAY, hidden = setOf(2L))
 
             assertNotNull(snapshot)
             // The repository must build a NOT IN clause so the resolver can filter.
@@ -467,6 +394,29 @@ class CalendarRepositoryTest {
     /** The events `buildSnapshot` attaches to [date]'s day cell. */
     private fun CalendarRepository.WindowScan.eventsOn(date: LocalDate) = eventsByDay[date].orEmpty()
 
+    /**
+     * Grant READ_CALENDAR, register [provider] as the calendar provider, and
+     * return the first snapshot of a repository whose clock reads noon on
+     * [today].
+     */
+    private suspend fun <T : ContentProvider> snapshotWith(
+        provider: Class<T>,
+        today: LocalDate,
+        hidden: Set<Long> = emptySet(),
+        zone: ZoneId = ZoneOffset.UTC,
+    ): CalendarSnapshot? {
+        shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
+        Robolectric
+            .buildContentProvider(provider)
+            .create(CalendarContract.AUTHORITY)
+        return CalendarRepository(
+            application,
+            clockFlow = flowOf(ClockTick(LocalTime.NOON, today)),
+            hiddenCalendarIds = flowOf(hidden),
+            zoneProvider = { zone },
+        ).snapshotFlow().first()
+    }
+
     @Test
     fun `month label follows the locale field order`() =
         runTest {
@@ -527,8 +477,7 @@ class CalendarRepositoryTest {
         // floor the events query applies, keeping the test stable over time.
         val EVENT_DATE: LocalDate = LocalDate.of(2099, 6, 15)
         val TODAY: LocalDate = EVENT_DATE.minusDays(1)
-        val EVENT_BEGIN_MS: Long =
-            EVENT_DATE.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val EVENT_BEGIN_MS: Long = utcMillis(EVENT_DATE, 0)
 
         val ROWS: List<CalendarRepository.InstanceRow> =
             listOf(instanceRow(beginMs = EVENT_BEGIN_MS, title = "Holiday", allDay = true))
@@ -541,105 +490,35 @@ class CalendarRepositoryTest {
      * Every row carries one display color, and only "E" belongs to calendar 8, so
      * the seven projection columns all hold values no other column holds.
      */
-    class MultiDayCalendarProvider : ContentProvider() {
-        override fun onCreate(): Boolean = true
-
-        override fun query(
-            uri: Uri,
-            projection: Array<out String>?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-            sortOrder: String?,
-        ): Cursor {
-            val columns: Array<out String> =
-                projection ?: arrayOf(CalendarContract.Instances.BEGIN)
-            val cursor = MatrixCursor(columns)
-            ROWS.forEach { (beginMs, title) ->
-                cursor.addRow(
-                    columns.map { column ->
-                        when (column) {
-                            CalendarContract.Instances.BEGIN -> {
-                                beginMs
-                            }
-
-                            CalendarContract.Instances.ALL_DAY -> {
-                                0
-                            }
-
-                            CalendarContract.Instances.TITLE -> {
-                                title
-                            }
-
-                            CalendarContract.Instances.END -> {
-                                beginMs + 60 * 60 * 1000L
-                            }
-
-                            CalendarContract.Instances.EVENT_LOCATION -> {
-                                when (title) {
-                                    "A" -> "Room 4"
-                                    "B" -> ""
-                                    else -> null
-                                }
-                            }
-
-                            CalendarContract.Instances.DISPLAY_COLOR -> {
-                                0x123456
-                            }
-
-                            CalendarContract.Instances.CALENDAR_ID -> {
-                                if (title == "E") 8L else 7L
-                            }
-
-                            else -> {
-                                null
-                            }
-                        }
-                    },
+    class MultiDayCalendarProvider : MatrixContentProvider() {
+        override fun rows(columns: Array<out String>): List<Map<String, Any?>> =
+            ROWS.map { (beginMs, title) ->
+                mapOf(
+                    CalendarContract.Instances.BEGIN to beginMs,
+                    CalendarContract.Instances.ALL_DAY to 0,
+                    CalendarContract.Instances.TITLE to title,
+                    CalendarContract.Instances.END to beginMs + 60 * 60 * 1000L,
+                    CalendarContract.Instances.EVENT_LOCATION to
+                        when (title) {
+                            "A" -> "Room 4"
+                            "B" -> ""
+                            else -> null
+                        },
+                    CalendarContract.Instances.DISPLAY_COLOR to 0x123456,
+                    CalendarContract.Instances.CALENDAR_ID to if (title == "E") 8L else 7L,
                 )
             }
-            return cursor
-        }
-
-        override fun getType(uri: Uri): String? = null
-
-        override fun insert(
-            uri: Uri,
-            values: ContentValues?,
-        ): Uri? = null
-
-        override fun delete(
-            uri: Uri,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
-
-        override fun update(
-            uri: Uri,
-            values: ContentValues?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
 
         companion object {
             val TODAY: LocalDate = LocalDate.of(2099, 7, 1)
 
-            private fun at(
-                date: LocalDate,
-                hour: Int,
-            ): Long =
-                date
-                    .atTime(hour, 0)
-                    .atZone(ZoneOffset.UTC)
-                    .toInstant()
-                    .toEpochMilli()
-
             val ROWS: List<Pair<Long, String>> =
                 listOf(
-                    at(TODAY, 9) to "A",
-                    at(TODAY, 10) to "B",
-                    at(TODAY, 11) to "C",
-                    at(TODAY, 12) to "D",
-                    at(TODAY.plusDays(2), 14) to "E",
+                    utcMillis(TODAY, 9) to "A",
+                    utcMillis(TODAY, 10) to "B",
+                    utcMillis(TODAY, 11) to "C",
+                    utcMillis(TODAY, 12) to "D",
+                    utcMillis(TODAY.plusDays(2), 14) to "E",
                 )
         }
     }
@@ -649,39 +528,11 @@ class CalendarRepositoryTest {
      * empty cursor. [queryCount] is reset explicitly by each test because
      * Robolectric can share the companion across test methods.
      */
-    class CountingCalendarProvider : ContentProvider() {
-        override fun onCreate(): Boolean = true
-
-        override fun query(
-            uri: Uri,
-            projection: Array<out String>?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-            sortOrder: String?,
-        ): Cursor {
+    class CountingCalendarProvider : MatrixContentProvider() {
+        override fun rows(columns: Array<out String>): List<Map<String, Any?>> {
             queryCount += 1
-            return MatrixCursor(projection ?: arrayOf(CalendarContract.Instances.BEGIN))
+            return emptyList()
         }
-
-        override fun getType(uri: Uri): String? = null
-
-        override fun insert(
-            uri: Uri,
-            values: ContentValues?,
-        ): Uri? = null
-
-        override fun delete(
-            uri: Uri,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
-
-        override fun update(
-            uri: Uri,
-            values: ContentValues?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
 
         companion object {
             var queryCount: Int = 0
@@ -695,9 +546,7 @@ class CalendarRepositoryTest {
      * [lastSelection] is reset by the test before registering the provider because
      * Robolectric can share the companion across test methods.
      */
-    class HiddenCalendarProvider : ContentProvider() {
-        override fun onCreate(): Boolean = true
-
+    class HiddenCalendarProvider : MatrixContentProvider() {
         override fun query(
             uri: Uri,
             projection: Array<out String>?,
@@ -706,46 +555,21 @@ class CalendarRepositoryTest {
             sortOrder: String?,
         ): Cursor {
             lastSelection = selection
-            val excludedIds = parseNotInIds(selection)
-            val columns: Array<out String> =
-                projection ?: arrayOf(CalendarContract.Instances.BEGIN)
-            val cursor = MatrixCursor(columns)
-            ROWS
-                .filter { row -> row.calId !in excludedIds }
-                .forEach { row ->
-                    cursor.addRow(
-                        columns.map { column ->
-                            when (column) {
-                                CalendarContract.Instances.BEGIN -> row.beginMs
-                                CalendarContract.Instances.ALL_DAY -> 0
-                                CalendarContract.Instances.TITLE -> row.title
-                                else -> null
-                            }
-                        },
-                    )
-                }
-            return cursor
+            return super.query(uri, projection, selection, selectionArgs, sortOrder)
         }
 
-        override fun getType(uri: Uri): String? = null
-
-        override fun insert(
-            uri: Uri,
-            values: ContentValues?,
-        ): Uri? = null
-
-        override fun delete(
-            uri: Uri,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
-
-        override fun update(
-            uri: Uri,
-            values: ContentValues?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
+        override fun rows(columns: Array<out String>): List<Map<String, Any?>> {
+            val excludedIds = parseNotInIds(lastSelection)
+            return ROWS
+                .filter { row -> row.calId !in excludedIds }
+                .map { row ->
+                    mapOf(
+                        CalendarContract.Instances.BEGIN to row.beginMs,
+                        CalendarContract.Instances.ALL_DAY to 0,
+                        CalendarContract.Instances.TITLE to row.title,
+                    )
+                }
+        }
 
         data class Row(
             val calId: Long,
@@ -757,17 +581,10 @@ class CalendarRepositoryTest {
             var lastSelection: String? = null
             val TODAY: LocalDate = LocalDate.of(2099, 8, 1)
 
-            private fun at(hour: Int): Long =
-                TODAY
-                    .atTime(hour, 0)
-                    .atZone(ZoneOffset.UTC)
-                    .toInstant()
-                    .toEpochMilli()
-
             val ROWS: List<Row> =
                 listOf(
-                    Row(1L, "Work", at(9)),
-                    Row(2L, "Private", at(10)),
+                    Row(1L, "Work", utcMillis(TODAY, 9)),
+                    Row(2L, "Private", utcMillis(TODAY, 10)),
                 )
 
             // Extracts the IDs from a "NOT IN (1,2,3)" clause in the selection string.
@@ -796,19 +613,12 @@ class CalendarRepositoryTest {
         fun rows(vararg rows: Row): List<CalendarRepository.InstanceRow> =
             rows.mapIndexed { index, row ->
                 instanceRow(
-                    beginMs = at(9 + index),
+                    beginMs = utcMillis(TODAY, 9 + index),
                     title = "Event $index",
                     color = row.color,
                     calendarId = row.calId,
                 )
             }
-
-        private fun at(hour: Int): Long =
-            TODAY
-                .atTime(hour, 0)
-                .atZone(ZoneOffset.UTC)
-                .toInstant()
-                .toEpochMilli()
 
         data class Row(
             val calId: Long,
@@ -833,48 +643,36 @@ class CalendarRepositoryTest {
     private object SpanningInstances {
         val TODAY: LocalDate = LocalDate.of(2099, 10, 5)
 
-        private fun midnight(date: LocalDate): Long = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-
-        private fun at(
-            date: LocalDate,
-            hour: Int,
-        ): Long =
-            date
-                .atTime(hour, 0)
-                .atZone(ZoneOffset.UTC)
-                .toInstant()
-                .toEpochMilli()
-
         val ROWS: List<CalendarRepository.InstanceRow> =
             listOf(
                 // Oct 3 – Oct 7 inclusive; all-day END is the next UTC midnight.
                 instanceRow(
                     calendarId = 1L,
                     title = "Holiday",
-                    beginMs = midnight(TODAY.minusDays(2)),
-                    endMs = midnight(TODAY.plusDays(3)),
+                    beginMs = utcMillis(TODAY.minusDays(2), 0),
+                    endMs = utcMillis(TODAY.plusDays(3), 0),
                     allDay = true,
                 ),
                 instanceRow(
                     calendarId = 2L,
                     title = "Yesterday",
-                    beginMs = at(TODAY.minusDays(1), 9),
-                    endMs = at(TODAY.minusDays(1), 10),
+                    beginMs = utcMillis(TODAY.minusDays(1), 9),
+                    endMs = utcMillis(TODAY.minusDays(1), 10),
                     allDay = false,
                 ),
                 // Crosses midnight, so it covers two days with one bound on each.
                 instanceRow(
                     calendarId = 1L,
                     title = "Overtime",
-                    beginMs = at(TODAY, 20),
-                    endMs = at(TODAY.plusDays(1), 2),
+                    beginMs = utcMillis(TODAY, 20),
+                    endMs = utcMillis(TODAY.plusDays(1), 2),
                     allDay = false,
                 ),
                 instanceRow(
                     calendarId = 1L,
                     title = "Late shift",
-                    beginMs = at(TODAY, 22),
-                    endMs = midnight(TODAY.plusDays(1)),
+                    beginMs = utcMillis(TODAY, 22),
+                    endMs = utcMillis(TODAY.plusDays(1), 0),
                     allDay = false,
                 ),
             )
@@ -886,44 +684,27 @@ class CalendarRepositoryTest {
      * by each test (rather than relying on a default) because Robolectric can
      * share the companion across test methods.
      */
-    class ThrowingCalendarProvider : ContentProvider() {
-        override fun onCreate(): Boolean = true
-
-        override fun query(
-            uri: Uri,
-            projection: Array<out String>?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-            sortOrder: String?,
-        ): Cursor = throw failure
+    class ThrowingCalendarProvider : MatrixContentProvider() {
+        override fun rows(columns: Array<out String>): List<Map<String, Any?>> = throw failure
 
         companion object {
             // SecurityException exercises the permission-degradation path;
             // any other exception exercises the queryFailed provider-fault path.
             var failure: RuntimeException = SecurityException("calendar provider unavailable")
         }
-
-        override fun getType(uri: Uri): String? = null
-
-        override fun insert(
-            uri: Uri,
-            values: ContentValues?,
-        ): Uri? = null
-
-        override fun delete(
-            uri: Uri,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
-
-        override fun update(
-            uri: Uri,
-            values: ContentValues?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
     }
 }
+
+/** The epoch millis of [hour]:00 UTC on [date]. */
+private fun utcMillis(
+    date: LocalDate,
+    hour: Int,
+): Long =
+    date
+        .atTime(hour, 0)
+        .atZone(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
 
 /**
  * Build an [CalendarRepository.InstanceRow]. Each column a test leaves out
