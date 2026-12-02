@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
+import io.github.seijikohara.femto.data.voice.SpeechInput
 import io.github.seijikohara.femto.data.voice.VoiceRecognizer
 import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.flow.StateFlow
@@ -13,13 +14,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Drives the in-launcher voice flow: owns a [VoiceRecognizer] and surfaces its
- * lifecycle as [AssistantUiState]. The recognizer captures speech in-process so
+ * Drives the in-launcher voice flow: owns a [SpeechInput] (the platform
+ * [VoiceRecognizer]) and surfaces its lifecycle as [AssistantUiState]. The recognizer captures speech in-process so
  * the assistant stays on the launcher rather than handing off to a system
  * Activity; the sheet falls back to delegation when recognition is unavailable.
  */
 internal class AssistantViewModel(
-    private val recognizer: VoiceRecognizer,
+    private val recognizer: SpeechInput,
 ) : ViewModel() {
     val uiState: StateFlow<AssistantUiState> =
         recognizer.state
