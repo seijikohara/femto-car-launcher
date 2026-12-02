@@ -255,8 +255,7 @@ private fun pointOrNull(
  */
 private fun cleanReceived(text: String): String =
     text
-        .take(MAX_RECEIVED_TEXT_LENGTH)
-        .let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+        .takeWhole(MAX_RECEIVED_TEXT_LENGTH)
         .replace("\r\n", "\n")
         .mapNotNull { char ->
             when {
