@@ -60,6 +60,7 @@ internal class RoutingTileFiles(
         file: RemoteFile,
     ): Boolean =
         writeAtomically(pendingFile(name), LenientJson.encodeToString(RemoteFile.serializer(), file).toByteArray())
+            .also { written -> if (!written) Log.w(TAG, "pending tile record not written") }
 
     fun discardDownload(name: String) = listOf(partFile(name), pendingFile(name)).forEach(File::delete)
 }

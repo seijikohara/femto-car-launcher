@@ -389,7 +389,11 @@ internal class TurnSpeaker(
 
     // Return whether the sound is held, asking for it unless a playing prompt already holds it.
     private fun holdFocus(): Boolean =
-        focusHeld || runCatching { focus.request() }.getOrDefault(false).also { focusHeld = it }
+        focusHeld ||
+            runCatching { focus.request() }
+                .onFailure { Log.w(TAG, "sound focus request failed: ${it.javaClass.simpleName}") }
+                .getOrDefault(false)
+                .also { focusHeld = it }
 
     private fun releaseFocus() {
         if (focusHeld) {

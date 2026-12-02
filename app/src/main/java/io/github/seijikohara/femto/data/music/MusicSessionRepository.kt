@@ -88,7 +88,10 @@ internal class MusicSessionRepository(
         media3Generation++
         media3Controller?.release()
         media3Controller = null
-        media3Future?.let { runCatching { Media3Controller.releaseFuture(it) } }
+        media3Future?.let { future ->
+            runCatching { Media3Controller.releaseFuture(future) }
+                .onFailure { Log.w(TAG, "media3 controller not released: ${it.javaClass.simpleName}") }
+        }
         media3Future = null
         media3PackageName = null
         media3Token = null
@@ -123,7 +126,12 @@ internal class MusicSessionRepository(
                 if (generation != media3Generation) {
                     // A rewatch happened while connecting; this controller belongs
                     // to a session we no longer track — release, don't leak.
-                    runCatching { Media3Controller.releaseFuture(controllerFuture) }
+                    runCatching { Media3Controller.releaseFuture(controllerFuture) }.onFailure {
+                        Log.w(
+                            TAG,
+                            "media3 controller not released for ${controller.packageName}: ${it.javaClass.simpleName}",
+                        )
+                    }
                     return@addListener
                 }
                 val connected =
@@ -273,6 +281,7 @@ internal class MusicSessionRepository(
             awaitClose {
                 watch.stop()
                 runCatching { sessionManager.removeOnActiveSessionsChangedListener(sessionsListener) }
+                    .onFailure { Log.w(TAG, "active-session listener not removed: ${it.javaClass.simpleName}") }
             }
         }
 
@@ -322,7 +331,11 @@ internal class MusicSessionRepository(
         /** Reconcile the watch set against a fresh enumeration, then emit. */
         fun rewatch(sessions: List<MediaController>) {
             val update = reconcileWatchSet(watched, sessions) { it.sessionToken }
-            update.removed.forEach { gone -> runCatching { gone.unregisterCallback(this) } }
+            update.removed.forEach { gone ->
+                runCatching { gone.unregisterCallback(this) }.onFailure {
+                    Log.w(TAG, "callback not removed for ${gone.packageName}: ${it.javaClass.simpleName}")
+                }
+            }
             update.added.forEach { controller ->
                 // A refused registration freezes the card on stale metadata
                 // while it looks healthy; leave a trail.
@@ -347,7 +360,11 @@ internal class MusicSessionRepository(
 
         /** Drop every registration and the media3 controller with them. */
         fun stop() {
-            watched.values.forEach { controller -> runCatching { controller.unregisterCallback(this) } }
+            watched.values.forEach { controller ->
+                runCatching { controller.unregisterCallback(this) }.onFailure {
+                    Log.w(TAG, "callback not removed for ${controller.packageName}: ${it.javaClass.simpleName}")
+                }
+            }
             watched = emptyMap()
             trackCache.invalidate()
             releaseMedia3()
