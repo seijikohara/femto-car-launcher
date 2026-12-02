@@ -1,13 +1,11 @@
 // Site identity and navigation. The canonical origin + base path live in
-// ../site.base.json (astro.config reads them); `url` here is only the fallback
-// Seo uses when Astro.site is unavailable.
+// ../site.base.json (astro.config reads them).
 import dashboardLight from "../../app/src/test/screenshots/dashboard-head-unit-853x512.png";
 
 export interface SiteConfig {
     name: string;
     title: string;
     description: string;
-    url: string;
     /** Default social-card image (an astro:assets URL or a public/ path). */
     ogImage: string;
     /** BCP47 language tag for <html lang>. */
@@ -39,7 +37,6 @@ const siteConfig: SiteConfig = {
     title: "Femto Car Launcher — a glanceable Android home launcher for in-car displays",
     description:
         "A glanceable Android home launcher for in-car displays: live map, driving data, weather, calendar and media on one screen, built for aftermarket AI boxes, Android head units and car-mounted phones.",
-    url: "https://seijikohara.github.io/femto-car-launcher",
     // The committed screenshot-test golden is the canonical dashboard look, so
     // it doubles as the social card; CI verifies the PNG against the code on
     // every pull request.
