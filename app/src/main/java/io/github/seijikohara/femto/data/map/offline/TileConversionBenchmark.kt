@@ -1,11 +1,14 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -186,7 +189,7 @@ internal suspend fun runTileConversionBenchmark(
 
 /** Runs the benchmark and always leaves an outcome in [TileBenchmarkResults]: a run that cannot finish says why. */
 internal suspend fun runAndRecordTileBenchmark(
-    loadSamples: () -> List<BenchmarkSample>,
+    loadSamples: suspend () -> List<BenchmarkSample>,
     cores: Int,
     elapsedRealtimeMs: () -> Long,
     nanoTime: () -> Long = System::nanoTime,
@@ -209,6 +212,16 @@ internal suspend fun runAndRecordTileBenchmark(
         TileBenchmarkResults.record(TileBenchmarkOutcome.Aborted(t.javaClass.simpleName))
     }
 }
+
+/**
+ * Run the blocking [read] of the samples on the IO dispatcher and hand its result back even when the caller was
+ * cancelled meanwhile, as a blocking read on the caller's thread would: the run then meets the cancel at its next check.
+ */
+internal suspend fun readTileBenchmarkSamples(read: () -> List<BenchmarkSample>): List<BenchmarkSample> =
+    // Nested, not `IO + NonCancellable`: a return from another dispatcher into a cancelled job is dropped as a
+    // CancellationException. The inner switch returns into the NonCancellable job, and the outer one stays on the
+    // caller's dispatcher, which returns without that check.
+    withContext(NonCancellable) { withContext(Dispatchers.IO) { read() } }
 
 /** Whether [fileName] names a sample, `<region>-<z>-<x>-<y>.sb.mvt.gzip`; any other file (the notice text) does not. */
 internal fun isBenchmarkSampleFile(fileName: String): Boolean = SampleFileName.matches(fileName)
