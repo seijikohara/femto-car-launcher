@@ -820,8 +820,7 @@ internal class UpdateRepository internal constructor(
             select: (UpdateRepository) -> Flow<T>,
         ): Flow<T> = flow { emitAll(select(get(context))) }.flowOn(Dispatchers.Default)
 
-        private fun create(context: Context): UpdateRepository {
-            val app = context.applicationContext
+        private fun create(app: Context): UpdateRepository {
             val channel = UpdateChannel.ofThisBuildOrNull
             // A flavor outside the known channels has no feed of its own: it
             // never checks rather than read another channel's.

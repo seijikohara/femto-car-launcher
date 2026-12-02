@@ -328,8 +328,7 @@ internal class FontRepository internal constructor(
 
         fun get(context: Context): FontRepository = holder.get(context)
 
-        private fun create(context: Context): FontRepository {
-            val app = context.applicationContext
+        private fun create(app: Context): FontRepository {
             val api = GoogleFontsApi(HttpClients.plain, metadataBaseUrl = BuildConfig.FONTS_METADATA_BASE_URL)
             val cacheRoot = File(app.filesDir, "google_fonts")
             return FontRepository(
