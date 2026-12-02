@@ -5,6 +5,7 @@ import android.os.storage.StorageManager
 import android.util.Log
 import androidx.core.content.getSystemService
 import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.download.TransferResult
@@ -432,11 +433,9 @@ internal class OfflineRegionRepository internal constructor(
     }
 
     companion object {
-        @Volatile
-        private var instance: OfflineRegionRepository? = null
+        private val holder = ProcessSingleton(::create)
 
-        fun get(context: Context): OfflineRegionRepository =
-            instance ?: synchronized(this) { instance ?: create(context.applicationContext).also { instance = it } }
+        fun get(context: Context): OfflineRegionRepository = holder.get(context)
 
         private fun create(app: Context): OfflineRegionRepository {
             val display = DisplayPreferences(app)
