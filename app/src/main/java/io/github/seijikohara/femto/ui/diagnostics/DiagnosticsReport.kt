@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.diagnostics
 
 import io.github.seijikohara.femto.data.diagnostics.DiagnosticSection
-import io.github.seijikohara.femto.data.diagnostics.FactValue
 import io.github.seijikohara.femto.data.diagnostics.SectionId
 import io.github.seijikohara.femto.data.diagnostics.SectionPayload
 import io.github.seijikohara.femto.data.diagnostics.issueCount
@@ -42,13 +41,6 @@ internal fun SectionId.reportTitle(): String =
         SectionId.LOGS -> "Recent warnings"
     }
 
-/** The plain string a fact value renders as, on both the report and the table. */
-private fun FactValue.rendered(): String =
-    when (this) {
-        is FactValue.Text -> value
-        is FactValue.Status -> value
-    }
-
 /**
  * Render the section list as the clipboard Markdown report. Pure, pinned by
  * JVM tests; unlocalized by design (stable grep-able wording beats locale
@@ -77,7 +69,7 @@ private fun StringBuilder.appendIssues(sections: List<DiagnosticSection>) {
     } else {
         sections.forEach { section ->
             section.issues().forEach { fact ->
-                appendLine("- ${section.id.reportTitle()}: ${fact.label}: ${fact.value.rendered()}")
+                appendLine("- ${section.id.reportTitle()}: ${fact.label}: ${fact.value.value}")
             }
         }
     }
@@ -111,7 +103,7 @@ private fun StringBuilder.appendSection(section: DiagnosticSection) {
                 appendLine()
             }
             payload.facts.forEach { fact ->
-                appendLine("- ${fact.label}: ${fact.value.rendered()}")
+                appendLine("- ${fact.label}: ${fact.value.value}")
             }
             if (payload.facts.isEmpty()) appendLine("(none)")
             if (collapse) {
@@ -129,7 +121,7 @@ private fun StringBuilder.appendSection(section: DiagnosticSection) {
                 appendLine("| ${row.name} | ${if (row.granted) "granted" else "DENIED"} |")
             }
             payload.extras.forEach { extra ->
-                appendLine("| ${extra.label} | ${extra.value.rendered()} |")
+                appendLine("| ${extra.label} | ${extra.value.value} |")
             }
             appendLine()
         }

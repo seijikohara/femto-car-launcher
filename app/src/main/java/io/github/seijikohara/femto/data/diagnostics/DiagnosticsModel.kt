@@ -10,14 +10,17 @@ package io.github.seijikohara.femto.data.diagnostics
 internal enum class FactHealth { OK, WARNING, ERROR, INFO }
 
 internal sealed interface FactValue {
+    /** The text a fact shows on the screen and prints in the report. */
+    val value: String
+
     /** A plain value row / `- Label: value` report bullet. */
     data class Text(
-        val value: String,
+        override val value: String,
     ) : FactValue
 
     /** A verdict row: value tinted by health on screen, shouted in the report. */
     data class Status(
-        val value: String,
+        override val value: String,
         val health: FactHealth,
     ) : FactValue
 }
@@ -94,7 +97,13 @@ internal data class SectionCollector(
     val collect: suspend () -> SectionPayload,
 )
 
-/** Facts with a WARNING/ERROR verdict — the badge, summary, and TL;DR feed. */
+/**
+ * Facts with a WARNING/ERROR verdict — the badge, summary, and TL;DR feed.
+ *
+ * A denied runtime permission reads "DENIED" here; the report's permission
+ * table (`appendSection` in `DiagnosticsReport.kt`) is the other home of that
+ * word, and the screen shows the same row as lowercase "denied".
+ */
 internal fun DiagnosticSection.issues(): List<DiagnosticFact> =
     when (val payload = payload) {
         is SectionPayload.Facts -> {
