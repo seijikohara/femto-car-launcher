@@ -12,7 +12,7 @@ Rules for `docs/`, the Astro source of the project website published to GitHub P
 - README stays the short visitor introduction and links here; the long-form feature text lives only in `docs/src/content/features/`.
 - `PRIVACY.md`, `TERMS.md`, `logo.svg` and the golden PNGs under `app/src/test/screenshots/` are imported in place (glob loader with `base: ".."`, relative imports); never copy them into `docs/`.
 - Write internal links root-relative (`/install/`, `/terms/`) in content and through `withBase()` in components. Two `satteri` HAST (Hypertext Abstract Syntax Tree) plugins run over every Markdown/MDX body: `satteri-repo-links` maps repository files (`PRIVACY.md` → `/privacy/`, anything else → GitHub), then `satteri-base-urls` prefixes the Pages base. `scripts/check-dist-links.ts` fails the build on a link that misses the base or resolves to nothing.
-- The site origin and base path have one home: `docs/site.base.json`.
+- The site origin, base path and repository URL have one home: `docs/site.base.json`.
 - Content follows AGENTS.md#code-style (English, brand-neutral: no competitor or vendor product names).
 
 ## Toolchain
