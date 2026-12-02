@@ -6,12 +6,19 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GoogleFontsApiTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
     private lateinit var server: MockWebServer
     private lateinit var client: OkHttpClient
 
@@ -92,9 +99,40 @@ class GoogleFontsApiTest {
             assertNull(newApi().plan("Roboto"))
         }
 
+    @Test
+    fun `downloadTo writes the target and leaves no part file`() =
+        runTest {
+            server.enqueue(MockResponse().setBody(FONT_BYTES))
+            val target = File(tempFolder.root, "roboto/variable.ttf")
+
+            assertTrue(newApi().downloadTo(server.url("/vf.ttf").toString(), target))
+
+            assertEquals(FONT_BYTES, target.readText())
+            assertFalse(File(target.parentFile, "variable.ttf.part").exists())
+        }
+
+    @Test
+    fun `downloadTo returns false and writes nothing on an http error`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(500))
+            val target = File(tempFolder.root, "roboto/variable.ttf")
+
+            assertFalse(newApi().downloadTo(server.url("/vf.ttf").toString(), target))
+
+            assertEquals(
+                emptyList(),
+                tempFolder.root
+                    .listFiles()
+                    .orEmpty()
+                    .toList(),
+            )
+        }
+
     private fun newApi(): GoogleFontsApi = GoogleFontsApi(client, metadataBaseUrl = server.url("/").toString())
 
     private companion object {
+        const val FONT_BYTES = "not really a ttf"
+
         const val CATALOG_BODY = """
             {
               "familyMetadataList": [
