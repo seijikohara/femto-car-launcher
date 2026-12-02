@@ -184,14 +184,16 @@ internal class FontRepository internal constructor(
     }
 
     /**
-     * The resolved faces, recomputed whenever the selection or the installed-font
-     * catalog changes (or a retry fires). Evicts the now-unused Google Fonts
-     * cache first, then resolves each selected slot — so a switch frees the
-     * previous download's bytes before fetching the new one. Families still
-     * downloading are protected from eviction: a fast re-selection cancels the
-     * previous mapLatest pass while its OkHttp call is still streaming, and
-     * deleting that directory would corrupt the write. System-installed families
-     * never enter the Google Fonts cache directory, so eviction never touches them.
+     * The resolved faces, recomputed whenever the selection changes, a retry
+     * fires, or, for a SystemFont slot, the installed-font catalog changes.
+     * Evicts the now-unused Google Fonts cache first, then resolves each selected
+     * slot — so a switch frees the previous download's bytes before fetching the
+     * new one. A fast re-selection does not evict under a running download:
+     * mapLatest cancels the previous pass, whose download stops and leaves
+     * [_downloading], and joins it before the next pass evicts, so that eviction
+     * sees no family downloading. Passing [_downloading] as `alsoProtect` is a
+     * guard that is kept all the same. System-installed families never enter the
+     * Google Fonts cache directory, so eviction never touches them.
      */
     val resolved: StateFlow<ResolvedFonts> =
         combine(

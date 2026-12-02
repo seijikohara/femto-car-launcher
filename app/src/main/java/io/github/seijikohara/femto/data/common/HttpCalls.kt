@@ -31,7 +31,9 @@ internal suspend fun Call.await(): Response =
 /**
  * Execute this call as [await] does, hand the response to [block] and close it afterwards. The call is also cancelled
  * when the coroutine is cancelled while [block] runs, so a read blocked on a stalled body fails at once instead of at
- * its timeout; copyChunks turns that failed read into the cancellation.
+ * its timeout; copyChunks turns that failed read into the cancellation. A read ended by the cancelled call becomes a
+ * CancellationException only when the body is read through copyChunks, which checks the coroutine after a failed read;
+ * any other read of the body throws the IOException.
  */
 internal suspend fun <T> Call.awaitUse(block: suspend (Response) -> T): T =
     coroutineScope {

@@ -54,7 +54,10 @@ internal open class FakeRemoteFileFeed : RemoteFileFeed {
     /** How the download of one URL stops, ahead of [stop], so one file of several can fail. */
     val stopsByUrl = mutableMapOf<String, FakeDownloadStop>()
 
-    /** Whether a download held at [gateDownload]'s gate outlives its caller's cancel, as a blocking read does. */
+    /**
+     * Whether a download held at [gateDownload]'s gate goes on after its caller's cancel until the gate opens, as the
+     * real transfer goes on for the moment until the cancelled call fails its read.
+     */
     var gateOutlivesCancel: Boolean = false
 
     /** Every download, in call order. */
