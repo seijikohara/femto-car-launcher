@@ -1,11 +1,10 @@
 package io.github.seijikohara.femto.ui.fontpicker
 
-import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.seijikohara.femto.data.fonts.FontSlot
@@ -21,12 +20,8 @@ internal fun FontPickerRoute(
     modifier: Modifier = Modifier,
     fullscreen: Boolean = false,
 ) {
-    val context = LocalContext.current
-    val viewModel: FontPickerViewModel =
-        viewModel(
-            key = "font-picker-$slot",
-            factory = FontPickerViewModelFactory(context.applicationContext as Application, slot),
-        )
+    val factory = remember(slot) { fontPickerViewModelFactory(slot) }
+    val viewModel: FontPickerViewModel = viewModel(key = "font-picker-$slot", factory = factory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
     FontPickerScreen(
