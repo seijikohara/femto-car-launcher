@@ -166,7 +166,7 @@ internal class TripVizViewModel(
         }
 }
 
-/** Wires the process-singleton track log + trip-state store without an UNCHECKED_CAST factory. */
+/** Wires the process-singleton track log + trip-state store. */
 internal val TripVizViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
         initializer {

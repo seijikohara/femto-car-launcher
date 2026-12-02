@@ -184,7 +184,7 @@ internal class DiagnosticsViewModel(
 
 private fun emptyPayloads(): Map<SectionId, SectionPayload?> = SectionId.entries.associateWith { null }
 
-/** Wires the production registry and clipboard without an UNCHECKED_CAST factory. */
+/** Wires the production registry and clipboard. */
 internal val DiagnosticsViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
         initializer {

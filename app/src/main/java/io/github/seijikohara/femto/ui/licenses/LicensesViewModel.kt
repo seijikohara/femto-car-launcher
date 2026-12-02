@@ -60,7 +60,7 @@ internal class LicensesViewModel(
         }
 }
 
-/** Wires the AboutLibraries-generated metadata without an UNCHECKED_CAST factory. */
+/** Wires the AboutLibraries-generated metadata. */
 internal val LicensesViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
         initializer {

@@ -233,7 +233,7 @@ internal class AppDrawerViewModel(
 
 /**
  * Wires the production [AppsRepository], [RecentAppsPreferences] and
- * [DrawerPreferences] without an UNCHECKED_CAST factory.
+ * [DrawerPreferences].
  */
 internal val AppDrawerViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
