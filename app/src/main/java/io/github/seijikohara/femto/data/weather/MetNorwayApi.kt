@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
 import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.download.requestTo
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -53,6 +54,7 @@ internal class MetNorwayApi(
     // Injectable clock for the Retry-After horizon; epoch millis rather than
     // java.time.Instant so the name never collides with the DTO's nested type.
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     // Epoch-millis horizon announced by a 429 Retry-After; no request leaves
     // before it. Not synchronized: forecast() runs serialized under the
@@ -65,7 +67,7 @@ internal class MetNorwayApi(
         latitude: Double,
         longitude: Double,
     ): MetForecast? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val suppressedUntil = retryAfterUntilMs
             if (suppressedUntil != null && nowMs() < suppressedUntil) {
                 Log.w(TAG, "forecast suppressed by Retry-After for another ${(suppressedUntil - nowMs()) / 1000}s")

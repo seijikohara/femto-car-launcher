@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.weather
 
 import android.location.Location
 import io.github.seijikohara.femto.data.clock.ClockTick
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ internal class WeatherRepository(
     // mounted as car nav crosses borders) — a captured ZoneId would keep grouping
     // by the old zone until the process dies (mirrors ClockRepository).
     private val zoneProvider: () -> ZoneId = ZoneId::systemDefault,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     // Serialises refresh: merge() lets the location and clock upstreams reach
     // refresh concurrently on the IO pool, and an unguarded check-fetch-write
@@ -52,7 +54,7 @@ internal class WeatherRepository(
             // is empty; combine would stall until the clock emitted at least once.
             clockFlow.map { latest.value },
         ).map { location -> refresh(location) }
-            .flowOn(Dispatchers.IO)
+            .flowOn(ioDispatcher)
 
     // The cached fallback is read inside [mutex] alongside refreshLocked, so a
     // concurrent writer can never race it — rather than reading cached unlocked

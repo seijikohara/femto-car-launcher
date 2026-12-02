@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.weather
 
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -147,12 +149,13 @@ class MetNorwayApiTest {
             assertNotNull(newApi().forecast(LAT, LON))
         }
 
-    private fun newApi(nowMs: () -> Long = System::currentTimeMillis): MetNorwayApi =
+    private fun TestScope.newApi(nowMs: () -> Long = System::currentTimeMillis): MetNorwayApi =
         MetNorwayApi(
             client = client,
             baseUrl = server.url("/").toString(),
             userAgent = USER_AGENT,
             nowMs = nowMs,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
     private companion object {
