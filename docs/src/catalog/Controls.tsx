@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Axis, SiteManifest } from "./manifest";
-import { parseState, serializeState, type ViewState } from "./matrix";
+import { withAxes, type ViewState } from "./matrix";
 
 export interface StateProps {
     manifest: SiteManifest;
@@ -115,13 +115,7 @@ export function Controls({ manifest, state, update }: StateProps) {
             axisId === other
                 ? { rows: state.cols, cols: state.rows }
                 : { rows: state.rows, cols: state.cols, [which]: axisId };
-        update(
-            manifest,
-            parseState(
-                serializeState({ ...state, ...next, open: null }, manifest),
-                manifest,
-            ),
-        );
+        update(manifest, withAxes(state, manifest, next.rows, next.cols));
     };
 
     return (
