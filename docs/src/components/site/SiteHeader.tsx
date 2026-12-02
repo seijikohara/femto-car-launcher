@@ -83,6 +83,19 @@ function chooseThemeMode(next: string): void {
     notifyThemeChange();
 }
 
+// The Sheet and the theme menu render into document.body through a portal,
+// and the view-transition swap replaces that body: close before the swap, or
+// React would keep "open" state for an overlay that no longer exists. The
+// setter is a useState setter, so its identity never changes and the effect
+// runs once per mount.
+function useCloseOnSwap(setOpen: (open: boolean) => void): void {
+    useEffect(() => {
+        const close = () => setOpen(false);
+        document.addEventListener("astro:before-swap", close);
+        return () => document.removeEventListener("astro:before-swap", close);
+    }, [setOpen]);
+}
+
 function ThemeMenu() {
     const mode = useSyncExternalStore(
         subscribeToTheme,
@@ -90,16 +103,11 @@ function ThemeMenu() {
         getServerThemeMode,
     );
 
-    // Controlled so it can be force-closed below. Its popup portals into
-    // <body>, same as the Sheet's, and the view-transition swap replaces
-    // that body — left uncontrolled, Base UI would keep "open" state for a
-    // menu that no longer exists in the incoming document.
+    // Controlled so useCloseOnSwap can force it closed: left uncontrolled,
+    // Base UI would keep "open" state for a menu that no longer exists in
+    // the incoming document.
     const [open, setOpen] = useState(false);
-    useEffect(() => {
-        const close = () => setOpen(false);
-        document.addEventListener("astro:before-swap", close);
-        return () => document.removeEventListener("astro:before-swap", close);
-    }, []);
+    useCloseOnSwap(setOpen);
 
     return (
         <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -180,15 +188,7 @@ export default function SiteHeader({
     showThemeToggle,
 }: SiteHeaderProps) {
     const [menuOpen, setMenuOpen] = useState(false);
-
-    // The sheet renders into document.body through a portal; the view-transition
-    // swap replaces that body, so close before it happens or React would keep
-    // "open" state for a panel that no longer exists.
-    useEffect(() => {
-        const close = () => setMenuOpen(false);
-        document.addEventListener("astro:before-swap", close);
-        return () => document.removeEventListener("astro:before-swap", close);
-    }, []);
+    useCloseOnSwap(setMenuOpen);
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
