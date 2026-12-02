@@ -7,8 +7,6 @@ import androidx.core.content.getSystemService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val BYTES_PER_MB = 1024L * 1024L
-
 // Below this much free data-partition space the app's own writes (DataStore,
 // font cache, WebView caches) start failing silently.
 private const val LOW_DATA_FREE_MB = 200L
@@ -30,8 +28,8 @@ internal class StorageFactsCollector(
 
     private fun dataFact(): DiagnosticFact {
         val stat = StatFs(context.filesDir.path)
-        val availMb = stat.availableBytes / BYTES_PER_MB
-        val totalMb = stat.totalBytes / BYTES_PER_MB
+        val availMb = stat.availableBytes / BYTES_PER_MEBIBYTE
+        val totalMb = stat.totalBytes / BYTES_PER_MEBIBYTE
         val value = "$availMb / $totalMb MB free"
         return DiagnosticFact(
             "Data",
@@ -44,8 +42,8 @@ internal class StorageFactsCollector(
             context.cacheDir
                 .walkTopDown()
                 .filter { it.isFile }
-                .sumOf { it.length() } / BYTES_PER_MB
-        val availMb = StatFs(context.cacheDir.path).availableBytes / BYTES_PER_MB
+                .sumOf { it.length() } / BYTES_PER_MEBIBYTE
+        val availMb = StatFs(context.cacheDir.path).availableBytes / BYTES_PER_MEBIBYTE
         return DiagnosticFact("Cache", FactValue.Text("$usedMb MB used, $availMb MB free"))
     }
 
@@ -57,7 +55,7 @@ internal class StorageFactsCollector(
             FactValue.Text(
                 runCatching {
                     val storageManager = context.getSystemService<StorageManager>()!!
-                    "${storageManager.getAllocatableBytes(StorageManager.UUID_DEFAULT) / BYTES_PER_MB} MB"
+                    "${storageManager.getAllocatableBytes(StorageManager.UUID_DEFAULT) / BYTES_PER_MEBIBYTE} MB"
                 }.getOrDefault("unknown"),
             ),
         )

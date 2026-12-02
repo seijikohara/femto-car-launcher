@@ -186,8 +186,8 @@ internal class PerformanceFactsCollector(
     }
 
     private fun deviceMemoryFact(memory: ActivityManager.MemoryInfo): DiagnosticFact {
-        val availMb = memory.availMem / BYTES_PER_MB
-        val totalMb = memory.totalMem / BYTES_PER_MB
+        val availMb = memory.availMem / BYTES_PER_MEBIBYTE
+        val totalMb = memory.totalMem / BYTES_PER_MEBIBYTE
         return DiagnosticFact(
             "Device memory",
             if (memory.lowMemory) {
@@ -201,9 +201,9 @@ internal class PerformanceFactsCollector(
     private fun appMemoryFact(): DiagnosticFact {
         val runtime = Runtime.getRuntime()
         val pssMb = Debug.getPss() / KB_PER_MB
-        val heapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / BYTES_PER_MB
-        val heapMaxMb = runtime.maxMemory() / BYTES_PER_MB
-        val nativeMb = Debug.getNativeHeapAllocatedSize() / BYTES_PER_MB
+        val heapUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / BYTES_PER_MEBIBYTE
+        val heapMaxMb = runtime.maxMemory() / BYTES_PER_MEBIBYTE
+        val nativeMb = Debug.getNativeHeapAllocatedSize() / BYTES_PER_MEBIBYTE
         return DiagnosticFact(
             "App memory",
             FactValue.Text("PSS $pssMb MB, Java heap $heapUsedMb/$heapMaxMb MB, native $nativeMb MB"),
@@ -325,7 +325,6 @@ private const val DELAYED_PERCENT_WARNING = 10
 // getThermalHeadroom forecast window; 10 s is the documented typical use.
 private const val HEADROOM_FORECAST_SECONDS = 10
 
-private const val BYTES_PER_MB = 1024L * 1024L
 private const val KB_PER_MB = 1024L
 private const val MS_PER_MINUTE = 60_000L
 private const val NANOS_PER_MS = 1_000_000L
