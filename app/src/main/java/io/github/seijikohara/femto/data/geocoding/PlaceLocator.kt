@@ -6,11 +6,9 @@ import android.location.Geocoder
 import android.util.Log
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.coroutines.resume
 
 private const val TAG = "PlaceLocator"
 
@@ -56,22 +54,15 @@ internal class PlatformPlaceLocator(
         } else {
             withContext(ioDispatcher) {
                 runCatching {
-                    suspendCancellableCoroutine { continuation ->
-                        // The minSdk-33 listener form; the blocking overload is deprecated from API 33.
-                        Geocoder(appContext, localeProvider()).getFromLocationName(
-                            text,
-                            1,
-                            object : Geocoder.GeocodeListener {
-                                override fun onGeocode(addresses: MutableList<Address>) {
-                                    continuation.resume(addresses.firstOrNull()?.toLookup() ?: PlaceLookup.NotFound)
-                                }
-
-                                override fun onError(errorMessage: String?) {
-                                    Log.w(TAG, "geocode error: $errorMessage")
-                                    continuation.resume(PlaceLookup.Failed)
-                                }
-                            },
-                        )
+                    // The minSdk-33 listener form; the blocking overload is deprecated from API 33.
+                    when (
+                        val answer =
+                            awaitGeocode(TAG, "geocode") { listener ->
+                                Geocoder(appContext, localeProvider()).getFromLocationName(text, 1, listener)
+                            }
+                    ) {
+                        is GeocodeAnswer.Addresses -> answer.list.firstOrNull()?.toLookup() ?: PlaceLookup.NotFound
+                        GeocodeAnswer.Error -> PlaceLookup.Failed
                     }
                 }.getOrElse { error ->
                     if (error is CancellationException) throw error
