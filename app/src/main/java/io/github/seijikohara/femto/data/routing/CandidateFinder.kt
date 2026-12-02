@@ -160,7 +160,7 @@ internal class CandidateFinder(
         // holds the planner, so it stops at once.
         val ending =
             if (store.setFinding(session, true)) {
-                store.runUntil({ it.choiceEnded(session) }) { findAlternatives(active, origin, references) }
+                store.runUntilOrNull({ it.choiceEnded(session) }) { findAlternatives(active, origin, references) }
                     ?: CandidateSearchEnding.STOPPED
             } else {
                 CandidateSearchEnding.STOPPED

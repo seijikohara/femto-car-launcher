@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
  * for whatever ended it. The watch runs beside [block], so a route that has already ended stops [block] at its first
  * suspension. A failure of [block] and a cancellation of the caller pass through to the caller.
  */
-internal suspend fun <T : Any> ActiveRouteStore.runUntil(
+internal suspend fun <T : Any> ActiveRouteStore.runUntilOrNull(
     ended: (ActiveRoute?) -> Boolean,
     block: suspend () -> T,
 ): T? =

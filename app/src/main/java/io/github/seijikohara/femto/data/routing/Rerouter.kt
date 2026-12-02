@@ -149,7 +149,7 @@ internal class Rerouter(
             } ?: return
         // A reroute for a session that has ended has nothing left to replace, and it would hold the planner that the
         // next route needs, so it stops as soon as its session does.
-        store.runUntil({ it?.session != current.session }) { reroute(current, fix) }
+        store.runUntilOrNull({ it?.session != current.session }) { reroute(current, fix) }
     }
 
     // Switched off, a running reroute stops and the row stops speaking of rerouting: no reroute is coming to replace a

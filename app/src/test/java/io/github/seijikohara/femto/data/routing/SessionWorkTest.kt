@@ -15,7 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [runUntil], which binds the rerouter's and the candidate finder's work to a session: a session that has ended, or
+ * [runUntilOrNull], which binds the rerouter's and the candidate finder's work to a session: a session that has ended, or
  * ends while the work runs, stops the work and gives null; work that ends first gives its answer; the work's own
  * failure and the caller's cancellation pass through.
  */
@@ -42,7 +42,7 @@ class SessionWorkTest {
             val session = startSession()
             store.clear()
 
-            val run = backgroundScope.async { store.runUntil({ it?.session != session }) { gatedWork() } }
+            val run = backgroundScope.async { store.runUntilOrNull({ it?.session != session }) { gatedWork() } }
             runCurrent()
 
             assertTrue(run.isCompleted)
@@ -54,7 +54,7 @@ class SessionWorkTest {
     fun `a session that ends while the work runs stops it and gives null`() =
         runTest {
             val session = startSession()
-            val run = backgroundScope.async { store.runUntil({ it?.session != session }) { gatedWork() } }
+            val run = backgroundScope.async { store.runUntilOrNull({ it?.session != session }) { gatedWork() } }
             runCurrent()
             assertFalse(run.isCompleted)
 
@@ -72,7 +72,7 @@ class SessionWorkTest {
             val session = startSession()
             gate.complete(Unit)
 
-            assertEquals(ANSWER, store.runUntil({ it?.session != session }) { gatedWork() })
+            assertEquals(ANSWER, store.runUntilOrNull({ it?.session != session }) { gatedWork() })
         }
 
     @Test
@@ -82,7 +82,7 @@ class SessionWorkTest {
 
             val failure =
                 assertFailsWith<IllegalStateException> {
-                    store.runUntil<String>({ it?.session != session }) { error("planner broke") }
+                    store.runUntilOrNull<String>({ it?.session != session }) { error("planner broke") }
                 }
 
             assertEquals("planner broke", failure.message)
@@ -96,7 +96,7 @@ class SessionWorkTest {
             val caller =
                 backgroundScope.launch {
                     try {
-                        store.runUntil({ it?.session != session }) { gatedWork() }
+                        store.runUntilOrNull({ it?.session != session }) { gatedWork() }
                     } catch (e: CancellationException) {
                         thrown = e
                         throw e
