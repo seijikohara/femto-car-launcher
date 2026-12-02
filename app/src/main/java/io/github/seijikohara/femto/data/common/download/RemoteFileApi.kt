@@ -324,7 +324,7 @@ private fun <T : TransferResult> T.discarding(part: File): T = also { part.delet
 // Marks an IOException from the file side: a full disk or an unwritable
 // directory is this device's problem, not a dropped connection, and the
 // download reports it apart.
-private class FileWriteException(
+internal class FileWriteException(
     cause: IOException,
 ) : IOException(cause)
 

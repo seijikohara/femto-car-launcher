@@ -10,14 +10,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -339,35 +334,6 @@ class UpdateFeedApiTest {
             val result = newApi().download(apkUrl(), target, expectedSize = 100) {}
 
             assertEquals(DownloadResult.Failed(UpdateFailure.STORAGE), result)
-        }
-
-    @Test
-    fun `a write that fails mid-copy is a storage failure`() =
-        runTest {
-            // What a full disk (ENOSPC) looks like to the copy loop.
-            val fullDisk =
-                object : OutputStream() {
-                    override fun write(b: Int): Unit = throw IOException("No space left on device")
-                }
-
-            assertFailsWith<StorageException> {
-                copyCapped(apkBody(100).byteInputStream(), fullDisk, expectedSize = 100) {}
-            }
-        }
-
-    @Test
-    fun `a read that fails mid-copy stays a network failure`() =
-        runTest {
-            val droppedConnection =
-                object : InputStream() {
-                    override fun read(): Int = throw IOException("Connection reset")
-                }
-
-            val failure =
-                assertFailsWith<IOException> {
-                    copyCapped(droppedConnection, ByteArrayOutputStream(), expectedSize = 100) {}
-                }
-            assertFalse(failure is StorageException)
         }
 
     @Test

@@ -2,16 +2,14 @@ package io.github.seijikohara.femto.data.update
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
+import io.github.seijikohara.femto.data.common.download.FileWriteException
+import io.github.seijikohara.femto.data.common.download.copyChunks
+import io.github.seijikohara.femto.data.common.download.openForWriting
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.net.HttpURLConnection
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -192,10 +190,16 @@ internal class UpdateFeedApi(
                         Log.w(TAG, "download HTTP ${response.code}")
                         return@use DownloadResult.Failed(UpdateFailure.NETWORK)
                     }
-                    storing {
-                        target.parentFile?.mkdirs()
-                        part.outputStream()
-                    }.use { output -> copyCapped(response.body.byteStream(), output, expectedSize, onProgress) }
+                    // At most one byte past expectedSize: that byte already proves
+                    // the body cannot match the manifest, and reading on would only
+                    // fill storage (the caller's size check rejects the file).
+                    openForWriting(part, append = false).use { output ->
+                        response.body.byteStream().copyChunks(
+                            output,
+                            limit = expectedSize + 1,
+                            onChunk = percentReporter(expectedSize, onProgress),
+                        )
+                    }
                     if (part.renameTo(target)) {
                         DownloadResult.Saved
                     } else {
@@ -213,7 +217,7 @@ internal class UpdateFeedApi(
                     Log.w(TAG, "download failed", it)
                 }.getOrElse { failure ->
                     DownloadResult.Failed(
-                        if (failure is StorageException) UpdateFailure.STORAGE else UpdateFailure.NETWORK,
+                        if (failure is FileWriteException) UpdateFailure.STORAGE else UpdateFailure.NETWORK,
                     )
                 }
         }
@@ -258,44 +262,17 @@ internal fun releasePageUrl(
         }
     }
 
-// Marks an IOException from the local file side: a full disk or an unwritable
-// directory is this device's problem, not an outage, and is reported as such.
-// Internal, like copyCapped, so the read/write split is JVM-unit-testable: a
-// full disk cannot be staged in a unit test.
-internal class StorageException(
-    cause: IOException,
-) : IOException(cause)
-
-private inline fun <T> storing(block: () -> T): T =
-    try {
-        block()
-    } catch (e: IOException) {
-        throw StorageException(e)
-    }
-
-// Copies at most one byte past [expectedSize]: that byte already proves the
-// body cannot match the manifest, and reading on would only fill storage (the
-// caller's size check rejects the file). Reads fail as the network, writes as
-// storage.
-internal suspend fun copyCapped(
-    input: InputStream,
-    output: OutputStream,
+// Turns the copied byte count into the fraction of [expectedSize], reported at
+// most once per percent. The copy may run one byte past [expectedSize], so the
+// percent stops at 100; an [expectedSize] of 0 divides by 1.
+private fun percentReporter(
     expectedSize: Long,
     onProgress: (Float) -> Unit,
-) {
-    val limit = expectedSize + 1
+): (copiedBytes: Long) -> Unit {
     val total = expectedSize.coerceAtLeast(1)
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-    var copied = 0L
+    // Mutable because each chunk's callback compares against the last report.
     var reportedPercent = -1L
-    while (copied < limit) {
-        // A blocking read ignores cancellation; checking per chunk lets a
-        // cancelled download stop instead of streaming on to the end.
-        currentCoroutineContext().ensureActive()
-        val read = input.read(buffer, 0, minOf(buffer.size.toLong(), limit - copied).toInt())
-        if (read == -1) break
-        storing { output.write(buffer, 0, read) }
-        copied += read
+    return { copied ->
         val percent = (copied * 100 / total).coerceAtMost(100)
         if (percent != reportedPercent) {
             reportedPercent = percent
