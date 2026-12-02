@@ -4,7 +4,8 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import io.github.seijikohara.femto.data.display.DisplayPreferences
 import io.github.seijikohara.femto.data.display.DisplaySettingsStore
@@ -17,6 +18,7 @@ import io.github.seijikohara.femto.data.map.offline.RegionCatalog
 import io.github.seijikohara.femto.data.map.offline.RegionCatalogResult
 import io.github.seijikohara.femto.data.map.offline.RegionOffer
 import io.github.seijikohara.femto.data.map.offline.RegionOffer.Unavailable.Reason
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -341,24 +343,20 @@ private fun RegionOffer.dialogOrNull(): OfflineRegionsDialog? =
         }
     }
 
-internal class OfflineRegionsViewModelFactory(
-    private val application: Application,
-) : ViewModelProvider.Factory {
-    // The repository is created here, when the sheet first opens, never on the launch path.
-    override fun <T : ViewModel> create(
-        modelClass: Class<T>,
-        extras: CreationExtras,
-    ): T {
-        @Suppress("UNCHECKED_CAST")
-        return OfflineRegionsViewModel(
-            port = OfflineRegionRepository.get(application),
-            displayPreferences = DisplayPreferences(application),
-            position = { latestPositionOrNull() },
-        ) as T
+internal val OfflineRegionsViewModelFactory: ViewModelProvider.Factory =
+    viewModelFactory {
+        // The repository is created here, when the sheet first opens, never on the launch path.
+        initializer {
+            val application = application()
+            OfflineRegionsViewModel(
+                port = OfflineRegionRepository.get(application),
+                displayPreferences = DisplayPreferences(application),
+                position = { latestPositionOrNull(application) },
+            )
+        }
     }
 
-    // The latest fix the shared pipeline holds; the picker never asks for the location permission.
-    private suspend fun latestPositionOrNull(): Pair<Double, Double>? =
-        withTimeoutOrNull(PositionTimeout) { LocationGraph.get(application).locationFlow().first() }
-            ?.let { it.longitude to it.latitude }
-}
+// The latest fix the shared pipeline holds; the picker never asks for the location permission.
+private suspend fun latestPositionOrNull(application: Application): Pair<Double, Double>? =
+    withTimeoutOrNull(PositionTimeout) { LocationGraph.get(application).locationFlow().first() }
+        ?.let { it.longitude to it.latitude }
