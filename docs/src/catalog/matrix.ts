@@ -72,11 +72,14 @@ export const defaultState = (manifest: SiteManifest): ViewState => {
     };
 };
 
-/** `id` in axis order — the same rule the generator uses to name entries. */
-export const entryIdFor = (
+// A cell's lookup key: the values in manifest axis order. buildMatrix builds
+// it from each entry's own `values`, never from its id, so the viewer does
+// not depend on how the generator names entries. JSON keeps the key
+// unambiguous whatever characters a value id holds.
+const valuesKey = (
     values: Record<string, string>,
     manifest: SiteManifest,
-): string => manifest.axes.map((axis) => values[axis.id] ?? "").join("__");
+): string => JSON.stringify(manifest.axes.map((axis) => values[axis.id] ?? ""));
 
 const resolveAxes = (
     manifest: SiteManifest,
@@ -184,7 +187,12 @@ export const buildMatrix = (
         throw new Error(
             `Unknown axis in view state: ${state.rows} × ${state.cols}`,
         );
-    const byId = new Map(manifest.entries.map((entry) => [entry.id, entry]));
+    const byValues = new Map(
+        manifest.entries.map((entry) => [
+            valuesKey(entry.values, manifest),
+            entry,
+        ]),
+    );
     return {
         rowAxis,
         colAxis,
@@ -193,8 +201,8 @@ export const buildMatrix = (
             cells: colAxis.values.map((colValue) => ({
                 colValue,
                 entry:
-                    byId.get(
-                        entryIdFor(
+                    byValues.get(
+                        valuesKey(
                             {
                                 ...state.fixed,
                                 [rowAxis.id]: rowValue.id,

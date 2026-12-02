@@ -3,7 +3,6 @@ import type { SiteManifest } from "./manifest";
 import {
     buildMatrix,
     defaultState,
-    entryIdFor,
     neighbourId,
     parseState,
     serializeState,
@@ -296,16 +295,88 @@ describe("buildMatrix", () => {
             matrix.rows[0].cells.map((cell) => cell.entry?.id ?? null),
         ).toEqual(["floor__small__dark", null, null]);
     });
-});
 
-describe("entryIdFor", () => {
-    it("joins the values in axis order", () => {
+    it("finds cells by their values when entry ids use another separator", () => {
+        const slashManifest: SiteManifest = {
+            ...manifest,
+            entries: manifest.entries.map((candidate) => ({
+                ...candidate,
+                id: candidate.id.replaceAll("__", "/"),
+            })),
+        };
+        const matrix = buildMatrix(slashManifest, defaultState(slashManifest));
         expect(
-            entryIdFor(
-                { theme: "dark", scale: "small", geometry: "floor" },
-                manifest,
+            matrix.rows.map((row) =>
+                row.cells.map((cell) => cell.entry?.id ?? null),
             ),
-        ).toBe("floor__small__dark");
+        ).toEqual([
+            ["floor/small/light", "floor/medium/light", "floor/large/light"],
+            ["head-unit/small/light", "head-unit/medium/light", null],
+        ]);
+    });
+
+    it("reads each entry's values in manifest axis order, whatever their key order and the row and column axes", () => {
+        const reordered: SiteManifest = {
+            ...manifest,
+            entries: [
+                {
+                    ...entry("head-unit", "large", "dark"),
+                    values: {
+                        theme: "dark",
+                        scale: "large",
+                        geometry: "head-unit",
+                    },
+                },
+            ],
+        };
+        const matrix = buildMatrix(reordered, {
+            rows: "theme",
+            cols: "geometry",
+            fixed: { scale: "large" },
+            open: null,
+        });
+        expect(
+            matrix.rows.map((row) =>
+                row.cells.map((cell) => cell.entry?.id ?? null),
+            ),
+        ).toEqual([
+            [null, null],
+            [null, "head-unit__large__dark"],
+        ]);
+    });
+
+    it("leaves a cell empty for an entry that lacks a value of a fixed axis", () => {
+        const partial: SiteManifest = {
+            ...manifest,
+            entries: [
+                {
+                    ...entry("floor", "small", "light"),
+                    id: "floor__small__",
+                    values: { geometry: "floor", scale: "small" },
+                },
+            ],
+        };
+        const matrix = buildMatrix(partial, defaultState(partial));
+        expect(
+            matrix.rows.flatMap((row) =>
+                row.cells.map((cell) => cell.entry?.id ?? null),
+            ),
+        ).toEqual([null, null, null, null, null, null]);
+    });
+
+    it("shows the last of two entries with the same values", () => {
+        const duplicated: SiteManifest = {
+            ...manifest,
+            entries: [
+                entry("floor", "small", "light"),
+                {
+                    ...entry("floor", "small", "light"),
+                    full: "full/second.webp",
+                },
+            ],
+        };
+        const matrix = buildMatrix(duplicated, defaultState(duplicated));
+        expect(matrix.rows[0].cells[0].entry?.full).toBe("full/second.webp");
     });
 });
 
