@@ -4,8 +4,8 @@ import androidx.compose.runtime.Immutable
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DockWidth
 import io.github.seijikohara.femto.data.display.DriverSide
+import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.DockConfig
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
 import io.github.seijikohara.femto.ui.home.components.MapConfig
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.locale.SpeedUnit

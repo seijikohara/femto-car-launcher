@@ -1,0 +1,75 @@
+package io.github.seijikohara.femto.ui.common
+
+import androidx.compose.runtime.mutableStateListOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+private const val STEP = 100f
+private const val SLOP = 10f
+
+class ReorderDragStateTest {
+    private val items = listOf("a", "b", "c", "d")
+    private val order = mutableStateListOf(*items.toTypedArray())
+    private val state = ReorderDragState<String>()
+    private val committed = mutableListOf<List<String>>()
+
+    private fun dragB(vararg deltas: Float) {
+        state.start("b")
+        deltas.forEach { delta ->
+            state.dragBy(key = "b", delta = delta, touchSlop = SLOP, order = order, keyOf = { it }, stepPx = STEP)
+        }
+    }
+
+    @Test
+    fun `crossing half a slot swaps the held item and keeps the residual`() {
+        dragB(30f, 30f)
+        assertEquals(listOf("a", "c", "b", "d"), order.toList())
+        assertEquals(-40f, state.dragDelta)
+    }
+
+    @Test
+    fun `a drop after travelling commits the new key order once`() {
+        dragB(60f)
+        state.end(order, { it }, committed::add)
+        assertEquals(listOf(listOf("a", "c", "b", "d")), committed)
+    }
+
+    @Test
+    fun `a single frame of exactly one slot counts as travelled and commits on lift`() {
+        // The swap rebases the offset to 0, so the slop check must see the offset before the rebase.
+        dragB(STEP)
+        state.end(order, { it }, committed::add)
+        assertEquals(listOf(listOf("a", "c", "b", "d")), committed)
+    }
+
+    @Test
+    fun `a drop within the touch slop commits nothing`() {
+        dragB(5f, -3f)
+        state.end(order, { it }, committed::add)
+        assertEquals(emptyList<List<String>>(), committed)
+    }
+
+    @Test
+    fun `a drop releases the held item and clears the offset`() {
+        dragB(30f)
+        state.end(order, { it }, committed::add)
+        assertNull(state.draggingKey)
+        assertEquals(0f, state.dragDelta)
+    }
+
+    @Test
+    fun `a cancel after travelling restores the revert list`() {
+        dragB(60f)
+        state.cancel(order, revertTo = items)
+        assertEquals(items, order.toList())
+    }
+
+    @Test
+    fun `a cancel within the touch slop keeps the working order`() {
+        order.add(order.removeAt(0))
+        dragB(5f)
+        state.cancel(order, revertTo = items)
+        assertEquals(listOf("b", "c", "d", "a"), order.toList())
+    }
+}

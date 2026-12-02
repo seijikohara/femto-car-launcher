@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -29,13 +28,11 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
@@ -47,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -62,50 +58,24 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ArrowLeft
+import androidx.core.net.toUri
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.BackButton
+import io.github.seijikohara.femto.ui.common.ChoiceDialog
+import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.MessageDialog
+import io.github.seijikohara.femto.ui.common.SettingsSubheader
+import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.Motion
 import kotlin.math.roundToInt
-
-/**
- * Render the shared screen-header back arrow: a [FemtoDimens.MinTouchTarget]
- * round icon button that morphs to the Material icon button's default pressed
- * shape on press. [tint] defaults to `onBackground` for headers drawn on the
- * screen background; pass `onSurfaceVariant` inside a surface.
- */
-@Composable
-internal fun BackButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    description: String = stringResource(R.string.settings_back),
-    tint: Color = MaterialTheme.colorScheme.onBackground,
-) = IconButton(
-    onClick = onClick,
-    shapes = IconButtonDefaults.shapes(),
-    modifier = modifier.size(FemtoDimens.MinTouchTarget),
-) {
-    FemtoIcon(
-        imageVector = Lucide.ArrowLeft,
-        contentDescription = description,
-        tint = tint,
-        modifier = Modifier.size(FemtoDimens.ControlIconSize),
-    )
-}
-
-// The flat SettingRow's inset from its container's edge. Internal, so that
-// content a screen draws beside the flat rows (the saved-regions storage line)
-// lines up with the rows' text.
-internal val SettingRowHorizontalInset = 20.dp
-internal val SettingRowVerticalInset = 12.dp
 
 // The padding inside every settings segment, list item or custom: the list
 // item's own default, so a custom segment (a slider, a connected choice) lines
@@ -119,23 +89,6 @@ private val SegmentContentSpacing = 8.dp
 // buttons; a longer list opens a radio dialog instead, since more than three
 // buttons no longer fit a phone-width row at the automotive tap-target size.
 private const val MAX_CONNECTED_CHOICES = 3
-
-@Composable
-internal fun Header(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) = Row(
-    modifier = modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    BackButton(onClick = onBack)
-    Text(
-        text = stringResource(R.string.settings_title),
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-}
 
 // The master-detail layout's right pane (wide) / detail view (narrow list-detail):
 // a header row (an optional back arrow for the narrow flow's return-to-list,
@@ -190,14 +143,16 @@ internal fun SettingsCategoryDetail(
         }
     }
     if (onReset != null && resetDialogOpen) {
-        ResetConfirmDialog(
+        MessageDialog(
             title = stringResource(R.string.settings_reset_section_confirm_title, title),
-            message = stringResource(R.string.settings_reset_section_confirm_message),
+            text = stringResource(R.string.settings_reset_section_confirm_message),
+            confirmLabel = stringResource(R.string.settings_reset_confirm),
             onConfirm = {
                 onReset()
                 resetDialogOpen = false
             },
             onDismiss = { resetDialogOpen = false },
+            dismissLabel = stringResource(R.string.settings_cancel),
         )
     }
 }
@@ -221,22 +176,6 @@ private fun SectionResetButton(
         modifier = Modifier.size(FemtoDimens.InlineIconSize),
     )
 }
-
-// A sub-group label, separating related rows under a section heading: muted
-// (onSurfaceVariant vs the section's primary) so it reads as a child cluster
-// rather than a new section. [inset] aligns it with the text of the rows below
-// it — the flat SettingRow's by default, the segment's inside a SettingsGroup.
-@Composable
-internal fun SettingsSubheader(
-    title: String,
-    modifier: Modifier = Modifier,
-    inset: Dp = SettingRowHorizontalInset,
-) = Text(
-    text = title,
-    style = MaterialTheme.typography.labelLarge,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = modifier.padding(start = inset, top = 14.dp, bottom = 2.dp),
-)
 
 /**
  * Where a segment sits in its group: the [index]-th of [count] rows that are
@@ -513,15 +452,13 @@ internal fun <T> ChoiceRow(
         )
     } else {
         var dialogOpen by remember { mutableStateOf(false) }
-        SettingsListItem(
+        DrillInRow(
             title = title,
-            shapes = shapes,
-            modifier = modifier,
             summary = options.firstOrNull { it.first == selected }?.second,
             onClick = { dialogOpen = true },
-        ) {
-            TrailingIcon(Lucide.ChevronRight)
-        }
+            shapes = shapes,
+            modifier = modifier,
+        )
         if (dialogOpen) {
             ChoiceDialog(
                 title = title,
@@ -600,50 +537,6 @@ private fun connectedButtonShapes(
         count - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
     }
-
-// Internal so a screen whose ViewModel decides when the choice opens (the
-// saved-regions storage limit) shows the same dialog as ChoiceRow.
-@Composable
-internal fun <T> ChoiceDialog(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(text = title) },
-    text = {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            options.forEach { (value, label) ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = FemtoDimens.MinTouchTarget)
-                            .selectable(
-                                selected = value == selected,
-                                role = Role.RadioButton,
-                                onClick = { onSelect(value) },
-                            ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    RadioButton(selected = value == selected, onClick = null)
-                    Text(text = label, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
-    },
-    // Tapping a radio option commits and dismisses (select-on-tap), so there is
-    // no confirm action — only Cancel.
-    confirmButton = {},
-    dismissButton = {
-        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget)) {
-            Text(text = stringResource(R.string.settings_cancel))
-        }
-    },
-)
 
 // A boolean row: the whole segment is the toggle, so the inline Switch is
 // presentation-only (onCheckedChange = null) and never double-fires. The
@@ -758,6 +651,25 @@ internal fun ActionRow(
     TrailingIcon(icon)
 }
 
+// A drill-in row: opens something in the app (an entry or choice dialog, a
+// sheet, the font picker), marked with a chevron rather than ActionRow's
+// external glyph.
+@Composable
+internal fun DrillInRow(
+    title: String,
+    summary: String?,
+    onClick: () -> Unit,
+    shapes: ListItemShapes,
+    modifier: Modifier = Modifier,
+) = ActionRow(
+    title = title,
+    onClick = onClick,
+    shapes = shapes,
+    modifier = modifier,
+    summary = summary,
+    icon = Lucide.ChevronRight,
+)
+
 // A destructive row: resetting or deleting one group of data (the dock, the
 // track history). Tapping opens a confirm dialog with the caller's copy, so a
 // stray tap on the head unit never wipes the user's configuration. The global
@@ -784,119 +696,18 @@ internal fun ResetRow(
         TrailingIcon(icon)
     }
     if (dialogOpen) {
-        ResetConfirmDialog(
+        MessageDialog(
             title = confirmTitle,
-            message = confirmMessage,
+            text = confirmMessage,
+            confirmLabel = stringResource(R.string.settings_reset_confirm),
             onConfirm = {
                 onConfirm()
                 dialogOpen = false
             },
             onDismiss = { dialogOpen = false },
+            dismissLabel = stringResource(R.string.settings_cancel),
         )
     }
-}
-
-// Shared confirm dialog for ResetRow and the per-category reset
-// (SettingsCategoryDetail's SectionResetButton) — title and message vary by
-// caller, the Reset / Cancel actions do not.
-@Composable
-private fun ResetConfirmDialog(
-    title: String,
-    message: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(text = title) },
-    text = { Text(text = message) },
-    confirmButton = {
-        TextButton(onClick = onConfirm) {
-            Text(text = stringResource(R.string.settings_reset_confirm))
-        }
-    },
-    dismissButton = {
-        TextButton(onClick = onDismiss) {
-            Text(text = stringResource(R.string.settings_cancel))
-        }
-    },
-)
-
-// The flat row scaffold for the screens outside the settings groups (the saved
-// regions): a tap target ≥ MinTouchTarget with a title, optional summary, and a
-// trailing slot. The caller supplies the interaction (clickable / toggleable)
-// through [modifier] so each row keeps the right accessibility role.
-@Composable
-internal fun SettingRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    summary: String? = null,
-    // Announce summary changes to accessibility services (for a status line that
-    // updates in place, e.g. a download's progress/outcome).
-    summaryLiveRegion: Boolean = false,
-    trailing: @Composable () -> Unit = {},
-) = Row(
-    modifier =
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = FemtoDimens.MinTouchTarget)
-            .padding(horizontal = SettingRowHorizontalInset, vertical = SettingRowVerticalInset),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
-) {
-    Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (summary != null) {
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier =
-                    if (summaryLiveRegion) {
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    } else {
-                        Modifier
-                    },
-            )
-        }
-    }
-    trailing()
-}
-
-@Composable
-internal fun TrailingIcon(
-    imageVector: ImageVector,
-    modifier: Modifier = Modifier,
-) = FemtoIcon(
-    imageVector = imageVector,
-    contentDescription = null,
-    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = modifier.size(FemtoDimens.InlineIconSize),
-)
-
-// A font-slot row: the current family (or "System default") under the title,
-// opening the full Google Fonts picker on tap.
-@Composable
-internal fun FontRow(
-    title: String,
-    family: String?,
-    onClick: () -> Unit,
-    shapes: ListItemShapes,
-    modifier: Modifier = Modifier,
-) = SettingsListItem(
-    title = title,
-    shapes = shapes,
-    modifier = modifier,
-    summary = family ?: stringResource(R.string.settings_font_system),
-    onClick = onClick,
-) {
-    TrailingIcon(Lucide.ChevronRight)
 }
 
 // Whether a typed value is a URL the map WebView can actually load. A bare
@@ -907,14 +718,32 @@ internal fun isHttpsUrl(value: String): Boolean = HTTPS_URL_PATTERN.matches(valu
 
 private val HTTPS_URL_PATTERN = Regex("""^https://[^\s/]+(/\S*)?$""")
 
-// The entry dialog for a single https URL setting (the tile host, the custom
-// style URL): a hint, one field that flags anything but an https URL, Save
-// enabled only for a valid one, and a clear action that restores the default.
+// Masks all but the last four characters of the key so it is not fully visible
+// on a shared in-car screen, while still letting the user confirm which key is set.
+// Null for a blank key, which the row names as not set.
+internal fun maskedKeyOrNull(key: String): String? = key.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) }
+
+// The row summary never shows the URL itself: a provider key may ride in its
+// query, and the row is on screen whenever Appearance is open. Scheme and
+// host are enough to tell which style is in use; the dialog shows the rest.
+// Null for a blank URL, which the row names as not set.
+internal fun styleUrlShownPartOrNull(url: String): String? =
+    url
+        .trim()
+        .takeIf { it.isNotBlank() }
+        ?.let { it.toUri().host ?: it.substringBefore('?') }
+
+// The entry dialog for a single text setting (the tile host, the custom style
+// URL, the Google Maps key and Map ID): a hint, one field, Save enabled only for
+// a draft [isValid] accepts, and a clear action that restores the default. With
+// [flagsInvalid] the field also marks a non-blank draft [isValid] rejects (the
+// URL dialogs, which accept only an https URL). Each caller closes the dialog
+// in its own [onSave] / [onClear].
 // The field is not a password field on purpose — a URL is checked by reading
 // it — so a key it carries is visible while the dialog is open; the row summary
 // behind it is what stays masked.
 @Composable
-internal fun HttpsUrlDialog(
+internal fun TextEntryDialog(
     title: String,
     hint: String,
     initialValue: String,
@@ -923,6 +752,8 @@ internal fun HttpsUrlDialog(
     onSave: (String) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
+    isValid: (String) -> Boolean = { true },
+    flagsInvalid: Boolean = false,
 ) {
     var draft by remember { mutableStateOf(initialValue) }
     AlertDialog(
@@ -942,23 +773,16 @@ internal fun HttpsUrlDialog(
                     value = draft,
                     onValueChange = { draft = it },
                     singleLine = true,
-                    isError = draft.isNotBlank() && !isHttpsUrl(draft),
+                    isError = flagsInvalid && draft.isNotBlank() && !isValid(draft),
                     label = { Text(title) },
                 )
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = isHttpsUrl(draft),
-                onClick = { onSave(draft) },
-                modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-            ) { Text(saveLabel) }
+            DialogButton(label = saveLabel, onClick = { onSave(draft) }, enabled = isValid(draft))
         },
         dismissButton = {
-            TextButton(
-                onClick = onClear,
-                modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-            ) { Text(clearLabel) }
+            DialogButton(label = clearLabel, onClick = onClear)
         },
     )
 }

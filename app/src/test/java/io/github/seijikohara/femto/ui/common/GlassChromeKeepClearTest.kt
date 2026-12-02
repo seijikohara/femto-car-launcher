@@ -1,4 +1,4 @@
-package io.github.seijikohara.femto.ui.home.components
+package io.github.seijikohara.femto.ui.common
 
 import android.view.View
 import androidx.compose.foundation.layout.Box

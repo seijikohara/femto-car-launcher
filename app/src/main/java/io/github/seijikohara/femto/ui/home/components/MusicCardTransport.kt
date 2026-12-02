@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupScope
 import androidx.compose.material3.IconButton
@@ -14,7 +13,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,12 +32,11 @@ import com.composables.icons.lucide.SkipBack
 import com.composables.icons.lucide.SkipForward
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCommand
+import io.github.seijikohara.femto.ui.common.PanelIconButtonShape
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
-import io.github.seijikohara.femto.ui.theme.progressCaption
 
-private val PlayButtonShape = RoundedCornerShape(16.dp)
 private val PlayIconSize = 40.dp
 private val SkipIconSize = 32.dp
 
@@ -51,52 +48,30 @@ private val SkipIconSize = 32.dp
  */
 @Composable
 internal fun Progress(
-    positionMs: Long,
-    durationMs: Long,
-    positionUpdateTimeMs: Long,
-    isPlaying: Boolean,
-    playbackSpeed: Float,
+    timeline: PlaybackTimeline,
     modifier: Modifier = Modifier,
 ) {
-    val livePosition =
-        rememberInterpolatedPositionMs(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            positionUpdateTimeMs = positionUpdateTimeMs,
-            isPlaying = isPlaying,
-            playbackSpeed = playbackSpeed,
-        )
+    val livePosition = rememberInterpolatedPositionMs(timeline)
+    val durationMs = timeline.durationMs
     // The indicator reads the position when it draws, so the interpolation
     // tick redraws the line without handing it a new lambda.
     val progress =
         remember(livePosition, durationMs) {
-            {
-                if (durationMs > 0L) (livePosition.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-            }
+            { playbackFraction(livePosition.value, durationMs) }
         }
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = formatMillis(livePosition.value),
-            style = MaterialTheme.typography.progressCaption(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        PlaybackTimeLabel(livePosition.value)
         LinearProgressIndicator(
             progress = progress,
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.outlineVariant,
         )
-        Text(
-            text = formatMillis(durationMs),
-            style = MaterialTheme.typography.progressCaption(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        PlaybackTimeLabel(durationMs)
     }
 }
 
@@ -234,7 +209,11 @@ private fun PlayPauseButton(
 ) = IconToggleButton(
     checked = isPlaying,
     onCheckedChange = { onClick() },
-    shapes = IconButtonDefaults.toggleableShapes(shape = PlayButtonShape, checkedShape = PlayButtonShape),
+    shapes =
+        IconButtonDefaults.toggleableShapes(
+            shape = MaterialTheme.shapes.large,
+            checkedShape = MaterialTheme.shapes.large,
+        ),
     modifier =
         modifier
             .size(width = FemtoDimens.MusicPlayButton, height = FemtoDimens.MusicTransportButton)
@@ -278,7 +257,7 @@ internal fun ResumeButton(
 ) = IconButton(
     onClick = onClick,
     enabled = !resuming,
-    shapes = IconButtonDefaults.shapes(shape = PlayButtonShape),
+    shapes = IconButtonDefaults.shapes(shape = MaterialTheme.shapes.large),
     modifier =
         modifier
             .size(width = FemtoDimens.MusicPlayButton, height = FemtoDimens.MusicTransportButton)

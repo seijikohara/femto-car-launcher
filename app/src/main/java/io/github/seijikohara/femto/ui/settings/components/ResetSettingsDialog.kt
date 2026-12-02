@@ -16,7 +16,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +34,8 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.SettingsSectionId
+import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -156,18 +157,14 @@ internal fun ResetSettingsDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = reset.sections.isNotEmpty() || reset.deleteEnteredValues,
+            DialogButton(
+                label = stringResource(R.string.settings_reset_confirm),
                 onClick = { onReset(reset) },
-                modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-            ) {
-                Text(text = stringResource(R.string.settings_reset_confirm))
-            }
+                enabled = reset.sections.isNotEmpty() || reset.deleteEnteredValues,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget)) {
-                Text(text = stringResource(R.string.settings_cancel))
-            }
+            DialogButton(label = stringResource(R.string.settings_cancel), onClick = onDismiss)
         },
     )
 }

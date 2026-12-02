@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.settings.components
 
-import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +27,7 @@ import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.update.UpdateChannel
 import io.github.seijikohara.femto.data.update.UpdateFailure
+import io.github.seijikohara.femto.ui.common.dateTimeText
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.settings.AvailableVersion
 import io.github.seijikohara.femto.ui.settings.SettingsAction
@@ -421,7 +421,13 @@ private fun updateStatusSummary(status: UpdateStatus): String? =
         }
 
         is UpdateStatus.Checked -> {
-            status.lastAttemptAt?.let { stringResource(R.string.settings_updates_status_last_checked, attemptTime(it)) }
+            // Not remembered, so a change of the 12/24-hour setting shows at the next recomposition.
+            status.lastAttemptAt?.let {
+                stringResource(
+                    R.string.settings_updates_status_last_checked,
+                    dateTimeText(LocalContext.current, it.toEpochMilli()),
+                )
+            }
         }
 
         is UpdateStatus.Failed -> {
@@ -443,16 +449,6 @@ private fun failureText(reason: UpdateFailure): Int =
         UpdateFailure.DEVELOPER_VERIFICATION_BLOCKED -> R.string.settings_updates_failed_developer_verification_blocked
         UpdateFailure.OTHER -> R.string.settings_updates_failed_other
     }
-
-// Date and time in the device's locale and 12/24-hour choice, the way the trip
-// panel dates its trips.
-@Composable
-private fun attemptTime(at: Instant): String =
-    DateUtils.formatDateTime(
-        LocalContext.current,
-        at.toEpochMilli(),
-        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
-    )
 
 // The channel this build follows, named for a person; a flavor without a feed
 // of its own shows its raw name.

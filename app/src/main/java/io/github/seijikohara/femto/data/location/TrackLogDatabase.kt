@@ -69,7 +69,7 @@ internal interface TrackPointDao {
     suspend fun count(): Long
 
     @Query("SELECT MAX(time_ms) FROM track_points")
-    suspend fun newestTimeMs(): Long?
+    suspend fun newestTimeMsOrNull(): Long?
 
     // Keyset page in insert order (the single-writer recorder inserts
     // chronologically, so id order is trip/time order); the export streams

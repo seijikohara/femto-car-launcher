@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -38,9 +40,13 @@ import io.github.seijikohara.femto.data.weather.DailyForecast
 import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.locale.fromCelsius
+import io.github.seijikohara.femto.ui.locale.degreesLabel
+import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -57,7 +63,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
-import kotlin.math.roundToInt
 
 /**
  * Full-screen weather panel, data-graphics first: a hero row (temperature,
@@ -86,8 +91,13 @@ internal fun WeatherPanel(
 ) = MaximizePanel(
     title = stringResource(R.string.weather_title),
     onClose = onClose,
-    onOpenExternal = onOpenExternal,
-    openExternalLabel = stringResource(R.string.weather_open_app),
+    actions = {
+        PanelIconButton(
+            icon = Lucide.ExternalLink,
+            description = stringResource(R.string.weather_open_app),
+            onClick = onOpenExternal,
+        )
+    },
     modifier = modifier,
     hazeState = hazeState,
     glassConfig = glassConfig,
@@ -185,7 +195,7 @@ private fun Hero(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
-                text = "${temperatureUnit.fromCelsius(snapshot.tempC).roundToInt()}",
+                text = "${temperatureUnit.displayDegrees(snapshot.tempC)}",
                 style = MaterialTheme.typography.bigNumber(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -227,8 +237,8 @@ private fun Hero(
                     text =
                         stringResource(
                             R.string.weather_high_low,
-                            temperatureUnit.fromCelsius(today.tempMaxC).roundToInt(),
-                            temperatureUnit.fromCelsius(today.tempMinC).roundToInt(),
+                            temperatureUnit.displayDegrees(today.tempMaxC),
+                            temperatureUnit.displayDegrees(today.tempMinC),
                         ),
                     style = MaterialTheme.typography.eyebrow(),
                     color = MaterialTheme.colorScheme.onSurface,
@@ -260,7 +270,7 @@ private fun NowcastLine(
             is PrecipOutlook.Upcoming -> {
                 stringResource(
                     if (outlook.snow) R.string.weather_nowcast_snow_at else R.string.weather_nowcast_rain_at,
-                    forecastHourLabel(outlook.at, is24Hour),
+                    forecastHourLabel(outlook.at, is24Hour, LocalLocale.current.platformLocale),
                 )
             }
         }
@@ -286,6 +296,28 @@ private val DailyBarHeight = 6.dp
 // Probability below this is noise at a glance; the curve carries the detail.
 private const val PRECIP_BADGE_MIN_PERCENT = 30
 
+// A flat week (every day at one temperature) still needs a scale to divide by.
+private const val MIN_WEEK_SPAN_C = 1.0
+
+/**
+ * The one week-wide scale every daily range bar is drawn on, so relative warmth
+ * compares down the column: from the week's lowest minimum across a [span] of at
+ * least [MIN_WEEK_SPAN_C] degrees Celsius.
+ */
+internal data class WeekTempScale(
+    val min: Double,
+    val span: Double,
+) {
+    /** Return where [tempC] sits on the scale, clamped to the bar's 0..1. */
+    fun fractionOf(tempC: Double): Float = ((tempC - min) / span).toFloat().coerceIn(0f, 1f)
+}
+
+/** Return the scale spanning [daily], or null when there is no day to span. */
+internal fun weekTempScaleOrNull(daily: List<DailyForecast>): WeekTempScale? =
+    daily.minOfOrNull { it.tempMinC }?.let { weekMin ->
+        WeekTempScale(min = weekMin, span = (daily.maxOf { it.tempMaxC } - weekMin).coerceAtLeast(MIN_WEEK_SPAN_C))
+    }
+
 /**
  * The 7-day outlook as shared-scale temperature range bars: each day's min→max
  * spans a bar coloured by the temperature ramp, all rows on one week-wide
@@ -305,9 +337,7 @@ private fun DailyRangeList(
     // the latter does not read observable Compose state, so the weekday labels
     // would not recompose if the user changes the system locale mid-session.
     val locale = LocalLocale.current.platformLocale
-    val weekMin = daily.minOf { it.tempMinC }
-    val weekMax = daily.maxOf { it.tempMaxC }
-    val span = (weekMax - weekMin).coerceAtLeast(1.0)
+    val scale = weekTempScaleOrNull(daily) ?: return
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         daily.forEachIndexed { index, day ->
             Row(
@@ -329,7 +359,7 @@ private fun DailyRangeList(
                     modifier = Modifier.size(FemtoDimens.WeatherGlyphLarge),
                 )
                 Text(
-                    text = "${temperatureUnit.fromCelsius(day.tempMinC).roundToInt()}°",
+                    text = temperatureUnit.degreesLabel(day.tempMinC),
                     style = MaterialTheme.typography.cardMeta(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(DailyTempLabelWidth),
@@ -338,14 +368,13 @@ private fun DailyRangeList(
                 )
                 DailyRangeBar(
                     day = day,
-                    weekMin = weekMin,
-                    span = span,
+                    scale = scale,
                     // The current day anchors "you are here" on the shared scale.
                     currentTempC = snapshot.tempC.takeIf { index == 0 },
                     modifier = Modifier.weight(1f).height(DailyBarHeight),
                 )
                 Text(
-                    text = "${temperatureUnit.fromCelsius(day.tempMaxC).roundToInt()}°",
+                    text = temperatureUnit.degreesLabel(day.tempMaxC),
                     style = MaterialTheme.typography.cardMeta(),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.width(DailyTempLabelWidth),
@@ -372,8 +401,7 @@ private fun DailyRangeList(
 @Composable
 private fun DailyRangeBar(
     day: DailyForecast,
-    weekMin: Double,
-    span: Double,
+    scale: WeekTempScale,
     currentTempC: Double?,
     modifier: Modifier = Modifier,
 ) {
@@ -383,8 +411,8 @@ private fun DailyRangeBar(
     Canvas(modifier = modifier) {
         val radius = CornerRadius(size.height / 2f)
         drawRoundRect(trackColor, cornerRadius = radius)
-        val startFraction = ((day.tempMinC - weekMin) / span).toFloat().coerceIn(0f, 1f)
-        val endFraction = ((day.tempMaxC - weekMin) / span).toFloat().coerceIn(0f, 1f)
+        val startFraction = scale.fractionOf(day.tempMinC)
+        val endFraction = scale.fractionOf(day.tempMaxC)
         // Keep at least a pill's length visible, shifting it back inside the
         // track when the day sits at the week's hot edge (Canvas does not clip,
         // so an overshoot would paint into the neighbouring label).
@@ -407,7 +435,7 @@ private fun DailyRangeBar(
             cornerRadius = radius,
         )
         currentTempC?.let { current ->
-            val fraction = ((current - weekMin) / span).toFloat().coerceIn(0f, 1f)
+            val fraction = scale.fractionOf(current)
             drawCircle(dotColor, radius = size.height * 0.66f, center = Offset(fraction * size.width, size.height / 2f))
         }
     }
@@ -424,7 +452,7 @@ private fun WeatherPanelPreview() {
                 WeatherSnapshot(
                     tempC = 18.0,
                     code = WeatherCode.CLEAR,
-                    windKmh = 9.6,
+                    windMs = 2.6667,
                     windDirectionDeg = 225.0,
                     humidityPercent = 58,
                     uvIndex = 4.0,

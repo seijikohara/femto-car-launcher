@@ -1,14 +1,9 @@
 package io.github.seijikohara.femto.ui.assistant
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.seijikohara.femto.ui.common.ImmersiveSheetEffect
-import io.github.seijikohara.femto.ui.common.rememberSheetHeight
+import io.github.seijikohara.femto.ui.common.FemtoModalSheet
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 
 /**
@@ -26,7 +21,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
  * Compose previews do not capture, so [AssistantScreen]'s own @PreviewLightDark
  * covers the sheet content.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AssistantSheet(
     onLaunchOption: (AssistantOption) -> Unit,
@@ -34,23 +28,18 @@ internal fun AssistantSheet(
     onDismiss: () -> Unit,
     fullscreen: Boolean,
     modifier: Modifier = Modifier,
+) = FemtoModalSheet(
+    onDismiss = onDismiss,
+    fullscreen = fullscreen,
+    heightFraction = FemtoDimens.CompactSheetHeightFraction,
+    modifier = modifier,
+    // Every rest, as ModalBottomSheet's own default state in material3 1.5.0
+    // (rememberBottomSheetState(Hidden) with its default rests); this pins that
+    // default, so re-read it at each material3 minor.
+    skipPartiallyExpanded = false,
 ) {
-    val sheetHeight = rememberSheetHeight(FemtoDimens.CompactSheetHeightFraction)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-    ) {
-        ImmersiveSheetEffect(fullscreen)
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(sheetHeight),
-        ) {
-            AssistantRoute(
-                onSubmitQuery = onSubmitQuery,
-                onLaunchOption = onLaunchOption,
-            )
-        }
-    }
+    AssistantRoute(
+        onSubmitQuery = onSubmitQuery,
+        onLaunchOption = onLaunchOption,
+    )
 }

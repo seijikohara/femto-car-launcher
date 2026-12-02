@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import android.location.Location
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,8 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.RoutePoint
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
+import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.attributionCredit
 
 /**
@@ -106,7 +109,11 @@ internal fun MapPanel(
             )
         } else {
             ExposedMapRegion(mapConfig = mapConfig) {
-                Fallback()
+                MapNotice(
+                    titleRes = R.string.map_unavailable,
+                    hintRes = R.string.map_permission_cta,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }
@@ -235,31 +242,59 @@ internal fun Attribution(
     }
 }
 
+// The notice of a map region with nothing to show: the no-location placeholder here and
+// the live-map failure notice (WebMapView), both centred by [ExposedMapRegion]. [reason]
+// is an optional debugging line under the hint.
 @Composable
-internal fun Fallback(modifier: Modifier = Modifier) =
-    Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        FemtoIcon(
-            imageVector = Lucide.MapPinOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(40.dp),
-        )
+internal fun MapNotice(
+    @StringRes titleRes: Int,
+    @StringRes hintRes: Int,
+    modifier: Modifier = Modifier,
+    reason: String? = null,
+) = Column(
+    modifier = modifier.padding(32.dp),
+    verticalArrangement = Arrangement.Center,
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    FemtoIcon(
+        imageVector = Lucide.MapPinOff,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(40.dp),
+    )
+    Text(
+        text = stringResource(titleRes),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    Text(
+        text = stringResource(hintRes),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    if (reason != null) {
         Text(
-            text = stringResource(R.string.map_unavailable),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Text(
-            text = stringResource(R.string.map_permission_cta),
+            text = reason,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),
         )
     }
+}
+
+@PreviewLightDark
+@Composable
+private fun MapNoticePreview() {
+    FemtoTheme {
+        MapNotice(
+            titleRes = R.string.map_live_renderer_gone,
+            hintRes = R.string.map_live_renderer_gone_hint,
+            reason = "renderer crashed",
+        )
+    }
+}

@@ -56,8 +56,7 @@ internal const val MAX_PLACE_NAME_LENGTH = 60
  * Cut [text] to [MAX_PLACE_NAME_LENGTH] without leaving half a surrogate pair at the end. The panel's field and
  * [placeNameOrNull] share it, so what the field lets through is what the store keeps.
  */
-internal fun capPlaceName(text: String): String =
-    text.take(MAX_PLACE_NAME_LENGTH).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+internal fun capPlaceName(text: String): String = text.takeWhole(MAX_PLACE_NAME_LENGTH)
 
 /**
  * The name to store for a place saved as [label]: [name] trimmed and capped, or null when nothing is left or it

@@ -1,7 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,10 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,11 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Music
 import com.composables.icons.lucide.Repeat
 import com.composables.icons.lucide.Repeat1
 import com.composables.icons.lucide.Shuffle
@@ -49,6 +43,11 @@ import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
 import io.github.seijikohara.femto.data.music.sourceLabel
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassPanelSurface
+import io.github.seijikohara.femto.ui.common.PanelIconButton
+import io.github.seijikohara.femto.ui.common.PanelIconToggleButton
+import io.github.seijikohara.femto.ui.common.PanelTopBar
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -93,12 +92,11 @@ internal fun NowPlayingPanel(
     // ellipsis, matching MusicCard (see TripState.stationary).
     stationary: Boolean = false,
 ) {
-    BackHandler(onBack = onClose)
-    Surface(
-        modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-        shape = MaterialTheme.shapes.large,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    GlassPanelSurface(
+        onBack = onClose,
+        hazeState = hazeState,
+        glassConfig = glassConfig,
+        modifier = modifier,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPadding)) {
             val portrait = maxHeight > maxWidth
@@ -117,7 +115,20 @@ internal fun NowPlayingPanel(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
             ) {
-                PanelTopBar(nowPlaying = nowPlaying, onLaunchSource = onLaunchSource, onClose = onClose)
+                // The eyebrow mirrors the card's: the source app's icon and name.
+                val source = sourceLabel(nowPlaying.packageName) ?: stringResource(R.string.music_now_playing)
+                PanelTopBar(
+                    title = source,
+                    collapseLabel = stringResource(R.string.music_collapse_player),
+                    onCollapse = onClose,
+                    titleLeading = { SourceIcon(nowPlaying.sourceIcon) },
+                ) {
+                    PanelIconButton(
+                        icon = Lucide.ExternalLink,
+                        description = stringResource(R.string.music_open_source, source),
+                        onClick = { onLaunchSource(nowPlaying.packageName) },
+                    )
+                }
                 if (portrait) {
                     if (showArt) {
                         // Centred: the art is the panel's focal element, so it sits
@@ -132,9 +143,6 @@ internal fun NowPlayingPanel(
                         nowPlaying = nowPlaying,
                         onCommand = onCommand,
                         spectrum = spectrum,
-                        // Portrait is tall and narrow: keep the shuffle / repeat
-                        // toggles on their own row below the transport controls.
-                        inlineToggles = false,
                         showAlbum = showAlbum,
                         portrait = true,
                         stationary = stationary,
@@ -157,11 +165,6 @@ internal fun NowPlayingPanel(
                             nowPlaying = nowPlaying,
                             onCommand = onCommand,
                             spectrum = spectrum,
-                            // Landscape is wide but often short (bar-style head
-                            // units): fold the shuffle / repeat toggles onto the
-                            // transport row so the controls fit the limited height
-                            // without the toggles clipping below the fold.
-                            inlineToggles = true,
                             showAlbum = showAlbum,
                             portrait = false,
                             stationary = stationary,
@@ -172,55 +175,6 @@ internal fun NowPlayingPanel(
                 }
             }
         }
-    }
-}
-
-// Collapse | source eyebrow | spacer | open-in-source. Both buttons are
-// >= MinTouchTarget; the eyebrow mirrors the card's (icon + uppercase label).
-@Composable
-private fun PanelTopBar(
-    nowPlaying: NowPlaying,
-    onLaunchSource: (String) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val source = sourceLabel(nowPlaying.packageName)
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PanelIconButton(
-            icon = Lucide.ChevronDown,
-            description = stringResource(R.string.music_collapse_player),
-            onClick = onClose,
-        )
-        if (nowPlaying.sourceIcon != null) {
-            Image(
-                bitmap = nowPlaying.sourceIcon,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)),
-            )
-        } else {
-            FemtoIcon(
-                imageVector = Lucide.Music,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(12.dp),
-            )
-        }
-        Text(
-            text = source.uppercase(),
-            style = MaterialTheme.typography.eyebrow(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        PanelIconButton(
-            icon = Lucide.ExternalLink,
-            description = stringResource(R.string.music_open_source, source),
-            onClick = { onLaunchSource(nowPlaying.packageName) },
-        )
     }
 }
 
@@ -240,7 +194,6 @@ private fun PanelControls(
     nowPlaying: NowPlaying,
     onCommand: (MusicCommand) -> Unit,
     spectrum: StateFlow<FloatArray?>?,
-    inlineToggles: Boolean,
     showAlbum: Boolean,
     portrait: Boolean,
     stationary: Boolean,
@@ -267,15 +220,16 @@ private fun PanelControls(
         showAlbum = showAlbum,
     )
     PlaybackSeekBar(
-        positionMs = nowPlaying.positionMs,
-        durationMs = nowPlaying.durationMs,
-        positionUpdateTimeMs = nowPlaying.positionUpdateTimeMs,
-        isPlaying = nowPlaying.isPlaying,
-        playbackSpeed = nowPlaying.playbackSpeed,
+        timeline = nowPlaying.timeline,
         canSeek = nowPlaying.canSeek,
         onSeek = { targetMs -> onCommand(MusicCommand.SeekTo(targetMs)) },
     )
     val hasToggles = nowPlaying.canShuffle || nowPlaying.canRepeat
+    // Landscape is wide but often short (bar-style head units): the shuffle /
+    // repeat toggles fold onto the transport row so the controls fit the
+    // limited height without the toggles clipping below the fold. Portrait is
+    // tall and narrow: the toggles keep their own row below the transport.
+    val inlineToggles = !portrait
     // The spectrum paints behind the transport strip only, exactly like the
     // card: matchParentSize keeps the Box sized by the controls, and the
     // canvas never consumes input. It is inset horizontally to the seek bar /
@@ -326,9 +280,6 @@ private fun PanelControls(
             )
         }
     }
-    // inlineToggles is always the complement of portrait (see NowPlayingPanel's
-    // two call sites below), so this standalone toggle row only ever renders in
-    // portrait — the wider gap always applies here.
     if (!inlineToggles && hasToggles) {
         TransportToggles(
             nowPlaying = nowPlaying,
@@ -501,13 +452,13 @@ private fun ExpandedMeta(
             modifier = Modifier.fillMaxWidth(),
         )
         PanelMetaLine(
-            text = artist?.takeUnless { it.isBlank() } ?: "—",
+            text = artist.orMissing(),
             color = MaterialTheme.colorScheme.onSurface,
             scrolling = stationary,
         )
         if (showAlbum) {
             PanelMetaLine(
-                text = album?.takeUnless { it.isBlank() } ?: "—",
+                text = album.orMissing(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 scrolling = stationary,
             )

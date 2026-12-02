@@ -1,8 +1,10 @@
-package io.github.seijikohara.femto.ui.home.components
+package io.github.seijikohara.femto.ui.common
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.preferKeepClear
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,6 +23,7 @@ import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_BLUR_DP
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHADOW_ENABLED
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHADOW_INTENSITY
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHADOW_SIZE_DP
+import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_SHOW_BORDER
 import io.github.seijikohara.femto.data.display.DEFAULT_GLASS_TINT_SCALE
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
@@ -28,8 +31,10 @@ import io.github.seijikohara.femto.ui.theme.dividerColor
 
 /**
  * Glass blur + tint, plus an optional outline and drop shadow, for the map
- * overlays and dashboard cards; threaded from [DisplaySettings] down to the clock
- * / speed overlays and the dock like [MapConfig]. The defaults mirror the
+ * overlays and dashboard cards; threaded from
+ * [io.github.seijikohara.femto.data.display.DisplaySettings] down to the clock
+ * / speed overlays and the dock like
+ * [io.github.seijikohara.femto.ui.home.components.MapConfig]. The defaults mirror the
  * persisted defaults so a config-less preview matches a fresh install. [tintScale]
  * is the absolute tint opacity percent (0 = clear glass, 100 = fully opaque
  * surface). [showBorder] defaults off (the frameless frosted-glass look);
@@ -39,7 +44,7 @@ import io.github.seijikohara.femto.ui.theme.dividerColor
 internal data class GlassConfig(
     val blurRadius: Dp = DEFAULT_GLASS_BLUR_DP.dp,
     val tintScale: Int = DEFAULT_GLASS_TINT_SCALE,
-    val showBorder: Boolean = false,
+    val showBorder: Boolean = DEFAULT_GLASS_SHOW_BORDER,
     val shadowEnabled: Boolean = DEFAULT_GLASS_SHADOW_ENABLED,
     val shadowIntensity: Int = DEFAULT_GLASS_SHADOW_INTENSITY,
     val shadowSize: Dp = DEFAULT_GLASS_SHADOW_SIZE_DP.dp,
@@ -139,6 +144,43 @@ internal fun Modifier.glassChrome(
                 Modifier
             },
         )
+
+/**
+ * The glass surface of every dashboard card and maximize panel: [glassChrome] on
+ * the theme's large shape, a transparent fill so the frosted backdrop shows
+ * through, and `onSurface` content. A test tag on [modifier] lands ahead of the
+ * chrome, so a test reads the surface's own bounds.
+ */
+@Composable
+internal fun GlassSurface(
+    hazeState: HazeState,
+    glassConfig: GlassConfig,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) = Surface(
+    modifier = modifier.glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
+    shape = MaterialTheme.shapes.large,
+    color = Color.Transparent,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    content = content,
+)
+
+/**
+ * A maximize panel's [GlassSurface], closed by the system back gesture through
+ * [onBack]. The handler is composed before the content, so a handler the content
+ * composes (an open search view) still takes the gesture first.
+ */
+@Composable
+internal fun GlassPanelSurface(
+    onBack: () -> Unit,
+    hazeState: HazeState,
+    glassConfig: GlassConfig,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    GlassSurface(hazeState = hazeState, glassConfig = glassConfig, modifier = modifier, content = content)
+}
 
 /**
  * Resolve the tint alpha from the user's absolute opacity [tintPercent]

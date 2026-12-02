@@ -5,11 +5,11 @@ import androidx.compose.ui.res.stringResource
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.map.offline.OfflineStorageLimit
 import io.github.seijikohara.femto.data.map.offline.RegionOffer.Unavailable.Reason
+import io.github.seijikohara.femto.ui.common.ChoiceDialog
 import io.github.seijikohara.femto.ui.common.MessageDialog
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsAction
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsDialog
-import io.github.seijikohara.femto.ui.settings.components.ChoiceDialog
 
 /**
  * The dialog the sheet's state names: the answer to an offer, the confirmations that come before a delete

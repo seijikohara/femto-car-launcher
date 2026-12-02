@@ -95,6 +95,19 @@ internal fun <T> moveWithinVisible(
     }
 }
 
+// Merge a reordered VISIBLE nav list back into the full order, keeping hidden
+// ids at their original absolute slots (so an unhide later restores them where
+// they were) — the same invariant DockPreferences.moveWithinVisible enforces for
+// step-moves, here for a whole-list drag commit.
+internal fun mergeVisibleOrder(
+    fullOrder: List<DockNavId>,
+    hidden: Set<DockNavId>,
+    reorderedVisible: List<DockNavId>,
+): List<DockNavId> {
+    val next = reorderedVisible.iterator()
+    return fullOrder.map { id -> if (id in hidden) id else next.next() }
+}
+
 private val Context.dockDataStore: DataStore<Preferences> by preferencesDataStore(name = "dock_preferences")
 
 private const val TAG = "DockPreferences"

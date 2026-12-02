@@ -55,4 +55,7 @@ internal fun Flow<Preferences>.routeConditions(): Flow<RouteConditions> =
     catchIoAsDefaults(TAG).map { it.toRouteConditions() }.distinctUntilChanged()
 
 private fun Preferences.toRouteConditions(): RouteConditions =
-    RouteConditions(avoidMotorways = this[AvoidMotorwaysKey] ?: false, avoidTolls = this[AvoidTollsKey] ?: false)
+    RouteConditions(
+        avoidMotorways = this[AvoidMotorwaysKey] ?: RouteConditions.Default.avoidMotorways,
+        avoidTolls = this[AvoidTollsKey] ?: RouteConditions.Default.avoidTolls,
+    )

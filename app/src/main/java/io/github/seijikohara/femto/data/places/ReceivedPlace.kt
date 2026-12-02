@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.places
 
+import io.github.seijikohara.femto.data.location.isRealCoordinate
+
 /**
  * A destination another app handed the launcher, through the share sheet or a
  * `geo:` link: a [Found] place, or [Unreadable] input the launcher could not
@@ -132,7 +134,7 @@ private fun dmsPointOrNull(match: MatchResult): PlaceTarget.Point? {
     val groups = match.groupValues
     val lat = signedDegreesOrNull(groups[1], groups[5], groups[2], groups[3], groups[4], negative = "S") ?: return null
     val lon = signedDegreesOrNull(groups[6], groups[10], groups[7], groups[8], groups[9], negative = "W") ?: return null
-    return PlaceTarget.Point(lat, lon).takeIf { lat in -90.0..90.0 && lon in -180.0..180.0 }
+    return PlaceTarget.Point(lat, lon).takeIf { isRealCoordinate(lat, lon) }
 }
 
 private fun signedDegreesOrNull(
@@ -241,7 +243,7 @@ private fun pointOrNull(
     if (!syntax.matches(latitude) || !syntax.matches(longitude)) return null
     val lat = latitude.toDoubleOrNull() ?: return null
     val lon = longitude.toDoubleOrNull() ?: return null
-    return PlaceTarget.Point(lat, lon).takeIf { lat in -90.0..90.0 && lon in -180.0..180.0 }
+    return PlaceTarget.Point(lat, lon).takeIf { isRealCoordinate(lat, lon) }
 }
 
 /**
@@ -253,8 +255,7 @@ private fun pointOrNull(
  */
 private fun cleanReceived(text: String): String =
     text
-        .take(MAX_RECEIVED_TEXT_LENGTH)
-        .let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+        .takeWhole(MAX_RECEIVED_TEXT_LENGTH)
         .replace("\r\n", "\n")
         .mapNotNull { char ->
             when {

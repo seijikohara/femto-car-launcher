@@ -53,17 +53,18 @@ internal data class NowPlaying(
 internal val NowPlaying.trackKey: String get() = "$packageName $title $album"
 
 /**
- * Map a media-session package name to a human-readable source label. This is the
- * SSOT shared by the repository (title fallback for blank-title sessions) and the
- * music card eyebrow, so the two never drift apart.
+ * Map a media-session package name to a human-readable source label, or null for
+ * an app it does not recognise; callers then show `R.string.music_now_playing`.
+ * This is the SSOT shared by the repository (title fallback for blank-title
+ * sessions) and the music card eyebrow, so the two never drift apart.
  */
-internal fun sourceLabel(packageName: String): String =
+internal fun sourceLabel(packageName: String): String? =
     when {
         packageName.contains("spotify", ignoreCase = true) -> "Spotify"
         packageName.contains("apple", ignoreCase = true) -> "Apple Music"
         packageName.contains("youtube", ignoreCase = true) -> "YouTube Music"
         packageName.contains("amazon", ignoreCase = true) -> "Amazon Music"
-        else -> "Now playing"
+        else -> null
     }
 
 /**
@@ -78,11 +79,12 @@ internal fun MediaMetadata.cardTitleOrNull(): String? =
 /**
  * Map one session's extracted fields to the card's [NowPlaying]. Operates on
  * plain values so the fallback branches are unit-testable without a
- * [MediaController]; [fallbackTitle] is a lambda so the source-label lookup
- * runs only when both metadata titles are blank. [canShuffle], [canRepeat],
- * [shuffleOn], [repeatMode], and [queue] pass through: shuffle/repeat state and
- * capability arrive as plain values from the media3 controller, which has no
- * platform getter.
+ * [MediaController]; [fallbackTitle] runs only when both metadata titles are
+ * blank. The lookup behind it is cheap: [sourceLabel] is a pure package-name
+ * match and the generic name a string resource, with no PackageManager query.
+ * [canShuffle], [canRepeat], [shuffleOn], [repeatMode], and [queue] pass
+ * through: shuffle/repeat state and capability arrive as plain values from the
+ * media3 controller, which has no platform getter.
  */
 internal fun nowPlayingOf(
     metadata: MediaMetadata,

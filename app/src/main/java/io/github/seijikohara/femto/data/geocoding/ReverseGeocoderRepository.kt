@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.geocoding
 
 import android.location.Location
 import android.util.Log
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -10,7 +11,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
 private const val TAG = "ReverseGeocoder"
@@ -86,14 +86,8 @@ internal class ReverseGeocoderRepository(
             // tight retry loop), so failures consume the pacing window too.
             lastRequestAtMs = nowMs()
 
-            runCatching {
+            runCatchingUnlessCancelled(onFailure = { Log.w(TAG, "reverse geocode resolve failed", it) }) {
                 geocoder.reverse(location.latitude, location.longitude)
-            }.onFailure {
-                // runCatching also traps cancellation; rethrow so a cancelled
-                // collector propagates instead of being misread as a lookup
-                // failure that falls back to lastResult.
-                if (it is CancellationException) throw it
-                Log.w(TAG, "reverse geocode resolve failed", it)
             }.getOrNull()
                 ?.also {
                     cache[key] = CacheEntry(it, nowMs())

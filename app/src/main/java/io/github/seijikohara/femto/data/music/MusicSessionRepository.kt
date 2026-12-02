@@ -13,6 +13,7 @@ import androidx.core.content.getSystemService
 import androidx.media3.common.Player
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.seijikohara.femto.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -518,7 +519,9 @@ internal class MusicSessionRepository(
             metadata = metadata,
             playbackState = state,
             packageName = controller.packageName,
-            fallbackTitle = { sourceLabel(controller.packageName) },
+            fallbackTitle = {
+                sourceLabel(controller.packageName) ?: context.getString(R.string.music_now_playing)
+            },
             canShuffle = media3?.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE) ?: false,
             canRepeat = media3?.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE) ?: false,
             shuffleOn = media3?.shuffleModeEnabled ?: false,

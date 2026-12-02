@@ -1,30 +1,18 @@
 package io.github.seijikohara.femto.ui.offlinemap
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
@@ -34,22 +22,23 @@ import io.github.seijikohara.femto.data.map.offline.OfflineStorageLimit
 import io.github.seijikohara.femto.data.map.offline.RegionDownload
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadPhase
 import io.github.seijikohara.femto.data.map.offline.SavedRegion
+import io.github.seijikohara.femto.ui.common.SettingRow
+import io.github.seijikohara.femto.ui.common.SettingRowHorizontalInset
+import io.github.seijikohara.femto.ui.common.SettingRowIconButton
+import io.github.seijikohara.femto.ui.common.SettingRowVerticalInset
 import io.github.seijikohara.femto.ui.common.SheetCard
+import io.github.seijikohara.femto.ui.common.SheetScreen
+import io.github.seijikohara.femto.ui.common.SheetTitleRow
+import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.common.fileSize
+import io.github.seijikohara.femto.ui.common.sizeAndDate
 import io.github.seijikohara.femto.ui.offlinemap.components.OfflineRegionsDialogHost
 import io.github.seijikohara.femto.ui.offlinemap.components.RegionDownloadRow
 import io.github.seijikohara.femto.ui.offlinemap.components.RegionPicker
 import io.github.seijikohara.femto.ui.offlinemap.components.limitLabel
 import io.github.seijikohara.femto.ui.offlinemap.components.storageLimitLabel
-import io.github.seijikohara.femto.ui.settings.components.SettingRow
-import io.github.seijikohara.femto.ui.settings.components.SettingRowHorizontalInset
-import io.github.seijikohara.femto.ui.settings.components.SettingRowVerticalInset
-import io.github.seijikohara.femto.ui.settings.components.TrailingIcon
-import io.github.seijikohara.femto.ui.theme.FemtoDimens
-import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import java.util.Date
 
 /**
  * The Saved map regions sheet: the list of saved regions, with the storage figures, the storage limit and the one
@@ -61,37 +50,17 @@ internal fun OfflineRegionsScreen(
     uiState: OfflineRegionsUiState,
     onAction: (OfflineRegionsAction) -> Unit,
     modifier: Modifier = Modifier,
-) = Surface(
-    modifier = modifier.fillMaxSize(),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(FemtoDimens.ScreenPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val picker = uiState.picker
-        if (picker == null) {
-            // As tall as the picker's back arrow, so the title does not jump between the two views.
-            Box(
-                modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_map_offline_regions),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            SheetCard(modifier = Modifier.weight(1f)) {
-                RegionList(uiState = uiState, onAction = onAction)
-            }
-        } else {
-            RegionPicker(picker = picker, onAction = onAction, modifier = Modifier.weight(1f))
+) = SheetScreen(modifier = modifier) {
+    val picker = uiState.picker
+    if (picker == null) {
+        SheetTitleRow(text = stringResource(R.string.settings_map_offline_regions))
+        SheetCard(modifier = Modifier.weight(1f)) {
+            RegionList(uiState = uiState, onAction = onAction)
         }
+    } else {
+        RegionPicker(picker = picker, onAction = onAction, modifier = Modifier.weight(1f))
     }
+    // A dialog draws in its own window, so composing it inside the column adds no gap and moves nothing.
     uiState.dialog?.let { OfflineRegionsDialogHost(dialog = it, limit = uiState.limit, onAction = onAction) }
 }
 
@@ -159,39 +128,15 @@ private fun SavedRegionRow(
     modifier: Modifier = Modifier,
 ) = SettingRow(
     title = region.name,
-    summary = savedRegionSummary(region),
+    // A record without a Last-Modified has no data date to name, so its size stands alone.
+    summary = sizeAndDate(region.sizeBytes, region.dataDateEpochMs, R.string.offline_regions_saved_summary),
     modifier = modifier,
 ) {
-    Box(
-        modifier =
-            Modifier
-                .size(FemtoDimens.MinTouchTarget)
-                .clip(CircleShape)
-                .clickable(onClick = onDelete),
-        contentAlignment = Alignment.Center,
-    ) {
-        FemtoIcon(
-            imageVector = Lucide.Trash2,
-            contentDescription = stringResource(R.string.offline_regions_delete_region, region.name),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(FemtoDimens.InlineIconSize),
-        )
-    }
-}
-
-// A record without a Last-Modified has no data date to name, so its size stands alone.
-@Composable
-private fun savedRegionSummary(region: SavedRegion): String {
-    val size = fileSize(region.sizeBytes)
-    return region.dataDateEpochMs
-        ?.let { stringResource(R.string.offline_regions_saved_summary, size, mediumDate(it)) }
-        ?: size
-}
-
-@Composable
-private fun mediumDate(epochMs: Long): String {
-    val context = LocalContext.current
-    return remember(context, epochMs) { DateFormat.getMediumDateFormat(context).format(Date(epochMs)) }
+    SettingRowIconButton(
+        icon = Lucide.Trash2,
+        description = stringResource(R.string.offline_regions_delete_region, region.name),
+        onClick = onDelete,
+    )
 }
 
 // One download at a time: while one exists, the row stays in place, takes no tap, and says why. Before the load it

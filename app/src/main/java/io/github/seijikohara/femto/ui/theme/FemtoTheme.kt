@@ -20,6 +20,10 @@ import androidx.compose.ui.unit.Density
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import io.github.seijikohara.femto.data.display.AccentColor
+import io.github.seijikohara.femto.data.display.DEFAULT_FONT_BASE_SIZE_SP
+import io.github.seijikohara.femto.data.display.DEFAULT_FONT_LETTER_SPACING_CENTI_EM
+import io.github.seijikohara.femto.data.display.DEFAULT_FONT_WEIGHT_STEP
+import io.github.seijikohara.femto.data.display.DisplaySettings
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.display.UiScale
 
@@ -64,13 +68,13 @@ internal val LocalFemtoDarkTheme =
 @Composable
 fun FemtoTheme(
     fontFamily: FontFamily = FontFamily.Default,
-    accent: AccentColor = AccentColor.DYNAMIC,
-    uiScale: UiScale = UiScale.MEDIUM,
+    accent: AccentColor = DisplaySettings.Default.accentColor,
+    uiScale: UiScale = DisplaySettings.Default.uiScale,
     darkTheme: Boolean = isSystemInDarkTheme(),
-    fontBaseSizeSp: Int = FemtoDimens.BaseTextSize.value.toInt(),
-    fontWeightStep: Int = 0,
-    fontLetterSpacingCentiEm: Int = 0,
-    motionTier: MotionTier = MotionTier.STANDARD,
+    fontBaseSizeSp: Int = DEFAULT_FONT_BASE_SIZE_SP,
+    fontWeightStep: Int = DEFAULT_FONT_WEIGHT_STEP,
+    fontLetterSpacingCentiEm: Int = DEFAULT_FONT_LETTER_SPACING_CENTI_EM,
+    motionTier: MotionTier = DisplaySettings.Default.motionTier,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current

@@ -9,7 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.data.apps.DrawerPreferences
-import io.github.seijikohara.femto.ui.home.components.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassConfig
 
 /**
  * Route wrapper for [AppsPanel]: obtains the activity-scoped [AppDrawerViewModel]

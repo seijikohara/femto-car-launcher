@@ -2,15 +2,13 @@
 
 package io.github.seijikohara.femto.data.calendar
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
 import android.util.Log
-import androidx.core.content.ContextCompat
+import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -60,8 +58,7 @@ private fun calendarObserverFlow(context: Context): Flow<Unit> =
                 }
             }
         val registered =
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
-                PackageManager.PERMISSION_GRANTED &&
+            context.hasReadCalendarPermission() &&
                 runCatching {
                     context.contentResolver.registerContentObserver(
                         CalendarContract.Events.CONTENT_URI,

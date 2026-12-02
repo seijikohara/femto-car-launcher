@@ -154,6 +154,7 @@ internal const val DEFAULT_MAP_MARKER_POS = 70
 /** Default glass-overlay blur radius (dp) and tint opacity (absolute percent: 0 = clear, 100 = opaque). */
 internal const val DEFAULT_GLASS_BLUR_DP = 16
 internal const val DEFAULT_GLASS_TINT_SCALE = 50
+internal const val DEFAULT_GLASS_SHOW_BORDER = false
 internal const val DEFAULT_GLASS_SHADOW_ENABLED = true
 internal const val DEFAULT_GLASS_SHADOW_INTENSITY = 40
 internal const val DEFAULT_GLASS_SHADOW_SIZE_DP = 8
@@ -271,30 +272,30 @@ internal data class DisplaySettings(
     val musicShowArt: Boolean,
     // Map backend: OSM (MapLibre + OpenFreeMap, free) or GOOGLEMAPS (requires a
     // user-supplied API key).
-    val mapBackend: MapBackend = MapBackend.OSM,
+    val mapBackend: MapBackend,
     /** User-supplied Google Maps API key; blank disables the Google Maps backend. */
-    val googleMapsApiKey: String = "",
+    val googleMapsApiKey: String,
     /**
      * User-supplied Google Maps Map ID. Independent of the rendering mode below:
      * it carries cloud styling and advanced markers, and only under
      * [GoogleMapsRendering.AUTO] does its cloud configuration also decide raster
      * vs vector. Blank is supported in every mode.
      */
-    val googleMapsMapId: String = "",
+    val googleMapsMapId: String,
     // Raster / vector is independent of the Map ID (Maps JS 3.56.10+); AUTO leaves
     // the Map ID's Cloud configuration in charge. See GoogleMapsRendering.
-    val googleMapsRendering: GoogleMapsRendering = GoogleMapsRendering.AUTO,
+    val googleMapsRendering: GoogleMapsRendering,
     // Google Maps map type, only meaningful when mapBackend == GOOGLEMAPS.
-    val googleMapsMapType: GoogleMapType = GoogleMapType.ROADMAP,
+    val googleMapsMapType: GoogleMapType,
     // Whether to overlay live traffic on the Google Maps map.
-    val googleMapsTraffic: Boolean = false,
+    val googleMapsTraffic: Boolean,
     /**
      * User-supplied OSM tile host (an origin such as `https://tiles.example.org`)
      * that replaces the build's default for every tile, style, sprite and glyph
      * request; blank means the default. The host rotates back to the default on
      * a failed load — see LiveMapReloadPolicy.mapTileHosts.
      */
-    val mapTileHost: String = "",
+    val mapTileHost: String,
     /**
      * The hosted MapLibre style the CUSTOM scheme loads, as an `https://` URL
      * (which may carry a provider key in its query — treat it as a secret).
@@ -302,9 +303,9 @@ internal data class DisplaySettings(
      * is set. The style document names its own tile, sprite and glyph hosts, so
      * nothing about it is rewritten — see MapScheme.mapStyleRefFor.
      */
-    val mapCustomStyleUrl: String = "",
+    val mapCustomStyleUrl: String,
     /** Ceiling on the space the saved offline map regions may occupy together. */
-    val offlineStorageLimit: OfflineStorageLimit = OfflineStorageLimit.NONE,
+    val offlineStorageLimit: OfflineStorageLimit,
 ) {
     companion object {
         val Default =
@@ -335,7 +336,7 @@ internal data class DisplaySettings(
                 mapTerrain = false,
                 glassBlurRadius = DEFAULT_GLASS_BLUR_DP,
                 glassTintScale = DEFAULT_GLASS_TINT_SCALE,
-                glassShowBorder = false,
+                glassShowBorder = DEFAULT_GLASS_SHOW_BORDER,
                 glassShadowEnabled = DEFAULT_GLASS_SHADOW_ENABLED,
                 glassShadowIntensity = DEFAULT_GLASS_SHADOW_INTENSITY,
                 glassShadowSizeDp = DEFAULT_GLASS_SHADOW_SIZE_DP,

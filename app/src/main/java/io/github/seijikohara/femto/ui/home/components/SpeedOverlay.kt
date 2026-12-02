@@ -27,10 +27,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,10 +52,17 @@ import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.data.routing.RerouteStatus
 import io.github.seijikohara.femto.data.routing.RouteProgress
 import io.github.seijikohara.femto.data.routing.RouteRowTime
+import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.expandOnClick
+import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.home.ActiveRouteState
+import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
-import io.github.seijikohara.femto.ui.locale.fromMetersPerSecond
+import io.github.seijikohara.femto.ui.locale.formatTripDistance
 import io.github.seijikohara.femto.ui.locale.label
+import io.github.seijikohara.femto.ui.locale.speedValue
 import io.github.seijikohara.femto.ui.locale.tripDistanceFromMeters
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -134,16 +140,14 @@ internal fun SpeedOverlay(
     // consumes its own taps) maximizes into the trip flyover — the same
     // whole-card idiom the calendar and weather cards use to expand.
     onExpand: (() -> Unit)? = null,
-    // What is left of the active route (issue #389 phase 3); null hides the
-    // route row. [reroute] is where an automatic reroute of it stands,
-    // [onClearRoute] its clear button, and [clock] the "now" its arrival time
-    // counts from (the dashboard's injected clock). [routeTime] picks the
-    // arrival time or the time remaining (Settings → Navigation).
-    route: RouteProgress? = null,
-    reroute: RerouteStatus = RerouteStatus.NONE,
+    // The active route (issue #389 phase 3): what is left of it, where an
+    // automatic reroute of it stands, and whether its row shows the arrival
+    // time or the time remaining (Settings → Navigation); null hides the
+    // route row. [onClearRoute] is its clear button, and [clock] the "now" its
+    // arrival time counts from (the dashboard's injected clock).
+    route: ActiveRouteState? = null,
     onClearRoute: () -> Unit = {},
     clock: Clock = Clock.systemDefaultZone(),
-    routeTime: RouteRowTime = RouteRowTime.ARRIVAL,
 ) {
     val expandLabel = stringResource(R.string.speed_expand_trip)
     // Source the hero numeral from the trip's effective speed, not
@@ -161,43 +165,13 @@ internal fun SpeedOverlay(
     // monotonic timestamps, so the time constant holds at any cadence.
     val smoother = remember { SpeedSmoothState() }
     val smoothedSpeedMs =
-        remember(location) {
-            if (location == null) {
-                smoother.estimateMs = null
-            } else {
-                // dt is meaningful only once an estimate exists (the seed
-                // path ignores it); gating on the estimate rather than a
-                // zero-timestamp sentinel keeps a legitimate
-                // elapsedRealtimeNanos == 0 fix from stalling a tick.
-                val dtMillis =
-                    if (smoother.estimateMs == null) {
-                        0L
-                    } else {
-                        (location.elapsedRealtimeNanos - smoother.basisElapsedNanos) / 1_000_000L
-                    }
-                // A fix whose monotonic timestamp sits behind the basis is a
-                // REPLAYED older fix (the location flow re-seeds
-                // getLastKnownLocation on every re-subscribe, and this holder
-                // outlives that teardown because the Activity is stopped, not
-                // destroyed). Skip it entirely rather than clamping dt to 0:
-                // clamping while still re-anchoring the basis would move the
-                // basis backwards and inflate the next legitimate fix's dt.
-                // TripRepository re-anchors without accruing for the same
-                // reason (issue #351).
-                if (dtMillis >= 0L) {
-                    smoother.basisElapsedNanos = location.elapsedRealtimeNanos
-                    smoother.estimateMs =
-                        speedSmoothingStep(smoother.estimateMs, tripState.currentSpeedMs.toFloat(), dtMillis)
-                }
-            }
-            smoother.estimateMs
-        }
+        remember(location) { smoother.advance(location?.elapsedRealtimeNanos, tripState.currentSpeedMs.toFloat()) }
     val currentSpeedText =
         smoothedSpeedMs
-            ?.let { "${speedUnit.fromMetersPerSecond(it).roundToInt()}" }
+            ?.let { "${speedUnit.speedValue(it)}" }
             ?: NO_SPEED_PLACEHOLDER
     val distance = speedUnit.tripDistanceFromMeters(tripState.distanceMeters)
-    val avgSpeed = speedUnit.fromMetersPerSecond(tripState.avgSpeedMs.toFloat()).roundToInt()
+    val avgSpeed = speedUnit.speedValue(tripState.avgSpeedMs.toFloat())
     val shortAddress = address?.displayString().orEmpty()
     // Altitude (metres) from the fix when the chip reports it; null hides the
     // altitude readout rather than showing a misleading 0. hasAltitude() only
@@ -220,13 +194,10 @@ internal fun SpeedOverlay(
                 .widthIn(max = FemtoDimens.SpeedOverlayMaxWidth)
                 // Whole-overlay tap to maximize (the reset button consumes its own
                 // taps). Applied before the glass chrome so the ripple stays within
-                // the card shape; the explicit contentDescription is hoisted because
-                // the semantics lambda is not @Composable.
+                // the card shape.
                 .then(
                     if (onExpand != null) {
-                        Modifier
-                            .clickable(onClick = onExpand)
-                            .semantics { contentDescription = expandLabel }
+                        Modifier.expandOnClick(expandLabel, onExpand)
                     } else {
                         Modifier
                     },
@@ -269,30 +240,29 @@ internal fun SpeedOverlay(
         // the vehicle marker and fits the turn card, so the group takes its room
         // at once and gives it back only once it has faded, and a height that
         // animated would move both on every frame. A leaving group draws the
-        // last [RouteRowContent] it had and takes no taps, so its clear button
-        // cannot clear again.
-        val shownRoute = Motion.rememberLastNonNull(route?.let { RouteRowContent(it, reroute, routeTime) })
-        Motion.Presence(
-            visible = route != null,
+        // last route it had and takes no taps, so its clear button cannot
+        // clear again. The group keeps the route without its lines, which it
+        // never draws, so a leaving readout does not hold an ended route's
+        // coordinates until the next route.
+        Motion.PresenceOf(
+            value = remember(route) { route?.copy(line = emptyList(), alternativeLines = emptyList()) },
             modifier = if (route == null) Modifier.consumePointerInput() else Modifier,
             fadeOnly = true,
-        ) {
-            shownRoute?.let { shown ->
-                Column {
-                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-                    FemtoHorizontalDivider()
-                    Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
-                    ZeroIntrinsicWidth {
-                        RouteRow(
-                            progress = shown.progress,
-                            reroute = shown.reroute,
-                            speedUnit = speedUnit,
-                            is24Hour = is24Hour,
-                            clock = clock,
-                            time = shown.time,
-                            onClear = onClearRoute,
-                        )
-                    }
+        ) { shown ->
+            Column {
+                Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                FemtoHorizontalDivider()
+                Box(modifier = Modifier.height(RowInkGap - AddressRowAir))
+                ZeroIntrinsicWidth {
+                    RouteRow(
+                        progress = shown.progress,
+                        reroute = shown.reroute,
+                        speedUnit = speedUnit,
+                        is24Hour = is24Hour,
+                        clock = clock,
+                        time = shown.rowTime,
+                        onClear = onClearRoute,
+                    )
                 }
             }
         }
@@ -316,11 +286,11 @@ private fun MetricRow(
     Separator()
     SecondaryMetric(
         key = stringResource(R.string.speed_metric_distance),
-        value = "%.1f".format(distance),
+        value = formatTripDistance(distance),
         unit = distanceUnitLabel,
-        // Formatted through the same "%.1f" as the live value so the locale's
+        // Formatted through the same formatter as the live value so the locale's
         // decimal separator is measured, not assumed.
-        widthSample = "%.1f".format(DISTANCE_WIDTH_SAMPLE),
+        widthSample = formatTripDistance(DISTANCE_WIDTH_SAMPLE),
     )
     Separator()
     SecondaryMetric(
@@ -333,10 +303,7 @@ private fun MetricRow(
     // The cell takes part in the readout's width vote, so it comes and goes by
     // fading only: its room comes at once and goes only once it has faded, and
     // the readout's width never moves during the fade.
-    val shownSince = Motion.rememberLastNonNull(sinceTimestamp)
-    Motion.Presence(visible = sinceTimestamp != null, fadeOnly = true) {
-        shownSince?.let { SinceCell(timestamp = it) }
-    }
+    Motion.PresenceOf(sinceTimestamp, fadeOnly = true) { SinceCell(timestamp = it) }
     RowEndButton(
         icon = Lucide.RotateCcw,
         description = stringResource(R.string.speed_reset_trip),
@@ -471,11 +438,13 @@ private fun tripStartTimestamp(
     startedAtEpochMs: Long,
     is24Hour: Boolean,
 ): String =
-    remember(startedAtEpochMs, is24Hour) {
-        Instant
-            .ofEpochMilli(startedAtEpochMs)
-            .atZone(ZoneId.systemDefault())
-            .format(clockTimeFormatter(is24Hour))
+    LocalLocale.current.platformLocale.let { locale ->
+        remember(startedAtEpochMs, is24Hour, locale) {
+            Instant
+                .ofEpochMilli(startedAtEpochMs)
+                .atZone(ZoneId.systemDefault())
+                .format(clockTimeFormatter(is24Hour, locale))
+        }
     }
 
 // "Since / 8:04" — when the current reset-to-reset trip began (the wall-clock
@@ -542,21 +511,18 @@ private fun AddressRow(
     // room). Hidden when the fix carries no altitude; it comes and goes by
     // fading only, taking its room at once and keeping it until it has faded,
     // and a leaving readout shows the last altitude it had.
-    val shownAltitudeM = Motion.rememberLastNonNull(altitudeM)
-    Motion.Presence(visible = altitudeM != null, fadeOnly = true) {
-        shownAltitudeM?.let { metres ->
-            // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
-            // always metres), matching the shared dashboard value/unit treatment.
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.speed_altitude, metres),
-                    style = MaterialTheme.typography.eyebrow(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                UnitSuffix("m", modifier = Modifier.alignByBaseline())
-            }
+    Motion.PresenceOf(altitudeM, fadeOnly = true) { metres ->
+        // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
+        // always metres), matching the shared dashboard value/unit treatment.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.speed_altitude, metres),
+                style = MaterialTheme.typography.eyebrow(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+            UnitSuffix(ALTITUDE_UNIT, modifier = Modifier.alignByBaseline())
         }
     }
 }
@@ -647,17 +613,6 @@ private fun RowEndButton(
     )
 }
 
-// What the route rows draw of a route: what is left of it, where a reroute of
-// it stands and which time the row shows. The three are held as one value
-// because the dashboard hands the readout the defaults of the last two in the
-// frame the route ends: a leaving group that read them live would dissolve to
-// an arrival time on its way out.
-private data class RouteRowContent(
-    val progress: RouteProgress,
-    val reroute: RerouteStatus,
-    val time: RouteRowTime,
-)
-
 /**
  * The route row under the address: the remaining distance in the speed
  * unit's family, the arrival time on the user's clock format or the travel
@@ -696,11 +651,12 @@ private fun RouteRow(
             value++
         }
     }
+    val locale = LocalLocale.current.platformLocale
     val timeText =
-        remember(minute, progress.remainingSeconds, is24Hour, clock, time) {
+        remember(minute, progress.remainingSeconds, is24Hour, locale, clock, time) {
             val seconds = progress.remainingSeconds
             when (time) {
-                RouteRowTime.ARRIVAL -> routeArrivalText(clock.instant(), clock.zone, seconds, is24Hour)
+                RouteRowTime.ARRIVAL -> routeArrivalText(clock.instant(), clock.zone, seconds, is24Hour, locale)
                 RouteRowTime.REMAINING -> travelTimeText(seconds.roundToInt())
             }
         }
@@ -796,15 +752,17 @@ private const val WHOLE_DISTANCE_FROM = 10.0
 /**
  * Return the remaining distance [meters] in [speedUnit]'s distance unit (km
  * or mi): one decimal below [WHOLE_DISTANCE_FROM] units, whole units from
- * there. [locale] picks the decimal separator.
+ * there. The digits are ASCII whatever the locale ([cardNumber]); [locale]
+ * picks the decimal separator. The route row, the route choice tile and the
+ * turn card's kilometres and miles all write the distance through here.
  */
 internal fun remainingDistanceText(
     meters: Double,
     speedUnit: SpeedUnit,
     locale: Locale = Locale.getDefault(),
 ): String =
-    remainingDistanceTenthsOrNull(meters, speedUnit)?.let { String.format(locale, "%.1f", it) }
-        ?: "${speedUnit.tripDistanceFromMeters(meters).roundToInt()}"
+    remainingDistanceTenthsOrNull(meters, speedUnit)?.let { cardNumber(it, decimals = 1, locale) }
+        ?: cardNumber(speedUnit.tripDistanceFromMeters(meters), decimals = 0, locale)
 
 /**
  * Return the remaining distance [meters] in [speedUnit]'s distance unit rounded to tenths where it shows a decimal
@@ -821,19 +779,20 @@ internal fun remainingDistanceTenthsOrNull(
 /**
  * Return the arrival clock time [remainingSeconds] after [now] in [zone], on
  * the user's 12/24-hour format, rounded to the nearest minute as the clock
- * shows minutes.
+ * shows minutes. [locale] picks the 12-hour clock's AM/PM word.
  */
 internal fun routeArrivalText(
     now: Instant,
     zone: ZoneId,
     remainingSeconds: Double,
     is24Hour: Boolean,
+    locale: Locale,
 ): String =
     now
         .plusSeconds(remainingSeconds.roundToLong() + HALF_MINUTE_SECONDS)
         .truncatedTo(ChronoUnit.MINUTES)
         .atZone(zone)
-        .format(clockTimeFormatter(is24Hour))
+        .format(clockTimeFormatter(is24Hour, locale))
 
 private const val HALF_MINUTE_SECONDS = 30L
 
@@ -880,9 +839,49 @@ private const val SPEED_SMOOTHING_TAU_MS = 350f
 
 // Smoothing state for the hero numeral: the displayed estimate and the
 // monotonic timestamp of the fix it was last advanced by.
-private class SpeedSmoothState {
+internal class SpeedSmoothState {
     var estimateMs: Float? = null
     var basisElapsedNanos: Long = 0L
+
+    /**
+     * Advance the estimate by the fix taken at [fixElapsedNanos] (its
+     * `elapsedRealtimeNanos`, or null for no fix) whose speed is [sampleMs],
+     * and return the estimate to display: null resets it, and the first fix
+     * after that seeds it.
+     */
+    fun advance(
+        fixElapsedNanos: Long?,
+        sampleMs: Float,
+    ): Float? {
+        if (fixElapsedNanos == null) {
+            estimateMs = null
+        } else {
+            // dt is meaningful only once an estimate exists (the seed
+            // path ignores it); gating on the estimate rather than a
+            // zero-timestamp sentinel keeps a legitimate
+            // elapsedRealtimeNanos == 0 fix from stalling a tick.
+            val dtMillis =
+                if (estimateMs == null) {
+                    0L
+                } else {
+                    (fixElapsedNanos - basisElapsedNanos) / 1_000_000L
+                }
+            // A fix whose monotonic timestamp sits behind the basis is a
+            // REPLAYED older fix (the location flow re-seeds
+            // getLastKnownLocation on every re-subscribe, and this holder
+            // outlives that teardown because the Activity is stopped, not
+            // destroyed). Skip it entirely rather than clamping dt to 0:
+            // clamping while still re-anchoring the basis would move the
+            // basis backwards and inflate the next legitimate fix's dt.
+            // TripRepository re-anchors without accruing for the same
+            // reason (issue #351).
+            if (dtMillis >= 0L) {
+                basisElapsedNanos = fixElapsedNanos
+                estimateMs = speedSmoothingStep(estimateMs, sampleMs, dtMillis)
+            }
+        }
+        return estimateMs
+    }
 }
 
 // Width samples for the value cells (see [WidthReserve]). Three integer
@@ -896,11 +895,11 @@ private const val DISTANCE_WIDTH_SAMPLE = 888.8
 // Em-dash stands in for the live speed when there is no fix, mirroring
 // the WeatherCard convention and the permissions contract (location
 // panels read empty until granted). It avoids the ambiguous "0".
-private const val NO_SPEED_PLACEHOLDER = "—"
+private const val NO_SPEED_PLACEHOLDER = MISSING_VALUE
 
 // Shown in the address row until a fix / reverse-geocode resolves, so the overlay
 // reserves the row instead of collapsing (and the MapPin still reads as "location").
-private const val NO_ADDRESS_PLACEHOLDER = "—"
+private const val NO_ADDRESS_PLACEHOLDER = MISSING_VALUE
 
 @PreviewLightDark
 @PreviewTextStress
@@ -965,7 +964,11 @@ private fun SpeedOverlayRoutePreview() {
             speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
             is24Hour = true,
             onReset = {},
-            route = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0),
+            route =
+                ActiveRouteState(
+                    line = emptyList(),
+                    progress = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0),
+                ),
         )
     }
 }

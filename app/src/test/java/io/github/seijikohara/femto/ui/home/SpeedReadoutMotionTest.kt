@@ -67,9 +67,7 @@ class SpeedReadoutMotionTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private var route: RouteProgress? by mutableStateOf(null)
-    private var reroute by mutableStateOf(RerouteStatus.NONE)
-    private var routeTime by mutableStateOf(RouteRowTime.ARRIVAL)
+    private var route: ActiveRouteState? by mutableStateOf(null)
     private var location: Location? by mutableStateOf(null)
     private var address: ShortAddress? by mutableStateOf(ADDRESS)
     private var startedAtEpochMs: Long? by mutableStateOf(null)
@@ -91,10 +89,8 @@ class SpeedReadoutMotionTest {
                     onReset = {},
                     onExpand = { expands++ },
                     route = route,
-                    reroute = reroute,
                     onClearRoute = { clears++ },
                     clock = DashboardFixtures.fixedClock,
-                    routeTime = routeTime,
                     modifier = Modifier.onSizeChanged { reported += it },
                 )
             }
@@ -235,30 +231,22 @@ class SpeedReadoutMotionTest {
         assertEquals(List(frames.size) { listOf(1, 0) }, frames)
     }
 
-    // The dashboard hands the readout the default time setting and reroute status in the frame the route ends, as the
-    // two changes below do.
+    // The time setting and the reroute status end with the route, in the frame the route ends: the leaving row keeps
+    // those of its last route, never the defaults.
     @Test
     fun `a leaving route group keeps showing the time left through its fade`() {
-        route = ROUTE
-        routeTime = RouteRowTime.REMAINING
+        route = ROUTE.copy(rowTime = RouteRowTime.REMAINING)
         setReadout()
 
-        assertLeavingRowKeeps(ROUTE_REMAINING) {
-            route = null
-            routeTime = RouteRowTime.ARRIVAL
-        }
+        assertLeavingRowKeeps(ROUTE_REMAINING) { route = null }
     }
 
     @Test
     fun `a leaving route group keeps showing its reroute status through its fade`() {
-        route = ROUTE
-        reroute = RerouteStatus.REROUTING
+        route = ROUTE.copy(reroute = RerouteStatus.REROUTING)
         setReadout()
 
-        assertLeavingRowKeeps(context.getString(R.string.speed_route_rerouting)) {
-            route = null
-            reroute = RerouteStatus.NONE
-        }
+        assertLeavingRowKeeps(context.getString(R.string.speed_route_rerouting)) { route = null }
     }
 
     // Where [text]'s first baseline lies in the root, once per node that shows it.
@@ -296,7 +284,7 @@ class SpeedReadoutMotionTest {
         setReadout()
         val rerouting = context.getString(R.string.speed_route_rerouting)
 
-        rule.commit { reroute = RerouteStatus.REROUTING }
+        rule.commit { route = ROUTE.copy(reroute = RerouteStatus.REROUTING) }
         val midDissolve = rule.countOf(hasText(ROUTE_ARRIVAL)) to rule.countOf(hasText(rerouting))
         rule.finishTransitions()
 
@@ -501,11 +489,19 @@ class SpeedReadoutMotionTest {
 
         // 12.4 km and 18 minutes left, which the row shows in whole kilometres and the fixed clock turns into a 10:26
         // arrival; then a kilometre and a minute less.
-        val ROUTE = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0)
+        val ROUTE =
+            ActiveRouteState(
+                line = emptyList(),
+                progress = RouteProgress(remainingMeters = 12_400.0, remainingSeconds = 1_080.0),
+            )
         const val ROUTE_DISTANCE = "12"
         const val ROUTE_ARRIVAL = "ETA 10:26"
         const val ROUTE_REMAINING = "18 min"
-        val NEXT_ROUTE = RouteProgress(remainingMeters = 11_400.0, remainingSeconds = 1_020.0)
+        val NEXT_ROUTE =
+            ActiveRouteState(
+                line = emptyList(),
+                progress = RouteProgress(remainingMeters = 11_400.0, remainingSeconds = 1_020.0),
+            )
         const val NEXT_DISTANCE = "11"
         const val NEXT_ARRIVAL = "ETA 10:25"
 

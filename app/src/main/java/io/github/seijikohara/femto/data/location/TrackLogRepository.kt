@@ -1,7 +1,7 @@
 package io.github.seijikohara.femto.data.location
 
 import android.util.Log
-import kotlinx.coroutines.CancellationException
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,11 +31,9 @@ internal class TrackLogRepository(
      */
     suspend fun tripSummaries(): List<TripSummaryRow> =
         withContext(ioDispatcher) {
-            runCatching { dao.tripSummaries() }
-                .onFailure { e ->
-                    if (e is CancellationException) throw e
-                    Log.e(TRACK_LOG_TAG, "trip summaries read failed", e)
-                }.getOrDefault(emptyList())
+            runCatchingUnlessCancelled(onFailure = { e -> Log.e(TRACK_LOG_TAG, "trip summaries read failed", e) }) {
+                dao.tripSummaries()
+            }.getOrDefault(emptyList())
         }
 
     /**
@@ -44,21 +42,17 @@ internal class TrackLogRepository(
      */
     suspend fun pointsForTrip(tripId: Long): List<TrackPointEntity> =
         withContext(ioDispatcher) {
-            runCatching { dao.pointsForTrip(tripId) }
-                .onFailure { e ->
-                    if (e is CancellationException) throw e
-                    Log.e(TRACK_LOG_TAG, "trip points read failed", e)
-                }.getOrDefault(emptyList())
+            runCatchingUnlessCancelled(onFailure = { e -> Log.e(TRACK_LOG_TAG, "trip points read failed", e) }) {
+                dao.pointsForTrip(tripId)
+            }.getOrDefault(emptyList())
         }
 
     /** Delete every recorded point. Returns whether the delete succeeded. */
     suspend fun clearHistory(): Boolean =
         withContext(ioDispatcher) {
-            runCatching { dao.deleteAll() }
-                .onFailure { e ->
-                    if (e is CancellationException) throw e
-                    Log.e(TRACK_LOG_TAG, "track-history delete failed", e)
-                }.isSuccess
+            runCatchingUnlessCancelled(onFailure = { e -> Log.e(TRACK_LOG_TAG, "track-history delete failed", e) }) {
+                dao.deleteAll()
+            }.isSuccess
         }
 
     /**
@@ -68,7 +62,7 @@ internal class TrackLogRepository(
      */
     suspend fun exportGpx(output: OutputStream): Long? =
         withContext(ioDispatcher) {
-            runCatching {
+            runCatchingUnlessCancelled(onFailure = { e -> Log.e(TRACK_LOG_TAG, "gpx export failed", e) }) {
                 var exported = 0L
                 // Flush without closing: the SAF stream is the caller's.
                 val writer = BufferedWriter(OutputStreamWriter(output, Charsets.UTF_8))
@@ -85,9 +79,6 @@ internal class TrackLogRepository(
                 gpx.end()
                 writer.flush()
                 exported
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
-                Log.e(TRACK_LOG_TAG, "gpx export failed", e)
             }.getOrNull()
         }
 

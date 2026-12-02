@@ -38,6 +38,8 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
+import io.github.seijikohara.femto.data.apps.key
+import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.drawer.components.AlphabetIndexRail
 import io.github.seijikohara.femto.ui.drawer.components.AppItemActions
 import io.github.seijikohara.femto.ui.drawer.components.AppItemMenu
@@ -48,7 +50,6 @@ import io.github.seijikohara.femto.ui.drawer.components.FloatingLetterIndicator
 import io.github.seijikohara.femto.ui.drawer.components.IndexRailWidth
 import io.github.seijikohara.femto.ui.drawer.components.PinnedDock
 import io.github.seijikohara.femto.ui.drawer.components.RecentAppsRow
-import io.github.seijikohara.femto.ui.home.components.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.drawerBody
@@ -162,14 +163,9 @@ private fun ContentState(
     // "Show hidden" (the display-options toggle) to reach an Unhide — the dock's
     // pins are independent and stay put. Filter before ranking so a hidden app
     // never surfaces in search results either.
-    val visibleApps =
-        remember(apps, hidden, showHidden) {
-            if (showHidden) apps else apps.filterNot { it.componentName.flattenToString() in hidden }
-        }
+    val visibleApps = remember(apps, hidden, showHidden) { withoutHidden(apps, hidden, showHidden) { it.key } }
     val visibleRecent =
-        remember(recentApps, hidden, showHidden) {
-            if (showHidden) recentApps else recentApps.filterNot { it.componentName.flattenToString() in hidden }
-        }
+        remember(recentApps, hidden, showHidden) { withoutHidden(recentApps, hidden, showHidden) { it.key } }
     // Prefix matches rank before substring matches; an empty query shows everything.
     val matched = remember(visibleApps, query) { filterAndRank(visibleApps, query) { it.label } }
     // Both the Recent row and the A-Z index are browsing aids; they step
@@ -307,7 +303,7 @@ private fun ContentState(
 private fun rememberDockApps(
     apps: List<AppEntry>,
     pinned: List<String>,
-): List<AppEntry> = remember(apps, pinned) { resolveByOrder(apps, pinned) { it.componentName.flattenToString() } }
+): List<AppEntry> = remember(apps, pinned) { resolveByOrder(apps, pinned) { it.key } }
 
 // The drawer's leading block: the Recent row (a browsing aid) over a seam and
 // the "All apps" header. Emitted as the app list's first scrolling item (see
@@ -373,13 +369,13 @@ private fun GridApps(
     if (leading != null) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "drawer-leading", contentType = "leading") { leading() }
     }
-    items(items = apps, key = { it.componentName.flattenToString() }) { entry ->
+    items(items = apps, key = { it.key }) { entry ->
         DrawerAppItem(
             entry = entry,
             layout = DrawerLayout.GRID,
             dimensions = dimensions,
-            isPinned = entry.componentName.flattenToString() in pinnedSet,
-            isHidden = entry.componentName.flattenToString() in hidden,
+            isPinned = entry.key in pinnedSet,
+            isHidden = entry.key in hidden,
             actions = actions,
         )
     }
@@ -406,7 +402,7 @@ private fun ListApps(
     if (leading != null) {
         item(key = "drawer-leading", contentType = "leading") { leading() }
     }
-    itemsIndexed(items = apps, key = { _, entry -> entry.componentName.flattenToString() }) { index, entry ->
+    itemsIndexed(items = apps, key = { _, entry -> entry.key }) { index, entry ->
         Column {
             if (index in sectionStarts) {
                 InlineLetterMarker(letter = sectionKeyOf(entry.label))
@@ -415,8 +411,8 @@ private fun ListApps(
                 entry = entry,
                 layout = DrawerLayout.LIST,
                 dimensions = dimensions,
-                isPinned = entry.componentName.flattenToString() in pinnedSet,
-                isHidden = entry.componentName.flattenToString() in hidden,
+                isPinned = entry.key in pinnedSet,
+                isHidden = entry.key in hidden,
                 actions = actions,
             )
         }

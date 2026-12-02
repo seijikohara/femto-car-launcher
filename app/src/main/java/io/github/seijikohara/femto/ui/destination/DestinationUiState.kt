@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.destination
 
+import androidx.annotation.StringRes
 import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
@@ -94,6 +95,41 @@ internal data class RenameDraft(
     val id: Long,
     val text: String,
 )
+
+/** The one line the search entry shows under its field; [statusMessageOrNull] picks it. */
+internal sealed interface StatusMessage {
+    /** Recognition is listening; [partial] is the transcript so far. */
+    data class Voice(
+        val partial: String,
+    ) : StatusMessage
+
+    /** Recognition failed for the reason [messageRes] names. */
+    data class VoiceFailed(
+        @StringRes val messageRes: Int,
+    ) : StatusMessage
+
+    data object ReceivedUnreadable : StatusMessage
+
+    data object NoHandler : StatusMessage
+
+    data object MovingHint : StatusMessage
+}
+
+// One line under the field: the voice step (live transcript or failure), else
+// a received place that could not be read, else the missing hand-off app, else
+// the motion gate's explanation while moving; nothing when idle. The unreadable
+// place answers what the driver just did in another app, so it comes first. The
+// missing app outranks the motion line, whose promise that saved places work now
+// would not hold.
+internal fun DestinationUiState.statusMessageOrNull(): StatusMessage? =
+    when {
+        voice is VoiceState.Listening -> StatusMessage.Voice(voice.partial)
+        voice is VoiceState.Failed -> StatusMessage.VoiceFailed(voice.messageRes)
+        receivedUnreadable -> StatusMessage.ReceivedUnreadable
+        !handOffAvailable -> StatusMessage.NoHandler
+        !typingAllowed -> StatusMessage.MovingHint
+        else -> null
+    }
 
 /**
  * Where a route the panel asked for stands. Every step but [Idle] takes the

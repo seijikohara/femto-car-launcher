@@ -1,10 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,15 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -52,7 +45,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.composables.icons.lucide.Bluetooth
-import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Globe
 import com.composables.icons.lucide.LayoutGrid
 import com.composables.icons.lucide.Lucide
@@ -69,16 +61,26 @@ import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DockWidth
 import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.data.dock.DockStatusId
+import io.github.seijikohara.femto.data.dock.mergeVisibleOrder
 import io.github.seijikohara.femto.data.system.SystemStatus
+import io.github.seijikohara.femto.ui.common.EditChip
+import io.github.seijikohara.femto.ui.common.EditDoneButton
+import io.github.seijikohara.femto.ui.common.FemtoDividerLength
+import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
+import io.github.seijikohara.femto.ui.common.FemtoVerticalDivider
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.PanelIconButtonShape
+import io.github.seijikohara.femto.ui.common.RemoveBadge
+import io.github.seijikohara.femto.ui.common.ReorderDragState
 import io.github.seijikohara.femto.ui.common.UpdateBadge
+import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import io.github.seijikohara.femto.ui.theme.cardCta
-import kotlin.math.abs
 
 /**
  * The dock's data-driven layout: which nav buttons and status indicators show,
@@ -124,8 +126,9 @@ private fun compactDockExtent(visibleNavCount: Int): Dp =
 
 // Width the horizontal bar's fixed-margin (pill) fit test reserves for the status
 // side when the status cluster shows: the nav/status divider plus the read-only
-// [StatusCluster]. The cluster is five 20 dp indicator icons — two of them (GPS,
-// battery) captioned a touch wider than the icon — joined by 18 dp gaps (~180 dp),
+// [StatusCluster]. The cluster is five StatusIconSize (20 dp) indicator icons — two
+// of them (GPS, battery) captioned a touch wider than the icon — joined by
+// StatusIndicatorGap (18 dp) gaps (~180 dp),
 // plus the cluster's own DockButtonMargin padding and the divider (~40 dp). The
 // rendered cluster still measures itself; this figure only decides whether the
 // pill fits, and is rounded up so an underestimate can never let the pill overflow
@@ -319,6 +322,19 @@ private fun HorizontalDock(
         // exits (no room for a Done chip without widening past the pill).
         var editing by remember { mutableStateOf(false) }
         BackHandler(enabled = editing) { editing = false }
+        // The edit strip's status side, built here once: the strip draws the same
+        // divider + cluster as the normal bar without carrying the cluster's inputs.
+        val statusSide: @Composable () -> Unit = {
+            if (showStatusCluster) {
+                HorizontalDockDivider()
+                StatusCluster(
+                    status = systemStatus,
+                    vertical = false,
+                    order = dockConfig.visibleStatus,
+                    onAction = onAction,
+                )
+            }
+        }
 
         Surface(
             // Floating rounded glass bar: transparent + glassChrome (rounded clip +
@@ -345,13 +361,10 @@ private fun HorizontalDock(
             Motion.ContentCrossfade(targetState = editing, label = "dockEdit") { editStrip ->
                 if (editStrip) {
                     DockNavEditStrip(
-                        navOrder = dockConfig.navOrder,
-                        navHidden = dockConfig.navHidden,
+                        dockConfig = dockConfig,
                         vertical = false,
-                        systemStatus = systemStatus,
-                        visibleStatus = dockConfig.visibleStatus,
-                        showStatusCluster = showStatusCluster,
                         onAction = onAction,
+                        statusSide = statusSide,
                         modifier =
                             Modifier
                                 .fillMaxHeight()
@@ -451,21 +464,12 @@ private fun HorizontalDock(
                 }
             }
         }
-        // Floating edit-mode toolbar above the bar (Reset + Done) as a Popup, so
-        // it never widens the bar or shifts the buttons. focusable=false so the
-        // drag / badges below keep receiving input.
         if (editing) {
-            val toolbarOffsetY = with(LocalDensity.current) { -(FemtoDimens.MinTouchTarget + 24.dp).roundToPx() }
-            Popup(
-                alignment = Alignment.TopCenter,
-                offset = IntOffset(0, toolbarOffsetY),
-                properties = PopupProperties(focusable = false),
-            ) {
-                DockEditToolbar(
-                    onReset = { onAction(HomeAction.ResetDock) },
-                    onDone = { editing = false },
-                )
-            }
+            DockEditToolbarPopup(
+                vertical = false,
+                onReset = { onAction(HomeAction.ResetDock) },
+                onDone = { editing = false },
+            )
         }
     }
 }
@@ -503,18 +507,27 @@ private fun VerticalDock(
     // measured is the height the content gets.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) {
         val showStatusCluster = dockShowsStatus(maxHeight, visibleNav.size, dockConfig.visibleStatus.size)
+        // The edit strip's status side, built here once (see HorizontalDock's).
+        val statusSide: @Composable () -> Unit = {
+            if (showStatusCluster) {
+                VerticalDockDivider()
+                StatusCluster(
+                    status = systemStatus,
+                    vertical = true,
+                    order = dockConfig.visibleStatus,
+                    onAction = onAction,
+                )
+            }
+        }
         // Entering and leaving edit mode dissolves the rail's content in place;
         // the toolbar below comes and goes at once.
         Motion.ContentCrossfade(targetState = editing, label = "dockEdit") { editStrip ->
             if (editStrip) {
                 DockNavEditStrip(
-                    navOrder = dockConfig.navOrder,
-                    navHidden = dockConfig.navHidden,
+                    dockConfig = dockConfig,
                     vertical = true,
-                    systemStatus = systemStatus,
-                    visibleStatus = dockConfig.visibleStatus,
-                    showStatusCluster = showStatusCluster,
                     onAction = onAction,
+                    statusSide = statusSide,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -569,19 +582,11 @@ private fun VerticalDock(
             }
         }
         if (editing) {
-            // Floating Reset + Done toolbar beside the rail (a Popup, so the rail
-            // width is untouched). Back also exits.
-            val toolbarOffsetX = with(LocalDensity.current) { FemtoDimens.MinTouchTarget.roundToPx() }
-            Popup(
-                alignment = Alignment.CenterEnd,
-                offset = IntOffset(toolbarOffsetX, 0),
-                properties = PopupProperties(focusable = false),
-            ) {
-                DockEditToolbar(
-                    onReset = { onAction(HomeAction.ResetDock) },
-                    onDone = { editing = false },
-                )
-            }
+            DockEditToolbarPopup(
+                vertical = true,
+                onReset = { onAction(HomeAction.ResetDock) },
+                onDone = { editing = false },
+            )
         }
     }
 }
@@ -609,6 +614,10 @@ private fun VerticalDockDivider(modifier: Modifier = Modifier) =
                 .width(FemtoDividerLength),
     )
 
+// The nav glyph's size, shared by NavButton and the edit strip's DockNavEditTile so
+// entering edit mode does not resize the icons.
+private val DockGlyphSize: Dp = 26.dp
+
 @Composable
 private fun NavButton(
     icon: ImageVector,
@@ -631,7 +640,7 @@ private fun NavButton(
     modifier =
         modifier
             .defaultMinSize(minWidth = FemtoDimens.MinTouchTarget, minHeight = FemtoDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(PanelIconButtonShape)
             .combinedClickable(onLongClick = onLongClick, onLongClickLabel = onLongClickLabel, onClick = onClick)
             .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
@@ -641,7 +650,7 @@ private fun NavButton(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(DockGlyphSize),
         )
     }
     // The slot stays while the dot comes and goes, so only the dot fades: the
@@ -689,7 +698,7 @@ private fun EditableNavButton(
 }
 
 // The tile size for the dock's edit strip: the tap-target floor, so the fixed
-// drag step ([reorderByDrag]) is one whole tile plus its gap. The gap matches
+// drag step (`reorderByDrag`) is one whole tile plus its gap. The gap matches
 // the normal pill's per-button spacing (a DockButtonMargin on each side) so
 // entering edit mode neither shifts the buttons nor tightens their gaps.
 private val DockEditTileSize: Dp = FemtoDimens.MinTouchTarget
@@ -705,25 +714,21 @@ private val DockEditTileGap: Dp = FemtoDimens.DockButtonMargin * 2
  * the × hides ([HomeAction.HideDockNav]); the back gesture exits (the bar has no
  * room for a Done chip without widening — see the BackHandler in the caller).
  * The tile pitch matches the pill's per-button pitch so nothing shifts. The
- * drag / × primitives ([reorderByDrag] / [RemoveBadge]) are the drawer pinned
+ * drag / × primitives ([reorderDrag] / [RemoveBadge]) are the drawer pinned
  * dock's. [vertical] lays it out down the rail instead of across the bar.
+ * [statusSide] is the caller's divider + status cluster, drawn after the tiles.
  */
 @Composable
 private fun DockNavEditStrip(
-    navOrder: List<DockNavId>,
-    navHidden: Set<DockNavId>,
+    dockConfig: DockConfig,
     vertical: Boolean,
-    systemStatus: SystemStatus,
-    visibleStatus: List<DockStatusId>,
-    showStatusCluster: Boolean,
     onAction: (HomeAction) -> Unit,
+    statusSide: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visible = remember(navOrder, navHidden) { navOrder.filterNot { it in navHidden } }
+    val visible = remember(dockConfig.navOrder, dockConfig.navHidden) { dockConfig.visibleNav }
     val order = remember(visible) { visible.toMutableStateList() }
-    var draggingKey by remember { mutableStateOf<DockNavId?>(null) }
-    var dragDelta by remember { mutableFloatStateOf(0f) }
-    var dragTravelled by remember { mutableStateOf(false) }
+    val drag = remember { ReorderDragState<DockNavId>() }
     val stepPx = with(LocalDensity.current) { (DockEditTileSize + DockEditTileGap).toPx() }
     val removeLabel = stringResource(R.string.dock_hide)
     val tiles: @Composable () -> Unit = {
@@ -733,7 +738,7 @@ private fun DockNavEditStrip(
             // the drag ends without onDragEnd — the reorder is never committed and
             // reverts on exit. Keying tracks the dragged tile across swaps.
             key(id) {
-                val dragging = draggingKey == id
+                val dragging = drag.draggingKey == id
                 DockNavEditTile(
                     id = id,
                     removeLabel = removeLabel,
@@ -742,68 +747,36 @@ private fun DockNavEditStrip(
                         Modifier
                             .zIndex(if (dragging) 1f else 0f)
                             .graphicsLayer {
-                                val offset = if (dragging) dragDelta else 0f
+                                val offset = if (dragging) drag.dragDelta else 0f
                                 if (vertical) translationY = offset else translationX = offset
-                            }.pointerInput(id, stepPx, vertical) {
-                                // Immediate drag (not after-long-press): the bar is
-                                // already in edit mode, so a plain press-drag on a tile
-                                // reorders — no second long-press. There is no scroll to
-                                // compete with (the strip wraps its content).
-                                detectDragGestures(
-                                    onDragStart = {
-                                        draggingKey = id
-                                        dragDelta = 0f
-                                        dragTravelled = false
-                                    },
-                                    onDrag = { change, amount ->
-                                        change.consume()
-                                        dragDelta += if (vertical) amount.y else amount.x
-                                        if (abs(dragDelta) > viewConfiguration.touchSlop) dragTravelled = true
-                                        val index = order.indexOf(id)
-                                        val (reordered, residual) =
-                                            reorderByDrag(order.toList(), index, dragDelta, stepPx)
-                                        if (reordered.size == order.size && reordered != order.toList()) {
-                                            order.clear()
-                                            order.addAll(reordered)
-                                        }
-                                        dragDelta = residual
-                                    },
-                                    onDragEnd = {
-                                        if (dragTravelled) {
-                                            onAction(
-                                                HomeAction.SetDockNavOrder(
-                                                    mergeNavOrder(navOrder, navHidden, order.toList()),
-                                                ),
-                                            )
-                                        }
-                                        draggingKey = null
-                                        dragDelta = 0f
-                                    },
-                                    onDragCancel = {
-                                        if (dragTravelled) {
-                                            order.clear()
-                                            order.addAll(visible)
-                                        }
-                                        draggingKey = null
-                                        dragDelta = 0f
-                                    },
-                                )
-                            },
+                            }
+                            // Immediate drag (not after-long-press): the bar is
+                            // already in edit mode, so a plain press-drag on a tile
+                            // reorders — no second long-press. There is no scroll to
+                            // compete with (the strip wraps its content).
+                            .reorderDrag(
+                                state = drag,
+                                key = id,
+                                order = order,
+                                keyOf = { it },
+                                stepPx = stepPx,
+                                vertical = vertical,
+                                revertTo = visible,
+                                onCommit = { ids ->
+                                    onAction(
+                                        HomeAction.SetDockNavOrder(
+                                            mergeVisibleOrder(dockConfig.navOrder, dockConfig.navHidden, ids),
+                                        ),
+                                    )
+                                },
+                            ),
                 )
             }
         }
         // The read-only status cluster stays put (same divider + cluster as the
         // normal bar) so entering edit mode neither hides the status icons nor
         // shifts the nav buttons. It keeps its own long-press DockEditMenu.
-        if (showStatusCluster) {
-            if (vertical) VerticalDockDivider() else HorizontalDockDivider()
-            StatusCluster(
-                status = systemStatus,
-                vertical = vertical,
-                order = visibleStatus,
-                onAction = onAction,
-            )
-        }
+        statusSide()
     }
     if (vertical) {
         Column(
@@ -820,19 +793,6 @@ private fun DockNavEditStrip(
     }
 }
 
-// Merge a reordered VISIBLE nav list back into the full order, keeping hidden
-// ids at their original absolute slots (so an unhide later restores them where
-// they were) — the same invariant DockPreferences.moveWithinVisible enforces for
-// step-moves, here for a whole-list drag commit.
-private fun mergeNavOrder(
-    fullOrder: List<DockNavId>,
-    hidden: Set<DockNavId>,
-    reorderedVisible: List<DockNavId>,
-): List<DockNavId> {
-    val next = reorderedVisible.iterator()
-    return fullOrder.map { id -> if (id in hidden) id else next.next() }
-}
-
 // One edit-strip tile: the nav icon under a × (hide) badge, sized to the
 // tap-target floor. Drag handling lives on the caller's [modifier].
 @Composable
@@ -844,17 +804,44 @@ private fun DockNavEditTile(
 ) = Box(modifier = modifier.size(DockEditTileSize)) {
     val spec = navSpecFor(id)
     Box(
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
+        modifier = Modifier.fillMaxSize().clip(PanelIconButtonShape),
         contentAlignment = Alignment.Center,
     ) {
         FemtoIcon(
             imageVector = spec.icon,
             contentDescription = stringResource(spec.labelRes),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(DockGlyphSize),
         )
     }
     RemoveBadge(label = removeLabel, onClick = onHide, modifier = Modifier.align(Alignment.TopEnd))
+}
+
+// The edit-mode toolbar (Reset + Done) as a Popup anchored to the dock: above the
+// horizontal bar, beside the [vertical] rail, so it never widens the dock or
+// shifts the buttons. focusable=false so the drag / badges below keep receiving
+// input; the back gesture also exits.
+@Composable
+private fun DockEditToolbarPopup(
+    vertical: Boolean,
+    onReset: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val offset =
+        with(LocalDensity.current) {
+            if (vertical) {
+                IntOffset(FemtoDimens.MinTouchTarget.roundToPx(), 0)
+            } else {
+                IntOffset(0, -(FemtoDimens.MinTouchTarget + 24.dp).roundToPx())
+            }
+        }
+    Popup(
+        alignment = if (vertical) Alignment.CenterEnd else Alignment.TopCenter,
+        offset = offset,
+        properties = PopupProperties(focusable = false),
+    ) {
+        DockEditToolbar(onReset = onReset, onDone = onDone)
+    }
 }
 
 // Floating edit-mode toolbar, shown as a Popup just outside the dock so it never
@@ -878,44 +865,15 @@ private fun DockEditToolbar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockEditChip(
+        EditChip(
             icon = Lucide.RotateCcw,
             label = stringResource(R.string.settings_reset_dock),
             container = MaterialTheme.colorScheme.surfaceContainerHighest,
             content = MaterialTheme.colorScheme.onSurface,
             onClick = onReset,
         )
-        DockEditChip(
-            icon = Lucide.Check,
-            label = stringResource(R.string.edit_done),
-            container = MaterialTheme.colorScheme.secondaryContainer,
-            content = MaterialTheme.colorScheme.onSecondaryContainer,
-            onClick = onDone,
-        )
+        EditDoneButton(onClick = onDone)
     }
-}
-
-@Composable
-private fun DockEditChip(
-    icon: ImageVector,
-    label: String,
-    container: Color,
-    content: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) = Row(
-    modifier =
-        modifier
-            .defaultMinSize(minHeight = FemtoDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(16.dp))
-            .background(container)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    FemtoIcon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
-    Text(text = label, style = MaterialTheme.typography.cardCta(), color = content)
 }
 
 // Wide dock: the fixed-margin pill fits, so the bar wraps its content to a compact

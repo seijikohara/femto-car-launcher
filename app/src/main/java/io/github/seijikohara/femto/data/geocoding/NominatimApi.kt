@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.geocoding
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,7 +12,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.Locale
-import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "NominatimApi"
 
@@ -46,7 +46,7 @@ internal class NominatimApi(
         lon: Double,
     ): NominatimResponse? =
         withContext(ioDispatcher) {
-            runCatching {
+            runCatchingUnlessCancelled(onFailure = { Log.w(TAG, "reverse geocode failed", it) }) {
                 val url =
                     baseUrl
                         .toHttpUrl()
@@ -74,12 +74,6 @@ internal class NominatimApi(
                     }
                     json.decodeFromString<NominatimResponse>(response.body.string())
                 }
-            }.onFailure {
-                // runCatching also traps cancellation; rethrow so a cancelled
-                // call propagates instead of logging as a phantom outage
-                // (matches ReverseGeocoderRepository).
-                if (it is CancellationException) throw it
-                Log.w(TAG, "reverse geocode failed", it)
             }.getOrNull()
         }
 

@@ -13,6 +13,7 @@ import io.github.seijikohara.femto.testfixtures.commit
 import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.finishTransitions
 import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
+import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test

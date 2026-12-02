@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import io.github.seijikohara.femto.data.display.GoogleMapType
+import io.github.seijikohara.femto.data.location.isRealCoordinate
 import io.github.seijikohara.femto.data.routing.RoutePoint
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -148,8 +149,7 @@ private fun Float.toShareLiteral(): String =
 
 private const val SHARE_DECIMALS = 3
 
-private fun RoutePoint.isDrawable() =
-    latitude.isFinite() && longitude.isFinite() && abs(latitude) <= 90.0 && abs(longitude) <= 180.0
+private fun RoutePoint.isDrawable() = isRealCoordinate(latitude, longitude)
 
 // [degrees] at six decimals (about 0.1 m), built from the rounded integer
 // micro-degrees rather than String.format or Double.toString: the format

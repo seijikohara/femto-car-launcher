@@ -66,8 +66,8 @@ class WeatherRepositoryTest {
                 val snapshot = assertNotNull(awaitItem())
                 assertEquals(16.0, snapshot.tempC, 0.0)
                 assertEquals(WeatherCode.CLEAR, snapshot.code)
-                // 3.5 m/s -> 12.6 km/h.
-                assertEquals(12.6, snapshot.windKmh, 1e-9)
+                // MET's 3.5 m/s is stored unconverted.
+                assertEquals(3.5, snapshot.windMs, 1e-9)
                 assertEquals(4.5, snapshot.uvIndex)
                 assertEquals(60, snapshot.humidityPercent)
                 assertTrue(snapshot.isDay)
@@ -416,7 +416,7 @@ class WeatherRepositoryTest {
                 val snapshot = assertNotNull(awaitItem())
                 assertEquals(18.5, snapshot.tempC, 0.0)
                 assertEquals(WeatherCode.CLEAR, snapshot.code)
-                assertEquals(0.0, snapshot.windKmh, 0.0)
+                assertEquals(0.0, snapshot.windMs, 0.0)
                 assertNull(snapshot.humidityPercent)
                 assertNull(snapshot.uvIndex)
                 assertTrue(snapshot.isDay)

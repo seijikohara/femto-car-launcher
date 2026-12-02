@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import io.github.seijikohara.femto.data.location.isRealCoordinate
 import io.github.seijikohara.femto.data.routing.RoutePoint
 
 /**
@@ -37,6 +38,6 @@ internal fun longPressPointOrNull(detail: String): RoutePoint? {
     val latitude = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
     val longitude = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
     return RoutePoint(latitude ?: return null, longitude ?: return null).takeIf {
-        parts.size == 2 && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0
+        parts.size == 2 && isRealCoordinate(it.latitude, it.longitude)
     }
 }

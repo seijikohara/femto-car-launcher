@@ -1,11 +1,13 @@
 package io.github.seijikohara.femto.ui.theme
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.seijikohara.femto.data.display.DEFAULT_FONT_BASE_SIZE_SP
 
 /**
  * Automotive sizing constants that override M3 defaults for in-vehicle use.
@@ -20,9 +22,10 @@ object FemtoDimens {
      * Type-scale root — the rem-like base every text size derives from. Change
      * this single value and the whole modular scale below (and every role and
      * named style in `Type.kt` wired to it) moves together. 16sp is the M3 body
-     * baseline and the automotive body floor ([MinBodyTextSize]).
+     * baseline and the automotive body floor ([MinBodyTextSize]); it is the
+     * persisted font-size default, so a fresh install re-bases nothing.
      */
-    val BaseTextSize = 16.sp
+    val BaseTextSize = DEFAULT_FONT_BASE_SIZE_SP.sp
 
     // Modular type scale off [BaseTextSize] in 0.25x steps, widening to larger
     // multipliers toward the display/hero end. Roles and named styles in
@@ -68,6 +71,21 @@ object FemtoDimens {
 
     /** Outer padding for top-level screens. */
     val ScreenPadding = 24.dp
+
+    /**
+     * Gap between a sheet screen's title row and its card: the Saved map regions and Routing data sheets, and the
+     * region picker, which must match the list so the card does not jump between the two.
+     */
+    val SheetGap = 12.dp
+
+    /**
+     * Padding of the sheet screens that scroll as one list (Diagnostics, Licenses and a license's text): the
+     * [ScreenPadding] at the sides over a tighter top and bottom.
+     */
+    val SheetListPadding = PaddingValues(horizontal = ScreenPadding, vertical = 12.dp)
+
+    /** Gap between the items of the lists that [SheetListPadding] pads. */
+    val SheetListGap = 10.dp
 
     /** Spacing between tiles in a launcher grid. */
     val GridGutter = 16.dp

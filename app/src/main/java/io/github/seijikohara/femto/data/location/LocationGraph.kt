@@ -40,7 +40,7 @@ internal class LocationGraph private constructor(
 
     private val preferences: LocationSettingsStore = LocationPreferences(context)
 
-    private val locationRepository = LocationRepository(context, preferences.settings)
+    private val locationRepository = LocationRepository(context, preferences.settings, scope = scope)
 
     private val trackPointDao = TrackLogDatabase.get(context).trackPointDao()
 

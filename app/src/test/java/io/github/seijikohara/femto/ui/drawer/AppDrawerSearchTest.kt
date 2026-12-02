@@ -44,6 +44,29 @@ class AppDrawerSearchTest {
     }
 
     @Test
+    fun `withoutHidden drops the hidden items`() =
+        assertEquals(
+            listOf("maps", "phone"),
+            withoutHidden(listOf("maps", "music", "phone"), hidden = setOf("music"), showHidden = false) { it },
+        )
+
+    @Test
+    fun `withoutHidden keeps every item while hidden items are shown`() =
+        assertEquals(
+            listOf("maps", "music", "phone"),
+            withoutHidden(listOf("maps", "music", "phone"), hidden = setOf("music"), showHidden = true) { it },
+        )
+
+    @Test
+    fun `a hidden pin leaves the grid but stays in the dock`() {
+        val apps = listOf("maps", "music", "phone")
+        // The grid filters the loaded list; the dock resolves the pins against
+        // the same list unfiltered.
+        assertEquals(listOf("maps", "phone"), withoutHidden(apps, hidden = setOf("music"), showHidden = false) { it })
+        assertEquals(listOf("music", "maps"), resolveByOrder(items = apps, order = listOf("music", "maps")) { it })
+    }
+
+    @Test
     fun `resolveByOrder preserves the order argument, not the items argument`() =
         assertEquals(
             listOf("music", "maps"),

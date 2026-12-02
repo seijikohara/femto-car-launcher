@@ -1,7 +1,7 @@
 package io.github.seijikohara.femto.data.location
 
 import android.util.Log
-import kotlinx.coroutines.CancellationException
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +45,7 @@ internal class TrackRetention(
 
     private suspend fun prune(retention: TrackRetentionSetting) {
         val maxAgeMs = retention.maxAgeMs ?: return
-        runCatching {
+        runCatchingUnlessCancelled(onFailure = { e -> Log.e(TRACK_LOG_TAG, "track prune failed", e) }) {
             val now = nowEpochMs()
             // Row timestamps are Location.time (GNSS-derived, correct even when
             // the system clock is wrong). A dead-RTC head unit that boots to a
@@ -53,15 +53,12 @@ internal class TrackRetention(
             // correctly-timestamped point on the first prune. Skip while the clock
             // reads implausibly far ahead of the newest recorded fix; normal
             // pruning resumes once the clock is sane.
-            val newest = dao.newestTimeMs()
+            val newest = dao.newestTimeMsOrNull()
             if (newest != null && now - newest > CLOCK_IMPLAUSIBLY_AHEAD_MS) {
                 Log.w(TRACK_LOG_TAG, "skipping prune: clock reads far ahead of the newest track point")
-                return@runCatching
+                return@runCatchingUnlessCancelled
             }
             dao.deleteOlderThan(now - maxAgeMs)
-        }.onFailure { e ->
-            if (e is CancellationException) throw e
-            Log.e(TRACK_LOG_TAG, "track prune failed", e)
         }
     }
 

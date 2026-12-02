@@ -1,32 +1,24 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,6 +30,9 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassSurface
+import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
@@ -46,7 +41,6 @@ import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.calendarWeekday
 import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
-import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.eyebrowTight
 import io.github.seijikohara.femto.ui.theme.glanceBody
 import io.github.seijikohara.femto.ui.theme.glanceCaption
@@ -88,11 +82,10 @@ internal fun CalendarCard(
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
     dateOnly: Boolean = false,
-) = Surface(
-    modifier = modifier.testTag(CALENDAR_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-    shape = MaterialTheme.shapes.large,
-    color = Color.Transparent,
-    contentColor = MaterialTheme.colorScheme.onSurface,
+) = GlassSurface(
+    hazeState = hazeState,
+    glassConfig = glassConfig,
+    modifier = modifier.testTag(CALENDAR_CARD_TAG),
 ) {
     if (dateOnly) {
         DateOnlyContent(snapshot, onExpand)
@@ -169,9 +162,7 @@ private fun DateOnlyContent(
                 .heightIn(min = FemtoDimens.MinTouchTarget)
                 .then(
                     if (snapshot?.hasAgenda == true) {
-                        Modifier
-                            .clickable { onExpand() }
-                            .semantics { contentDescription = calendarExpandLabel }
+                        Modifier.expandOnClick(calendarExpandLabel, onExpand)
                     } else {
                         // No panel to open, so no click action rather than a tap
                         // that does nothing. The merge still reads the day, weekday
@@ -189,64 +180,31 @@ private fun CalendarContent(
     snapshot: CalendarSnapshot,
     is24Hour: Boolean,
     onExpand: () -> Unit,
-) {
-    // clickable + an explicit contentDescription (the AlbumArt idiom in
-    // MusicCardMeta): onClickLabel alone sets only the OnClick action label, not
-    // the node's content description, so the maximize entry stays discoverable.
-    // Hoisted out of the semantics lambda, which is not @Composable. Applied to
-    // the whole card (not just the head) so tapping anywhere opens the full-screen
-    // panel; the scrollable agenda below has no other clickable children, so
-    // Compose routes a tap to this maximize click and a vertical drag to the
-    // agenda's scroll without a nested-gesture conflict.
-    val calendarExpandLabel = stringResource(R.string.calendar_expand)
-    // Remembered at the content level (not keyed on the snapshot) so a data refresh
-    // re-emitting the agenda keeps the user's scroll position rather than snapping
-    // back to today.
-    val agendaScroll = rememberScrollState()
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .clickable { onExpand() }
-                .semantics { contentDescription = calendarExpandLabel }
-                // Tighter than the shared card padding/gap: the head-unit info-pane
-                // card is short, so pack the head and the list to avoid a clip.
-                .padding(FemtoDimens.CardPaddingCompact),
-        verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
-    ) {
+) = ExpandableCardBody(
+    expandLabel = stringResource(R.string.calendar_expand),
+    onExpand = onExpand,
+    head = {
         // The head's fade is keyed on the head's data, so it stops above the
         // scrollable agenda: wrapping the agenda in it would recreate the agenda,
         // and reset the user's scroll, on every refresh (see
         // Motion.ContentCrossfade). The card's dissolve around this content may
         // wrap it, because its key, the kind, holds still through a refresh.
         FadingHead(snapshot)
-        // Free days are dropped rather than rendered as placeholder rows: the glance
-        // question is "what is coming up". Today is the one exception — it stays
-        // visible even when free.
-        val visibleDays = remember(snapshot) { snapshot.visibleDays }
-        // The head above stays fixed; the agenda scrolls beneath it. weight(1f)
-        // bounds this Column to the card's leftover height so verticalScroll has a
-        // real viewport, and every visible day renders — overflow scrolls instead of
-        // being dropped whole (contrast FitWholeRows, still used by the maximize
-        // panels). A plain scrollable Column, not a LazyColumn: the day list is
-        // short, and a plain Column coexists cleanly with the parent maximize click.
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(agendaScroll),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            visibleDays.forEach { day ->
-                DayRow(
-                    day = day,
-                    isToday = day.date == snapshot.today,
-                    is24Hour = is24Hour,
-                    showColorBars = snapshot.multipleCalendarsVisible,
-                )
-            }
-        }
+    },
+) {
+    // Free days are dropped rather than rendered as placeholder rows: the glance
+    // question is "what is coming up". Today is the one exception — it stays
+    // visible even when free.
+    val visibleDays = remember(snapshot) { snapshot.visibleDays }
+    // A plain scrollable Column, not a LazyColumn: the day list is short, and a
+    // plain Column coexists cleanly with the parent maximize click.
+    visibleDays.forEach { day ->
+        DayRow(
+            day = day,
+            isToday = day.date == snapshot.today,
+            is24Hour = is24Hour,
+            showColorBars = snapshot.multipleCalendarsVisible,
+        )
     }
 }
 
@@ -320,6 +278,10 @@ private fun Head(head: CalendarHead) =
         }
     }
 
+// One leading for the agenda's dense lines, the gutter's day numeral and each
+// event time, so the two keep one rhythm down the card.
+private val AgendaLineHeight = 18.sp
+
 // One agenda row: a fixed-width date gutter on the left (today tinted primary) and
 // the day's events on the right — every event for the day, or a muted dash when the
 // day is free.
@@ -353,18 +315,10 @@ private fun DayRow(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        FitText(
-            // The full locale short form ("MON", "月") — never a hand-truncated
-            // two letters; FitText shrinks the rare longer form (e.g. "LUN.")
-            // into the narrow gutter instead.
-            text = day.weekdayLetter.uppercase(),
-            style = MaterialTheme.typography.eyebrow(),
-            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            minFontSize = FemtoDimens.TextXs,
-        )
+        DayGutterWeekday(day = day, isToday = isToday)
         Text(
             text = "${day.date.dayOfMonth}",
-            style = MaterialTheme.typography.glanceMetric().copy(lineHeight = 18.sp),
+            style = MaterialTheme.typography.glanceMetric(lineHeight = AgendaLineHeight),
             color = accent,
             maxLines = 1,
             softWrap = false,
@@ -390,7 +344,7 @@ private fun DayRow(
                     // the dashboard clock rather than always printing 24-hour; "All
                     // day" in the same slot marks the untimed events.
                     time =
-                        event.time?.format(clockTimeFormatter(is24Hour))
+                        event.time?.format(clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale))
                             ?: stringResource(R.string.calendar_all_day),
                     title = event.title,
                     color = event.color,
@@ -421,39 +375,21 @@ private fun EventRow(
 ) {
     Text(
         text = time,
-        // Indent past the bar gutter so the time shares the title's left edge;
-        // the bar leads the title row below, spanning its rendered lines.
-        modifier =
-            if (showColorBar) {
-                Modifier.padding(start = FemtoDimens.CalendarBarGutter)
-            } else {
-                Modifier
-            },
-        style = MaterialTheme.typography.glanceCaption(lineHeight = 18.sp),
+        modifier = Modifier.calendarBarIndent(showColorBar),
+        style = MaterialTheme.typography.glanceCaption(lineHeight = AgendaLineHeight),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         softWrap = false,
     )
-    Row(
-        // IntrinsicSize.Min sizes this row to the title text, so the bar's
-        // fillMaxHeight spans exactly the rendered line(s) — one line for a
-        // short title, both when it wraps — instead of floating as a
-        // fixed-height stub beside wrapped text.
-        modifier = Modifier.height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(FemtoDimens.CalendarBarGap),
-    ) {
-        if (showColorBar) {
-            CalendarColorBar(color = color, modifier = Modifier.fillMaxHeight())
-        }
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.glanceBody(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    EventTitleRow(
+        title = title,
+        color = color,
+        showColorBar = showColorBar,
+        style = MaterialTheme.typography.glanceBody(),
+        textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 // Shared centred hint for the no-data states (permission denied / provider

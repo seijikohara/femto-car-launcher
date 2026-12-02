@@ -137,8 +137,9 @@ internal fun <T> CrossDissolve(
 // control's tap target may overhang the layer that holds it (the speed readout's
 // row buttons), and the guard takes those taps as well. Semantics stay, so the
 // layer is still found by tests and read by accessibility services until it is
-// pruned. An element that [Motion.Presence] fades out with a control inside
-// takes the same guard.
+// pruned. Of the elements [Motion.Presence] fades out, only the speed readout's
+// route group takes the same guard, so its clear button cannot clear again; the
+// others' controls still act on a tap until their exit ends.
 internal fun Modifier.consumePointerInput(): Modifier = this then ConsumePointerInputElement
 
 private data object ConsumePointerInputElement : ModifierNodeElement<ConsumePointerInputNode>() {

@@ -1,8 +1,11 @@
 package io.github.seijikohara.femto.data.music
 
+import android.content.Context
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
+import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FAKE_OWN_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FakeLastPlayedStore
@@ -49,7 +52,15 @@ class LastPlayedTest {
         fakePlaybackState(state, positionMs = positionMs).let { playback ->
             SessionsReading(
                 hasPermission = true,
-                nowPlaying = nowPlayingOf(metadata, playback, packageName, fallbackTitle = { "Now playing" }),
+                nowPlaying =
+                    nowPlayingOf(
+                        metadata,
+                        playback,
+                        packageName,
+                        fallbackTitle = {
+                            ApplicationProvider.getApplicationContext<Context>().getString(R.string.music_now_playing)
+                        },
+                    ),
                 playing = lastPlayedTrackOrNull(packageName, playback, metadata),
             )
         }

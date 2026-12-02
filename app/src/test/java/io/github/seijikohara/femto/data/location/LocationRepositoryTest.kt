@@ -2,8 +2,10 @@
 
 package io.github.seijikohara.femto.data.location
 
+import android.Manifest
 import android.app.Application
 import android.location.LocationManager
+import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
@@ -21,11 +23,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLog
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -40,6 +44,77 @@ class LocationRepositoryTest {
 
     @get:Rule
     val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())
+
+    // Robolectric denies every permission a test does not grant, and rawLocationFlow
+    // checks the location grant itself; the shadow LocationManager enforces none.
+    @Before
+    fun grantLocation() {
+        shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+    @Test
+    fun `emits one null and registers nothing when no location permission is granted`() =
+        runTest {
+            // A cached fix the flow would forward if it reached the provider calls,
+            // so a missing grant check shows up as a fix instead of the null.
+            seedLastKnown(LocationManager.GPS_PROVIDER, fakeLocation(latitude = 10.0))
+            shadowOf(application).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+            ShadowLog.clear()
+
+            val repository =
+                LocationRepository(
+                    application,
+                    flowOf(LocationSettings.Default),
+                    CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+                )
+
+            val emissions = mutableListOf<android.location.Location?>()
+            val collectJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    repository.locationFlow().collect { emissions.add(it) }
+                }
+            advanceUntilIdle()
+            simulateFix(fakeLocation(latitude = 20.0))
+            advanceUntilIdle()
+
+            assertEquals(listOf<android.location.Location?>(null), emissions)
+            assertEquals(
+                listOf(Log.WARN),
+                ShadowLog.getLogsForTag("LocationRepository").map { it.type },
+            )
+
+            collectJob.cancel()
+        }
+
+    @Test
+    fun `a coarse-only grant still seeds and registers for live fixes`() =
+        runTest {
+            // The grant check must admit an "Approximate" grant: the per-provider
+            // runCatching blocks, not the check, deal with what coarse cannot reach.
+            seedLastKnown(LocationManager.NETWORK_PROVIDER, fakeLocation(latitude = 10.0))
+            shadowOf(application).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+            shadowOf(application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+
+            val repository =
+                LocationRepository(
+                    application,
+                    flowOf(LocationSettings.Default),
+                    CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+                )
+
+            val emissions = mutableListOf<android.location.Location?>()
+            val collectJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    repository.locationFlow().collect { emissions.add(it) }
+                }
+            advanceUntilIdle()
+            simulateFix(fakeLocation(latitude = 20.0))
+            advanceUntilIdle()
+
+            assertEquals(listOf(10.0, 20.0), emissions.map { it?.latitude })
+
+            collectJob.cancel()
+        }
 
     @Test
     fun `emits the seeded last-known fix before any live update`() =

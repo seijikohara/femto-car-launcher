@@ -4,6 +4,7 @@ import io.github.seijikohara.femto.testfixtures.fakeLocation
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -48,6 +49,35 @@ class LocationSanityTest {
         // viewport until the next fix lands (issue #351).
         assertFalse(isUsableFix(fakeLocation(latitude = 91.0), lastAcceptedElapsedNanos = null))
         assertFalse(isUsableFix(fakeLocation(longitude = -181.0), lastAcceptedElapsedNanos = null))
+    }
+
+    @Test
+    fun `a real coordinate is finite and inside the WGS84 bounds, edges included`() {
+        val nan = Double.NaN
+        val inf = Double.POSITIVE_INFINITY
+        // latitude, longitude, expected
+        val table =
+            listOf(
+                Triple(0.0, 0.0, true),
+                Triple(90.0, 180.0, true),
+                Triple(-90.0, -180.0, true),
+                Triple(90.0, -180.0, true),
+                Triple(-90.0, 180.0, true),
+                Triple(35.68, 139.69, true),
+                Triple(90.000001, 0.0, false),
+                Triple(-90.000001, 0.0, false),
+                Triple(0.0, 180.000001, false),
+                Triple(0.0, -180.000001, false),
+                Triple(nan, 0.0, false),
+                Triple(0.0, nan, false),
+                Triple(inf, 0.0, false),
+                Triple(-inf, 0.0, false),
+                Triple(0.0, inf, false),
+                Triple(0.0, -inf, false),
+            )
+        table.forEach { (latitude, longitude, expected) ->
+            assertEquals(expected, isRealCoordinate(latitude, longitude), "latitude=$latitude longitude=$longitude")
+        }
     }
 
     @Test

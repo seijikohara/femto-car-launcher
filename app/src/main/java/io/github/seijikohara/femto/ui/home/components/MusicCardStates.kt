@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.ui.home.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,20 +17,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Music
 import com.composables.icons.lucide.Play
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCardState
+import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.cardCta
 import io.github.seijikohara.femto.ui.theme.cardCtaHint
+
+// The gap between each idle state's icon and its title: the two states keep
+// their own spacing.
+private val ConnectIconGap = 12.dp
+private val NothingPlayingIconGap = 4.dp
+
+// The gap between an idle state's title and its hint, and the hint's width cap.
+private val IdleHintGap = 4.dp
+private val IdleHintMaxWidth = 280.dp
 
 @Composable
 internal fun MusicConnectState(
@@ -37,58 +50,14 @@ internal fun MusicConnectState(
     // Forwarded to the height sample: the album-line toggle changes the Playing
     // card's height, and the idle card must match it either way.
     showAlbum: Boolean,
-) = Surface(
+) = MusicIdleState(
+    icon = Lucide.Music,
+    title = stringResource(R.string.music_connect_cta),
+    hint = stringResource(R.string.music_connect_hint),
     onClick = onConnect,
-    modifier = Modifier.fillMaxWidth(),
-    // Transparent so the card's glass (the outer MusicCard's glassChrome) shows
-    // through in every state — the same translucency the Playing state has. An
-    // opaque colour here would paint over the blurred map behind the card.
-    color = Color.Transparent,
-) {
-    PlayingHeightReserve(showAlbum = showAlbum) {
-        Column(
-            // The reserve above holds the Playing card's content height, and the
-            // Column centres the cluster within it, so the card keeps the same
-            // size whether or not music is playing — the idle card neither
-            // shrinks nor grows and the calendar / weather row above stays put.
-            // Compact padding matches the Playing state's inset.
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(FemtoDimens.CardPaddingCompact),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            FemtoIcon(
-                imageVector = Lucide.Music,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(FemtoDimens.HeroIconSize),
-            )
-            Box(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.music_connect_cta),
-                style = MaterialTheme.typography.cardCta(),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Box(modifier = Modifier.height(4.dp))
-            Text(
-                // Actionable copy the user must read to unlock the card: clear
-                // the head-unit glance floor (AGENTS.md#automotive-overrides),
-                // matching the equally actionable NoActiveSession Play hint below.
-                text = stringResource(R.string.music_connect_hint),
-                style = MaterialTheme.typography.cardCtaHint(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 280.dp),
-            )
-        }
-    }
-}
+    showAlbum = showAlbum,
+    iconGap = ConnectIconGap,
+)
 
 /**
  * The "nothing is playing" empty state, with a Play affordance: tapping it
@@ -104,12 +73,33 @@ internal fun MusicEmptyState(
     // Forwarded to the height sample: the album-line toggle changes the Playing
     // card's height, and the idle card must match it either way.
     showAlbum: Boolean,
-) = Surface(
+) = MusicIdleState(
+    icon = Lucide.Play,
+    title = stringResource(R.string.music_nothing_playing),
+    hint = stringResource(R.string.music_nothing_hint),
     onClick = onPlay,
+    showAlbum = showAlbum,
+    iconGap = NothingPlayingIconGap,
+)
+
+/**
+ * An idle music card: [icon] over [title] and [hint], centred in the Playing card's height, the whole card one tap
+ * target for [onClick]. [iconGap] sits between the icon and the title.
+ */
+@Composable
+private fun MusicIdleState(
+    icon: ImageVector,
+    title: String,
+    hint: String,
+    onClick: () -> Unit,
+    showAlbum: Boolean,
+    iconGap: Dp,
+) = Surface(
+    onClick = onClick,
     modifier = Modifier.fillMaxWidth(),
-    // Transparent so the card stays translucent glass when nothing is playing —
-    // this state was a plain Column (no surface) before it became tappable, and
-    // an opaque colour regressed it to a solid box over the map.
+    // Transparent so the card's glass (the outer MusicCard's glassChrome) shows
+    // through in every state — the same translucency the Playing state has. An
+    // opaque colour here would paint over the blurred map behind the card.
     color = Color.Transparent,
 ) {
     PlayingHeightReserve(showAlbum = showAlbum) {
@@ -127,34 +117,30 @@ internal fun MusicEmptyState(
             verticalArrangement = Arrangement.Center,
         ) {
             FemtoIcon(
-                imageVector = Lucide.Play,
+                imageVector = icon,
                 contentDescription = null,
-                // Primary tint (mirroring MusicConnectState's icon), not the old
-                // muted 60%-alpha Music glyph: the state is now clickable, so the
-                // glyph itself should read as the actionable Play affordance.
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(FemtoDimens.HeroIconSize),
             )
-            Box(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(iconGap))
             Text(
-                text = stringResource(R.string.music_nothing_playing),
+                text = title,
                 style = MaterialTheme.typography.cardCta(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Box(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(IdleHintGap))
             Text(
-                // Actionable copy the user must read to unlock the affordance:
-                // clear the head-unit glance floor (AGENTS.md#automotive-overrides),
-                // matching MusicConnectState's hint now that this state is tappable.
-                text = stringResource(R.string.music_nothing_hint),
+                // Actionable copy the user must read to act on the card: clear
+                // the head-unit glance floor (AGENTS.md#automotive-overrides).
+                text = hint,
                 style = MaterialTheme.typography.cardCtaHint(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 280.dp),
+                modifier = Modifier.widthIn(max = IdleHintMaxWidth),
             )
         }
     }
@@ -199,11 +185,7 @@ internal fun MusicLastPlayedState(
             title = state.track.title,
             artist = state.track.artist,
             album = null,
-            positionMs = 0L,
-            durationMs = 0L,
-            positionUpdateTimeMs = 0L,
-            isPlaying = false,
-            playbackSpeed = 1f,
+            timeline = PlaybackTimeline.Idle,
             showAlbum = showAlbum,
             stationary = stationary,
             captionInsteadOfProgress = stringResource(R.string.music_last_played),
@@ -276,11 +258,7 @@ private fun PlayingHeightSample(showAlbum: Boolean) =
             title = "",
             artist = null,
             album = null,
-            positionMs = 0L,
-            durationMs = 0L,
-            positionUpdateTimeMs = 0L,
-            isPlaying = false,
-            playbackSpeed = 1f,
+            timeline = PlaybackTimeline.Idle,
             showAlbum = showAlbum,
         )
         TransportRow(isPlaying = false, onCommand = {})

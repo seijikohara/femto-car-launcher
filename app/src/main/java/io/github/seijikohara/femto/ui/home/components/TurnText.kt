@@ -11,7 +11,6 @@ import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.shortDistanceFromMeters
 import io.github.seijikohara.femto.ui.locale.shortDistanceLabel
-import io.github.seijikohara.femto.ui.locale.tripDistanceFromMeters
 import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -72,7 +71,7 @@ private fun roundedDistance(
     return ((short / step).roundToLong() * step)
         .takeIf { it < SHORT_DISTANCE_UP_TO }
         ?.let { rounded -> RoundedDistance(cardNumber(rounded.toDouble(), decimals = 0, locale), long = false) }
-        ?: RoundedDistance(longDistanceValue(meters, speedUnit, locale), long = true)
+        ?: RoundedDistance(remainingDistanceText(meters, speedUnit, locale), long = true)
 }
 
 @StringRes
@@ -84,15 +83,6 @@ private fun spokenUnitRes(
         SpeedUnit.KILOMETERS_PER_HOUR -> if (long) R.string.voice_unit_kilometres else R.string.voice_unit_metres
         SpeedUnit.MILES_PER_HOUR -> if (long) R.string.voice_unit_miles else R.string.voice_unit_feet
     }
-
-// A distance from 1,000 m or ft on, in kilometres or miles: tenths below ten units, whole units from there.
-private fun longDistanceValue(
-    meters: Double,
-    speedUnit: SpeedUnit,
-    locale: Locale,
-): String =
-    remainingDistanceTenthsOrNull(meters, speedUnit)?.let { cardNumber(it, decimals = 1, locale) }
-        ?: cardNumber(speedUnit.tripDistanceFromMeters(meters), decimals = 0, locale)
 
 /**
  * Return [value] with [decimals] decimals as the turn card writes every number: in ASCII digits whatever the locale,

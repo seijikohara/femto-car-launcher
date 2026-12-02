@@ -15,7 +15,7 @@ internal fun fakeWeatherSnapshot(
     // chance they already render; the precipReading tests drive both.
     precipitationMm: Double? = 0.4,
     code: WeatherCode = WeatherCode.CLEAR,
-    windKmh: Double = 9.6,
+    windMs: Double = 2.6667,
     windDirectionDeg: Double? = 225.0,
     humidityPercent: Int? = 58,
     uvIndex: Double? = 4.0,
@@ -105,7 +105,7 @@ internal fun fakeWeatherSnapshot(
         precipitationProbabilityPercent = precipitationProbabilityPercent,
         precipitationMm = precipitationMm,
         code = code,
-        windKmh = windKmh,
+        windMs = windMs,
         windDirectionDeg = windDirectionDeg,
         humidityPercent = humidityPercent,
         uvIndex = uvIndex,
