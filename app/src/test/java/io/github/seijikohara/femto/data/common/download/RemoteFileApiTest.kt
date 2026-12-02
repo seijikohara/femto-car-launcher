@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.common.download
 
 import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.testfixtures.CallRecorder
+import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
 import io.github.seijikohara.femto.testfixtures.StalledBodyServer
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
 import io.github.seijikohara.femto.testfixtures.digitBytes
@@ -722,9 +723,6 @@ class RemoteFileApiTest {
         const val USER_AGENT = "FemtoCarLauncher/test (+https://example.test)"
         const val OTHER_HOST = "https://elsewhere.test"
         const val MIB = 1024 * 1024
-
-        // More than one 64 KB chunk and less than the body: the copy has written and is blocked on the rest.
-        const val STALLED_SENT_BYTES = 100_000
 
         const val ETAG = "\"abc\""
         const val WEAK_ETAG = "W/\"abc\""

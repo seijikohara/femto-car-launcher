@@ -23,6 +23,15 @@ internal const val CANCEL_WAIT_MS = 5_000L
 
 private const val CANCEL_POLL_MS = 10L
 
+/** The length a stalled body announces. */
+internal const val STALLED_BODY_LENGTH = 1_000_000
+
+/**
+ * How much of a stalled body a [StalledBodyServer] sends before it stalls. More than one 64 KB chunk and less than the
+ * body: the copy has written and is blocked on the rest.
+ */
+internal const val STALLED_SENT_BYTES = 100_000
+
 /** An OkHttp client that keeps every call it makes, so a test can ask whether a call was cancelled. */
 internal class CallRecorder {
     private val recorded = CopyOnWriteArrayList<Call>()

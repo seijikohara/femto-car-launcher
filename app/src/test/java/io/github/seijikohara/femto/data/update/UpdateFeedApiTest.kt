@@ -1,6 +1,8 @@
 package io.github.seijikohara.femto.data.update
 
 import io.github.seijikohara.femto.testfixtures.CallRecorder
+import io.github.seijikohara.femto.testfixtures.STALLED_BODY_LENGTH
+import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
 import io.github.seijikohara.femto.testfixtures.StalledBodyServer
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
 import kotlinx.coroutines.CancellationException
@@ -442,9 +444,6 @@ class UpdateFeedApiTest {
         const val RELEASES = "https://example.test/owner/repo/releases"
         const val DAY_MS = 24L * 60 * 60 * 1000
 
-        // More than one 64 KB chunk and less than the body: the copy has written and is blocked on the rest.
-        const val STALLED_BODY_LENGTH = 1_000_000
-        const val STALLED_SENT_BYTES = 100_000
         const val REDIRECTED_MANIFEST_PATH = "/assets/femto-car-launcher-update.json"
         const val MANIFEST_SHA256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         const val MANIFEST_APK_URL =
