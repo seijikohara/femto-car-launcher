@@ -6,6 +6,7 @@ import io.github.seijikohara.femto.data.common.download.FileWriteException
 import io.github.seijikohara.femto.data.common.download.copyChunks
 import io.github.seijikohara.femto.data.common.download.openForWriting
 import io.github.seijikohara.femto.data.common.download.requestTo
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -97,13 +98,14 @@ internal class UpdateFeedApi(
     private val userAgent: String,
     // Injectable clock for the rate-limit horizon (mirrors MetNorwayApi).
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : UpdateFeed {
     // Epoch-millis horizon announced by a 403 / 429; no lookup leaves before it.
     @Volatile
     private var retryAfterUntilMs: Long? = null
 
     override suspend fun latest(channel: UpdateChannel): FeedResult =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val suppressedUntil = retryAfterUntilMs
             if (suppressedUntil != null && nowMs() < suppressedUntil) {
                 Log.w(TAG, "manifest lookup suppressed for another ${(suppressedUntil - nowMs()) / 1000}s")
@@ -173,7 +175,7 @@ internal class UpdateFeedApi(
         expectedSize: Long,
         onProgress: (Float) -> Unit,
     ): DownloadResult =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val part = File(target.parentFile, target.name + ".part")
             runCatching {
                 val request = requestTo(url, userAgent).build()

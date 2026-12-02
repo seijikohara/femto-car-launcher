@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.update
 
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -383,12 +385,13 @@ class UpdateFeedApiTest {
         assertEquals("$RELEASES/latest", releasePageUrl("$RELEASES/", UpdateChannel.STABLE))
     }
 
-    private fun newApi(nowMs: () -> Long = { 0L }): UpdateFeedApi =
+    private fun TestScope.newApi(nowMs: () -> Long = { 0L }): UpdateFeedApi =
         UpdateFeedApi(
             client = client,
             feedBase = server.url("/releases").toString(),
             userAgent = USER_AGENT,
             nowMs = nowMs,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
     private fun apkUrl(): String = server.url("/releases/download/nightly/app.apk").toString()
