@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withContext
 internal class AppsRepository(
     private val context: Context,
     launcher: ((ComponentName) -> Unit)? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val launcherApps: LauncherApps = checkNotNull(context.getSystemService())
 
@@ -47,7 +49,7 @@ internal class AppsRepository(
      * `Drawable` references.
      */
     suspend fun queryApps(): List<AppEntry> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             launcherApps
                 .getActivityList(null, Process.myUserHandle())
                 // Isolate per-app resolution: getIcon() can throw
