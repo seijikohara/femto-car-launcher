@@ -66,8 +66,9 @@ internal fun SystemWindowEffects(
                 }
             }
         view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
-        // Read the observer again: the one the listener was added to may no
-        // longer be alive once the view has left its window.
+        // Read the observer from the view again instead of keeping a
+        // reference: removing from an observer that is no longer alive throws,
+        // and the view always answers with a live one.
         onDispose { view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
     }
 }
