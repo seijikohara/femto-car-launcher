@@ -7,6 +7,7 @@ import android.util.Log
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -323,11 +324,9 @@ internal class FontRepository internal constructor(
         }
 
     companion object {
-        @Volatile
-        private var instance: FontRepository? = null
+        private val holder = ProcessSingleton(::create)
 
-        fun get(context: Context): FontRepository =
-            instance ?: synchronized(this) { instance ?: create(context).also { instance = it } }
+        fun get(context: Context): FontRepository = holder.get(context)
 
         private fun create(context: Context): FontRepository {
             val app = context.applicationContext
