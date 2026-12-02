@@ -12,10 +12,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -31,14 +29,9 @@ import io.github.seijikohara.femto.data.display.OrientationSetting
 import io.github.seijikohara.femto.data.display.ThemeMode
 import io.github.seijikohara.femto.data.dock.DockPreferences
 import io.github.seijikohara.femto.data.fonts.FontRepository
-import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import io.github.seijikohara.femto.data.update.dismissUpdateNotification
-import io.github.seijikohara.femto.ui.assistant.AssistantSheet
-import io.github.seijikohara.femto.ui.common.ModalSheetHost
 import io.github.seijikohara.femto.ui.common.hideSystemBarsTransiently
-import io.github.seijikohara.femto.ui.diagnostics.DiagnosticsSheet
-import io.github.seijikohara.femto.ui.fontpicker.FontPickerSheet
 import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeEvent
 import io.github.seijikohara.femto.ui.home.HomeRoute
@@ -46,13 +39,11 @@ import io.github.seijikohara.femto.ui.home.components.DockConfig
 import io.github.seijikohara.femto.ui.home.components.toGlassConfig
 import io.github.seijikohara.femto.ui.home.components.toMapConfig
 import io.github.seijikohara.femto.ui.home.components.toPanelVisibility
+import io.github.seijikohara.femto.ui.host.LauncherSheetHost
+import io.github.seijikohara.femto.ui.host.LauncherSheetsState
 import io.github.seijikohara.femto.ui.launch.ExternalIntents
-import io.github.seijikohara.femto.ui.licenses.LicensesSheet
 import io.github.seijikohara.femto.ui.locale.resolved
-import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsSheet
-import io.github.seijikohara.femto.ui.routingdata.RoutingDataSheet
 import io.github.seijikohara.femto.ui.settings.SettingsDestinations
-import io.github.seijikohara.femto.ui.settings.SettingsSheet
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.buildFontFamily
 import kotlinx.coroutines.flow.combine
@@ -201,16 +192,7 @@ class MainActivity : ComponentActivity() {
                 fontLetterSpacingCentiEm = settings.fontLetterSpacingCentiEm,
                 motionTier = settings.motionTier,
             ) {
-                // The dashboard stays composed; the assistant and settings are
-                // bottom-sheet overlays that slide up over it. The app launcher is a
-                // maximize panel inside the dashboard, not a sheet.
-                var showAssistant by rememberSaveable { mutableStateOf(false) }
-                var showSettings by rememberSaveable { mutableStateOf(false) }
-                // Whether the open settings sheet came from the update prompt's
-                // "Update": it opens on Updates and starts the one-tap update
-                // there. Kept out of the saved state, so a recreated activity
-                // reopens the sheet without starting the update a second time.
-                var settingsStartsUpdate by remember { mutableStateOf(false) }
+                val sheets = rememberSaveable(saver = LauncherSheetsState.Saver) { LauncherSheetsState() }
                 // The modal sheets and the update prompt render in their own windows,
                 // which do not inherit the Activity's immersive flags; pass the
                 // fullscreen choice so each re-applies it to its window (see
@@ -218,16 +200,6 @@ class MainActivity : ComponentActivity() {
                 // is a maximize panel inside the dashboard (see DashboardOverlays /
                 // AppsPanelRoute).
                 val fullscreen = settings.fullscreen == FullscreenSetting.ON
-                // The font picker opens over settings for one slot at a time; null = closed.
-                var fontPickerSlot by rememberSaveable { mutableStateOf<FontSlot?>(null) }
-                // The saved map regions open over settings, like the font picker.
-                var showOfflineRegions by rememberSaveable { mutableStateOf(false) }
-                // The routing data opens over settings, like the saved map regions.
-                var showRoutingData by rememberSaveable { mutableStateOf(false) }
-                // Diagnostics opens over settings, like the font picker.
-                var showDiagnostics by rememberSaveable { mutableStateOf(false) }
-                // The open-source licenses sheet opens over settings, like diagnostics.
-                var showLicenses by rememberSaveable { mutableStateOf(false) }
                 // No keys: the lambdas capture only the state holders above, which
                 // live as long as this remember, and this activity's own methods.
                 val settingsDestinations =
@@ -235,11 +207,11 @@ class MainActivity : ComponentActivity() {
                         SettingsDestinations(
                             openNotificationAccess = { intents.openNotificationListenerSettings() },
                             openSystemSettings = { intents.openSystemSettings() },
-                            openFontPicker = { fontPickerSlot = it },
-                            openOfflineRegions = { showOfflineRegions = true },
-                            openRoutingData = { showRoutingData = true },
-                            openDiagnostics = { showDiagnostics = true },
-                            openLicenses = { showLicenses = true },
+                            openFontPicker = { sheets.fontPickerSlot = it },
+                            openOfflineRegions = { sheets.showOfflineRegions = true },
+                            openRoutingData = { sheets.showRoutingData = true },
+                            openDiagnostics = { sheets.showDiagnostics = true },
+                            openLicenses = { sheets.showLicenses = true },
                             openDocument = { intents.openDocument(it) },
                         )
                     }
@@ -267,92 +239,25 @@ class MainActivity : ComponentActivity() {
                         handleHomeEvent(
                             event = event,
                             display = settings,
-                            setShowAssistant = { showAssistant = it },
+                            setShowAssistant = { sheets.showAssistant = it },
                             openSettings = { startUpdate ->
-                                settingsStartsUpdate = startUpdate
-                                showSettings = true
+                                sheets.settingsStartsUpdate = startUpdate
+                                sheets.showSettings = true
                             },
-                            setShowLicenses = { showLicenses = it },
+                            setShowLicenses = { sheets.showLicenses = it },
                         )
                     },
                     // A place another app sent opens the destination panel in the
                     // dashboard; every sheet is a window above it, so all close.
-                    onReceivePlace = {
-                        showAssistant = false
-                        showSettings = false
-                        fontPickerSlot = null
-                        showOfflineRegions = false
-                        showRoutingData = false
-                        showDiagnostics = false
-                        showLicenses = false
-                    },
-                    sheetOpen =
-                        showAssistant ||
-                            showSettings ||
-                            fontPickerSlot != null ||
-                            showOfflineRegions ||
-                            showRoutingData ||
-                            showDiagnostics ||
-                            showLicenses,
+                    onReceivePlace = { sheets.closeAll() },
+                    sheetOpen = sheets.anyOpen,
                 )
-                // Every sheet is hosted at the platform density so adjusting UI scale
-                // or font size cannot rebuild the open sheet's window — see
-                // ModalSheetHost.
-                ModalSheetHost {
-                    if (showAssistant) {
-                        AssistantSheet(
-                            onLaunchOption = { option ->
-                                intents.launchAssistantOption(option)
-                                showAssistant = false
-                            },
-                            onSubmitQuery = { query ->
-                                intents.submitVoiceQuery(query)
-                                showAssistant = false
-                            },
-                            onDismiss = { showAssistant = false },
-                            fullscreen = fullscreen,
-                        )
-                    }
-                    if (showSettings) {
-                        SettingsSheet(
-                            destinations = settingsDestinations,
-                            onDismiss = { showSettings = false },
-                            fullscreen = fullscreen,
-                            startUpdate = settingsStartsUpdate,
-                        )
-                    }
-                    fontPickerSlot?.let { slot ->
-                        FontPickerSheet(
-                            slot = slot,
-                            onDismiss = { fontPickerSlot = null },
-                            fullscreen = fullscreen,
-                        )
-                    }
-                    if (showOfflineRegions) {
-                        OfflineRegionsSheet(
-                            onDismiss = { showOfflineRegions = false },
-                            fullscreen = fullscreen,
-                        )
-                    }
-                    if (showRoutingData) {
-                        RoutingDataSheet(
-                            onDismiss = { showRoutingData = false },
-                            fullscreen = fullscreen,
-                        )
-                    }
-                    if (showDiagnostics) {
-                        DiagnosticsSheet(
-                            onDismiss = { showDiagnostics = false },
-                            fullscreen = fullscreen,
-                        )
-                    }
-                    if (showLicenses) {
-                        LicensesSheet(
-                            onDismiss = { showLicenses = false },
-                            fullscreen = fullscreen,
-                        )
-                    }
-                }
+                LauncherSheetHost(
+                    state = sheets,
+                    destinations = settingsDestinations,
+                    intents = intents,
+                    fullscreen = fullscreen,
+                )
             }
         }
     }
