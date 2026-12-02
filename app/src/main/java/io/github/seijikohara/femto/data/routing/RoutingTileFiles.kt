@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Log
 import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.download.RemoteFile
-import io.github.seijikohara.femto.data.common.writeAtomically
+import io.github.seijikohara.femto.data.common.writeAtomicallyCatching
 import kotlinx.serialization.KSerializer
 import java.io.File
 
@@ -50,17 +50,21 @@ internal class RoutingTileFiles(
         name: String,
         file: RemoteFile?,
     ): Boolean =
-        writeAtomically(
+        writeAtomicallyCatching(
             recordFile(name),
             LenientJson.encodeToString(RoutingTileRecord.serializer(), RoutingTileRecord(file, clock())).toByteArray(),
-        ).also { written -> if (!written) Log.w(TAG, "tile record not written") }
+        ).onFailure { Log.w(TAG, "tile record not written: ${it.javaClass.simpleName}") }
+            .isSuccess
 
     fun writePending(
         name: String,
         file: RemoteFile,
     ): Boolean =
-        writeAtomically(pendingFile(name), LenientJson.encodeToString(RemoteFile.serializer(), file).toByteArray())
-            .also { written -> if (!written) Log.w(TAG, "pending tile record not written") }
+        writeAtomicallyCatching(
+            pendingFile(name),
+            LenientJson.encodeToString(RemoteFile.serializer(), file).toByteArray(),
+        ).onFailure { Log.w(TAG, "pending tile record not written: ${it.javaClass.simpleName}") }
+            .isSuccess
 
     fun discardDownload(name: String) = listOf(partFile(name), pendingFile(name)).forEach(File::delete)
 }
