@@ -1,22 +1,17 @@
 package io.github.seijikohara.femto
 
-import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.text.format.DateFormat
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.seijikohara.femto.data.apps.AppsRepository
@@ -25,13 +20,11 @@ import io.github.seijikohara.femto.data.display.ClockSetting
 import io.github.seijikohara.femto.data.display.DisplayPreferences
 import io.github.seijikohara.femto.data.display.DisplaySettings
 import io.github.seijikohara.femto.data.display.FullscreenSetting
-import io.github.seijikohara.femto.data.display.OrientationSetting
 import io.github.seijikohara.femto.data.display.ThemeMode
 import io.github.seijikohara.femto.data.dock.DockPreferences
 import io.github.seijikohara.femto.data.fonts.FontRepository
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import io.github.seijikohara.femto.data.update.dismissUpdateNotification
-import io.github.seijikohara.femto.ui.common.hideSystemBarsTransiently
 import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeEvent
 import io.github.seijikohara.femto.ui.home.HomeRoute
@@ -41,6 +34,8 @@ import io.github.seijikohara.femto.ui.home.components.toMapConfig
 import io.github.seijikohara.femto.ui.home.components.toPanelVisibility
 import io.github.seijikohara.femto.ui.host.LauncherSheetHost
 import io.github.seijikohara.femto.ui.host.LauncherSheetsState
+import io.github.seijikohara.femto.ui.host.SystemOrientationEffect
+import io.github.seijikohara.femto.ui.host.SystemWindowEffects
 import io.github.seijikohara.femto.ui.launch.ExternalIntents
 import io.github.seijikohara.femto.ui.locale.resolved
 import io.github.seijikohara.femto.ui.settings.SettingsDestinations
@@ -59,12 +54,6 @@ class MainActivity : ComponentActivity() {
     private val dockPreferences by lazy { DockPreferences(this) }
     private val fontRepository by lazy { FontRepository.get(this) }
     private val intents by lazy { ExternalIntents(this) }
-
-    // Cache the latest fullscreen choice so [onWindowFocusChanged] can re-hide the
-    // system bars when focus returns from another Activity. The Compose
-    // LaunchedEffect only fires on a setting change, not on a focus regain, so the
-    // bars would otherwise stay visible after returning from an external app.
-    private var fullscreenSetting = FullscreenSetting.OFF
 
     // Backs the splash keep-on-screen condition: stays false while the settings
     // gate in setContent renders nothing, so the splash covers those empty frames
@@ -130,9 +119,7 @@ class MainActivity : ComponentActivity() {
             val orientation by remember {
                 displayPreferences.settings.map { it.orientation }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = null)
-            LaunchedEffect(orientation) {
-                orientation?.let { applyOrientation(it) }
-            }
+            SystemOrientationEffect(orientation)
             // The dock's nav/status order + hidden sets, sourced from their own
             // DataStore (not DisplaySettings — mirrors DrawerPreferences' separate
             // store) and threaded down like `display` above. Null-initial and gated
@@ -169,19 +156,11 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.LIGHT -> false
                     ThemeMode.DARK -> true
                 }
-            // Drive the system bars from the persisted fullscreen choice. This
-            // fires only on a setting change; onWindowFocusChanged handles the
-            // focus-regain case from the cached copy set here.
-            LaunchedEffect(settings.fullscreen) {
-                fullscreenSetting = settings.fullscreen
-                applyFullscreen(settings.fullscreen)
-            }
-            LaunchedEffect(settings.keepScreenOn) {
-                applyKeepScreenOn(settings.keepScreenOn)
-            }
-            LaunchedEffect(darkTheme) {
-                applyBarIconContrast(darkTheme)
-            }
+            SystemWindowEffects(
+                fullscreen = settings.fullscreen,
+                keepScreenOn = settings.keepScreenOn,
+                darkTheme = darkTheme,
+            )
             FemtoTheme(
                 fontFamily = fontFamily,
                 accent = settings.accentColor,
@@ -269,62 +248,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         dismissUpdateNotification()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        // Returning from another Activity (e.g. an external app) restores the
-        // system bars even when fullscreen is on. Re-hide them once focus returns.
-        if (hasFocus && fullscreenSetting == FullscreenSetting.ON) {
-            applyFullscreen(FullscreenSetting.ON)
-        }
-    }
-
-    // Hide or show both the status and navigation bars per the fullscreen choice.
-    // ON uses the transient-swipe behaviour so the bars reappear on a swipe and
-    // auto-hide again, matching an immersive-sticky launcher experience.
-    private fun applyFullscreen(setting: FullscreenSetting) {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        when (setting) {
-            FullscreenSetting.ON -> controller.hideSystemBarsTransiently()
-            FullscreenSetting.OFF -> controller.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    // Dark or light icons in the status / navigation bars, driven from the theme
-    // the app actually composed.
-    //
-    // enableEdgeToEdge() resolves this once, at Activity creation, from the system
-    // configuration — which is wrong twice over. It ignores a user ThemeMode
-    // override (forcing DARK on a light system left dark icons on a dark bar), and
-    // since uiMode is now handled without a relaunch (see AndroidManifest), a
-    // system flip would otherwise leave the icons on the theme they started with.
-    private fun applyBarIconContrast(darkTheme: Boolean) {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !darkTheme
-            isAppearanceLightNavigationBars = !darkTheme
-        }
-    }
-
-    // Keep the panel lit while the launcher is foreground. Unlike the system bars
-    // this survives focus changes, so it needs no onWindowFocusChanged re-apply.
-    private fun applyKeepScreenOn(enabled: Boolean) {
-        if (enabled) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
-
-    // SENSOR_* variants (not the plain LANDSCAPE/PORTRAIT) so a forced axis still
-    // follows 180-degree flips — some head units are mounted inverted.
-    private fun applyOrientation(setting: OrientationSetting) {
-        requestedOrientation =
-            when (setting) {
-                OrientationSetting.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                OrientationSetting.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                OrientationSetting.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            }
     }
 
     private fun handleHomeEvent(
