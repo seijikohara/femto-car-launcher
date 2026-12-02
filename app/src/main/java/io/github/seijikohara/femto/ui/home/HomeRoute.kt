@@ -28,8 +28,7 @@ internal fun HomeRoute(
     onReceivePlace: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val viewModel: HomeViewModel =
-        viewModel(factory = HomeViewModelFactory(context.applicationContext as Application))
+    val viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val online by viewModel.online.collectAsStateWithLifecycle()
     val updatePrompt by viewModel.updatePrompt.collectAsStateWithLifecycle()

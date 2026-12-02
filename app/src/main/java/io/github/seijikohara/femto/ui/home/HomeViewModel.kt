@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home
 
-import android.app.Application
 import android.content.Intent
 import android.location.Location
 import android.os.SystemClock
@@ -8,7 +7,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.AppsRepository
@@ -60,6 +60,7 @@ import io.github.seijikohara.femto.data.voice.TurnSpeaker
 import io.github.seijikohara.femto.data.weather.MetNorwayApi
 import io.github.seijikohara.femto.data.weather.WeatherRepository
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
+import io.github.seijikohara.femto.ui.common.application
 import io.github.seijikohara.femto.ui.home.components.AppsBarShortcut
 import io.github.seijikohara.femto.ui.locale.resolved
 import kotlinx.coroutines.CoroutineDispatcher
@@ -471,148 +472,143 @@ private data class CoreSignals(
     val updateBadge: Boolean,
 )
 
-internal class HomeViewModelFactory(
-    private val application: Application,
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(
-        modelClass: Class<T>,
-        extras: CreationExtras,
-    ): T {
-        // The location pipeline (GPS registration + trip accumulators) is an
-        // app-scoped singleton so the dashboard and the background-ranging
-        // foreground service share one registration and one running total.
-        val locationGraph = LocationGraph.get(application)
-        val locationFlow = locationGraph.locationFlow()
-        val clock = ClockRepository(application)
-        val clockFlow = clock.tickFlow()
-        // Share one OkHttpClient across the weather and geocoding APIs so the
-        // connection pool and dispatcher are reused instead of duplicated. The
-        // disk cache turns on standard HTTP caching for both: api.met.no's terms
-        // require honouring Expires and revalidating with If-Modified-Since, and
-        // OkHttp enforces exactly that against the cache — including across
-        // process restarts, so a boot-time relaunch reuses a still-fresh entry
-        // instead of re-fetching.
-        val httpClient = HttpClients.cached(application)
-        // Default to the on-device platform geocoder: free, no ToS surface, and
-        // degrades gracefully where no backend exists. A self-hosted
-        // Nominatim-compatible host is opt-in via GEOCODER_BASE_URL (empty by
-        // default — the public Nominatim endpoint is not ToS-compliant to ship).
-        val reverseGeocoder: ReverseGeocoder =
-            BuildConfig.GEOCODER_BASE_URL
-                .takeIf { it.isNotBlank() }
-                ?.let { baseUrl ->
-                    NominatimReverseGeocoder(
-                        NominatimApi(
-                            client = httpClient,
-                            baseUrl = baseUrl,
-                            userAgent = femtoUserAgent,
-                            // languageProvider defaults to the device locale, read per request.
-                            apiKey = BuildConfig.GEOCODER_API_KEY.takeIf { it.isNotBlank() },
-                        ),
-                    )
-                } ?: PlatformReverseGeocoder(application)
-        val geocoder = ReverseGeocoderRepository(locationFlow, reverseGeocoder)
-        val weatherApi =
-            MetNorwayApi(
-                client = httpClient,
-                baseUrl = BuildConfig.WEATHER_BASE_URL,
-                userAgent = femtoUserAgent,
+internal val HomeViewModelFactory: ViewModelProvider.Factory =
+    viewModelFactory {
+        initializer {
+            val application = application()
+            // The location pipeline (GPS registration + trip accumulators) is an
+            // app-scoped singleton so the dashboard and the background-ranging
+            // foreground service share one registration and one running total.
+            val locationGraph = LocationGraph.get(application)
+            val locationFlow = locationGraph.locationFlow()
+            val clock = ClockRepository(application)
+            val clockFlow = clock.tickFlow()
+            // Share one OkHttpClient across the weather and geocoding APIs so the
+            // connection pool and dispatcher are reused instead of duplicated. The
+            // disk cache turns on standard HTTP caching for both: api.met.no's terms
+            // require honouring Expires and revalidating with If-Modified-Since, and
+            // OkHttp enforces exactly that against the cache — including across
+            // process restarts, so a boot-time relaunch reuses a still-fresh entry
+            // instead of re-fetching.
+            val httpClient = HttpClients.cached(application)
+            // Default to the on-device platform geocoder: free, no ToS surface, and
+            // degrades gracefully where no backend exists. A self-hosted
+            // Nominatim-compatible host is opt-in via GEOCODER_BASE_URL (empty by
+            // default — the public Nominatim endpoint is not ToS-compliant to ship).
+            val reverseGeocoder: ReverseGeocoder =
+                BuildConfig.GEOCODER_BASE_URL
+                    .takeIf { it.isNotBlank() }
+                    ?.let { baseUrl ->
+                        NominatimReverseGeocoder(
+                            NominatimApi(
+                                client = httpClient,
+                                baseUrl = baseUrl,
+                                userAgent = femtoUserAgent,
+                                // languageProvider defaults to the device locale, read per request.
+                                apiKey = BuildConfig.GEOCODER_API_KEY.takeIf { it.isNotBlank() },
+                            ),
+                        )
+                    } ?: PlatformReverseGeocoder(application)
+            val geocoder = ReverseGeocoderRepository(locationFlow, reverseGeocoder)
+            val weatherApi =
+                MetNorwayApi(
+                    client = httpClient,
+                    baseUrl = BuildConfig.WEATHER_BASE_URL,
+                    userAgent = femtoUserAgent,
+                )
+            val weather = WeatherRepository(weatherApi, locationFlow, clockFlow)
+            // One keeper for the card's memory and the resume chain, so an app the
+            // chain finds gone is forgotten in the store the card reads.
+            val lastPlayed = LastPlayedKeeper.of(application)
+            val music = MusicSessionRepository(application, lastPlayed)
+            val resumer = MediaResumer(port = PlatformResumePort(application), forget = lastPlayed::forget)
+            val audioSpectrum = AudioSpectrumRepository(application)
+            val calendarPreferences = CalendarPreferences(application)
+            val calendar = CalendarRepository(application, clockFlow, calendarPreferences.hiddenCalendarIds)
+            val systemStatus = SystemStatusRepository(application, locationFlow)
+            val apps = AppsRepository(application)
+            val displayPreferences = DisplayPreferences(application)
+            val updatePreferences = UpdatePreferences(application)
+            val routingEnabled = application.resources.getBoolean(R.bool.routing_enabled)
+            // Started here, beside the rerouter's wiring, once per process: the
+            // route the last process left on the map comes back, or its files go,
+            // off the main thread while the dashboard opens. A build without
+            // routing only deletes what an earlier build left.
+            val routeKeeper = RoutePersistence.get(application).apply { start(enabled = routingEnabled) }
+            val navigationPreferences = NavigationPreferences(application)
+            val navigationSettings = navigationPreferences.settings
+            HomeViewModel(
+                locationFlow = locationFlow,
+                addressFlow = geocoder.addressFlow(),
+                weatherFlow = weather.snapshotFlow(),
+                musicStateFlow = music.stateFlow(),
+                calendarFlow = calendar.snapshotFlow(),
+                systemStatusFlow = systemStatus.statusFlow(),
+                tripStateFlow = locationGraph.tripState,
+                displayStore = displayPreferences,
+                dockStore = DockPreferences(application),
+                onlineFlow = systemStatus.onlineFlow(),
+                updatePort =
+                    UpdatePort(
+                        // The first collection here is what starts the updater and its daily
+                        // check: the dashboard subscribes once onCreate has returned, and
+                        // observe() resolves the updater off the main thread, so neither the
+                        // cold start nor the first frame waits for it.
+                        state = UpdateRepository.observe(application) { it.state },
+                        settings = updatePreferences.settings,
+                        record = updatePreferences::recordPrompted,
+                    ),
+                musicPort =
+                    MusicPort(
+                        send = music::send,
+                        resumeLastSession = music::dispatchPlayMediaKey,
+                        resumeLastPlayed = { packageName -> resumer.resume(packageName) is ResumeOutcome.Started },
+                        resolveSource = apps::launcherComponentFor,
+                        spectrumEnabled =
+                            displayPreferences.settings
+                                .map { it.musicSpectrum }
+                                .distinctUntilChanged(),
+                        spectrumBandsFor = audioSpectrum::bandsFlow,
+                    ),
+                resetTrip = locationGraph::resetTrip,
+                routePort =
+                    RoutePort(
+                        active = ActiveRouteStore.shared.active,
+                        available =
+                            routingAvailableFlow(
+                                enabled = routingEnabled,
+                                settings = displayPreferences.settings,
+                            ),
+                        clear = ActiveRouteStore.shared::clear,
+                        // Resolved at the first report, which only an active route can make,
+                        // so a build without routing never creates the rerouter or the
+                        // routing stack behind it.
+                        onLeftRoute = { session, fix -> Rerouter.get(application).onLeftRoute(session, fix) },
+                        onBackOnRoute = { session -> Rerouter.get(application).onBackOnRoute(session) },
+                        select = { session, index -> ActiveRouteStore.shared.select(session, index) },
+                        closeChoice = { session -> ActiveRouteStore.shared.closeChoice(session) },
+                        onGpsFix = routeKeeper::onGpsFix,
+                        navigationSettings = navigationSettings,
+                        setSpokenPrompts = navigationPreferences::setSpokenPrompts,
+                        // Only in a build with routing, so any other never creates the speaker.
+                        voiceUnavailable =
+                            if (routingEnabled) {
+                                TurnSpeaker.get(application).cannotSpeak
+                            } else {
+                                flowOf(false)
+                            },
+                    ),
+                receivedPlaces = ReceivedPlaceInbox.shared,
+                turnVoicePort =
+                    TurnVoicePort(
+                        text = { prompt, unit -> prompt.text(application.resources, unit) },
+                        // Resolved at the first call, which only a followed route with voice on can make, so a build
+                        // without routing never creates the speaker.
+                        open = { TurnSpeaker.get(application).open() },
+                        speak = { text, label -> TurnSpeaker.get(application).say(text, label) },
+                        close = { TurnSpeaker.get(application).close() },
+                        speedUnit = displayPreferences.settings.map { it.speedUnit.resolved() }.distinctUntilChanged(),
+                    ),
             )
-        val weather = WeatherRepository(weatherApi, locationFlow, clockFlow)
-        // One keeper for the card's memory and the resume chain, so an app the
-        // chain finds gone is forgotten in the store the card reads.
-        val lastPlayed = LastPlayedKeeper.of(application)
-        val music = MusicSessionRepository(application, lastPlayed)
-        val resumer = MediaResumer(port = PlatformResumePort(application), forget = lastPlayed::forget)
-        val audioSpectrum = AudioSpectrumRepository(application)
-        val calendarPreferences = CalendarPreferences(application)
-        val calendar = CalendarRepository(application, clockFlow, calendarPreferences.hiddenCalendarIds)
-        val systemStatus = SystemStatusRepository(application, locationFlow)
-        val apps = AppsRepository(application)
-        val displayPreferences = DisplayPreferences(application)
-        val updatePreferences = UpdatePreferences(application)
-        val routingEnabled = application.resources.getBoolean(R.bool.routing_enabled)
-        // Started here, beside the rerouter's wiring, once per process: the
-        // route the last process left on the map comes back, or its files go,
-        // off the main thread while the dashboard opens. A build without
-        // routing only deletes what an earlier build left.
-        val routeKeeper = RoutePersistence.get(application).apply { start(enabled = routingEnabled) }
-        val navigationPreferences = NavigationPreferences(application)
-        val navigationSettings = navigationPreferences.settings
-
-        @Suppress("UNCHECKED_CAST")
-        return HomeViewModel(
-            locationFlow = locationFlow,
-            addressFlow = geocoder.addressFlow(),
-            weatherFlow = weather.snapshotFlow(),
-            musicStateFlow = music.stateFlow(),
-            calendarFlow = calendar.snapshotFlow(),
-            systemStatusFlow = systemStatus.statusFlow(),
-            tripStateFlow = locationGraph.tripState,
-            displayStore = displayPreferences,
-            dockStore = DockPreferences(application),
-            onlineFlow = systemStatus.onlineFlow(),
-            updatePort =
-                UpdatePort(
-                    // The first collection here is what starts the updater and its daily
-                    // check: the dashboard subscribes once onCreate has returned, and
-                    // observe() resolves the updater off the main thread, so neither the
-                    // cold start nor the first frame waits for it.
-                    state = UpdateRepository.observe(application) { it.state },
-                    settings = updatePreferences.settings,
-                    record = updatePreferences::recordPrompted,
-                ),
-            musicPort =
-                MusicPort(
-                    send = music::send,
-                    resumeLastSession = music::dispatchPlayMediaKey,
-                    resumeLastPlayed = { packageName -> resumer.resume(packageName) is ResumeOutcome.Started },
-                    resolveSource = apps::launcherComponentFor,
-                    spectrumEnabled =
-                        displayPreferences.settings
-                            .map { it.musicSpectrum }
-                            .distinctUntilChanged(),
-                    spectrumBandsFor = audioSpectrum::bandsFlow,
-                ),
-            resetTrip = locationGraph::resetTrip,
-            routePort =
-                RoutePort(
-                    active = ActiveRouteStore.shared.active,
-                    available =
-                        routingAvailableFlow(
-                            enabled = routingEnabled,
-                            settings = displayPreferences.settings,
-                        ),
-                    clear = ActiveRouteStore.shared::clear,
-                    // Resolved at the first report, which only an active route can make,
-                    // so a build without routing never creates the rerouter or the
-                    // routing stack behind it.
-                    onLeftRoute = { session, fix -> Rerouter.get(application).onLeftRoute(session, fix) },
-                    onBackOnRoute = { session -> Rerouter.get(application).onBackOnRoute(session) },
-                    select = { session, index -> ActiveRouteStore.shared.select(session, index) },
-                    closeChoice = { session -> ActiveRouteStore.shared.closeChoice(session) },
-                    onGpsFix = routeKeeper::onGpsFix,
-                    navigationSettings = navigationSettings,
-                    setSpokenPrompts = navigationPreferences::setSpokenPrompts,
-                    // Only in a build with routing, so any other never creates the speaker.
-                    voiceUnavailable =
-                        if (routingEnabled) {
-                            TurnSpeaker.get(application).cannotSpeak
-                        } else {
-                            flowOf(false)
-                        },
-                ),
-            receivedPlaces = ReceivedPlaceInbox.shared,
-            turnVoicePort =
-                TurnVoicePort(
-                    text = { prompt, unit -> prompt.text(application.resources, unit) },
-                    // Resolved at the first call, which only a followed route with voice on can make, so a build
-                    // without routing never creates the speaker.
-                    open = { TurnSpeaker.get(application).open() },
-                    speak = { text, label -> TurnSpeaker.get(application).say(text, label) },
-                    close = { TurnSpeaker.get(application).close() },
-                    speedUnit = displayPreferences.settings.map { it.speedUnit.resolved() }.distinctUntilChanged(),
-                ),
-        ) as T
+        }
     }
-}
