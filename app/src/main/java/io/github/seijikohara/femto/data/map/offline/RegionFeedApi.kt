@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.atomicTempSibling
 import io.github.seijikohara.femto.data.common.download.RemoteFileApi
 import io.github.seijikohara.femto.data.common.download.RemoteFileFeed
 import io.github.seijikohara.femto.data.common.download.copyChunks
@@ -54,7 +55,7 @@ internal class RegionFeedApi(
         target: File,
         etag: String?,
     ): IndexResult {
-        val staging = File(target.parentFile, target.name + ".tmp")
+        val staging = target.atomicTempSibling()
         return try {
             client.newCall(indexRequest(etag)).execute().use { response ->
                 when (val code = response.code) {

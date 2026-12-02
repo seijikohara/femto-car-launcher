@@ -5,8 +5,8 @@ import btools.router.OsmTrack
 import btools.router.RoutingContext
 import btools.router.RoutingEngine
 import btools.router.RoutingParamCollector
-import io.github.seijikohara.femto.data.common.ATOMIC_WRITE_TEMP_SUFFIX
 import io.github.seijikohara.femto.data.common.allOrNull
+import io.github.seijikohara.femto.data.common.atomicTempSibling
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -104,7 +104,7 @@ private class BRouterSearch(
     private fun writeReference(target: File) {
         val raw = engine.foundRawTrack ?: return
         val reference = if (alternativeIndex == 0) raw else alternativeReference(raw)
-        val temp = File(target.parentFile, target.name + ATOMIC_WRITE_TEMP_SUFFIX)
+        val temp = target.atomicTempSibling()
         runCatching {
             reference.writeBinary(temp.path)
             check(temp.renameTo(target)) { "could not rename $temp" }
