@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,7 +46,6 @@ import io.github.seijikohara.femto.data.location.hasLocationPermission
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import io.github.seijikohara.femto.data.update.dismissUpdateNotification
 import io.github.seijikohara.femto.ui.assistant.AssistantSheet
-import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.ModalSheetHost
 import io.github.seijikohara.femto.ui.common.hideSystemBarsTransiently
 import io.github.seijikohara.femto.ui.diagnostics.DiagnosticsSheet
@@ -56,8 +54,9 @@ import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeEvent
 import io.github.seijikohara.femto.ui.home.HomeRoute
 import io.github.seijikohara.femto.ui.home.components.DockConfig
-import io.github.seijikohara.femto.ui.home.components.MapConfig
-import io.github.seijikohara.femto.ui.home.components.PanelVisibility
+import io.github.seijikohara.femto.ui.home.components.toGlassConfig
+import io.github.seijikohara.femto.ui.home.components.toMapConfig
+import io.github.seijikohara.femto.ui.home.components.toPanelVisibility
 import io.github.seijikohara.femto.ui.launch.ExternalIntents
 import io.github.seijikohara.femto.ui.licenses.LicensesSheet
 import io.github.seijikohara.femto.ui.locale.resolved
@@ -267,44 +266,12 @@ class MainActivity : ComponentActivity() {
                             driverSide = settings.driverSide,
                             speedUnit = settings.speedUnit.resolved(),
                             temperatureUnit = settings.temperatureUnit.resolved(),
-                            map =
-                                MapConfig(
-                                    style = settings.mapStyle,
-                                    schemeLight = settings.mapSchemeLight,
-                                    schemeDark = settings.mapSchemeDark,
-                                    tiltDeg = settings.mapTiltDeg,
-                                    zoom = settings.mapZoom,
-                                    northUp = settings.mapNorthUp,
-                                    markerPos = settings.mapMarkerPos,
-                                    buildings3d = settings.map3dBuildings,
-                                    terrain = settings.mapTerrain,
-                                    backend = settings.mapBackend,
-                                    googleMapsApiKey = settings.googleMapsApiKey,
-                                    googleMapsMapId = settings.googleMapsMapId,
-                                    googleMapsRendering = settings.googleMapsRendering,
-                                    googleMapsMapType = settings.googleMapsMapType,
-                                    googleMapsTraffic = settings.googleMapsTraffic,
-                                    tileHostOverride = settings.mapTileHost,
-                                    customStyleUrl = settings.mapCustomStyleUrl,
-                                ),
-                            panels =
-                                PanelVisibility(
-                                    calendar = settings.showCalendar,
-                                    weather = settings.showWeather,
-                                    music = settings.showMusic,
-                                ),
+                            map = settings.toMapConfig(),
+                            panels = settings.toPanelVisibility(),
                             calendarDateOnly = settings.calendarDateOnly,
                             musicShowAlbum = settings.musicShowAlbum,
                             musicShowArt = settings.musicShowArt,
-                            glass =
-                                GlassConfig(
-                                    blurRadius = settings.glassBlurRadius.dp,
-                                    tintScale = settings.glassTintScale,
-                                    showBorder = settings.glassShowBorder,
-                                    shadowEnabled = settings.glassShadowEnabled,
-                                    shadowIntensity = settings.glassShadowIntensity,
-                                    shadowSize = settings.glassShadowSizeDp.dp,
-                                ),
+                            glass = settings.toGlassConfig(),
                             fullscreen = fullscreen,
                         ),
                     onEvent = { event ->
