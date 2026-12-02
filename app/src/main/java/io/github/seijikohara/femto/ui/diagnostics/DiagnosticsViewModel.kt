@@ -24,6 +24,7 @@ import io.github.seijikohara.femto.data.map.offline.tileBenchmarkSamples
 import io.github.seijikohara.femto.data.music.DiscardingSessionTrace
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.music.MusicSessionRepository
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -187,7 +188,7 @@ private fun emptyPayloads(): Map<SectionId, SectionPayload?> = SectionId.entries
 internal val DiagnosticsViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
         initializer {
-            val application = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
+            val application = application()
             DiagnosticsViewModel(
                 collectorsProvider = { diagnosticsCollectors(application) },
                 // This watch feeds only the live Session fact. It must not write

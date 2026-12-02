@@ -16,6 +16,7 @@ import io.github.seijikohara.femto.data.apps.RecentAppsPreferences
 import io.github.seijikohara.femto.data.apps.appKey
 import io.github.seijikohara.femto.data.apps.key
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -237,7 +238,7 @@ internal class AppDrawerViewModel(
 internal val AppDrawerViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
         initializer {
-            val application = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
+            val application = application()
             // One repository / store instance backs both the query and the launch
             // side effect so a launch records against the same recents store the
             // Recent row reads.

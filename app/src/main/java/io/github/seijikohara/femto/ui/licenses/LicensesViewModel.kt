@@ -11,6 +11,7 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.util.withContext
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +64,7 @@ internal class LicensesViewModel(
 internal val LicensesViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
         initializer {
-            val application = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
+            val application = application()
             LicensesViewModel(loadLibraries = { loadAboutLibraries(application) })
         }
     }

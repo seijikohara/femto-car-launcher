@@ -9,6 +9,7 @@ import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.TrackPointEntity
 import io.github.seijikohara.femto.data.location.TripStatePreferences
 import io.github.seijikohara.femto.data.location.TripSummaryRow
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -169,7 +170,7 @@ internal class TripVizViewModel(
 internal val TripVizViewModelFactory: ViewModelProvider.Factory =
     viewModelFactory {
         initializer {
-            val application = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
+            val application = application()
             val trackLog = LocationGraph.get(application).trackLog
             TripVizViewModel(
                 tripSummaries = trackLog::tripSummaries,
