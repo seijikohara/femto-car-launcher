@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.fonts
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -18,7 +20,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 // cachedFontOrNull() and evictExcept() are pure filesystem operations that never reach the
-// server; the ensure() cases drive the real download path against it.
+// server, so their API's dispatcher is never used; the ensure() cases drive the real download
+// path against the server on the test scheduler.
 class FontCacheTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
@@ -26,8 +29,7 @@ class FontCacheTest {
     private lateinit var server: MockWebServer
 
     private val root: File get() = tempFolder.root
-    private val cache: FontCache
-        get() = FontCache(root, GoogleFontsApi(OkHttpClient(), metadataBaseUrl = server.url("/").toString()))
+    private val cache: FontCache get() = cacheOn(StandardTestDispatcher())
 
     @Before
     fun setUp() {
@@ -95,7 +97,7 @@ class FontCacheTest {
                     "/vf.ttf" to MockResponse().setBody(FONT_BYTES),
                 )
 
-            val font = cache.ensure("Roboto")
+            val font = cacheOn(StandardTestDispatcher(testScheduler)).ensure("Roboto")
 
             assertEquals(CachedFont.Variable(File(root, "roboto/variable.ttf")), font)
             assertEquals(FONT_BYTES, File(root, "roboto/variable.ttf").readText())
@@ -114,11 +116,17 @@ class FontCacheTest {
                     "/bold.ttf" to MockResponse().setResponseCode(500),
                 )
 
-            val font = cache.ensure("Roboto")
+            val font = cacheOn(StandardTestDispatcher(testScheduler)).ensure("Roboto")
 
             assertEquals(CachedFont.Static(mapOf(400 to File(root, "roboto/w400.ttf"))), font)
             assertEquals(listOf("w400.ttf"), File(root, "roboto").list().orEmpty().sorted())
         }
+
+    private fun cacheOn(ioDispatcher: CoroutineDispatcher): FontCache =
+        FontCache(
+            root,
+            GoogleFontsApi(OkHttpClient(), metadataBaseUrl = server.url("/").toString(), ioDispatcher = ioDispatcher),
+        )
 
     private fun manifest(vararg files: Pair<String, String>): String =
         files.joinToString(prefix = """{"manifest": {"fileRefs": [""", postfix = "]}}") { (name, path) ->

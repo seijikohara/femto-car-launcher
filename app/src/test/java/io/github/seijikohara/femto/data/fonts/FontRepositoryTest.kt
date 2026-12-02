@@ -5,6 +5,7 @@ import io.github.seijikohara.femto.testfixtures.FakeFontSelectionStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -318,6 +319,7 @@ class FontRepositoryTest {
             systemFontSource = systemFontSource,
             catalogFile = catalogFile(),
             scope = backgroundScope,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
     private fun catalogFile(): File = File(tempFolder.root, "catalog.json")

@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.fonts
 
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -128,7 +130,12 @@ class GoogleFontsApiTest {
             )
         }
 
-    private fun newApi(): GoogleFontsApi = GoogleFontsApi(client, metadataBaseUrl = server.url("/").toString())
+    private fun TestScope.newApi(): GoogleFontsApi =
+        GoogleFontsApi(
+            client,
+            metadataBaseUrl = server.url("/").toString(),
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
 
     private companion object {
         const val FONT_BYTES = "not really a ttf"

@@ -8,8 +8,10 @@ import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.ProcessSingleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -99,6 +101,7 @@ internal class FontRepository internal constructor(
     private val systemFontSource: SystemFontSource,
     private val catalogFile: File,
     private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
     private val catalogSerializer = ListSerializer(GoogleFontFamily.serializer())
 
@@ -158,7 +161,7 @@ internal class FontRepository internal constructor(
 
     init {
         scope.launch {
-            _systemFonts.value = systemFontSource.families()
+            _systemFonts.value = withContext(ioDispatcher) { systemFontSource.families() }
             systemFontsLoaded.value = true
         }
     }
@@ -185,7 +188,14 @@ internal class FontRepository internal constructor(
             // A failed family that is no longer selected has no retry surface;
             // drop it so the picker does not flag a stale row.
             _downloadFailed.update { failed -> failed intersect selection.googleFamilies }
-            cache.evictExcept(selection.googleFamilies, alsoProtect = _downloading.value)
+            // Not cancellable: every pass that starts evicts, so the directories
+            // removed depend only on the selections seen, not on whether the
+            // next one arrived before the I/O thread picked this up. mapLatest
+            // joins a cancelled pass before starting the next, so two
+            // evictions never overlap.
+            withContext(ioDispatcher + NonCancellable) {
+                cache.evictExcept(selection.googleFamilies, alsoProtect = _downloading.value)
+            }
             ResolvedFonts(
                 latin = resolveSlot(selection.latin, systemFonts),
                 cjk = resolveSlot(selection.cjk, systemFonts),
@@ -256,7 +266,7 @@ internal class FontRepository internal constructor(
         }
 
     private suspend fun resolveGoogleFont(family: String): CachedFont? {
-        cache.cachedFontOrNull(family)?.let { font ->
+        withContext(ioDispatcher) { cache.cachedFontOrNull(family) }?.let { font ->
             _downloadFailed.update { it - family }
             return font
         }
@@ -306,7 +316,7 @@ internal class FontRepository internal constructor(
             }
 
     private suspend fun readCatalogDisk(): List<GoogleFontFamily>? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching {
                 catalogFile
                     .takeIf { it.isFile }
@@ -317,7 +327,7 @@ internal class FontRepository internal constructor(
         }
 
     private suspend fun writeCatalogDisk(families: List<GoogleFontFamily>) =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching { catalogFile.writeText(LenientJson.encodeToString(catalogSerializer, families)) }
                 .onFailure { Log.w(TAG, "catalog disk write failed", it) }
             Unit
@@ -329,7 +339,13 @@ internal class FontRepository internal constructor(
         fun get(context: Context): FontRepository = holder.get(context)
 
         private fun create(app: Context): FontRepository {
-            val api = GoogleFontsApi(HttpClients.plain, metadataBaseUrl = BuildConfig.FONTS_METADATA_BASE_URL)
+            val ioDispatcher = Dispatchers.IO
+            val api =
+                GoogleFontsApi(
+                    HttpClients.plain,
+                    metadataBaseUrl = BuildConfig.FONTS_METADATA_BASE_URL,
+                    ioDispatcher = ioDispatcher,
+                )
             val cacheRoot = File(app.filesDir, "google_fonts")
             return FontRepository(
                 api = FontCatalogSource(api::catalog),
@@ -338,6 +354,7 @@ internal class FontRepository internal constructor(
                 systemFontSource = SystemFontSource { installedFontFamilies() },
                 catalogFile = File(app.filesDir, "google_fonts_catalog.json"),
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                ioDispatcher = ioDispatcher,
             )
         }
     }

@@ -13,6 +13,7 @@ import io.github.seijikohara.femto.testfixtures.FakeFontFaceStore
 import io.github.seijikohara.femto.testfixtures.FakeFontSelectionStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -118,6 +119,7 @@ class FontPickerViewModelTest {
                     systemFontSource = systemFontSource,
                     catalogFile = File(tempFolder.root, "catalog.json"),
                     scope = backgroundScope,
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 ),
             slot = slot,
         )

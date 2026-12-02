@@ -2,7 +2,7 @@ package io.github.seijikohara.femto.data.fonts
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.LenientJson
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
@@ -32,12 +32,13 @@ internal class GoogleFontsApi(
     // `fonts.google.com` serves the catalog + per-family file manifest; the TTF
     // bytes live on `fonts.gstatic.com` (URLs come from the manifest itself).
     private val metadataBaseUrl: String,
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
     private fun apiUrl(path: String): String = metadataBaseUrl.trimEnd('/') + path
 
     /** Fetch the full catalog (~1.9k families), popularity-sorted. */
     suspend fun catalog(): List<GoogleFontFamily>? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching {
                 val request = Request.Builder().url(apiUrl(METADATA_PATH)).build()
                 client.newCall(request).execute().use { response ->
@@ -67,7 +68,7 @@ internal class GoogleFontsApi(
      * the static weights. Returns null when the manifest cannot be read.
      */
     suspend fun plan(family: String): FontDownloadPlan? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching {
                 val encoded = family.replace(" ", "%20")
                 val request =
@@ -96,7 +97,7 @@ internal class GoogleFontsApi(
         url: String,
         target: File,
     ): Boolean =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching {
                 val request = Request.Builder().url(url).build()
                 client.newCall(request).execute().use { response ->
