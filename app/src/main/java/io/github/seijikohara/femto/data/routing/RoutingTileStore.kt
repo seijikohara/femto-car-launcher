@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.routing
 import android.content.Context
 import android.os.storage.StorageManager
 import androidx.core.content.getSystemService
+import io.github.seijikohara.femto.data.common.allOrNull
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.download.RemoteFileApi
@@ -199,8 +200,7 @@ internal class RoutingTileStore(
                     ProbeResult.Gone -> 0L
                     ProbeResult.SizeUnknown, ProbeResult.Unavailable -> null
                 }
-            }.takeIf { sizes -> null !in sizes }
-            ?.filterNotNull()
+            }.allOrNull()
             ?.sum()
 
     /**

@@ -128,9 +128,7 @@ private fun List<EngineTurn>.toRouteTurnsOrNull(pointCount: Int): List<RouteTurn
                 angleDegrees = row.angleDegrees,
             )
         }
-    }.takeIf { null !in it }
-        ?.requireNoNulls()
-        ?.onLineOrNull(pointCount)
+    }.placedOnLineOrNull(pointCount)
 
 private fun EnginePosition.toRoutePoint(): RoutePoint =
     RoutePoint(

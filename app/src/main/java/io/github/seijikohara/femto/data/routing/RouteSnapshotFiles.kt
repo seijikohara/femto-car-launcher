@@ -135,9 +135,7 @@ private fun List<Int>.toTurnsOrNull(pointCount: Int): List<RouteTurn>? =
     takeIf { it.size % TURN_FIELD_COUNT == 0 }
         ?.chunked(TURN_FIELD_COUNT) { (pointIndex, code, exitNumber, angleDegrees) ->
             TurnKind.ofCodeOrNull(code)?.let { RouteTurn(pointIndex, it, exitNumber, angleDegrees) }
-        }?.takeIf { null !in it }
-        ?.requireNoNulls()
-        ?.onLineOrNull(pointCount)
+        }?.placedOnLineOrNull(pointCount)
 
 private const val TURN_FIELD_COUNT = 4
 

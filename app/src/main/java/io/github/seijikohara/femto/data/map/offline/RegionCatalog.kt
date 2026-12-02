@@ -2,6 +2,7 @@
 
 package io.github.seijikohara.femto.data.map.offline
 
+import io.github.seijikohara.femto.data.common.allOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -165,10 +166,9 @@ private fun packedRingOrNull(positions: JsonArray): DoubleArray? =
     positions
         .takeIf { it.size >= MIN_RING_POSITIONS }
         ?.map { position -> (position as? JsonArray)?.takeIf { it.size >= 2 } }
-        ?.takeIf { pairs -> pairs.all { it != null } }
-        ?.flatMap { pair -> listOf(pair!![0], pair[1]).map { (it as? JsonPrimitive)?.doubleOrNull } }
-        ?.takeIf { values -> values.all { it != null } }
-        ?.map { it!! }
+        ?.allOrNull()
+        ?.flatMap { pair -> listOf(pair[0], pair[1]).map { (it as? JsonPrimitive)?.doubleOrNull } }
+        ?.allOrNull()
         ?.toDoubleArray()
 
 private class Candidate(

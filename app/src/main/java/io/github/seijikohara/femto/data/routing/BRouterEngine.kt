@@ -6,6 +6,7 @@ import btools.router.RoutingContext
 import btools.router.RoutingEngine
 import btools.router.RoutingParamCollector
 import io.github.seijikohara.femto.data.common.ATOMIC_WRITE_TEMP_SUFFIX
+import io.github.seijikohara.femto.data.common.allOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -152,15 +153,13 @@ internal fun brouterTurnsOrNull(json: String): List<EngineTurn>? =
 private fun turnRowsOrNull(rows: JsonArray): List<EngineTurn>? =
     rows
         .map { (it as? JsonArray)?.toEngineTurnOrNull() }
-        .takeIf { null !in it }
-        ?.requireNoNulls()
+        .allOrNull()
 
 // Modes other than 2 append a string to the five numbers, which is tolerated.
 private fun JsonArray.toEngineTurnOrNull(): EngineTurn? =
     takeIf { size >= 5 }
         ?.let { row -> listOf(0, 1, 2, 4).map { row[it].wholeNumberOrNull() } }
-        ?.takeIf { null !in it }
-        ?.requireNoNulls()
+        ?.allOrNull()
         ?.let { (positionIndex, command, exitNumber, angleDegrees) ->
             EngineTurn(positionIndex, command, exitNumber, angleDegrees)
         }
