@@ -238,7 +238,7 @@ internal class RoutingTileStore(
                 is DueCheck.Due -> {
                     when (val check = feed.revalidate(tileUrl(name), due.kept)) {
                         RevalidationResult.NotModified, RevalidationResult.Gone -> {
-                            writeRecord(name, RoutingTileRecord(due.kept, clock()))
+                            stampChecked(name, due.kept)
                             TileCheckResult.Unchanged
                         }
 
@@ -262,7 +262,7 @@ internal class RoutingTileStore(
     suspend fun markChecked(name: String): Boolean =
         guarded(name) {
             when (val due = dueCheck(name)) {
-                is DueCheck.Due -> writeRecord(name, RoutingTileRecord(due.kept, clock()))
+                is DueCheck.Due -> stampChecked(name, due.kept)
                 DueCheck.NotInstalled, DueCheck.NotDue -> false
             }
         }
@@ -364,7 +364,7 @@ internal class RoutingTileStore(
         when (val check = feed.revalidate(tileUrl(name), kept)) {
             // A tile the server no longer has keeps routing on the installed copy.
             RevalidationResult.NotModified, RevalidationResult.Gone -> {
-                writeRecord(name, RoutingTileRecord(kept, clock()))
+                stampChecked(name, kept)
                 TileRefreshResult.UNCHANGED
             }
 
@@ -376,7 +376,7 @@ internal class RoutingTileStore(
 
                     // Gone by the time of the download: the installed tile stays, checked now, as after a 304.
                     TileFetchResult.NO_DATA -> {
-                        writeRecord(name, RoutingTileRecord(kept, clock()))
+                        stampChecked(name, kept)
                         TileRefreshResult.UNCHANGED
                     }
 
@@ -405,7 +405,7 @@ internal class RoutingTileStore(
     ): TileFetchResult =
         when (val probe = feed.probe(tileUrl(name))) {
             is ProbeResult.Found -> install(name, probe.file, onProgress)
-            ProbeResult.Gone -> TileFetchResult.NO_DATA.also { writeRecord(name, RoutingTileRecord(null, clock())) }
+            ProbeResult.Gone -> TileFetchResult.NO_DATA.also { stampChecked(name, null) }
             ProbeResult.SizeUnknown, ProbeResult.Unavailable -> TileFetchResult.NETWORK_FAILED
         }
 
@@ -481,7 +481,7 @@ internal class RoutingTileStore(
             TransferResult.Gone -> {
                 pendingFile(name).delete()
                 // An installed tile stays; only a tile never installed is marked as having no data.
-                if (!dataFile(name).isFile) writeRecord(name, RoutingTileRecord(null, clock()))
+                if (!dataFile(name).isFile) stampChecked(name, null)
                 TileFetchResult.NO_DATA
             }
         }
@@ -517,7 +517,7 @@ internal class RoutingTileStore(
         pendingFile(name).delete()
         return if (committed) {
             // A tile whose record could not be written still routes; its next check compares it by a plain look.
-            writeRecord(name, RoutingTileRecord(file, clock()))
+            stampChecked(name, file)
             TileFetchResult.INSTALLED
         } else {
             TileFetchResult.STORAGE_FAILED
@@ -545,13 +545,15 @@ internal class RoutingTileStore(
 
     private fun pendingOrNull(name: String): RemoteFile? = pendingFile(name).decodedOrNull(RemoteFile.serializer())
 
-    private fun writeRecord(
+    // A record counts the tile as checked now, by [clock]: the clock [isDue] compares against, whose guard for a clock
+    // set back holds only while every record is dated by it.
+    private fun stampChecked(
         name: String,
-        record: RoutingTileRecord,
+        file: RemoteFile?,
     ): Boolean =
         writeAtomically(
             recordFile(name),
-            RecordJson.encodeToString(RoutingTileRecord.serializer(), record).toByteArray(),
+            RecordJson.encodeToString(RoutingTileRecord.serializer(), RoutingTileRecord(file, clock())).toByteArray(),
         )
 
     private fun writePending(
