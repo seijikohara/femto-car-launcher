@@ -140,14 +140,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         requestRuntimePermissions()
         observeBackgroundRanging()
-        // Keep the cached fullscreen choice in sync so onWindowFocusChanged can
-        // re-hide the bars after focus returns from another Activity.
-        lifecycleScope.launch {
-            displayPreferences.settings
-                .map { it.fullscreen }
-                .distinctUntilChanged()
-                .collect { fullscreenSetting = it }
-        }
         setContent {
             // User display settings override the locale/system defaults; the theme
             // + font feed FemtoTheme, the units + clock feed the dashboard.
@@ -213,8 +205,9 @@ class MainActivity : ComponentActivity() {
                 }
             // Drive the system bars from the persisted fullscreen choice. This
             // fires only on a setting change; onWindowFocusChanged handles the
-            // focus-regain case.
+            // focus-regain case from the cached copy set here.
             LaunchedEffect(settings.fullscreen) {
+                fullscreenSetting = settings.fullscreen
                 applyFullscreen(settings.fullscreen)
             }
             LaunchedEffect(settings.keepScreenOn) {
