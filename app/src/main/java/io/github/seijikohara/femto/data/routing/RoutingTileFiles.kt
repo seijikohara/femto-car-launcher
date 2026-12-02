@@ -1,11 +1,14 @@
 package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
+import android.util.Log
 import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.writeAtomically
 import kotlinx.serialization.KSerializer
 import java.io.File
+
+private const val TAG = "RoutingTileFiles"
 
 private const val ROUTING_DIR = "routing"
 private const val SEGMENTS_DIR = "segments"
@@ -50,7 +53,7 @@ internal class RoutingTileFiles(
         writeAtomically(
             recordFile(name),
             LenientJson.encodeToString(RoutingTileRecord.serializer(), RoutingTileRecord(file, clock())).toByteArray(),
-        )
+        ).also { written -> if (!written) Log.w(TAG, "tile record not written") }
 
     fun writePending(
         name: String,
@@ -69,5 +72,7 @@ internal fun File.deletedOrAbsent(): Boolean = delete() || !exists()
 // A record that cannot be read counts as none: the tile is then fetched or checked again, which rewrites it.
 private fun <T> File.decodedOrNull(serializer: KSerializer<T>): T? =
     takeIf { it.isFile }?.let { file ->
-        runCatching { LenientJson.decodeFromString(serializer, file.readText()) }.getOrNull()
+        runCatching { LenientJson.decodeFromString(serializer, file.readText()) }
+            .onFailure { Log.w(TAG, "unreadable tile record ignored: ${it.javaClass.simpleName}") }
+            .getOrNull()
     }

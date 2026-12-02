@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Log
 import io.github.seijikohara.femto.data.common.ProcessSingleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+
+private const val TAG = "CandidateFinder"
 
 /**
  * The share of a route's points on an earlier candidate's line from which it counts as nearly the same road. BRouter's
@@ -233,6 +236,7 @@ internal class CandidateFinder(
             throw e
         } catch (e: Exception) {
             // An uncaught failure here would end the launcher's process, which runs the home screen.
+            Log.w(TAG, "alternative search failed: ${e.javaClass.simpleName}")
             RouteResult.Failed(e.message ?: e.toString())
         }
 

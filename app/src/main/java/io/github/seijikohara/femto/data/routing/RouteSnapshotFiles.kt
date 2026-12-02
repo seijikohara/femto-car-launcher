@@ -65,7 +65,9 @@ internal class RouteSnapshotFiles(
     /** The last-driven stamp in epoch milliseconds, or null when there is none or it cannot be read, which is deleted. */
     fun readStampOrNull(): Long? =
         stampFile.takeIf(File::isFile)?.let { file ->
-            runCatching { file.readText().trim().toLong() }.getOrNull() ?: null.also { file.delete() }
+            runCatching { file.readText().trim().toLong() }
+                .onFailure { Log.w(TAG, "unreadable route stamp deleted: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: null.also { file.delete() }
         }
 
     /** Replace the last-driven stamp with [epochMs], and report whether it was replaced; the snapshot stays as it is. */
