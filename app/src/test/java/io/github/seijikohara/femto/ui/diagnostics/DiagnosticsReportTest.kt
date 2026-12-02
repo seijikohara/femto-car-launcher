@@ -7,6 +7,10 @@ import io.github.seijikohara.femto.data.diagnostics.FactValue
 import io.github.seijikohara.femto.data.diagnostics.PermissionRow
 import io.github.seijikohara.femto.data.diagnostics.SectionId
 import io.github.seijikohara.femto.data.diagnostics.SectionPayload
+import io.github.seijikohara.femto.data.diagnostics.formatEpochMillis
+import io.github.seijikohara.femto.data.diagnostics.weatherFact
+import io.github.seijikohara.femto.data.weather.WeatherAttempt
+import io.github.seijikohara.femto.data.weather.WeatherOutcome
 import org.junit.Test
 import java.util.TimeZone
 import kotlin.test.assertEquals
@@ -16,6 +20,9 @@ import kotlin.test.assertTrue
 class DiagnosticsReportTest {
     // 2026-07-03 03:04:05 UTC — the assertion checks presence/shape, not zone.
     private val generatedAt = 1_782_097_445_000L
+
+    // A minute before generatedAt: the weather refresh the report describes.
+    private val weatherAttemptMs = generatedAt - 60_000L
 
     private fun sections(vararg overrides: DiagnosticSection): List<DiagnosticSection> {
         val byId = overrides.associateBy { it.id }
@@ -207,6 +214,7 @@ class DiagnosticsReportTest {
                             DiagnosticFact("VPN", FactValue.Status("none", FactHealth.OK)),
                             DiagnosticFact("Note", FactValue.Status("steady", FactHealth.INFO)),
                             DiagnosticFact("Transports", FactValue.Text("Wi-Fi")),
+                            weatherFact(WeatherAttempt(WeatherOutcome.Refused(403), weatherAttemptMs)),
                         ),
                     ),
                 ),
@@ -262,6 +270,7 @@ class DiagnosticsReportTest {
                 "- Permissions: Notification listener: disabled",
                 "- Network: Online: OFFLINE",
                 "- Network: Metered: yes",
+                "- Network: Weather: refused: HTTP 403 (last refresh ${formatEpochMillis(weatherAttemptMs)})",
                 "- Storage: Collection: UNAVAILABLE",
                 "- Map: WebGL 2: unavailable (OpenGL ES 2.0, needs 3.0)",
                 "- Map: Last failure: no-webgl-context (90s ago)",
@@ -308,6 +317,7 @@ class DiagnosticsReportTest {
                 "- VPN: none",
                 "- Note: steady",
                 "- Transports: Wi-Fi",
+                "- Weather: refused: HTTP 403 (last refresh ${formatEpochMillis(weatherAttemptMs)})",
                 "",
                 "## Location & sensors",
                 "",

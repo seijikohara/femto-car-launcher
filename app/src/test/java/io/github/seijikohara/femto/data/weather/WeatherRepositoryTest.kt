@@ -253,6 +253,164 @@ class WeatherRepositoryTest {
         }
 
     @Test
+    fun `records a fetch with the time of its attempt`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.Fetched, NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
+    fun `records a refusal with the service's HTTP code`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setResponseCode(500))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.Refused(500), NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
+    fun `records an answer without a current temperature as a failure`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setBody("""{ "properties": { "timeseries": [] } }"""))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                assertNull(awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(
+                listOf(WeatherAttempt(WeatherOutcome.Failed("no usable forecast entry"), NOW.toEpochMilli())),
+                attempts,
+            )
+        }
+
+    @Test
+    fun `an answer the mapping cannot read is recorded as a failure, not thrown`() =
+        runTest(io) {
+            // Instant.parse accepts a year past LocalDateTime's range, and
+            // placing it in a zone then throws a DateTimeException.
+            server.enqueue(MockResponse().setBody(OUT_OF_RANGE_TIME_BODY))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                assertNull(awaitItem())
+                awaitComplete()
+            }
+
+            assertEquals(
+                listOf(WeatherAttempt(WeatherOutcome.Failed("DateTimeException"), NOW.toEpochMilli())),
+                attempts,
+            )
+        }
+
+    @Test
+    fun `records waiting for a fix while no fix has arrived`() =
+        runTest(io) {
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(null),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.NoFix, NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
+    fun `a fix lost after an attempt keeps that attempt's outcome`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setResponseCode(500))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation(), null),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.Refused(500), NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
     fun `throttles outage retries within the minimum retry interval to a single request`() =
         runTest(io) {
             // Sustained outage: every forecast call fails.
@@ -482,6 +640,19 @@ class WeatherRepositoryTest {
               "properties": {
                 "timeseries": [
                   { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 0.4, "probability_of_precipitation": 17.4 } }, "next_6_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 3.0, "probability_of_precipitation": 90.0 } } } }
+                ]
+              }
+            }
+        """
+
+        // A readable current entry beside an hourly entry whose time lies past
+        // the last year a local date can hold.
+        const val OUT_OF_RANGE_TIME_BODY = """
+            {
+              "properties": {
+                "timeseries": [
+                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" } } } },
+                  { "time": "+1000000000-01-01T00:00:00Z", "data": { "instant": { "details": { "air_temperature": 13.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" } } } }
                 ]
               }
             }
