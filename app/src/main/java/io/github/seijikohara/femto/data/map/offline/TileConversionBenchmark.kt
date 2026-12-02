@@ -109,15 +109,15 @@ internal fun nearestRankMs(
     percent: Int,
 ): Double = sortedMs[((percent * sortedMs.size + 99) / 100 - 1).coerceIn(0, sortedMs.size - 1)]
 
-/** Null when [samples] is empty. Runs on the caller's dispatcher; cancellable between conversions. */
+/** Aborted when [samples] is empty. Runs on the caller's dispatcher; cancellable between conversions. */
 internal suspend fun runTileConversionBenchmark(
     samples: List<BenchmarkSample>,
     cores: Int,
     elapsedRealtimeMs: () -> Long,
     nanoTime: () -> Long = System::nanoTime,
     convert: (zoom: Int, tile: ByteArray) -> ByteArray? = ShortbreadConverter::convertOrNull,
-): TileBenchmarkOutcome? {
-    if (samples.isEmpty()) return null
+): TileBenchmarkOutcome {
+    if (samples.isEmpty()) return TileBenchmarkOutcome.Aborted("no samples")
 
     fun timed(sample: BenchmarkSample): Timing {
         val start = nanoTime()
@@ -199,13 +199,8 @@ internal suspend fun runAndRecordTileBenchmark(
             TileBenchmarkResults.record(TileBenchmarkOutcome.Aborted("samples could not be read"))
             return
         }
-    if (samples.isEmpty()) {
-        TileBenchmarkResults.record(TileBenchmarkOutcome.Aborted("no samples"))
-        return
-    }
     try {
-        runTileConversionBenchmark(samples, cores, elapsedRealtimeMs, nanoTime, convert)
-            ?.let(TileBenchmarkResults::record)
+        TileBenchmarkResults.record(runTileConversionBenchmark(samples, cores, elapsedRealtimeMs, nanoTime, convert))
     } catch (e: CancellationException) {
         TileBenchmarkResults.record(TileBenchmarkOutcome.Aborted("interrupted"))
         throw e

@@ -114,12 +114,6 @@ class TileConversionBenchmarkTest {
         }
 
     @Test
-    fun `no samples means no outcome`() =
-        runTest {
-            assertNull(runTileConversionBenchmark(emptyList(), cores = 1, elapsedRealtimeMs = { 0L }))
-        }
-
-    @Test
     fun `cancelling the caller stops the run`() =
         runTest {
             var conversions = 0
