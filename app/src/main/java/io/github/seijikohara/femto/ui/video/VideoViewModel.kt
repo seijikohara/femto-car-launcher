@@ -110,7 +110,7 @@ internal class VideoViewModel(
      * does not drop the window state an open panel depends on.
      */
     val pictureVisible: StateFlow<Boolean> =
-        videoPictureVisibleFlow(motion, store.settings.map { it.hidePictureWhileDriving })
+        videoPictureVisibleFlow(motion, settings.map { it.hidePictureWhileDriving })
             .stateIn(viewModelScope, WhileUiSubscribedFresh, false)
 
     init {

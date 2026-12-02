@@ -318,6 +318,23 @@ class VideoViewModelTest {
         }
 
     @Test
+    fun `a settings read that fails hides the picture while driving and throws nothing`() =
+        runTest(dispatcher) {
+            val failing = FakeVideoSettingsStore(readFailure = IllegalStateException("unreadable"))
+            motion.value = VehicleMotion.PARKED
+            val viewModel = viewModel(store = failing)
+            subscribe(viewModel)
+            advanceTimeBy(VIDEO_PICTURE_STOP_DWELL_MS)
+            runCurrent()
+            assertTrue(viewModel.pictureVisible.value)
+
+            motion.value = VehicleMotion.MOVING
+            runCurrent()
+
+            assertFalse(viewModel.pictureVisible.value)
+        }
+
+    @Test
     fun `playback keeps going with no one watching the window`() =
         runTest(dispatcher) {
             enableWith(FILE)
@@ -349,14 +366,16 @@ class VideoViewModelTest {
         store.setSourceUri(uri)
     }
 
-    private fun viewModel(grants: FakeVideoSourceGrants = this.grants) =
-        VideoViewModel(
-            store = store,
-            grants = grants,
-            motion = motion,
-            player = player,
-            ioDispatcher = dispatcher,
-        )
+    private fun viewModel(
+        grants: FakeVideoSourceGrants = this.grants,
+        store: FakeVideoSettingsStore = this.store,
+    ) = VideoViewModel(
+        store = store,
+        grants = grants,
+        motion = motion,
+        player = player,
+        ioDispatcher = dispatcher,
+    )
 
     private fun TestScope.subscribe(viewModel: VideoViewModel) {
         backgroundScope.launch { viewModel.uiState.collect {} }
