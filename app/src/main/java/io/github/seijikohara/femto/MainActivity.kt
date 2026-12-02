@@ -484,7 +484,7 @@ class MainActivity : ComponentActivity() {
 
 // The one log tag of the launcher's Activity code, shared by the helpers split
 // out of MainActivity so their lines keep the tag they always had.
-internal const val TAG = "MainActivity"
+internal const val MAIN_ACTIVITY_TAG = "MainActivity"
 
 // Upper bound on how long the splash may wait for the first font resolution
 // (see the fontsReady field). Far above a disk resolve, far below a painful

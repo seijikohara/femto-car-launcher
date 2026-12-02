@@ -62,7 +62,7 @@ internal class BackgroundRangingController(
     // must degrade to no background tracking, never crash the launcher.
     private fun startBackgroundRanging() {
         runCatching { TripTrackingService.start(activity) }
-            .onFailure { Log.w(TAG, "background ranging service start rejected", it) }
+            .onFailure { Log.w(MAIN_ACTIVITY_TAG, "background ranging service start rejected", it) }
     }
 
     // The foreground service runs without it, but the ongoing trip notification
