@@ -32,8 +32,11 @@ abstract class MatrixContentProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor {
         val columns = projection.orEmpty()
+        // Read the rows before opening the cursor: a fake whose rows() throws
+        // would otherwise leave an unclosed cursor behind.
+        val rows = rows(columns)
         return MatrixCursor(columns).apply {
-            rows(columns).forEach { row -> addRow(columns.map { column -> row[column] }) }
+            rows.forEach { row -> addRow(columns.map { column -> row[column] }) }
         }
     }
 
