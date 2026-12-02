@@ -19,8 +19,8 @@ private const val TAG = "TurnSpeaker"
 
 // A prompt not reported ended this long after the engine accepted it counts as cut short. The longest sentence takes a
 // few seconds to say; an engine whose process dies mid-prompt reports nothing, and without a bound the sound would stay
-// lowered for the rest of the route.
-private const val PROMPT_MAX_MS = 15_000L
+// lowered for the rest of the route. Internal so tests probe both sides of it.
+internal const val PROMPT_MAX_MS = 15_000L
 
 /** One opened engine. */
 internal interface SpeechSession {

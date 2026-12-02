@@ -239,7 +239,7 @@ class TurnSpeakerTest {
             runCurrent()
             speaker.say("Turn left.", label = "final at 80 m")
             runCurrent()
-            advanceTimeBy(PROMPT_BOUND_MS - 1)
+            advanceTimeBy(PROMPT_MAX_MS - 1)
             runCurrent()
             val justBefore = focus.releases
 
@@ -266,7 +266,7 @@ class TurnSpeakerTest {
             session.end(0, played = true)
             runCurrent()
 
-            advanceTimeBy(2 * PROMPT_BOUND_MS)
+            advanceTimeBy(2 * PROMPT_MAX_MS)
             runCurrent()
 
             assertEquals(
@@ -289,7 +289,7 @@ class TurnSpeakerTest {
             speaker.say("Turn left.", label = "final at 80 m")
             runCurrent()
 
-            advanceTimeBy(PROMPT_BOUND_MS - 10_000 + 1_000)
+            advanceTimeBy(PROMPT_MAX_MS - 10_000 + 1_000)
             runCurrent()
             val pastTheFirstBound = focus.releases
             advanceTimeBy(10_000)
@@ -616,7 +616,7 @@ class TurnSpeakerTest {
             speaker.say("Turn left.", label = "final at 80 m")
             runCurrent()
 
-            advanceTimeBy(PROMPT_BOUND_MS + 1)
+            advanceTimeBy(PROMPT_MAX_MS + 1)
             runCurrent()
 
             assertEquals(1, focus.releases)
@@ -855,8 +855,5 @@ class TurnSpeakerTest {
     private companion object {
         const val ENGINE = "com.example.tts"
         const val DEFAULT_ENGINE = "com.example.default"
-
-        // The speaker's own bound on a prompt, as its tests see it: a prompt of a few seconds has long ended by then.
-        const val PROMPT_BOUND_MS = 15_000L
     }
 }
