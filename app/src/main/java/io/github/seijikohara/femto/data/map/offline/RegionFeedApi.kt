@@ -22,7 +22,7 @@ import java.net.HttpURLConnection.HTTP_OK
 
 private const val TAG = "RegionFeedApi"
 
-internal const val REGION_INDEX_URL = "https://download.geofabrik.de/index-v1.json"
+internal const val REGION_INDEX_URL = "${REGION_HOST_PREFIX}index-v1.json"
 
 /**
  * The largest index body kept. The real index is a few megabytes; a body past
