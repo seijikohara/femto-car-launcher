@@ -4,11 +4,11 @@ import android.content.Context
 import android.location.Address
 import android.location.Geocoder
 import android.util.Log
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "PlaceLocator"
 
@@ -53,7 +53,7 @@ internal class PlatformPlaceLocator(
             PlaceLookup.Failed
         } else {
             withContext(ioDispatcher) {
-                runCatching {
+                runCatchingUnlessCancelled(onFailure = { error -> Log.w(TAG, "geocode failed", error) }) {
                     // The minSdk-33 listener form; the blocking overload is deprecated from API 33.
                     when (
                         val answer =
@@ -64,11 +64,7 @@ internal class PlatformPlaceLocator(
                         is GeocodeAnswer.Addresses -> answer.list.firstOrNull()?.toLookup() ?: PlaceLookup.NotFound
                         GeocodeAnswer.Error -> PlaceLookup.Failed
                     }
-                }.getOrElse { error ->
-                    if (error is CancellationException) throw error
-                    Log.w(TAG, "geocode failed", error)
-                    PlaceLookup.Failed
-                }
+                }.getOrElse { PlaceLookup.Failed }
             }
         }
 }

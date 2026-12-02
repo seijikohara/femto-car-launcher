@@ -4,11 +4,11 @@ import android.content.Context
 import android.location.Address
 import android.location.Geocoder
 import android.util.Log
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "PlatformReverseGeocoder"
 
@@ -45,7 +45,7 @@ internal class PlatformReverseGeocoder(
             // Construct per request so the current locale (read now, not at
             // construction) governs the returned address language.
             val geocoder = Geocoder(appContext, localeProvider())
-            runCatching {
+            runCatchingUnlessCancelled(onFailure = { Log.w(TAG, "reverse geocode failed", it) }) {
                 // The minSdk-33 async listener variant; the legacy blocking
                 // overload is deprecated on API 33+.
                 when (
@@ -57,9 +57,6 @@ internal class PlatformReverseGeocoder(
                     is GeocodeAnswer.Addresses -> answer.list.firstOrNull()?.toShortAddressOrNull()
                     GeocodeAnswer.Error -> null
                 }
-            }.onFailure {
-                if (it is CancellationException) throw it
-                Log.w(TAG, "reverse geocode failed", it)
             }.getOrNull()
         }
     }

@@ -2,7 +2,7 @@ package io.github.seijikohara.femto.data.location
 
 import android.location.Location
 import android.util.Log
-import kotlinx.coroutines.CancellationException
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,11 +107,9 @@ internal class TrackRecorder(
                     } ?: break
                 batch += next
             }
-            runCatching { dao.insertAll(batch.toList()) }
-                .onFailure { e ->
-                    if (e is CancellationException) throw e
-                    Log.e(TRACK_LOG_TAG, "track-point batch insert failed", e)
-                }
+            runCatchingUnlessCancelled(
+                onFailure = { e -> Log.e(TRACK_LOG_TAG, "track-point batch insert failed", e) },
+            ) { dao.insertAll(batch.toList()) }
             batch.clear()
         }
     }
