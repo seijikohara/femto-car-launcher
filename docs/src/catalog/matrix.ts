@@ -28,6 +28,20 @@ export type Direction = "left" | "right" | "up" | "down";
 const axisById = (manifest: SiteManifest, id: string): Axis | undefined =>
     manifest.axes.find((axis) => axis.id === id);
 
+const labelOf = (
+    manifest: SiteManifest,
+    axisId: string,
+    valueId: string,
+): string =>
+    manifest.axes
+        .find((axis) => axis.id === axisId)
+        ?.values.find((value) => value.id === valueId)?.label ?? valueId;
+
+export const caption = (manifest: SiteManifest, entry: SiteEntry): string =>
+    manifest.axes
+        .map((axis) => labelOf(manifest, axis.id, entry.values[axis.id] ?? ""))
+        .join(" · ");
+
 const firstValueId = (axis: Axis): string => axis.values[0]?.id ?? "";
 
 const fixedFor = (

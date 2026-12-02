@@ -33,9 +33,10 @@ import {
     type Channel,
     type Resolution,
 } from "./channels";
-import type { Axis, SiteEntry, SiteManifest } from "./manifest";
+import type { Axis, SiteManifest } from "./manifest";
 import {
     buildMatrix,
+    caption,
     neighbourId,
     parseState,
     serializeState,
@@ -112,20 +113,6 @@ const isFormControl = (target: EventTarget | null): boolean =>
     target instanceof HTMLInputElement ||
     target instanceof HTMLSelectElement ||
     target instanceof HTMLTextAreaElement;
-
-const labelOf = (
-    manifest: SiteManifest,
-    axisId: string,
-    valueId: string,
-): string =>
-    manifest.axes
-        .find((axis) => axis.id === axisId)
-        ?.values.find((value) => value.id === valueId)?.label ?? valueId;
-
-const caption = (manifest: SiteManifest, entry: SiteEntry): string =>
-    manifest.axes
-        .map((axis) => labelOf(manifest, axis.id, entry.values[axis.id] ?? ""))
-        .join(" · ");
 
 interface StateProps {
     manifest: SiteManifest;
