@@ -6,7 +6,6 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -23,8 +22,8 @@ import android.telephony.SignalStrength
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
-import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import io.github.seijikohara.femto.data.common.broadcastFlow
 import io.github.seijikohara.femto.data.common.hasBluetoothConnectPermission
 import io.github.seijikohara.femto.data.common.hasReadPhoneStatePermission
 import io.github.seijikohara.femto.data.location.LocationRepository
@@ -435,31 +434,15 @@ internal class SystemStatusRepository(
             SystemPermissionSignals.refreshes.map { readBluetooth(bluetoothManager?.adapter) },
         )
 
-    private fun bluetoothBroadcastFlow(): Flow<BluetoothReading> =
-        callbackFlow {
-            val adapter: BluetoothAdapter? = bluetoothManager?.adapter
-            trySend(readBluetooth(adapter))
-
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(
-                    c: Context?,
-                    intent: Intent?,
-                ) {
-                    trySend(readBluetooth(adapter))
-                }
-            }
-            val filter = IntentFilter().apply {
-                addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
-                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
-            }
-            ContextCompat.registerReceiver(
-                context,
-                receiver,
-                filter,
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-            awaitClose { context.unregisterReceiver(receiver) }
+    // The read ignores the intent, so the first reading is the adapter state
+    // read right after registration.
+    private fun bluetoothBroadcastFlow(): Flow<BluetoothReading> {
+        val filter = IntentFilter().apply {
+            addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
+        return context.broadcastFlow(filter) { readBluetooth(bluetoothManager?.adapter) }
+    }
 
     @SuppressLint("MissingPermission") // Permission is checked via hasBluetoothConnectPermission().
     private fun readBluetooth(adapter: BluetoothAdapter?): BluetoothReading {
@@ -483,33 +466,17 @@ internal class SystemStatusRepository(
     }
 
     private fun batteryFlow(): Flow<BatteryReading> =
-        callbackFlow {
-            val emit: (Intent?) -> Unit = { intent ->
-                if (intent != null) {
-                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-                    // Null when the reading is unavailable; clamp the valid value here
-                    // so this SSOT is the only place the 0..100 range is enforced.
-                    val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
-                    val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-                    trySend(BatteryReading(percent = percent, charging = plugged != 0))
-                }
-            }
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(
-                    c: Context?,
-                    intent: Intent?,
-                ) = emit(intent)
-            }
-            val sticky = ContextCompat.registerReceiver(
-                context,
-                receiver,
-                IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-            emit(sticky)
-            awaitClose { context.unregisterReceiver(receiver) }
-        }
+        context.broadcastFlow(IntentFilter(Intent.ACTION_BATTERY_CHANGED)) { it?.toBatteryReading() }
+
+    private fun Intent.toBatteryReading(): BatteryReading {
+        val level = getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        // Null when the reading is unavailable; clamp the valid value here
+        // so this SSOT is the only place the 0..100 range is enforced.
+        val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+        val plugged = getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        return BatteryReading(percent = percent, charging = plugged != 0)
+    }
 
     private data class BatteryReading(
         val percent: Int?,
