@@ -10,8 +10,8 @@ export interface SiteConfig {
     ogImage: string;
     /** BCP47 language tag for <html lang>. */
     lang: string;
-    /** og:locale value; derived from `lang` when omitted. */
-    ogLocale?: string;
+    /** og:locale value (language_REGION, e.g. en_US). */
+    ogLocale: string;
     theme: {
         defaultColorMode: "light" | "dark" | "system";
         showThemeToggle: boolean;
@@ -80,28 +80,5 @@ const siteConfig: SiteConfig = {
     nightlyRelease:
         "https://github.com/seijikohara/femto-car-launcher/releases/tag/nightly",
 };
-
-// Conventional region for language-only BCP47 tags, so 'en' → 'en_US' rather
-// than 'en_EN'. Set `ogLocale` explicitly for exact control.
-const COMMON_REGIONS: Record<string, string> = {
-    en: "US",
-    ja: "JP",
-    zh: "CN",
-    fr: "FR",
-    de: "DE",
-    es: "ES",
-    pt: "PT",
-    ko: "KR",
-    it: "IT",
-};
-
-export function deriveOgLocale(lang: string): string {
-    const [language = lang, region] = lang.split("-");
-    const fallbackRegion = COMMON_REGIONS[language.toLowerCase()] ?? language;
-    return `${language}_${(region ?? fallbackRegion).toUpperCase()}`;
-}
-
-export const resolvedOgLocale =
-    siteConfig.ogLocale ?? deriveOgLocale(siteConfig.lang);
 
 export default siteConfig;
