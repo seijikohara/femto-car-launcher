@@ -1,19 +1,36 @@
 package io.github.seijikohara.femto.data.fonts
 
+import io.github.seijikohara.femto.testfixtures.CANCEL_WAIT_MS
 import io.github.seijikohara.femto.testfixtures.FakeFontFaceStore
 import io.github.seijikohara.femto.testfixtures.FakeFontSelectionStore
 import io.github.seijikohara.femto.testfixtures.fontRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -367,5 +384,99 @@ class FontRepositoryTest {
             assertNotNull(repository.resolved.value.latin)
         }
 
+    @Test
+    fun `each retry of a failed family runs a new pass`() =
+        runTest {
+            val cache = FakeFontFaceStore().apply { failing += "Inter" }
+            val repository =
+                fontRepository(
+                    catalogFile(),
+                    cache,
+                    FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))),
+                )
+            runCurrent()
+
+            repeat(2) {
+                repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("Inter"))
+                runCurrent()
+            }
+
+            assertEquals(listOf("Inter", "Inter", "Inter"), cache.downloads)
+        }
+
+    // Real threads over the real cache: the font file request blocks on the server while the scan lands.
+    @Test
+    fun `the installed font scan landing does not restart a Google font download`() {
+        val planRequests = AtomicInteger()
+        val fileRequests = AtomicInteger()
+        val fileRequested = CountDownLatch(1)
+        val releaseFile = CountDownLatch(1)
+        val server = MockWebServer()
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    when (request.path) {
+                        "/download/list?family=Inter" -> {
+                            planRequests.incrementAndGet()
+                            MockResponse().setBody(variableManifest(server.url("/vf.ttf").toString()))
+                        }
+
+                        "/vf.ttf" -> {
+                            fileRequests.incrementAndGet()
+                            fileRequested.countDown()
+                            releaseFile.await(CANCEL_WAIT_MS, TimeUnit.MILLISECONDS)
+                            MockResponse().setBody("not really a ttf")
+                        }
+
+                        else -> {
+                            MockResponse().setResponseCode(404)
+                        }
+                    }
+            }
+        server.start()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val scan = CompletableDeferred<List<SystemFontFamily>>()
+            val api = GoogleFontsApi(OkHttpClient(), server.url("/").toString(), ioDispatcher = Dispatchers.IO)
+            val repository =
+                FontRepository(
+                    api = FontCatalogSource { null },
+                    cache = FontCache(tempFolder.newFolder("google_fonts"), api).asFaceStore(),
+                    preferences = FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))),
+                    systemFontSource = SystemFontSource { scan.await() },
+                    catalogFile = catalogFile(),
+                    scope = scope,
+                    ioDispatcher = Dispatchers.IO,
+                )
+            assertTrue(fileRequested.await(CANCEL_WAIT_MS, TimeUnit.MILLISECONDS))
+
+            scan.complete(listOf(SystemFontFamily("Roboto", emptyList(), supportsLatin = true, supportsCjk = false)))
+            val resolved =
+                runBlocking {
+                    withTimeout(CANCEL_WAIT_MS) { repository.systemFonts.first { it.isNotEmpty() } }
+                    // A restarted pass would ask for the plan again at once; give it the time to.
+                    withTimeoutOrNull(RESTART_WAIT_MS) { while (planRequests.get() < 2) delay(10) }
+                    releaseFile.countDown()
+                    withTimeout(CANCEL_WAIT_MS) { repository.resolved.first { it.latin != null } }
+                }
+
+            assertEquals(1, planRequests.get())
+            assertEquals(1, fileRequests.get())
+            assertIs<CachedFont.Variable>(resolved.latin)
+        } finally {
+            releaseFile.countDown()
+            scope.cancel()
+            server.shutdown()
+        }
+    }
+
+    private fun variableManifest(fileUrl: String): String =
+        """{"manifest": {"fileRefs": [{"filename": "Inter-VariableFont_wght.ttf", "url": "$fileUrl"}]}}"""
+
     private fun catalogFile(): File = File(tempFolder.root, "catalog.json")
+
+    private companion object {
+        // How long, in real time, the scan test waits for a restarted pass to ask for the plan again.
+        const val RESTART_WAIT_MS = 1_000L
+    }
 }
