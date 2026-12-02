@@ -2,13 +2,13 @@ package io.github.seijikohara.femto.data.weather
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
+import io.github.seijikohara.femto.data.common.download.requestTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.net.HttpURLConnection
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
@@ -75,11 +75,10 @@ internal class MetNorwayApi(
             }
             runCatching {
                 val request =
-                    Request
-                        .Builder()
-                        .url(apiUrl(FORECAST_PATH) + "?lat=${coordinate(latitude)}&lon=${coordinate(longitude)}")
-                        .header("User-Agent", userAgent)
-                        .build()
+                    requestTo(
+                        apiUrl(FORECAST_PATH) + "?lat=${coordinate(latitude)}&lon=${coordinate(longitude)}",
+                        userAgent,
+                    ).build()
                 client.newCall(request).execute().use { response ->
                     when {
                         response.code == HTTP_TOO_MANY_REQUESTS -> {

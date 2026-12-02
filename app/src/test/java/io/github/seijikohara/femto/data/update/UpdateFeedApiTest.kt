@@ -243,6 +243,17 @@ class UpdateFeedApiTest {
         }
 
     @Test
+    fun `download sends the identifying User-Agent`() =
+        runTest {
+            val body = apkBody(100)
+            server.enqueue(MockResponse().setBody(body))
+
+            newApi().download(apkUrl(), target(), body.length.toLong()) {}
+
+            assertEquals(USER_AGENT, server.takeRequest().getHeader("User-Agent"))
+        }
+
+    @Test
     fun `an APK request redirected elsewhere on the server is followed`() =
         runTest {
             val body = apkBody(100_000)

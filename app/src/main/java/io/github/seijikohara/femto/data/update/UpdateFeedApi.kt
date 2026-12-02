@@ -5,10 +5,10 @@ import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
 import io.github.seijikohara.femto.data.common.download.FileWriteException
 import io.github.seijikohara.femto.data.common.download.copyChunks
 import io.github.seijikohara.femto.data.common.download.openForWriting
+import io.github.seijikohara.femto.data.common.download.requestTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 import java.net.HttpURLConnection
 import kotlin.coroutines.cancellation.CancellationException
@@ -110,11 +110,7 @@ internal class UpdateFeedApi(
                 return@withContext FeedResult.Unavailable(UpdateFailure.RATE_LIMITED)
             }
             runCatching {
-                val request = Request
-                    .Builder()
-                    .url(manifestUrl(channel))
-                    .header("User-Agent", userAgent)
-                    .build()
+                val request = requestTo(manifestUrl(channel), userAgent).build()
                 client.newCall(request).execute().use { response ->
                     when {
                         response.code == HttpURLConnection.HTTP_NOT_FOUND -> {
@@ -180,11 +176,7 @@ internal class UpdateFeedApi(
         withContext(Dispatchers.IO) {
             val part = File(target.parentFile, target.name + ".part")
             runCatching {
-                val request = Request
-                    .Builder()
-                    .url(url)
-                    .header("User-Agent", userAgent)
-                    .build()
+                val request = requestTo(url, userAgent).build()
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         Log.w(TAG, "download HTTP ${response.code}")
