@@ -375,3 +375,13 @@ internal const val MIN_MOVING_SPEED_MS = 0.5
 // GPX exporter's segment split shares the trip math's definition of a gap
 // (SSOT for the window).
 internal const val MAX_GAP_SECONDS = 60.0
+
+/**
+ * Return whether two recorded wall-clock stamps lie more than [MAX_GAP_SECONDS] apart. The GPX
+ * exporter's `<trkseg>` split and the trip view's strip split share this one comparison, so the
+ * two can never break a track at different places.
+ */
+internal fun isTrackGap(
+    previousTimeMs: Long,
+    timeMs: Long,
+): Boolean = timeMs - previousTimeMs > (MAX_GAP_SECONDS * 1_000).toLong()
