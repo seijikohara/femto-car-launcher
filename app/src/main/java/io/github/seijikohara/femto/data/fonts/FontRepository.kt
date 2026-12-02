@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.ProcessSingleton
+import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -161,7 +162,11 @@ internal class FontRepository internal constructor(
 
     init {
         scope.launch {
-            _systemFonts.value = withContext(ioDispatcher) { systemFontSource.families() }
+            // An uncaught failure here would end the process; a failed scan lists no installed fonts
+            // instead, and still marks the scan finished so a SystemFont selection settles.
+            runCatchingUnlessCancelled(onFailure = { Log.w(TAG, "installed font scan failed; listing none", it) }) {
+                _systemFonts.value = withContext(ioDispatcher) { systemFontSource.families() }
+            }
             systemFontsLoaded.value = true
         }
     }
@@ -185,30 +190,37 @@ internal class FontRepository internal constructor(
         ) { selection, _, systemFonts, fontsLoaded ->
             Triple(selection, systemFonts, fontsLoaded)
         }.mapLatest { (selection, systemFonts, fontsLoaded) ->
-            // A failed family that is no longer selected has no retry surface;
-            // drop it so the picker does not flag a stale row.
-            _downloadFailed.update { failed -> failed intersect selection.googleFamilies }
-            // Not cancellable: every pass that starts evicts, so the directories
-            // removed depend only on the selections seen, not on whether the
-            // next one arrived before the I/O thread picked this up. mapLatest
-            // joins a cancelled pass before starting the next, so two
-            // evictions never overlap.
-            withContext(ioDispatcher + NonCancellable) {
-                cache.evictExcept(selection.googleFamilies, alsoProtect = _downloading.value)
-            }
-            ResolvedFonts(
-                latin = resolveSlot(selection.latin, systemFonts),
-                cjk = resolveSlot(selection.cjk, systemFonts),
-            ).also {
-                // Settle only when this pass could resolve every selected slot
-                // for real: a SystemFont slot matched before enumeration lands
-                // falls back now and swaps a moment later — exactly the
-                // post-splash reflow the signal exists to prevent.
-                val systemFontPending =
-                    !fontsLoaded &&
-                        (selection.latin is FontSource.SystemFont || selection.cjk is FontSource.SystemFont)
-                if (!systemFontPending) _resolvedOnce.value = true
-            }
+            // Caught per pass, not with a catch operator after mapLatest: that would end the pipeline,
+            // and no later choice would resolve until the app restarts. A failed pass shows the system font.
+            runCatchingUnlessCancelled(
+                onFailure = { Log.w(TAG, "font resolve pass failed; using the system font", it) },
+            ) {
+                // A failed family that is no longer selected has no retry surface;
+                // drop it so the picker does not flag a stale row.
+                _downloadFailed.update { failed -> failed intersect selection.googleFamilies }
+                // Not cancellable: every pass that starts evicts, so the directories
+                // removed depend only on the selections seen, not on whether the
+                // next one arrived before the I/O thread picked this up. mapLatest
+                // joins a cancelled pass before starting the next, so two
+                // evictions never overlap.
+                withContext(ioDispatcher + NonCancellable) {
+                    cache.evictExcept(selection.googleFamilies, alsoProtect = _downloading.value)
+                }
+                ResolvedFonts(
+                    latin = resolveSlot(selection.latin, systemFonts),
+                    cjk = resolveSlot(selection.cjk, systemFonts),
+                )
+            }.getOrDefault(ResolvedFonts.System)
+                .also {
+                    // Settle only when this pass could resolve every selected slot
+                    // for real: a SystemFont slot matched before enumeration lands
+                    // falls back now and swaps a moment later — exactly the
+                    // post-splash reflow the signal exists to prevent.
+                    val systemFontPending =
+                        !fontsLoaded &&
+                            (selection.latin is FontSource.SystemFont || selection.cjk is FontSource.SystemFont)
+                    if (!systemFontPending) _resolvedOnce.value = true
+                }
         }.stateIn(scope, SharingStarted.Eagerly, ResolvedFonts.System)
 
     private val _catalog = MutableStateFlow<CatalogState>(CatalogState.Idle)

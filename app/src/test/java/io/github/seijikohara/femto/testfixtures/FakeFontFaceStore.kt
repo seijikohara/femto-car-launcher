@@ -17,6 +17,7 @@ import java.io.File
 internal class FakeFontFaceStore : FontFaceStore {
     private val store = mutableMapOf<String, CachedFont>()
     private val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+    private var lookupFailure: Throwable? = null
 
     /** Families whose download resolves to null, as when the network is down. */
     val failing = mutableSetOf<String>()
@@ -37,7 +38,18 @@ internal class FakeFontFaceStore : FontFaceStore {
     fun gateDownload(family: String): CompletableDeferred<Unit> =
         CompletableDeferred<Unit>().also { gates[family] = it }
 
-    override fun cachedFontOrNull(family: String): CachedFont? = store[family]
+    /** Make the next [cachedFontOrNull] throw [error], once, as an unreadable cache directory would. */
+    fun failNextLookup(error: Throwable) {
+        lookupFailure = error
+    }
+
+    override fun cachedFontOrNull(family: String): CachedFont? {
+        lookupFailure?.let { error ->
+            lookupFailure = null
+            throw error
+        }
+        return store[family]
+    }
 
     override suspend fun ensure(family: String): CachedFont? {
         store[family]?.let { return it }

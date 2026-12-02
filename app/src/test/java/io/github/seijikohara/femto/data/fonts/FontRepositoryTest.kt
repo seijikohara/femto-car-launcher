@@ -323,5 +323,49 @@ class FontRepositoryTest {
             assertTrue(repository.resolvedOnce.value)
         }
 
+    @Test
+    fun `a pass the cache fails falls back to the system font and the next choice resolves`() =
+        runTest {
+            val cache = FakeFontFaceStore().apply { failNextLookup(SecurityException("cache unreadable")) }
+            val repository =
+                fontRepository(
+                    catalogFile(),
+                    cache,
+                    FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))),
+                )
+            runCurrent()
+
+            assertEquals(ResolvedFonts.System, repository.resolved.value)
+            assertTrue(repository.resolvedOnce.value)
+
+            repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("Roboto"))
+            runCurrent()
+
+            assertNotNull(repository.resolved.value.latin)
+        }
+
+    @Test
+    fun `a failed installed font scan lists none and the pipeline still resolves`() =
+        runTest {
+            val repository =
+                fontRepository(
+                    catalogFile(),
+                    FakeFontFaceStore(),
+                    FakeFontSelectionStore(FontSelection(latin = FontSource.SystemFont("Roboto"))),
+                    systemFontSource = SystemFontSource { throw SecurityException("fonts unreadable") },
+                )
+            runCurrent()
+
+            // The selection waits for the scan; a failed scan must still count as finished.
+            assertTrue(repository.resolvedOnce.value)
+            assertEquals(emptyList(), repository.systemFonts.value)
+            assertNull(repository.resolved.value.latin)
+
+            repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("Inter"))
+            runCurrent()
+
+            assertNotNull(repository.resolved.value.latin)
+        }
+
     private fun catalogFile(): File = File(tempFolder.root, "catalog.json")
 }
