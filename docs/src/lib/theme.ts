@@ -1,6 +1,7 @@
 // Theme preference shared by the pre-paint script in BaseLayout (which must
-// stay inline and duplicates the read/resolve logic), the SiteHeader island's
-// menu, and the view-transition hook that carries the choice onto the next page.
+// stay inline and duplicates the read/resolve logic, but interpolates the
+// constants below), the SiteHeader island's menu, and the view-transition hook
+// that carries the choice onto the next page.
 export type ThemeMode = "system" | "light" | "dark";
 export type Appearance = "light" | "dark";
 
@@ -10,7 +11,7 @@ export const STORAGE_KEY = "theme";
 // These hex values mirror --background in global.css (light #ffffff / dark
 // #0a0a0a) — change them together; this module runs before the stylesheet
 // is available to read from.
-const THEME_COLOR: Record<Appearance, string> = {
+export const THEME_COLOR: Record<Appearance, string> = {
     dark: "#0a0a0a",
     light: "#ffffff",
 };
