@@ -20,6 +20,8 @@ import io.github.seijikohara.femto.testfixtures.grantNotificationListenerAccess
 import io.github.seijikohara.femto.testfixtures.pushMetadata
 import io.github.seijikohara.femto.testfixtures.pushPlaybackState
 import io.github.seijikohara.femto.testfixtures.startPlaying
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -41,7 +43,8 @@ import kotlin.test.assertTrue
  * covered on their own in MusicSessionMappingTest.
  *
  * The repository confines its session work to Main and hands the result to
- * Dispatchers.Default, so the test needs a main looper that runs by itself:
+ * its default dispatcher (a test dispatcher on the test's scheduler here),
+ * so the test needs a main looper that runs by itself:
  * INSTRUMENTATION_TEST mode gives it one on its own thread, as a device does,
  * and leaves the test thread free to drive the sessions.
  */
@@ -104,7 +107,7 @@ class MusicSessionRepositoryTest {
             sessionManager.addFakeSession(application, RESUMED_PACKAGE, PlaybackState.STATE_PLAYING, metadata = null)
             val remembering = fakeLastPlayedKeeper(store = FakeLastPlayedStore(fakeLastPlayedTrack()))
 
-            MusicSessionRepository(application, remembering, fakeSessionTrace()).stateFlow().test {
+            repository(lastPlayed = remembering).stateFlow().test {
                 assertEquals(MusicCardState.NoActiveSession, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
@@ -173,7 +176,7 @@ class MusicSessionRepositoryTest {
             val remembering = fakeLastPlayedKeeper(store = FakeLastPlayedStore(fakeLastPlayedTrack()))
             val trace = fakeSessionTrace()
 
-            MusicSessionRepository(application, remembering, trace).stateFlow().test {
+            repository(trace, lastPlayed = remembering).stateFlow().test {
                 awaitLastPlayed()
 
                 assertEquals(
@@ -258,8 +261,15 @@ class MusicSessionRepositoryTest {
     // which session reaches the card, and a remembered track would carry over
     // from one test to the next through the real store. Each test gets a trace
     // of its own for the same reason: the process-wide one outlives the test.
-    private fun repository(trace: SessionTraceSink = fakeSessionTrace()) =
-        MusicSessionRepository(application, fakeLastPlayedKeeper(), trace)
+    private fun TestScope.repository(
+        trace: SessionTraceSink = fakeSessionTrace(),
+        lastPlayed: LastPlayedKeeper = fakeLastPlayedKeeper(),
+    ) = MusicSessionRepository(
+        application,
+        lastPlayed,
+        trace,
+        defaultDispatcher = StandardTestDispatcher(testScheduler),
+    )
 
     // Skip the emissions before the card shows [packageName]: the session watch
     // re-emits on callbacks this test does not drive, such as a media3 connect.

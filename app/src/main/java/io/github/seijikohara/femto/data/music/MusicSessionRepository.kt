@@ -14,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.seijikohara.femto.R
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +37,7 @@ internal class MusicSessionRepository(
     // MUSIC diagnostics. The session tests pass a fresh one, as the
     // process-wide trace outlives them.
     private val trace: SessionTraceSink = SessionTrace.processWide,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val sessionManager: MediaSessionManager = checkNotNull(context.getSystemService())
     private val audioManager: AudioManager = checkNotNull(context.getSystemService())
@@ -160,7 +162,7 @@ internal class MusicSessionRepository(
             // What the card finally shows, before the icon joins it.
             .onEach { state -> tracing { trace.recordCard(state.shown()) } }
             .map { it.withSourceIcon() }
-            .flowOn(Dispatchers.Default)
+            .flowOn(defaultDispatcher)
 
     /**
      * Forward a transport command to the active media session. The
