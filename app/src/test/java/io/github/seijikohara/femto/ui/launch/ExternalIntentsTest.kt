@@ -11,6 +11,7 @@ import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.update.UpdateChannel
 import io.github.seijikohara.femto.data.update.releasePageUrl
+import io.github.seijikohara.femto.testfixtures.installGeoMapsApp
 import io.github.seijikohara.femto.ui.assistant.AssistantOption
 import io.github.seijikohara.femto.ui.settings.SettingsDocument
 import org.junit.Test
@@ -144,7 +145,7 @@ class ExternalIntentsTest {
 
     @Test
     fun `a position opens in the one maps app at street level in a new task`() {
-        val maps = installMapsApp()
+        val maps = activity.installGeoMapsApp()
 
         intents.launchGeo(latitude = 35.681236, longitude = 139.767125)
 
@@ -168,7 +169,7 @@ class ExternalIntentsTest {
 
     @Test
     fun `a destination opens in the one maps app with its label in a new task`() {
-        val maps = installMapsApp()
+        val maps = activity.installGeoMapsApp()
 
         intents.launchDestination(PlaceTarget.Point(35.681236, 139.767125), label = "Home")
 
@@ -228,20 +229,6 @@ class ExternalIntentsTest {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK,
             selector = StartedIntent(Intent.ACTION_MAIN, categories = setOf(category), flags = 0),
         )
-
-    private fun installMapsApp(): ComponentName =
-        ComponentName("com.example.maps", "com.example.maps.MapActivity").also { maps ->
-            shadowOf(activity.packageManager).run {
-                addActivityIfNotPresent(maps)
-                addIntentFilterForActivity(
-                    maps,
-                    IntentFilter(Intent.ACTION_VIEW).apply {
-                        addCategory(Intent.CATEGORY_DEFAULT)
-                        addDataScheme("geo")
-                    },
-                )
-            }
-        }
 
     private fun installActivity(
         component: ComponentName,
