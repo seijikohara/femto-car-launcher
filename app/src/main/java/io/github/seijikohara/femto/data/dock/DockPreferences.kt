@@ -110,6 +110,19 @@ internal fun mergeVisibleOrder(
     return fullOrder.map { id -> if (id in hidden) id else next.next() }
 }
 
+/**
+ * Return this hidden nav set with [id] shown again if hidden, or hidden if
+ * shown — unless hiding it would hide every nav id: that hide is refused and
+ * the set comes back unchanged. [DockPreferences.toggleNavHidden] and the
+ * test fake both apply this one rule.
+ */
+internal fun Set<DockNavId>.toggledKeepingOneVisible(id: DockNavId): Set<DockNavId> =
+    when {
+        id in this -> this - id
+        (this + id).containsAll(DockNavId.entries) -> this
+        else -> this + id
+    }
+
 private val Context.dockDataStore: DataStore<Preferences> by preferencesDataStore(name = "dock_preferences")
 
 private const val TAG = "DockPreferences"
@@ -185,12 +198,12 @@ internal class DockPreferences(
     override suspend fun toggleNavHidden(id: DockNavId) {
         context.dockDataStore.editOrLog(TAG) { prefs ->
             val current = resolveDockHidden<DockNavId>(prefs[NAV_HIDDEN_KEY])
-            val hiding = id !in current
+            val updated = current.toggledKeepingOneVisible(id)
             // Never hide the last visible button — the dock must keep at least one
             // actionable id. The edit menu gates this too, but the invariant belongs
-            // at the data SSOT so any future caller cannot empty the dock.
-            if (hiding && (current + id).containsAll(DockNavId.entries)) return@editOrLog
-            val updated = if (hiding) current + id else current - id
+            // at the data SSOT so any future caller cannot empty the dock. A refused
+            // hide is the only toggle that leaves the set equal; it writes nothing.
+            if (updated == current) return@editOrLog
             prefs[NAV_HIDDEN_KEY] = updated.mapTo(mutableSetOf()) { it.name }
         }
     }

@@ -4,6 +4,7 @@ import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.data.dock.DockSettingsStore
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.dock.moveWithinVisible
+import io.github.seijikohara.femto.data.dock.toggledKeepingOneVisible
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -30,19 +31,11 @@ internal class FakeDockSettingsStore : DockSettingsStore {
     }
 
     override suspend fun toggleNavHidden(id: DockNavId) {
-        // Keeps DockPreferences' floor: hiding the last visible nav button is a
-        // no-op there, so a fake without it would let a view-model test hide the
-        // whole nav — the state production cannot reach. The status setters below
-        // deliberately have no such floor, which is the asymmetry under test.
-        navHiddenState.update {
-            if (id in it) {
-                it - id
-            } else if ((it + id).containsAll(DockNavId.entries)) {
-                it
-            } else {
-                it + id
-            }
-        }
+        // DockPreferences' own rule: hiding the last visible nav button is a no-op,
+        // so a view-model test cannot hide the whole nav — the state production
+        // cannot reach. The status setters below deliberately have no such floor,
+        // which is the asymmetry under test.
+        navHiddenState.update { it.toggledKeepingOneVisible(id) }
     }
 
     override suspend fun toggleStatusHidden(id: DockStatusId) {
