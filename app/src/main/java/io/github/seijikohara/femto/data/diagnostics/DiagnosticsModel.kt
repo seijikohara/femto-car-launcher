@@ -42,6 +42,14 @@ internal data class PermissionRow(
     val dangerous: Boolean,
 )
 
+/**
+ * The verdict of a permission row: a denied runtime grant is a WARNING, anything
+ * else (granted, or an install-time permission either way) is OK. The screen's
+ * row tint and the issue list both read this, so they cannot disagree.
+ */
+internal val PermissionRow.health: FactHealth
+    get() = if (dangerous && !granted) FactHealth.WARNING else FactHealth.OK
+
 internal sealed interface SectionPayload {
     data class Facts(
         val facts: List<DiagnosticFact>,
@@ -115,7 +123,7 @@ internal fun DiagnosticSection.issues(): List<DiagnosticFact> =
 
         is SectionPayload.PermissionTable -> {
             payload.rows
-                .filter { it.dangerous && !it.granted }
+                .filter { it.health == FactHealth.WARNING }
                 .map { DiagnosticFact(it.name, FactValue.Status("DENIED", FactHealth.WARNING)) } +
                 payload.extras.filter { it.health == FactHealth.WARNING || it.health == FactHealth.ERROR }
         }
