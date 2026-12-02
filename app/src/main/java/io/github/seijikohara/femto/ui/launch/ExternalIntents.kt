@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.net.toUri
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.MAIN_ACTIVITY_TAG
+import io.github.seijikohara.femto.data.common.survivingActivityStart
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.destinationIntent
 import io.github.seijikohara.femto.data.places.geoCentreUri
@@ -159,16 +160,19 @@ internal class ExternalIntents(
      * ([launchFailureLogLine]): the Intent may carry a destination.
      */
     fun tryStart(intent: Intent): Boolean =
-        try {
-            activity.startActivity(intent)
-            true
-        } catch (e: ActivityNotFoundException) {
-            Log.w(MAIN_ACTIVITY_TAG, launchFailureLogLine("no handler for", intent, e))
-            false
-        } catch (e: SecurityException) {
-            Log.w(MAIN_ACTIVITY_TAG, launchFailureLogLine("not permitted to launch", intent, e))
-            false
-        }
+        survivingActivityStart(
+            log = { e ->
+                when (e) {
+                    is ActivityNotFoundException -> {
+                        Log.w(MAIN_ACTIVITY_TAG, launchFailureLogLine("no handler for", intent, e))
+                    }
+
+                    else -> {
+                        Log.w(MAIN_ACTIVITY_TAG, launchFailureLogLine("not permitted to launch", intent, e))
+                    }
+                }
+            },
+        ) { activity.startActivity(intent) }
 }
 
 /**

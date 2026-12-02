@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import io.github.seijikohara.femto.data.common.survivingActivityStart
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -74,24 +75,13 @@ internal class AppsRepository(
      * (matches `ExternalIntents#tryStart`).
      */
     fun launch(componentName: ComponentName): Boolean =
-        runCatching { startActivity(componentName) }
-            .fold(
-                onSuccess = { true },
-                onFailure = { error ->
-                    when (error) {
-                        is ActivityNotFoundException, is SecurityException -> {
-                            // The only field trail for a dead tap — head units
-                            // are typically adb-unreachable.
-                            Log.w(TAG, "could not launch ${componentName.flattenToShortString()}", error)
-                            false
-                        }
-
-                        else -> {
-                            throw error
-                        }
-                    }
-                },
-            )
+        survivingActivityStart(
+            log = { error ->
+                // The only field trail for a dead tap — head units
+                // are typically adb-unreachable.
+                Log.w(TAG, "could not launch ${componentName.flattenToShortString()}", error)
+            },
+        ) { startActivity(componentName) }
 
     /**
      * Open the system App-info page for the app — the sanctioned entry point
