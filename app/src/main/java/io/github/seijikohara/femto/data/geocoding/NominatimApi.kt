@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.geocoding
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.await
 import io.github.seijikohara.femto.data.common.download.requestTo
 import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,7 +59,7 @@ internal class NominatimApi(
                         .apply { apiKey?.let { addQueryParameter("key", it) } }
                         .build()
                 val request = requestTo(url.toString(), userAgent).build()
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).await().use { response ->
                     if (!response.isSuccessful) {
                         // 429 in particular signals a Nominatim usage-policy
                         // violation and must leave a trail, not a silent null.

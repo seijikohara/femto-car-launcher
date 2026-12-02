@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.fonts
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.await
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -41,7 +42,7 @@ internal class GoogleFontsApi(
         withContext(ioDispatcher) {
             runCatching {
                 val request = Request.Builder().url(apiUrl(METADATA_PATH)).build()
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).await().use { response ->
                     if (!response.isSuccessful) {
                         Log.w(TAG, "catalog HTTP ${response.code}")
                         return@use null
@@ -73,7 +74,7 @@ internal class GoogleFontsApi(
                 val encoded = family.replace(" ", "%20")
                 val request =
                     Request.Builder().url(apiUrl(DOWNLOAD_LIST_PATH) + "?family=$encoded").build()
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).await().use { response ->
                     if (!response.isSuccessful) {
                         Log.w(TAG, "manifest HTTP ${response.code} for $family")
                         return@use null

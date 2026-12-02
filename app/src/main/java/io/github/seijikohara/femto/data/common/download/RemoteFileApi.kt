@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.common.download
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.await
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -78,9 +79,9 @@ internal class RemoteFileApi(
             }
         }
 
-    private fun fetchProbe(url: String): ProbeResult =
+    private suspend fun fetchProbe(url: String): ProbeResult =
         try {
-            client.newCall(fileRequest(url).head().build()).execute().use { response ->
+            client.newCall(fileRequest(url).head().build()).await().use { response ->
                 when (val code = response.code) {
                     HTTP_OK -> response.remoteFileOrNull()?.let { ProbeResult.Found(it) } ?: ProbeResult.SizeUnknown
                     HTTP_NOT_FOUND, HTTP_GONE -> ProbeResult.Gone
@@ -95,12 +96,12 @@ internal class RemoteFileApi(
     // A 200 to the conditional request still says "unchanged" when it describes
     // the kept file: a server may ignore If-None-Match, and a kept file without a
     // sendable ETag is checked with a plain look.
-    private fun fetchRevalidation(
+    private suspend fun fetchRevalidation(
         url: String,
         kept: RemoteFile,
     ): RevalidationResult =
         try {
-            client.newCall(revalidationRequest(url, kept)).execute().use { response ->
+            client.newCall(revalidationRequest(url, kept)).await().use { response ->
                 when (val code = response.code) {
                     HTTP_NOT_MODIFIED -> RevalidationResult.NotModified
                     HTTP_OK -> response.remoteFileOrNull()?.comparedWith(kept) ?: RevalidationResult.Unavailable

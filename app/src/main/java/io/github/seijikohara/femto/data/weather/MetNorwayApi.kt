@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.weather
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.await
 import io.github.seijikohara.femto.data.common.download.requestTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +80,7 @@ internal class MetNorwayApi(
                         apiUrl(FORECAST_PATH) + "?lat=${coordinate(latitude)}&lon=${coordinate(longitude)}",
                         userAgent,
                     ).build()
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).await().use { response ->
                     when {
                         response.code == HTTP_TOO_MANY_REQUESTS -> {
                             // Honour the server's horizon. Absent (or in the

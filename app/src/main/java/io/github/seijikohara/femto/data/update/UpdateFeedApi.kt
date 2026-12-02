@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.update
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
+import io.github.seijikohara.femto.data.common.await
 import io.github.seijikohara.femto.data.common.download.FileWriteException
 import io.github.seijikohara.femto.data.common.download.copyChunks
 import io.github.seijikohara.femto.data.common.download.openForWriting
@@ -113,7 +114,7 @@ internal class UpdateFeedApi(
             }
             runCatching {
                 val request = requestTo(manifestUrl(channel), userAgent).build()
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).await().use { response ->
                     when {
                         response.code == HttpURLConnection.HTTP_NOT_FOUND -> {
                             Log.i(TAG, "no manifest published for ${channel.id}")
