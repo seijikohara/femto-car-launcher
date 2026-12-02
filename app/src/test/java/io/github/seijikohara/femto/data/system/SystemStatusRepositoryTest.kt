@@ -177,6 +177,33 @@ class SystemStatusRepositoryTest {
         }
 
     @Test
+    fun `cellularConnected follows a validated cellular network when the unit has telephony`() =
+        runTest {
+            shadowOf(application.packageManager).setSystemFeature(PackageManager.FEATURE_TELEPHONY, true)
+            val connectivity = application.getSystemService<ConnectivityManager>()!!
+            val shadowConnectivity = shadowOf(connectivity)
+
+            repository().statusFlow().test {
+                // With telephony the indicator starts disconnected, not hidden (null).
+                assertEquals(false, awaitItem().cellularConnected)
+
+                // Both the Wi-Fi and the cellular callback are registered now, and the
+                // shadow does not expose which request each belongs to, so every
+                // callback hears the cellular network. The Wi-Fi one reads it as
+                // disconnected, which it already was, so only the cellular change shows.
+                val callbacks = registeredNetworkCallbacks(shadowConnectivity)
+                assertEquals(2, callbacks.size)
+                val cellular = networkCapabilities(NetworkCapabilities.TRANSPORT_CELLULAR)
+                callbacks.forEach { it.onCapabilitiesChanged(CELLULAR_NETWORK, cellular) }
+                assertEquals(true, awaitItem().cellularConnected)
+
+                callbacks.forEach { it.onLost(CELLULAR_NETWORK) }
+                assertEquals(false, awaitItem().cellularConnected)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `onlineFlow reports online when the default network has validated internet`() =
         runTest {
             val connectivity = application.getSystemService<ConnectivityManager>()!!
@@ -586,6 +613,15 @@ class SystemStatusRepositoryTest {
     ): ConnectivityManager.NetworkCallback {
         runCurrent()
         return shadowConnectivity.networkCallbacks.single()
+    }
+
+    // Every registered [ConnectivityManager.NetworkCallback], for a test that turns
+    // telephony on and so has the cellular callback beside the Wi-Fi one.
+    private fun TestScope.registeredNetworkCallbacks(
+        shadowConnectivity: ShadowConnectivityManager,
+    ): List<ConnectivityManager.NetworkCallback> {
+        runCurrent()
+        return shadowConnectivity.networkCallbacks.toList()
     }
 
     // Drive the default adapter's power state through its shadow. isEnabled() needs

@@ -228,37 +228,54 @@ internal class SystemStatusRepository(
             // telephony-less unit), so it needs no onStart — adding one would
             // emit a spurious false->null transition before the seed.
             cellularFlow(),
-            wifiFlow().onStart { emit(WifiReading(connected = false, level = 0)) },
+            wifiFlow().onStart { emit(WifiReading.Disconnected) },
         ) { cellularConnected, wifi ->
             ConnectivitySignals(cellularConnected = cellularConnected, wifi = wifi)
         }
 
     private fun wifiFlow(): Flow<WifiReading> {
-        val cm = connectivity ?: return flowOf(WifiReading(connected = false, level = 0))
-        return callbackFlow {
+        val cm = connectivity ?: return flowOf(WifiReading.Disconnected)
+        return transportFlow(cm, NetworkCapabilities.TRANSPORT_WIFI, lost = WifiReading.Disconnected) { caps ->
+            WifiReading(connected = caps.isValidated(NetworkCapabilities.TRANSPORT_WIFI), level = wifiLevelFrom(caps))
+        }
+    }
+
+    // Per-transport dock state: [read] of each capability change of a network
+    // carrying [transport], and [lost] when such a network goes. No initial
+    // value: a caller seeds its own, since no callback fires while no network
+    // of the transport is present.
+    private fun <T> transportFlow(
+        cm: ConnectivityManager,
+        transport: Int,
+        lost: T,
+        read: (NetworkCapabilities) -> T,
+    ): Flow<T> =
+        callbackFlow {
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(
                     network: Network,
                     caps: NetworkCapabilities,
                 ) {
-                    val connected =
-                        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                    trySend(WifiReading(connected = connected, level = wifiLevelFrom(caps)))
+                    trySend(read(caps))
                 }
 
                 override fun onLost(network: Network) {
-                    trySend(WifiReading(connected = false, level = 0))
+                    trySend(lost)
                 }
             }
             val request = NetworkRequest
                 .Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .addTransportType(transport)
                 .build()
             cm.registerNetworkCallback(request, callback)
             awaitClose { cm.unregisterNetworkCallback(callback) }
         }
-    }
+
+    // What "connected" means for a per-transport dock indicator.
+    private fun NetworkCapabilities.isValidated(transport: Int): Boolean =
+        hasTransport(transport) && hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
+    private fun hasTelephony(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
     // NetworkCapabilities.getSignalStrength() (API 30) returns the Wi-Fi RSSI in
     // dBm reactively via onCapabilitiesChanged, so no RSSI_CHANGED_ACTION poll is
@@ -285,35 +302,12 @@ internal class SystemStatusRepository(
      */
     private fun cellularFlow(): Flow<Boolean?> {
         val cm = connectivity ?: return flowOf(null)
-        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
-            return flowOf(null)
-        }
-        return callbackFlow {
-            // Seed disconnected so combine has an initial cellular value even when
-            // no cellular network is currently present to fire the callback.
-            trySend(false)
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(
-                    network: Network,
-                    caps: NetworkCapabilities,
-                ) {
-                    trySend(
-                        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                    )
-                }
-
-                override fun onLost(network: Network) {
-                    trySend(false)
-                }
-            }
-            val request = NetworkRequest
-                .Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-                .build()
-            cm.registerNetworkCallback(request, callback)
-            awaitClose { cm.unregisterNetworkCallback(callback) }
-        }
+        if (!hasTelephony()) return flowOf(null)
+        // Seed disconnected so combine has an initial cellular value even when
+        // no cellular network is currently present to fire the callback.
+        return transportFlow(cm, NetworkCapabilities.TRANSPORT_CELLULAR, lost = false) { caps ->
+            caps.isValidated(NetworkCapabilities.TRANSPORT_CELLULAR)
+        }.onStart { emit(false) }
     }
 
     /**
@@ -335,11 +329,7 @@ internal class SystemStatusRepository(
      */
     private fun cellularLevelFlow(): Flow<Int?> {
         val tm = telephonyManager
-        if (tm == null ||
-            !context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
-        ) {
-            return flowOf(null)
-        }
+        if (tm == null || !hasTelephony()) return flowOf(null)
         // onStart(Unit) seeds an initial registration; each later refresh restarts it.
         return SystemPermissionSignals.refreshes
             .onStart { emit(Unit) }
@@ -542,7 +532,11 @@ internal class SystemStatusRepository(
     private data class WifiReading(
         val connected: Boolean,
         val level: Int,
-    )
+    ) {
+        companion object {
+            val Disconnected = WifiReading(connected = false, level = 0)
+        }
+    }
 
     // [enabled] = adapter powered on (lights the dock icon); [connected] = a
     // device is actively connected (selects the connected glyph). They diverge when
