@@ -31,10 +31,12 @@ internal fun String.splitStoredList(separator: String): List<String> = split(sep
 // trailing separator.
 internal fun Iterable<String>.joinStoredList(separator: String): String = joinToString(separator)
 
-// DataStore surfaces an unreadable prefs file as an IOException on the read
-// flow. The launcher is the HOME app, so a corrupted file (e.g. after a power
-// loss mid-write) must degrade to defaults instead of crash-looping every cold
-// start. Shared by every preferences store under data/.
+// DataStore surfaces a prefs file it cannot read as an IOException on the read
+// flow. The launcher is the HOME app, so an unreadable file must degrade to
+// defaults instead of crash-looping every cold start. A file that cannot be
+// parsed (e.g. after a power loss mid-write) is replaced first, by
+// resetOnCorruption below, and reaches this only when the replacement itself
+// cannot be written. Shared by every preferences store under data/.
 internal fun Flow<Preferences>.catchIoAsDefaults(tag: String): Flow<Preferences> =
     catch { e ->
         if (e is IOException) {
