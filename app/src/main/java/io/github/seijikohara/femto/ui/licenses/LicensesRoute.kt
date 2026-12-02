@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.seijikohara.femto.ui.common.OncePerOpening
 
 @Composable
 internal fun LicensesRoute(
@@ -13,6 +14,9 @@ internal fun LicensesRoute(
 ) {
     val viewModel: LicensesViewModel = viewModel(factory = LicensesViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The view model outlives the sheet: without this, a sheet dismissed from a
+    // licence's text reopened on that text instead of the list.
+    OncePerOpening { viewModel.onAction(LicensesAction.ClearSelection) }
     LicensesScreen(
         uiState = uiState,
         onAction = viewModel::onAction,
