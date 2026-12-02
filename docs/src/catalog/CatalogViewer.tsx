@@ -251,6 +251,41 @@ function AxisSelect({
 }
 
 /**
+ * A ToggleGroup that always keeps one item pressed. A single-select
+ * ToggleGroup lets the user un-press the active item (`next` becomes `[]`);
+ * that case is ignored so one value stays selected at all times.
+ */
+function SingleToggleGroup({
+    label,
+    items,
+    value,
+    onChange,
+}: {
+    label: string;
+    items: readonly { id: string; label: string }[];
+    value: string;
+    onChange: (id: string) => void;
+}) {
+    return (
+        <ToggleGroup
+            variant="outline"
+            value={[value]}
+            onValueChange={(next) => {
+                const [chosen] = next;
+                if (chosen) onChange(chosen);
+            }}
+            aria-label={label}
+        >
+            {items.map((item) => (
+                <ToggleGroupItem key={item.id} value={item.id}>
+                    {item.label}
+                </ToggleGroupItem>
+            ))}
+        </ToggleGroup>
+    );
+}
+
+/**
  * The Rows/Columns selects and the fixed-axis toggle groups. Returns bare
  * fieldsets (no wrapping row) so the caller can lay them out in the same
  * flex toolbar as the build-channel switch.
@@ -297,32 +332,21 @@ function Controls({ manifest, state, update }: StateProps) {
                     <legend className="text-sm font-medium">
                         {axis.label}
                     </legend>
-                    <ToggleGroup
-                        variant="outline"
-                        value={[state.fixed[axis.id] ?? axis.values[0].id]}
-                        onValueChange={(next) => {
-                            // A single-select ToggleGroup lets the user un-press
-                            // the active item (`next` becomes `[]`) — ignore that
-                            // so one value stays selected at all times.
-                            const [chosen] = next;
-                            if (chosen)
-                                update(manifest, {
-                                    ...state,
-                                    fixed: {
-                                        ...state.fixed,
-                                        [axis.id]: chosen,
-                                    },
-                                    open: null,
-                                });
-                        }}
-                        aria-label={axis.label}
-                    >
-                        {axis.values.map((value) => (
-                            <ToggleGroupItem key={value.id} value={value.id}>
-                                {value.label}
-                            </ToggleGroupItem>
-                        ))}
-                    </ToggleGroup>
+                    <SingleToggleGroup
+                        label={axis.label}
+                        items={axis.values}
+                        value={state.fixed[axis.id] ?? axis.values[0].id}
+                        onChange={(chosen) =>
+                            update(manifest, {
+                                ...state,
+                                fixed: {
+                                    ...state.fixed,
+                                    [axis.id]: chosen,
+                                },
+                                open: null,
+                            })
+                        }
+                    />
                 </fieldset>
             ))}
         </>
@@ -343,23 +367,12 @@ function BuildSwitch({
     return (
         <fieldset className="grid gap-1.5">
             <legend className="text-sm font-medium">Build</legend>
-            <ToggleGroup
-                variant="outline"
-                value={[value]}
-                onValueChange={(next) => {
-                    // Same single-select guard as the fixed-axis groups above:
-                    // ignore the un-press case so a build is always selected.
-                    const [chosen] = next;
-                    if (chosen) onChange(chosen);
-                }}
-                aria-label="Build"
-            >
-                {channels.map((channel) => (
-                    <ToggleGroupItem key={channel.id} value={channel.id}>
-                        {channel.label}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
+            <SingleToggleGroup
+                label="Build"
+                items={channels}
+                value={value}
+                onChange={onChange}
+            />
         </fieldset>
     );
 }
