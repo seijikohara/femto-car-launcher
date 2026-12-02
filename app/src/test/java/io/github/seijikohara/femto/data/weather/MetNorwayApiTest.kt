@@ -29,7 +29,7 @@ class MetNorwayApiTest {
         server = MockWebServer().apply { start() }
         // A real disk cache in a temp dir: the ToS-mandated Expires /
         // If-Modified-Since behavior lives in OkHttp's cache layer (mirroring
-        // the production client built in HomeViewModelFactory), so the tests
+        // the production client, HttpClients.cached), so the tests
         // exercise it rather than mock around it.
         client =
             OkHttpClient

@@ -2,13 +2,9 @@ package io.github.seijikohara.femto.data.calendar
 
 import android.Manifest
 import android.app.Application
-import android.content.ContentProvider
-import android.content.ContentValues
-import android.database.Cursor
-import android.database.MatrixCursor
-import android.net.Uri
 import android.provider.CalendarContract
 import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.testfixtures.MatrixContentProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -56,59 +52,16 @@ class CalendarCatalogTest {
      * Fake Calendars provider returning two visible rows (id 1 "Personal", id 2 "Work")
      * ordered by CALENDAR_DISPLAY_NAME ASC, matching the query in [CalendarCatalog].
      */
-    class VisibleCalendarsProvider : ContentProvider() {
-        override fun onCreate(): Boolean = true
-
-        override fun query(
-            uri: Uri,
-            projection: Array<out String>?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-            sortOrder: String?,
-        ): Cursor {
-            val columns =
-                projection ?: arrayOf(
-                    CalendarContract.Calendars._ID,
-                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-                    CalendarContract.Calendars.ACCOUNT_NAME,
-                    CalendarContract.Calendars.CALENDAR_COLOR,
-                )
-            val cursor = MatrixCursor(columns)
-            ROWS.forEach { (id, displayName, accountName, color) ->
-                cursor.addRow(
-                    columns.map { column ->
-                        when (column) {
-                            CalendarContract.Calendars._ID -> id
-                            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME -> displayName
-                            CalendarContract.Calendars.ACCOUNT_NAME -> accountName
-                            CalendarContract.Calendars.CALENDAR_COLOR -> color
-                            else -> null
-                        }
-                    },
+    class VisibleCalendarsProvider : MatrixContentProvider() {
+        override fun rows(columns: Array<out String>): List<Map<String, Any?>> =
+            ROWS.map { (id, displayName, accountName, color) ->
+                mapOf(
+                    CalendarContract.Calendars._ID to id,
+                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME to displayName,
+                    CalendarContract.Calendars.ACCOUNT_NAME to accountName,
+                    CalendarContract.Calendars.CALENDAR_COLOR to color,
                 )
             }
-            return cursor
-        }
-
-        override fun getType(uri: Uri): String? = null
-
-        override fun insert(
-            uri: Uri,
-            values: ContentValues?,
-        ): Uri? = null
-
-        override fun delete(
-            uri: Uri,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
-
-        override fun update(
-            uri: Uri,
-            values: ContentValues?,
-            selection: String?,
-            selectionArgs: Array<out String>?,
-        ): Int = 0
 
         companion object {
             data class Row(

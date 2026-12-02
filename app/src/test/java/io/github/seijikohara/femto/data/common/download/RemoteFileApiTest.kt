@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.common.download
 
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.testfixtures.digitBytes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -644,7 +645,7 @@ class RemoteFileApiTest {
 
     private fun newApi(): RemoteFileApi =
         RemoteFileApi(
-            client = downloadHttpClient(),
+            client = HttpClients.download,
             userAgent = USER_AGENT,
             hostPrefix = server.url("/").toString(),
         )

@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.update
 
+import io.github.seijikohara.femto.BuildConfig
+
 /**
  * The release channel a build follows. A build reads only its own channel's
  * feed and acts only on a manifest naming that same channel: the nightly APK
@@ -21,5 +23,12 @@ internal enum class UpdateChannel(
          * turn the combined name into e.g. "stableFoss".
          */
         fun fromFlavorOrNull(flavor: String): UpdateChannel? = entries.firstOrNull { it.id == flavor }
+
+        /**
+         * The channel this build follows, or null for a flavor with no feed of
+         * its own. A getter, so nothing runs before a caller reads it.
+         */
+        val ofThisBuildOrNull: UpdateChannel?
+            get() = fromFlavorOrNull(BuildConfig.FLAVOR)
     }
 }

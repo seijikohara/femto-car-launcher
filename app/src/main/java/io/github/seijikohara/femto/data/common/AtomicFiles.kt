@@ -7,6 +7,9 @@ import java.io.RandomAccessFile
 /** The suffix of the temporary file [writeAtomically] writes beside its target; a sweep may delete any it finds. */
 internal const val ATOMIC_WRITE_TEMP_SUFFIX = ".tmp"
 
+/** Return the temporary file a write beside this target goes through before its rename into place. */
+internal fun File.atomicTempSibling(): File = File(parentFile, name + ATOMIC_WRITE_TEMP_SUFFIX)
+
 /**
  * Replace [target] with [bytes] whole or not at all, and report whether it was replaced.
  *
@@ -18,7 +21,7 @@ internal fun writeAtomically(
     target: File,
     bytes: ByteArray,
 ): Boolean {
-    val temp = File(target.parentFile, target.name + ATOMIC_WRITE_TEMP_SUFFIX)
+    val temp = target.atomicTempSibling()
     return runCatching {
         target.parentFile?.mkdirs()
         FileOutputStream(temp).use { output ->

@@ -246,6 +246,14 @@ private fun MutableList<TileProperty>.addNotNull(property: TileProperty?) {
     if (property != null) add(property)
 }
 
+// OpenMapTiles pairs a road reference with its length in code points, not UTF-16 units.
+private fun MutableList<TileProperty>.addRef(ref: String?) {
+    if (ref != null) {
+        add(text("ref", ref))
+        add(integer("ref_length", ref.codePointCount(0, ref.length).toLong()))
+    }
+}
+
 // A property is "set" when its value is a true flag, a non-zero number or a non-empty text; that is how the
 // Shortbread schema writes its boolean-like attributes.
 private fun SourceLayer.isSet(
@@ -544,10 +552,7 @@ private class Converter(
                     properties.add(road.classProperty)
                     if (road.isPath) properties.add(road.subclassProperty)
                     properties.addNotNull(layer.brunnelPropertyOrNull(feature, bridge, tunnel))
-                    if (shortRef != null) {
-                        properties.add(text("ref", shortRef))
-                        properties.add(integer("ref_length", shortRef.codePointCount(0, shortRef.length).toLong()))
-                    }
+                    properties.addRef(shortRef)
                     name.appendTo(properties, layer, feature)
                     sink.addKeyed(transportationName, layer, feature, properties, rank = road.nameRank, value = 0.0)
                 }
@@ -568,10 +573,7 @@ private class Converter(
                 val properties = ArrayList<TileProperty>(JUNCTION_PROPERTIES + MAX_NAME_PROPERTIES)
                 properties.add(MotorwayClass)
                 properties.add(JunctionSubclass)
-                if (junctionRef != null) {
-                    properties.add(text("ref", junctionRef))
-                    properties.add(integer("ref_length", junctionRef.codePointCount(0, junctionRef.length).toLong()))
-                }
+                properties.addRef(junctionRef)
                 name.appendTo(properties, layer, feature)
                 sink.addKeyed(transportationName, layer, feature, properties, rank = MotorwayNameRank, value = 0.0)
             }

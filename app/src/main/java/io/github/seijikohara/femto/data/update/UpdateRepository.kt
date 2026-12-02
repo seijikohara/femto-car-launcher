@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.clock.ClockRepository
+import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.common.femtoUserAgent
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.VehicleMotion
@@ -31,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -802,11 +803,9 @@ internal class UpdateRepository internal constructor(
         }
 
     companion object {
-        @Volatile
-        private var instance: UpdateRepository? = null
+        private val holder = ProcessSingleton(::create)
 
-        fun get(context: Context): UpdateRepository =
-            instance ?: synchronized(this) { instance ?: create(context).also { instance = it } }
+        fun get(context: Context): UpdateRepository = holder.get(context)
 
         /**
          * [select] applied to the app's updater, which this resolves on first
@@ -821,9 +820,8 @@ internal class UpdateRepository internal constructor(
             select: (UpdateRepository) -> Flow<T>,
         ): Flow<T> = flow { emitAll(select(get(context))) }.flowOn(Dispatchers.Default)
 
-        private fun create(context: Context): UpdateRepository {
-            val app = context.applicationContext
-            val channel = UpdateChannel.fromFlavorOrNull(BuildConfig.FLAVOR)
+        private fun create(app: Context): UpdateRepository {
+            val channel = UpdateChannel.ofThisBuildOrNull
             // A flavor outside the known channels has no feed of its own: it
             // never checks rather than read another channel's.
             val enabled = BuildConfig.UPDATE_CHECK_ENABLED && channel != null
@@ -832,11 +830,11 @@ internal class UpdateRepository internal constructor(
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val repository =
                 UpdateRepository(
-                    // Its own client, without the shared 5 MiB HTTP disk cache: a
+                    // The plain client, without the shared 5 MiB HTTP disk cache: a
                     // ~45 MB APK would only churn it.
                     feed =
                         UpdateFeedApi(
-                            client = OkHttpClient(),
+                            client = HttpClients.plain,
                             feedBase = feedBase,
                             userAgent = femtoUserAgent,
                         ),

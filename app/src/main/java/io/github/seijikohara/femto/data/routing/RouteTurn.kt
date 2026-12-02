@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.data.common.allOrNull
+
 /** What the driver does at a turn. [code] is BRouter's JSON command number, which the route file keeps too. */
 internal enum class TurnKind(
     val code: Int,
@@ -57,3 +59,7 @@ internal fun List<RouteTurn>.onLineOrNull(pointCount: Int): List<RouteTurn>? =
         turns.all { it.pointIndex in 0 until pointCount } &&
             turns.zipWithNext().all { (earlier, later) -> earlier.pointIndex <= later.pointIndex }
     }
+
+/** These turns when every one was read and the list fits a line of [pointCount] points ([onLineOrNull]), or null. */
+internal fun List<RouteTurn?>.placedOnLineOrNull(pointCount: Int): List<RouteTurn>? =
+    allOrNull()?.onLineOrNull(pointCount)

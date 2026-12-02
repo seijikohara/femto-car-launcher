@@ -1,10 +1,14 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import io.github.seijikohara.femto.testfixtures.offlineTileResource
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
 import kotlin.coroutines.coroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -114,12 +118,6 @@ class TileConversionBenchmarkTest {
         }
 
     @Test
-    fun `no samples means no outcome`() =
-        runTest {
-            assertNull(runTileConversionBenchmark(emptyList(), cores = 1, elapsedRealtimeMs = { 0L }))
-        }
-
-    @Test
     fun `cancelling the caller stops the run`() =
         runTest {
             var conversions = 0
@@ -208,6 +206,35 @@ class TileConversionBenchmarkTest {
             assertTrue(job.isCancelled)
             assertEquals(TileBenchmarkOutcome.Aborted("interrupted"), TileBenchmarkResults.latestOrNull())
         }
+
+    // Real threads: the read blocks on the IO dispatcher while the caller, on another dispatcher, is cancelled.
+    @Test
+    fun `a cancel during the sample read keeps the samples it read`() {
+        TileBenchmarkResults.record(TileBenchmarkOutcome.Failed("stale"))
+        runBlocking {
+            val reading = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val job =
+                launch(Dispatchers.Default) {
+                    runAndRecordTileBenchmark(
+                        loadSamples = {
+                            readTileBenchmarkSamples {
+                                reading.complete(Unit)
+                                release.await()
+                                emptyList()
+                            }
+                        },
+                        cores = 1,
+                        elapsedRealtimeMs = { 0L },
+                    )
+                }
+            reading.await()
+            job.cancel()
+            release.countDown()
+            job.join()
+        }
+        assertEquals(TileBenchmarkOutcome.Aborted("no samples"), TileBenchmarkResults.latestOrNull())
+    }
 
     @Test
     fun `an error during the run records its name and does not escape`() =

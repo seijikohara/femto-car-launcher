@@ -801,4 +801,4 @@ private const val GOOGLE_MAPS_PLATFORM_TERMS_URL = "https://cloud.google.com/map
 // stored value: the file's other members load with onCreate, and this one waits
 // for the tap.
 private val ReleasePageUrl: String
-    get() = releasePageUrl(BuildConfig.UPDATE_FEED_BASE_URL, UpdateChannel.fromFlavorOrNull(BuildConfig.FLAVOR))
+    get() = releasePageUrl(BuildConfig.UPDATE_FEED_BASE_URL, UpdateChannel.ofThisBuildOrNull)

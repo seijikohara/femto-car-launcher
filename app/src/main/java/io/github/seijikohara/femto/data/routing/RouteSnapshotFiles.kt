@@ -1,9 +1,9 @@
 package io.github.seijikohara.femto.data.routing
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.writeAtomically
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -20,9 +20,6 @@ private const val STAMP_FILE = "last-driven"
 
 // A file of another version reads as none: a later build may change the format, and a downgrade must not misread it.
 private const val SNAPSHOT_VERSION = 1
-
-// ignoreUnknownKeys: a later build of the same version may add fields.
-private val SnapshotJson = Json { ignoreUnknownKeys = true }
 
 /** A route kept across a restart: what bringing its session back needs. */
 internal data class KeptRoute(
@@ -51,7 +48,7 @@ internal class RouteSnapshotFiles(
     /** The kept route, or null when there is none or its file cannot be read, which is then deleted. */
     fun readOrNull(): KeptRoute? =
         snapshotFile.takeIf(File::isFile)?.let { file ->
-            runCatching { SnapshotJson.decodeFromString(SnapshotRecord.serializer(), file.readText()) }
+            runCatching { LenientJson.decodeFromString(SnapshotRecord.serializer(), file.readText()) }
                 .getOrNull()
                 ?.toKeptRouteOrNull()
                 // The parser's message quotes the file, coordinates and all, so none of it reaches the log.
@@ -63,7 +60,7 @@ internal class RouteSnapshotFiles(
 
     /** Replace the snapshot with [kept], and report whether it was replaced. */
     fun write(kept: KeptRoute): Boolean =
-        writeFile(snapshotFile, SnapshotJson.encodeToString(SnapshotRecord.serializer(), kept.toRecord()).toByteArray())
+        writeFile(snapshotFile, LenientJson.encodeToString(SnapshotRecord.serializer(), kept.toRecord()).toByteArray())
 
     /** The last-driven stamp in epoch milliseconds, or null when there is none or it cannot be read, which is deleted. */
     fun readStampOrNull(): Long? =
@@ -135,9 +132,7 @@ private fun List<Int>.toTurnsOrNull(pointCount: Int): List<RouteTurn>? =
     takeIf { it.size % TURN_FIELD_COUNT == 0 }
         ?.chunked(TURN_FIELD_COUNT) { (pointIndex, code, exitNumber, angleDegrees) ->
             TurnKind.ofCodeOrNull(code)?.let { RouteTurn(pointIndex, it, exitNumber, angleDegrees) }
-        }?.takeIf { null !in it }
-        ?.requireNoNulls()
-        ?.onLineOrNull(pointCount)
+        }?.placedOnLineOrNull(pointCount)
 
 private const val TURN_FIELD_COUNT = 4
 

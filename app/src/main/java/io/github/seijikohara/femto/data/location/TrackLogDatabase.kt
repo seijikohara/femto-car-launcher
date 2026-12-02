@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 
 /**
  * One recorded GPS fix. `time_ms` is the fix's wall-clock time
@@ -126,9 +127,6 @@ internal abstract class TrackLogDatabase : RoomDatabase() {
     abstract fun trackPointDao(): TrackPointDao
 
     companion object {
-        @Volatile
-        private var instance: TrackLogDatabase? = null
-
         // databaseBuilder().build() is lazy — the file opens on first use, on the
         // recorder's IO dispatcher, so calling get() during LocationGraph
         // construction never touches disk on the cold-start path.
@@ -138,13 +136,14 @@ internal abstract class TrackLogDatabase : RoomDatabase() {
         // must never crash on a corrupt or schema-drifted database. So a schema
         // mismatch recreates the table rather than throwing — losing the
         // recreatable history is always better than an unreadable log or a crash.
-        fun get(context: Context): TrackLogDatabase =
-            instance ?: synchronized(this) {
-                instance ?: Room
-                    .databaseBuilder(context.applicationContext, TrackLogDatabase::class.java, TRACK_LOG_DB_NAME)
+        private val holder =
+            ProcessSingleton { app ->
+                Room
+                    .databaseBuilder(app, TrackLogDatabase::class.java, TRACK_LOG_DB_NAME)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
-                    .also { instance = it }
             }
+
+        fun get(context: Context): TrackLogDatabase = holder.get(context)
     }
 }

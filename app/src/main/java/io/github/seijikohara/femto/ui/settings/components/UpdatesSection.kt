@@ -454,7 +454,7 @@ private fun failureText(reason: UpdateFailure): Int =
 // of its own shows its raw name.
 @Composable
 private fun channelLabel(): String =
-    when (UpdateChannel.fromFlavorOrNull(BuildConfig.FLAVOR)) {
+    when (UpdateChannel.ofThisBuildOrNull) {
         UpdateChannel.STABLE -> stringResource(R.string.settings_updates_channel_stable)
         UpdateChannel.NIGHTLY -> stringResource(R.string.settings_updates_channel_nightly)
         null -> BuildConfig.FLAVOR

@@ -376,6 +376,12 @@ private fun ms(value: Double): String = "%.1f".format(Locale.ROOT, value)
 
 private fun kb(bytes: Int): Int = (bytes + 512) / 1024
 
+// Whole seconds, truncated; a stamp from the future (the clock moved) reads as zero, never a negative age.
+private fun ageSeconds(
+    nowMs: Long,
+    thenMs: Long,
+): Long = ((nowMs - thenMs) / 1_000L).coerceAtLeast(0L)
+
 // The nightly benchmark answers whether converting a Shortbread tile per request
 // is fast enough on this head unit; the owner reads these rows off the copied report.
 private fun tileBenchmarkFacts(
@@ -402,7 +408,7 @@ private fun tileBenchmarkFacts(
         }
 
         is TileBenchmarkOutcome.Measured -> {
-            val ageS = ((nowElapsedRealtimeMs - outcome.finishedAtElapsedRealtimeMs) / 1_000L).coerceAtLeast(0)
+            val ageS = ageSeconds(nowElapsedRealtimeMs, outcome.finishedAtElapsedRealtimeMs)
             // The run number tells a first run in the process from a repeat, whose `first` figures are already warm.
             listOf(
                 DiagnosticFact(
@@ -528,7 +534,7 @@ private fun pageFramesFact(
     nowElapsedRealtimeMs: Long,
 ): DiagnosticFact {
     if (frames == null) return DiagnosticFact("Page frames", FactValue.Text("no sample yet"))
-    val ageS = ((nowElapsedRealtimeMs - frames.elapsedRealtimeMs) / 1_000L).coerceAtLeast(0)
+    val ageS = ageSeconds(nowElapsedRealtimeMs, frames.elapsedRealtimeMs)
     // Kept short: the fact row gives the value priority over the label, and a
     // long value on the head unit's width ellipsises the label away.
     val value = "median ${frames.medianMs} ms, worst ${frames.worstMs} ms, ${ageS}s ago"
@@ -593,7 +599,7 @@ private fun lastFailureFact(
     nowElapsedRealtimeMs: Long,
 ): DiagnosticFact =
     lastFailure?.let { failure ->
-        val agoSeconds = ((nowElapsedRealtimeMs - failure.elapsedRealtimeMs) / 1000L).coerceAtLeast(0L)
+        val agoSeconds = ageSeconds(nowElapsedRealtimeMs, failure.elapsedRealtimeMs)
         DiagnosticFact(
             "Last failure",
             FactValue.Status("${failure.detail} (${agoSeconds}s ago)", FactHealth.ERROR),

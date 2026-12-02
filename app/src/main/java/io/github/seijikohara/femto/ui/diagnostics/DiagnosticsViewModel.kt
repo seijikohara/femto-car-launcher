@@ -18,6 +18,7 @@ import io.github.seijikohara.femto.data.diagnostics.SectionPayload
 import io.github.seijikohara.femto.data.diagnostics.diagnosticsCollectors
 import io.github.seijikohara.femto.data.diagnostics.musicSectionWithSession
 import io.github.seijikohara.femto.data.map.offline.hasTileBenchmarkSamples
+import io.github.seijikohara.femto.data.map.offline.readTileBenchmarkSamples
 import io.github.seijikohara.femto.data.map.offline.runAndRecordTileBenchmark
 import io.github.seijikohara.femto.data.map.offline.tileBenchmarkSamples
 import io.github.seijikohara.femto.data.music.DiscardingSessionTrace
@@ -209,7 +210,7 @@ internal val DiagnosticsViewModelFactory: ViewModelProvider.Factory =
                 runTileBenchmark = {
                     withContext(Dispatchers.Default) {
                         runAndRecordTileBenchmark(
-                            loadSamples = { tileBenchmarkSamples(application.assets) },
+                            loadSamples = { readTileBenchmarkSamples { tileBenchmarkSamples(application.assets) } },
                             cores = Runtime.getRuntime().availableProcessors(),
                             elapsedRealtimeMs = SystemClock::elapsedRealtime,
                         )

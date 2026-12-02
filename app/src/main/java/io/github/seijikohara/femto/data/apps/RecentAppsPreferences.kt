@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.joinStoredList
+import io.github.seijikohara.femto.data.common.splitStoredList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -39,8 +41,7 @@ private const val FIELD_SEPARATOR = "\u0001"
 /** Decode the persisted history string, dropping any record that fails to parse. */
 internal fun parseRecentLaunches(raw: String?): List<RecentLaunch> =
     raw
-        ?.split(RECORD_SEPARATOR)
-        ?.filter { it.isNotEmpty() }
+        ?.splitStoredList(RECORD_SEPARATOR)
         ?.mapNotNull { it.toRecentLaunchOrNull() }
         .orEmpty()
 
@@ -54,9 +55,8 @@ private fun String.toRecentLaunchOrNull(): RecentLaunch? {
 
 /** Encode the history back to the persisted string form [parseRecentLaunches] reads. */
 internal fun List<RecentLaunch>.encode(): String =
-    joinToString(RECORD_SEPARATOR) {
-        "${it.component}$FIELD_SEPARATOR${it.lastLaunchAtMillis}$FIELD_SEPARATOR${it.launchCount}"
-    }
+    map { "${it.component}$FIELD_SEPARATOR${it.lastLaunchAtMillis}$FIELD_SEPARATOR${it.launchCount}" }
+        .joinStoredList(RECORD_SEPARATOR)
 
 /**
  * Return the history with a launch of [component] at [atMillis] applied: bump
@@ -99,10 +99,10 @@ private const val TAG = "RecentAppsPreferences"
 internal class RecentAppsPreferences(
     private val context: Context,
 ) : RecentAppsStore {
+    private val prefs: Flow<Preferences> = context.recentAppsDataStore.data.catchIoAsDefaults(TAG)
+
     override val recentComponents: Flow<List<String>> =
-        context.recentAppsDataStore.data
-            .catchIoAsDefaults(TAG)
-            .map { prefs -> parseRecentLaunches(prefs[HISTORY_KEY]).map { it.component } }
+        prefs.map { prefs -> parseRecentLaunches(prefs[HISTORY_KEY]).map { it.component } }
 
     override suspend fun recordLaunch(
         component: String,

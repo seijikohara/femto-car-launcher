@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -255,20 +256,16 @@ internal class RoutePlanner(
         }
 
     companion object {
-        @Volatile
-        private var instance: RoutePlanner? = null
-
         // Construction writes no file: the profile is copied, and the reference directory made, on the first search.
-        fun get(context: Context): RoutePlanner =
-            instance ?: synchronized(this) {
-                instance ?: context.applicationContext
-                    .let { app ->
-                        RoutePlanner(
-                            tiles = RoutingTileStore.get(app),
-                            profiles = RoutingProfileFiles(File(routingDir(app), PROFILES_DIR)) { app.assets.open(it) },
-                            referenceDir = File(app.cacheDir, REFERENCES_DIR),
-                        )
-                    }.also { instance = it }
+        private val holder =
+            ProcessSingleton { app ->
+                RoutePlanner(
+                    tiles = RoutingTileStore.get(app),
+                    profiles = RoutingProfileFiles(File(routingDir(app), PROFILES_DIR)) { app.assets.open(it) },
+                    referenceDir = File(app.cacheDir, REFERENCES_DIR),
+                )
             }
+
+        fun get(context: Context): RoutePlanner = holder.get(context)
     }
 }

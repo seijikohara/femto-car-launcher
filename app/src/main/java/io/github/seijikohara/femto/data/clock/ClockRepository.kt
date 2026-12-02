@@ -1,17 +1,14 @@
 package io.github.seijikohara.femto.data.clock
 
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import androidx.core.content.ContextCompat
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
+import io.github.seijikohara.femto.data.common.broadcastFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
 import java.time.ZoneId
@@ -31,23 +28,15 @@ internal class ClockRepository(
     // no collector is live.
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
-    // One receiver serves every collector: tickFlow() feeds the ViewModel, the
-    // weather repository, and the calendar repository, and a cold flow would
-    // register three receivers for the same system broadcast.
+    // One receiver serves every collector of this instance: tickFlow() feeds
+    // the ViewModel, the weather repository, and the calendar repository, and a
+    // cold flow would register three receivers for the same system broadcast.
+    // The updater builds its own instance, so it registers a second receiver.
+    // The read ignores the intent, so the first tick is the current minute
+    // read right after registration.
     private val shared: Flow<ClockTick> =
-        callbackFlow {
-            val emit: () -> Unit = { trySend(currentTick()) }
-            val receiver =
-                object : BroadcastReceiver() {
-                    override fun onReceive(
-                        c: Context?,
-                        intent: Intent?,
-                    ) = emit()
-                }
-            emit()
-            ContextCompat.registerReceiver(
-                context,
-                receiver,
+        context
+            .broadcastFlow(
                 IntentFilter(Intent.ACTION_TIME_TICK).apply {
                     // TIME_TICK alone leaves a manual time set or a timezone
                     // change wrong for up to a minute; both broadcasts re-tick
@@ -55,10 +44,8 @@ internal class ClockRepository(
                     addAction(Intent.ACTION_TIME_CHANGED)
                     addAction(Intent.ACTION_TIMEZONE_CHANGED)
                 },
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
-            awaitClose { context.unregisterReceiver(receiver) }
-        }.flowOn(Dispatchers.Main.immediate)
+            ) { currentTick() }
+            .flowOn(Dispatchers.Main.immediate)
             .shareIn(scope, WhileUiSubscribed, replay = 1)
 
     fun tickFlow(): Flow<ClockTick> = shared

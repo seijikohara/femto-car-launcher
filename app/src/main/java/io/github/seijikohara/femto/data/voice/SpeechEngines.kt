@@ -6,8 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
+import io.github.seijikohara.femto.data.common.runCatchingExceptionsUnlessCancelled
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -88,13 +87,7 @@ internal suspend fun speechEngines(
 // An engine that throws is that engine's answer. Left to travel, the failure would cancel the questions to the other
 // engines and take down the whole diagnostics section that asked.
 private suspend fun SpeechEnginePort.englishOrDidNotStart(packageName: String): EnglishVoice =
-    try {
-        english(packageName)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        EnglishVoice.DID_NOT_START
-    }
+    runCatchingExceptionsUnlessCancelled { english(packageName) }.getOrDefault(EnglishVoice.DID_NOT_START)
 
 /** One installed text-to-speech service, reduced to what the platform ranks engines by. */
 internal data class SpeechService(
@@ -141,21 +134,21 @@ internal class PlatformSpeechEnginePort(
         )
 
     override suspend fun english(packageName: String): EnglishVoice {
-        val started = CompletableDeferred<Int>()
-        // The listener can run inside the constructor, before the instance exists, so it only records the status.
         // Where the named engine cannot be bound, the platform connects its fallback engine instead and the answer
         // is that engine's: the public constructor has no way to switch the fallback off.
-        val engine = TextToSpeech(context, { status -> started.complete(status) }, packageName)
+        val starting = StartingEngine(context, packageName)
         return try {
             when {
-                started.await() != TextToSpeech.SUCCESS -> EnglishVoice.DID_NOT_START
-                else -> englishVoiceOf(withContext(Dispatchers.IO) { engine.isLanguageAvailable(Locale.ENGLISH) })
+                starting.started.await() != TextToSpeech.SUCCESS -> {
+                    EnglishVoice.DID_NOT_START
+                }
+
+                else -> {
+                    englishVoiceOf(withContext(Dispatchers.IO) { starting.engine.isLanguageAvailable(Locale.ENGLISH) })
+                }
             }
         } finally {
-            // A shutdown has no effect on an engine that is still connecting, which would then stay bound once it
-            // has connected. So the shutdown follows the engine's answer: at once for one that has answered, and
-            // whenever the answer comes for one the wait ran out on.
-            started.invokeOnCompletion { engine.shutdown() }
+            starting.shutDownOnceAnswered()
         }
     }
 

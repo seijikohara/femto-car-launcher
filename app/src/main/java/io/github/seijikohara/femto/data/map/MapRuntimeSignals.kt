@@ -173,12 +173,7 @@ internal object MapRuntimeSignals {
 
     internal fun googleLensFrom(detail: String): GoogleLens? {
         val parts = detail.split(',')
-        val fields =
-            parts
-                .drop(1)
-                .mapNotNull { field ->
-                    field.substringBefore('=', "").takeIf { it.isNotEmpty() }?.let { it to field.substringAfter('=') }
-                }.toMap()
+        val fields = detailFields(parts.drop(1)) { it }
         val source = fields["source"]?.takeIf { it.isNotEmpty() }
         return when (parts.first()) {
             "measured" -> {
@@ -207,19 +202,25 @@ internal object MapRuntimeSignals {
         detail: String,
         elapsedRealtimeMs: Long,
     ): PageFrames? {
-        val fields =
-            detail
-                .split(',')
-                .mapNotNull { field ->
-                    field.substringBefore('=', "").takeIf { it.isNotEmpty() }?.let { key ->
-                        field.substringAfter('=').toIntOrNull()?.let { key to it }
-                    }
-                }.toMap()
+        val fields = detailFields(detail.split(','), String::toIntOrNull)
         val median = fields["median"] ?: return null
         val worst = fields["worst"] ?: return null
         val samples = fields["samples"]?.takeIf { it > 0 } ?: return null
         return PageFrames(median, worst, samples, elapsedRealtimeMs)
     }
+
+    // The bridge's `key=value` detail fields: a field without a key is skipped. A value [value] cannot read drops its
+    // field before a repeated key's last value wins, so an earlier readable value survives an unreadable later one.
+    private inline fun <T : Any> detailFields(
+        fields: List<String>,
+        value: (String) -> T?,
+    ): Map<String, T> =
+        fields
+            .mapNotNull { field ->
+                field.substringBefore('=', "").takeIf { it.isNotEmpty() }?.let { key ->
+                    value(field.substringAfter('='))?.let { key to it }
+                }
+            }.toMap()
 
     fun lastFailureOrNull(): MapFailure? = lastFailure.get()
 

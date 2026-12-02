@@ -38,6 +38,7 @@ import io.github.seijikohara.femto.data.diagnostics.FactHealth
 import io.github.seijikohara.femto.data.diagnostics.FactValue
 import io.github.seijikohara.femto.data.diagnostics.SectionId
 import io.github.seijikohara.femto.data.diagnostics.SectionPayload
+import io.github.seijikohara.femto.data.diagnostics.health
 import io.github.seijikohara.femto.data.diagnostics.issues
 import io.github.seijikohara.femto.ui.common.PanelIconButtonShape
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
@@ -253,9 +254,7 @@ private fun SectionBody(
                     // different, shoutier voice than every other status value on the
                     // screen — the WARNING color already carries the emphasis.
                     value = if (row.granted) "granted" else "denied",
-                    // A denied install-time permission is informational, not a
-                    // failure — only a denied runtime grant tints as an issue.
-                    health = if (row.granted || !row.dangerous) FactHealth.OK else FactHealth.WARNING,
+                    health = row.health,
                 )
             }
             payload.extras.forEach { FactRow(it) }
