@@ -147,6 +147,18 @@ const withChannelParam = (
     return query ? `?${query}` : "";
 };
 
+// Every URL write of the viewer goes through here. Astro's ClientRouter keeps
+// {index, scrollX, scrollY} in history.state and ignores popstate when that
+// state is null, so passing it through (instead of null) keeps the Back
+// button working site-wide after any viewer interaction.
+const replaceSearch = (query: string): void => {
+    window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${query}`,
+    );
+};
+
 const DIRECTION_ORDER: readonly Direction[] = ["left", "up", "down", "right"];
 
 const DIRECTIONS: Record<Direction, { glyph: string; label: string }> = {
@@ -562,10 +574,12 @@ export default function CatalogViewer({ channels }: Props) {
     // a channel that was never really in play.
     useEffect(() => {
         if (!needsInitialCleanup(channels, window.location.search)) return;
-        window.history.replaceState(
-            window.history.state,
-            "",
-            `${window.location.pathname}${withChannelParam(window.location.search, defaultChannel.id, defaultChannel.id)}`,
+        replaceSearch(
+            withChannelParam(
+                window.location.search,
+                defaultChannel.id,
+                defaultChannel.id,
+            ),
         );
     }, [channels, defaultChannel.id]);
 
@@ -597,10 +611,12 @@ export default function CatalogViewer({ channels }: Props) {
                 if (previous.kind !== "pending") return previous;
                 if (available.has(previous.requestedId))
                     return { kind: "resolved", id: previous.requestedId };
-                window.history.replaceState(
-                    window.history.state,
-                    "",
-                    `${window.location.pathname}${withChannelParam(window.location.search, defaultChannel.id, defaultChannel.id)}`,
+                replaceSearch(
+                    withChannelParam(
+                        window.location.search,
+                        defaultChannel.id,
+                        defaultChannel.id,
+                    ),
                 );
                 return { kind: "resolved", id: defaultChannel.id };
             });
@@ -692,19 +708,12 @@ export default function CatalogViewer({ channels }: Props) {
             // the fetch effect re-validates these params against it through
             // parseState. channelId is never null here — the matrix only
             // renders once a resolved channel has loaded.
-            const query = withChannelParam(
-                serializeState(next, manifest),
-                channelId ?? defaultChannel.id,
-                defaultChannel.id,
-            );
-            // Astro's ClientRouter keeps {index, scrollX, scrollY} in
-            // history.state and ignores popstate when that state is null, so
-            // passing it through here (instead of null) keeps the Back button
-            // working site-wide after any viewer interaction.
-            window.history.replaceState(
-                window.history.state,
-                "",
-                `${window.location.pathname}${query}`,
+            replaceSearch(
+                withChannelParam(
+                    serializeState(next, manifest),
+                    channelId ?? defaultChannel.id,
+                    defaultChannel.id,
+                ),
             );
         },
         [channelId, defaultChannel.id],
@@ -721,10 +730,8 @@ export default function CatalogViewer({ channels }: Props) {
     const switchChannel = (nextId: string) => {
         if (nextId === channelId) return;
         setResolution({ kind: "resolved", id: nextId });
-        window.history.replaceState(
-            window.history.state,
-            "",
-            `${window.location.pathname}${withChannelParam(window.location.search, nextId, defaultChannel.id)}`,
+        replaceSearch(
+            withChannelParam(window.location.search, nextId, defaultChannel.id),
         );
     };
 
