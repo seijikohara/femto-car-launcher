@@ -7,13 +7,14 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private const val TAG = "CalendarPreferences"
 
 private val Context.calendarDataStore: DataStore<Preferences> by
-    preferencesDataStore(name = "calendar_preferences")
+    preferencesDataStore(name = "calendar_preferences", corruptionHandler = resetOnCorruption(TAG))
 
 /** Persists which calendars the user has hidden from the dashboard agenda. */
 internal interface CalendarPreferencesStore {

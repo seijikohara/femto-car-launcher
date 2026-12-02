@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.common
 
 import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -41,6 +42,19 @@ internal fun Flow<Preferences>.catchIoAsDefaults(tag: String): Flow<Preferences>
             emit(emptyPreferences())
         } else {
             throw e
+        }
+    }
+
+// Without a handler, a file DataStore cannot parse stays on disk: every read
+// falls back to defaults and every later edit fails until the app's data is
+// cleared. Replacing the file with empty preferences discards only values that
+// are unreadable already, so later changes are saved again. The line names the
+// exception class only: a parse error can quote bytes of a file that holds
+// coordinates. Shared by every preferences store under data/.
+internal fun resetOnCorruption(tag: String): ReplaceFileCorruptionHandler<Preferences> =
+    ReplaceFileCorruptionHandler { e ->
+        emptyPreferences().also {
+            Log.w(tag, "preferences file corrupt; replaced with defaults: ${e.javaClass.simpleName}")
         }
     }
 

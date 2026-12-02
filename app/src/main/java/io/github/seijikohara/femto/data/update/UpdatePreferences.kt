@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.setOrRemove
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -165,7 +166,10 @@ internal const val UPDATE_STORE_NAME = "update_preferences"
 
 // Internal (not private): UpdatePreferencesTest clears the raw store between
 // tests, because resetToDefaults() deliberately keeps the bookkeeping keys.
-internal val Context.updateDataStore: DataStore<Preferences> by preferencesDataStore(name = UPDATE_STORE_NAME)
+internal val Context.updateDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = UPDATE_STORE_NAME,
+    corruptionHandler = resetOnCorruption(TAG),
+)
 
 /** DataStore-backed accessor for [UpdateSettings]. Modelled on `LocationPreferences`. */
 internal class UpdatePreferences(

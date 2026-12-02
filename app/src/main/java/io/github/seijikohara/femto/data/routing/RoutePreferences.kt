@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -14,7 +15,10 @@ import kotlinx.coroutines.flow.map
 private const val TAG = "RoutePreferences"
 
 // A choice about roads, not about places, so it is backed up like the other settings.
-private val Context.routeDataStore: DataStore<Preferences> by preferencesDataStore(name = "route_preferences")
+private val Context.routeDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "route_preferences",
+    corruptionHandler = resetOnCorruption(TAG),
+)
 
 private val AvoidMotorwaysKey = booleanPreferencesKey("avoid_motorways")
 private val AvoidTollsKey = booleanPreferencesKey("avoid_tolls")
