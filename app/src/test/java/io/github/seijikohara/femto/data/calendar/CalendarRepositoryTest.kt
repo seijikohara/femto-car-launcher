@@ -287,6 +287,43 @@ class CalendarRepositoryTest {
         assertEquals(setOf(1L, 2L), scan.calendarIds)
     }
 
+    @Test
+    fun `keeps the snapshot color-bar gate off for events from one calendar`() =
+        runTest {
+            // The card reads the gate from the snapshot, so the step from the
+            // scan's calendar ids to multipleCalendarsVisible keeps its own
+            // check: two events from one calendar show no color bars.
+            GateCalendarProvider.calendarIds = listOf(1L, 1L)
+
+            val snapshot = snapshotWith(GateCalendarProvider::class.java, GateCalendarProvider.TODAY)
+
+            assertNotNull(snapshot)
+            assertEquals(
+                2,
+                snapshot.days
+                    .first { it.date == GateCalendarProvider.TODAY }
+                    .events.size,
+            )
+            assertFalse(snapshot.multipleCalendarsVisible)
+        }
+
+    @Test
+    fun `raises the snapshot color-bar gate for events from two calendars`() =
+        runTest {
+            GateCalendarProvider.calendarIds = listOf(1L, 2L)
+
+            val snapshot = snapshotWith(GateCalendarProvider::class.java, GateCalendarProvider.TODAY)
+
+            assertNotNull(snapshot)
+            assertEquals(
+                2,
+                snapshot.days
+                    .first { it.date == GateCalendarProvider.TODAY }
+                    .events.size,
+            )
+            assertTrue(snapshot.multipleCalendarsVisible)
+        }
+
     /**
      * `Instances` answers with every row that **overlaps** the window, so a
      * multi-day event already running when the window opens arrives with a BEGIN
@@ -624,6 +661,32 @@ class CalendarRepositoryTest {
             val calId: Long,
             val color: Int,
         )
+    }
+
+    /**
+     * Stand-in calendar provider for the snapshot's multipleCalendarsVisible
+     * gate: one timed row per staged [calendarIds] entry, an hour apart on
+     * [TODAY], all in one display color so only CALENDAR_ID can raise the
+     * gate. [calendarIds] is set by each test before registering the provider
+     * because Robolectric can share the companion across test methods.
+     */
+    class GateCalendarProvider : MatrixContentProvider() {
+        override fun rows(columns: Array<out String>): List<Map<String, Any?>> =
+            calendarIds.mapIndexed { index, calendarId ->
+                mapOf(
+                    CalendarContract.Instances.BEGIN to utcMillis(TODAY, 9 + index),
+                    CalendarContract.Instances.END to utcMillis(TODAY, 10 + index),
+                    CalendarContract.Instances.ALL_DAY to 0,
+                    CalendarContract.Instances.TITLE to "Event $index",
+                    CalendarContract.Instances.DISPLAY_COLOR to 0xFF0000,
+                    CalendarContract.Instances.CALENDAR_ID to calendarId,
+                )
+            }
+
+        companion object {
+            var calendarIds: List<Long> = emptyList()
+            val TODAY: LocalDate = LocalDate.of(2099, 9, 1)
+        }
     }
 
     /**
