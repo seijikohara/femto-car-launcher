@@ -29,27 +29,45 @@ private val GuidanceAttributes: AudioAttributes =
 // diagnostics probe's 10 s bound for a question is too tight for a start that has no one waiting.
 private const val SESSION_START_TIMEOUT_MS = 30_000L
 
+/**
+ * A platform `TextToSpeech` engine that [enginePackage] names, from its construction until its start is answered in
+ * [started]. [started] is declared before [engine] because properties initialise in declaration order and the
+ * engine's listener may complete [started] before the `TextToSpeech` constructor returns.
+ */
+internal class StartingEngine(
+    context: Context,
+    enginePackage: String,
+) {
+    val started = CompletableDeferred<Int>()
+
+    // The listener can run inside the constructor, before the instance exists, so it only records the status.
+    val engine = TextToSpeech(context, { status -> started.complete(status) }, enginePackage)
+
+    // A shutdown has no effect on an engine that is still connecting, which would then stay bound once it
+    // has connected. So the shutdown follows the engine's answer: at once for one that has answered, and
+    // whenever the answer comes for one the wait ran out on.
+    fun shutDownOnceAnswered() {
+        started.invokeOnCompletion { engine.shutdown() }
+    }
+}
+
 /** The [SpeechSessions] over the platform's `TextToSpeech`. */
 internal class PlatformSpeechSessions(
     private val context: Context,
 ) : SpeechSessions {
     override suspend fun open(enginePackage: String): SpeechSession? {
-        val started = CompletableDeferred<Int>()
-        // The listener can run inside the constructor, before the instance exists, so it only records the status.
-        val engine = TextToSpeech(context, { status -> started.complete(status) }, enginePackage)
+        val starting = StartingEngine(context, enginePackage)
         var session: SpeechSession? = null
         try {
             session =
-                withTimeoutOrNull(SESSION_START_TIMEOUT_MS) { started.await() }
+                withTimeoutOrNull(SESSION_START_TIMEOUT_MS) { starting.started.await() }
                     ?.takeIf { it == TextToSpeech.SUCCESS }
                     // The calls below ask the engine's process, which is not for the main thread.
-                    ?.let { withContext(Dispatchers.IO) { engine.prepareEnglishOrNull() } }
+                    ?.let { withContext(Dispatchers.IO) { starting.engine.prepareEnglishOrNull() } }
             return session
         } finally {
-            // A shutdown has no effect on an engine that is still connecting, which would then stay bound once it
-            // has connected. So an engine that is not handed on is shut down when its answer comes: at once for one
-            // that has answered, and whenever it does for one the wait ran out on.
-            if (session == null) started.invokeOnCompletion { engine.shutdown() }
+            // An engine handed on as the session is the session's to close.
+            if (session == null) starting.shutDownOnceAnswered()
         }
     }
 }
