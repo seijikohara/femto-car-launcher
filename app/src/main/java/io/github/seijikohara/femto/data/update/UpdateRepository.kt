@@ -823,7 +823,7 @@ internal class UpdateRepository internal constructor(
 
         private fun create(context: Context): UpdateRepository {
             val app = context.applicationContext
-            val channel = UpdateChannel.fromFlavorOrNull(BuildConfig.FLAVOR)
+            val channel = UpdateChannel.ofThisBuildOrNull
             // A flavor outside the known channels has no feed of its own: it
             // never checks rather than read another channel's.
             val enabled = BuildConfig.UPDATE_CHECK_ENABLED && channel != null
