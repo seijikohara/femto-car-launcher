@@ -2,11 +2,10 @@ package io.github.seijikohara.femto.data.fonts
 
 import io.github.seijikohara.femto.testfixtures.FakeFontFaceStore
 import io.github.seijikohara.femto.testfixtures.FakeFontSelectionStore
+import io.github.seijikohara.femto.testfixtures.fontRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.ListSerializer
@@ -32,7 +31,11 @@ class FontRepositoryTest {
         runTest {
             val cache = FakeFontFaceStore().apply { preload("Old Face") }
             val repository =
-                repository(cache, FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Old Face"))))
+                fontRepository(
+                    catalogFile(),
+                    cache,
+                    FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Old Face"))),
+                )
             runCurrent()
 
             repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("New Face"))
@@ -47,7 +50,7 @@ class FontRepositoryTest {
     fun `eviction never runs while a download is still in flight`() =
         runTest {
             val cache = FakeFontFaceStore()
-            val repository = repository(cache)
+            val repository = fontRepository(catalogFile(), cache)
             val gate = cache.gateDownload("Slow Face")
             repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("Slow Face"))
             runCurrent()
@@ -71,7 +74,7 @@ class FontRepositoryTest {
         runTest {
             val families = listOf(GoogleFontFamily("Inter", "Sans Serif", listOf("latin"), popularity = 1))
             catalogFile().writeText(Json.encodeToString(ListSerializer(GoogleFontFamily.serializer()), families))
-            val repository = repository(FakeFontFaceStore())
+            val repository = fontRepository(catalogFile(), FakeFontFaceStore())
 
             repository.ensureCatalog()
             val loaded = repository.catalog.first { it is CatalogState.Loaded }
@@ -84,7 +87,11 @@ class FontRepositoryTest {
         runTest {
             val cache = FakeFontFaceStore().apply { preload("Inter") }
             val repository =
-                repository(cache, FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))))
+                fontRepository(
+                    catalogFile(),
+                    cache,
+                    FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))),
+                )
 
             val resolved = repository.resolved.first { it.latin != null }
 
@@ -96,7 +103,7 @@ class FontRepositoryTest {
     fun `a failed download adds the family to downloadFailed`() =
         runTest {
             val cache = FakeFontFaceStore().apply { failing += "Inter" }
-            val repository = repository(cache)
+            val repository = fontRepository(catalogFile(), cache)
 
             repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("Inter"))
             runCurrent()
@@ -109,7 +116,7 @@ class FontRepositoryTest {
     fun `re-choosing the failed family retries and a success clears downloadFailed`() =
         runTest {
             val cache = FakeFontFaceStore().apply { failing += "Inter" }
-            val repository = repository(cache)
+            val repository = fontRepository(catalogFile(), cache)
             repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("Inter"))
             runCurrent()
             cache.failing.clear()
@@ -128,7 +135,7 @@ class FontRepositoryTest {
     fun `choosing a different family clears the stale downloadFailed entry`() =
         runTest {
             val cache = FakeFontFaceStore().apply { failing += "Inter" }
-            val repository = repository(cache)
+            val repository = fontRepository(catalogFile(), cache)
             repository.choose(FontSlot.LATIN, FontSource.GoogleFonts("Inter"))
             runCurrent()
 
@@ -150,7 +157,8 @@ class FontRepositoryTest {
                 )
             val cache = FakeFontFaceStore()
             val repository =
-                repository(
+                fontRepository(
+                    catalogFile(),
                     cache,
                     FakeFontSelectionStore(FontSelection(latin = FontSource.SystemFont("Roboto Condensed"))),
                     systemFontSource = SystemFontSource { listOf(installed) },
@@ -168,7 +176,8 @@ class FontRepositoryTest {
     fun `a system font selection that disappears from the catalog falls back to the system font`() =
         runTest {
             val repository =
-                repository(
+                fontRepository(
+                    catalogFile(),
                     FakeFontFaceStore(),
                     FakeFontSelectionStore(FontSelection(latin = FontSource.SystemFont("Ghost Face"))),
                     systemFontSource = SystemFontSource { emptyList() },
@@ -197,7 +206,8 @@ class FontRepositoryTest {
             ).forEach { fileOrder ->
                 val installed = SystemFontFamily("Roboto", fileOrder, supportsLatin = true, supportsCjk = false)
                 val repository =
-                    repository(
+                    fontRepository(
+                        catalogFile(),
                         FakeFontFaceStore(),
                         FakeFontSelectionStore(FontSelection(latin = FontSource.SystemFont("Roboto"))),
                         systemFontSource = SystemFontSource { listOf(installed) },
@@ -222,7 +232,8 @@ class FontRepositoryTest {
                     supportsCjk = false,
                 )
             val repository =
-                repository(
+                fontRepository(
+                    catalogFile(),
                     FakeFontFaceStore(),
                     FakeFontSelectionStore(FontSelection(latin = FontSource.SystemFont("Handwriting Italic"))),
                     systemFontSource = SystemFontSource { listOf(installed) },
@@ -237,7 +248,8 @@ class FontRepositoryTest {
         runTest {
             val cache = FakeFontFaceStore().apply { preload("Inter") }
             val repository =
-                repository(
+                fontRepository(
+                    catalogFile(),
                     cache,
                     FakeFontSelectionStore(
                         FontSelection(
@@ -263,7 +275,7 @@ class FontRepositoryTest {
     @Test
     fun `resolvedOnce settles for the default system selection`() =
         runTest {
-            val repository = repository(FakeFontFaceStore())
+            val repository = fontRepository(catalogFile(), FakeFontFaceStore())
 
             runCurrent()
 
@@ -275,7 +287,11 @@ class FontRepositoryTest {
         runTest {
             val cache = FakeFontFaceStore().apply { failing += "Inter" }
             val repository =
-                repository(cache, FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))))
+                fontRepository(
+                    catalogFile(),
+                    cache,
+                    FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))),
+                )
 
             runCurrent()
 
@@ -289,7 +305,8 @@ class FontRepositoryTest {
         runTest {
             val enumerated = CompletableDeferred<List<SystemFontFamily>>()
             val repository =
-                repository(
+                fontRepository(
+                    catalogFile(),
                     FakeFontFaceStore(),
                     FakeFontSelectionStore(FontSelection(latin = FontSource.SystemFont("Roboto"))),
                     systemFontSource = SystemFontSource { enumerated.await() },
@@ -305,22 +322,6 @@ class FontRepositoryTest {
             // Enumeration landing (even empty) makes the fallback final.
             assertTrue(repository.resolvedOnce.value)
         }
-
-    private fun TestScope.repository(
-        cache: FakeFontFaceStore,
-        preferences: FakeFontSelectionStore = FakeFontSelectionStore(),
-        systemFontSource: SystemFontSource = SystemFontSource { emptyList() },
-        catalog: List<GoogleFontFamily>? = null,
-    ): FontRepository =
-        FontRepository(
-            api = FontCatalogSource { catalog },
-            cache = cache,
-            preferences = preferences,
-            systemFontSource = systemFontSource,
-            catalogFile = catalogFile(),
-            scope = backgroundScope,
-            ioDispatcher = StandardTestDispatcher(testScheduler),
-        )
 
     private fun catalogFile(): File = File(tempFolder.root, "catalog.json")
 }
