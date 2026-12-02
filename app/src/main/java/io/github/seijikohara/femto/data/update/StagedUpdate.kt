@@ -67,7 +67,10 @@ private fun File.hasSizeOf(manifest: UpdateManifest): Boolean = isFile && length
 // Size first: a mismatch there settles it without reading ~45 MB. A file that
 // cannot be read counts as a mismatch, so the gate fails closed.
 private fun File.matches(manifest: UpdateManifest): Boolean =
-    hasSizeOf(manifest) && runCatching { sha256Hex() }.getOrNull() == manifest.apk.sha256
+    hasSizeOf(manifest) &&
+        runCatching { sha256Hex() }
+            .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staged APK unreadable: ${it.javaClass.simpleName}") }
+            .getOrNull() == manifest.apk.sha256
 
 private fun File.sha256Hex(): String =
     MessageDigest

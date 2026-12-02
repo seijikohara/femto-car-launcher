@@ -40,6 +40,25 @@ class StagedUpdateTest {
         assertFalse(staged.apkMatches(manifest))
     }
 
+    // A report then tells an I/O fault from a corrupted download, which the
+    // caller's mismatch line alone cannot.
+    @Test
+    fun `an APK that cannot be read is logged once with its exception class`() {
+        val manifest = fakeUpdateManifest(versionCode = 2)
+        val staged = StagedUpdate(tempFolder.newFolder("update"))
+        staged.apk.writeBytes(FakeApkBody)
+        staged.apk.setReadable(false)
+        assumeTrue(!staged.apk.canRead())
+
+        staged.apkMatches(manifest)
+
+        assertEquals(
+            // The class only: no throwable whose message could quote the path.
+            listOf(Triple(Log.WARN, "staged APK unreadable: ${FileNotFoundException::class.java.simpleName}", null)),
+            ShadowLog.getLogsForTag(UPDATE_REPOSITORY_TAG).map { Triple(it.type, it.msg, it.throwable) },
+        )
+    }
+
     @Test
     fun `a manifest write that fails keeps the previous manifest whole`() {
         val dir = tempFolder.newFolder("update")
