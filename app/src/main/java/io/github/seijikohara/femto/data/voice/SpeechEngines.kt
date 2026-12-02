@@ -6,7 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
-import kotlinx.coroutines.CancellationException
+import io.github.seijikohara.femto.data.common.runCatchingExceptionsUnlessCancelled
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -87,13 +87,7 @@ internal suspend fun speechEngines(
 // An engine that throws is that engine's answer. Left to travel, the failure would cancel the questions to the other
 // engines and take down the whole diagnostics section that asked.
 private suspend fun SpeechEnginePort.englishOrDidNotStart(packageName: String): EnglishVoice =
-    try {
-        english(packageName)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        EnglishVoice.DID_NOT_START
-    }
+    runCatchingExceptionsUnlessCancelled { english(packageName) }.getOrDefault(EnglishVoice.DID_NOT_START)
 
 /** One installed text-to-speech service, reduced to what the platform ranks engines by. */
 internal data class SpeechService(

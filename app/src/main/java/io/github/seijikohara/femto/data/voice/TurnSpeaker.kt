@@ -2,7 +2,7 @@ package io.github.seijikohara.femto.data.voice
 
 import android.content.Context
 import android.util.Log
-import kotlinx.coroutines.CancellationException
+import io.github.seijikohara.femto.data.common.runCatchingExceptionsUnlessCancelled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -269,14 +269,9 @@ internal class TurnSpeaker(
 
     // An engine that throws has answered: it did not start.
     private suspend fun <T> askOrNull(block: suspend () -> T): T? =
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "voice engine failed: ${e.javaClass.simpleName}")
-            null
-        }
+        runCatchingExceptionsUnlessCancelled { block() }
+            .onFailure { Log.w(TAG, "voice engine failed: ${it.javaClass.simpleName}") }
+            .getOrNull()
 
     private fun finishOpening(answer: Command.Opened) {
         if (answer.generation != generation) {

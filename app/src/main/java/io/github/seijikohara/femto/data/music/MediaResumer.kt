@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.music
 import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.util.Log
+import io.github.seijikohara.femto.data.common.runCatchingExceptionsUnlessCancelled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -245,14 +246,12 @@ internal class MediaResumer(
         steps: suspend (StateFlow<ResumeWatch>) -> ResumeOutcome,
     ): ResumeOutcome {
         val progress = MutableStateFlow(ResumeWatch())
-        return try {
+        return runCatchingExceptionsUnlessCancelled {
             coroutineScope {
                 val watch = launch { port.sessions(packageName).collect { progress.value = it } }
                 steps(progress).also { watch.cancel() }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        }.getOrElse { e ->
             Log.w(TAG, "session watch for $packageName failed; ending the attempt", e)
             ResumeOutcome.NotStarted(packageName, NotStartedReason.SESSIONS_UNREADABLE)
         }

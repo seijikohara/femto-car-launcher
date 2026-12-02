@@ -46,4 +46,33 @@ class CatchingTest {
         assertEquals(Result.success(42), result)
         assertTrue(handed.isEmpty())
     }
+
+    @Test
+    fun `the Exception-only helper returns an exception as the failure`() {
+        val failure = IllegalStateException("broken")
+
+        val result = runCatchingExceptionsUnlessCancelled<Int> { throw failure }
+
+        assertSame(failure, result.exceptionOrNull())
+    }
+
+    @Test
+    fun `the Exception-only helper rethrows a cancellation`() {
+        val cancellation = CancellationException("cancelled")
+
+        val thrown =
+            assertFailsWith<CancellationException> { runCatchingExceptionsUnlessCancelled<Int> { throw cancellation } }
+
+        assertSame(cancellation, thrown)
+    }
+
+    // Unlike runCatchingUnlessCancelled: the sites it serves caught Exception, so an Error must still reach the caller.
+    @Test
+    fun `the Exception-only helper lets an Error through`() {
+        val error = StackOverflowError("deep")
+
+        val thrown = assertFailsWith<StackOverflowError> { runCatchingExceptionsUnlessCancelled<Int> { throw error } }
+
+        assertSame(error, thrown)
+    }
 }
