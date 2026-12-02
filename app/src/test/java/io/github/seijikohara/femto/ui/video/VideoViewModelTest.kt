@@ -1,9 +1,9 @@
 package io.github.seijikohara.femto.ui.video
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.common.UI_SUBSCRIPTION_GRACE_MS
 import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.video.VIDEO_PICTURE_STOP_DWELL_MS
@@ -337,16 +337,7 @@ class VideoViewModelTest {
     fun `clearing the ViewModel releases the player`() =
         runTest(dispatcher) {
             val owner = ViewModelStore()
-            ViewModelProvider.create(
-                owner,
-                object : ViewModelProvider.Factory {
-                    @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(
-                        modelClass: Class<T>,
-                        extras: CreationExtras,
-                    ): T = viewModel() as T
-                },
-            )[VideoViewModel::class]
+            ViewModelProvider.create(owner, viewModelFactory { initializer { viewModel() } })[VideoViewModel::class]
 
             owner.clear()
 
