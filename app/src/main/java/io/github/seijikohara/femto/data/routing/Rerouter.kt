@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
 import android.os.SystemClock
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -256,13 +257,10 @@ internal class Rerouter(
     )
 
     companion object {
-        @Volatile
-        private var instance: Rerouter? = null
-
-        fun get(context: Context): Rerouter =
-            instance ?: synchronized(this) {
-                instance ?: RoutePlanner
-                    .get(context)
+        private val holder =
+            ProcessSingleton { app ->
+                RoutePlanner
+                    .get(app)
                     .let { planner ->
                         Rerouter(
                             route = { origin, destination, heading, reference, conditions ->
@@ -278,14 +276,16 @@ internal class Rerouter(
                             store = ActiveRouteStore.shared,
                             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
                             pruneReferences = planner::pruneReferences,
-                            cancelCandidates = CandidateFinder.get(context)::cancel,
+                            cancelCandidates = CandidateFinder.get(app)::cancel,
                             enabled =
-                                NavigationPreferences(context.applicationContext).settings.map {
+                                NavigationPreferences(app).settings.map {
                                     it.rerouteAutomatically
                                 },
                         )
-                    }.also { instance = it }
+                    }
             }
+
+        fun get(context: Context): Rerouter = holder.get(context)
     }
 }
 
