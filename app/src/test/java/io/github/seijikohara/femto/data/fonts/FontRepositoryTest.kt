@@ -441,7 +441,7 @@ class FontRepositoryTest {
             val repository =
                 FontRepository(
                     api = FontCatalogSource { null },
-                    cache = FontCache(tempFolder.newFolder("google_fonts"), api).asFaceStore(),
+                    cache = FontCache(tempFolder.newFolder("google_fonts"), api, Dispatchers.IO).asFaceStore(),
                     preferences = FakeFontSelectionStore(FontSelection(latin = FontSource.GoogleFonts("Inter"))),
                     systemFontSource = SystemFontSource { scan.await() },
                     catalogFile = catalogFile(),

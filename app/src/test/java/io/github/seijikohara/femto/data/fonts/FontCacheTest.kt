@@ -126,6 +126,7 @@ class FontCacheTest {
         FontCache(
             root,
             GoogleFontsApi(OkHttpClient(), metadataBaseUrl = server.url("/").toString(), ioDispatcher = ioDispatcher),
+            ioDispatcher,
         )
 
     private fun manifest(vararg files: Pair<String, String>): String =

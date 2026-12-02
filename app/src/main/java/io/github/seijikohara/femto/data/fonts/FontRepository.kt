@@ -380,7 +380,7 @@ internal class FontRepository internal constructor(
             val cacheRoot = File(app.filesDir, "google_fonts")
             return FontRepository(
                 api = FontCatalogSource(api::catalog),
-                cache = FontCache(cacheRoot, api).asFaceStore(),
+                cache = FontCache(cacheRoot, api, ioDispatcher).asFaceStore(),
                 preferences = FontPreferences(app),
                 systemFontSource = SystemFontSource { installedFontFamilies() },
                 catalogFile = File(app.filesDir, "google_fonts_catalog.json"),
