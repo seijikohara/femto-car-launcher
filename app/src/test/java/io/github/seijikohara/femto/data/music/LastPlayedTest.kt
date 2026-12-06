@@ -8,6 +8,7 @@ import app.cash.turbine.test
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FAKE_OWN_PACKAGE
+import io.github.seijikohara.femto.testfixtures.FAKE_TRACK_TITLE
 import io.github.seijikohara.femto.testfixtures.FakeLastPlayedStore
 import io.github.seijikohara.femto.testfixtures.FakeMediaApps
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedKeeper
@@ -164,7 +165,7 @@ class LastPlayedTest {
             lastPlayedTrackOrNull(
                 FAKE_MUSIC_PACKAGE,
                 fakePlaybackState(PlaybackState.STATE_PLAYING),
-                fakeMediaMetadata(title = "Headlights", artist = " "),
+                fakeMediaMetadata(title = FAKE_TRACK_TITLE, artist = " "),
             )?.artist,
         )
 

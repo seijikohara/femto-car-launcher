@@ -18,6 +18,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.FAKE_CALENDAR_HEAD_MONTH
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
@@ -49,7 +50,7 @@ class CalendarDateOnlyClickTest {
     @Test
     fun `a granted snapshot opens the calendar panel`() {
         setDashboard(fakeCalendarSnapshot())
-        rule.onNodeWithText(HeadMonth).assertHasClickAction()
+        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertHasClickAction()
 
         rule.onNodeWithContentDescription(string(R.string.calendar_expand)).performClick()
 
@@ -71,7 +72,7 @@ class CalendarDateOnlyClickTest {
     ) {
         setDashboard(snapshot)
         rule
-            .onNodeWithText(HeadMonth)
+            .onNodeWithText(FAKE_CALENDAR_HEAD_MONTH)
             .assertIsDisplayed()
             .assertHasNoClickAction()
             // The node the month matched also carries the weekday: the head reads
@@ -80,7 +81,7 @@ class CalendarDateOnlyClickTest {
         rule.onNodeWithText(string(agendaHint)).assertDoesNotExist()
         rule.onNodeWithContentDescription(string(R.string.calendar_expand)).assertDoesNotExist()
 
-        rule.onNodeWithText(HeadMonth).performClick()
+        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).performClick()
 
         rule.onNodeWithContentDescription(string(R.string.panel_collapse)).assertDoesNotExist()
         assertEquals(emptyList(), actions)
@@ -103,9 +104,4 @@ class CalendarDateOnlyClickTest {
     }
 
     private fun string(id: Int): String = ApplicationProvider.getApplicationContext<Context>().getString(id)
-
-    private companion object {
-        // The head's month line: the fixture's label, uppercased as the head draws it.
-        val HeadMonth = fakeCalendarSnapshot().monthLabel.uppercase()
-    }
 }

@@ -38,7 +38,7 @@ internal fun MediaSessionManager.addFakeSession(
     context: Context,
     packageName: String,
     state: Int,
-    metadata: MediaMetadata? = fakeMediaMetadata(title = "Headlights"),
+    metadata: MediaMetadata? = fakeMediaMetadata(title = FAKE_TRACK_TITLE),
 ): MediaController =
     fakeMediaController(context, packageName).also { controller ->
         shadowOf(controller).setPackageName(packageName)

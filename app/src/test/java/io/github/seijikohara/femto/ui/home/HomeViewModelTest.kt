@@ -496,10 +496,10 @@ class HomeViewModelTest {
     @Test
     fun `onAction LaunchMusicSource emits LaunchComponent for the resolved package`() =
         runTest {
-            val component = ComponentName("com.example.music", "com.example.music.MainActivity")
-            stubViewModel(resolveMusicSourceComponent = { pkg -> component.takeIf { pkg == "com.example.music" } })
+            val component = ComponentName(FAKE_MUSIC_PACKAGE, "$FAKE_MUSIC_PACKAGE.MainActivity")
+            stubViewModel(resolveMusicSourceComponent = { pkg -> component.takeIf { pkg == FAKE_MUSIC_PACKAGE } })
                 .assertEvent(
-                    action = HomeAction.LaunchMusicSource("com.example.music"),
+                    action = HomeAction.LaunchMusicSource(FAKE_MUSIC_PACKAGE),
                     expected = HomeEvent.LaunchComponent(component),
                 )
         }

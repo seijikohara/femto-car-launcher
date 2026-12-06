@@ -199,7 +199,7 @@ class DestinationViewModelTest {
             val viewModel = subscribedViewModel()
             speech.mutableState.value = VoiceState.Result("Central Station")
             assertEquals("Central Station", viewModel.uiState.value.query)
-            assertEquals(1, speech.resets)
+            assertEquals(1, speech.calls.count { it == "reset" })
         }
 
     @Test
@@ -218,7 +218,7 @@ class DestinationViewModelTest {
             val viewModel = subscribedViewModel()
             viewModel.onAction(DestinationAction.StartListening)
             viewModel.onAction(DestinationAction.StopListening)
-            assertEquals(1 to 1, speech.starts to speech.stops)
+            assertEquals(1 to 1, speech.calls.count { it == "start" } to speech.calls.count { it == "stop" })
         }
 
     @Test

@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.music
 
 import android.media.MediaMetadata
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
+import io.github.seijikohara.femto.testfixtures.FAKE_TRACK_TITLE
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedTrack
 import io.github.seijikohara.femto.testfixtures.fakeMediaMetadata
@@ -18,8 +19,8 @@ class TrackIdentityTest {
     @Test
     fun `the title is the title key when it is not blank`() {
         assertEquals(
-            "Headlights",
-            fakeMediaMetadata(title = "Headlights", displayTitle = "Other").trackIdentity().title,
+            FAKE_TRACK_TITLE,
+            fakeMediaMetadata(title = FAKE_TRACK_TITLE, displayTitle = "Other").trackIdentity().title,
         )
     }
 
@@ -40,7 +41,7 @@ class TrackIdentityTest {
 
     @Test
     fun `a blank artist reads as none, as the remembered track's does`() {
-        assertNull(fakeMediaMetadata(title = "Headlights", artist = " ").trackIdentity().artist)
+        assertNull(fakeMediaMetadata(title = FAKE_TRACK_TITLE, artist = " ").trackIdentity().artist)
     }
 
     @Test

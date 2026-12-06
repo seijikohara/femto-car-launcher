@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.testfixtures.FAKE_CALENDAR_HEAD_MONTH
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -141,7 +142,7 @@ class CalendarCardTest {
             }
         }
         // The head's month line renders; no event row does.
-        rule.onNodeWithText(headMonth).assertIsDisplayed()
+        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertIsDisplayed()
         rule.onNodeWithText("Team standup").assertDoesNotExist()
         rule.onNodeWithText("Brunch").assertDoesNotExist()
     }
@@ -177,7 +178,7 @@ class CalendarCardTest {
         }
         // The date needs no calendar access, so it shows with no denial hint, and
         // the card carries no click action: the panel cannot open without access.
-        rule.onNodeWithText(headMonth).assertIsDisplayed()
+        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertIsDisplayed()
         rule.onNodeWithText(string(R.string.calendar_permission_denied)).assertDoesNotExist()
         rule.onNode(hasClickAction()).assertDoesNotExist()
     }
@@ -194,7 +195,7 @@ class CalendarCardTest {
                 )
             }
         }
-        rule.onNodeWithText(headMonth).assertIsDisplayed()
+        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertIsDisplayed()
         rule.onNodeWithText(string(R.string.calendar_query_failed)).assertDoesNotExist()
         rule.onNode(hasClickAction()).assertDoesNotExist()
     }
@@ -205,7 +206,4 @@ class CalendarCardTest {
             .getInstrumentation()
             .targetContext
             .getString(id)
-
-    // The head's month line: the fixture's label, uppercased as the head draws it.
-    private val headMonth = fakeCalendarSnapshot().monthLabel.uppercase()
 }

@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.music
 
 import android.media.session.PlaybackState
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
+import io.github.seijikohara.femto.testfixtures.FAKE_RADIO_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FakeResumePort
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -428,7 +429,7 @@ class MediaResumerTest {
                 FAKE_MUSIC_PACKAGE,
                 listOf(
                     FAKE_MUSIC_PACKAGE to PlaybackState.STATE_BUFFERING,
-                    OTHER_PACKAGE to PlaybackState.STATE_PLAYING,
+                    FAKE_RADIO_PACKAGE to PlaybackState.STATE_PLAYING,
                 ),
             ),
         )
@@ -439,13 +440,14 @@ class MediaResumerTest {
             ResumeWatch(),
             resumeWatchOf(
                 FAKE_MUSIC_PACKAGE,
-                listOf(OTHER_PACKAGE to PlaybackState.STATE_PAUSED, OTHER_PACKAGE to PlaybackState.STATE_BUFFERING),
+                listOf(
+                    FAKE_RADIO_PACKAGE to PlaybackState.STATE_PAUSED,
+                    FAKE_RADIO_PACKAGE to PlaybackState.STATE_BUFFERING,
+                ),
             ),
         )
 
     private companion object {
-        const val OTHER_PACKAGE = "com.example.radio"
-
         // About three times the 3 s an emulator on a fast host took from the key to PLAYING.
         const val SLOW_COLD_START_MS = 10_000L
     }

@@ -26,3 +26,15 @@ internal fun fakeAppEntry(
         label = label,
         icon = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
     )
+
+// The three entries below are functions, not top-level vals: each holds a Bitmap
+// that AppEntry compares by identity, so every test needs its own.
+
+/** A "Maps" entry of package `com.maps`. */
+internal fun fakeMapsApp(): AppEntry = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
+
+/** A "Music" entry of package `com.music`. */
+internal fun fakeMusicApp(): AppEntry = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
+
+/** A "Phone" entry of package `com.phone`. */
+internal fun fakePhoneApp(): AppEntry = fakeAppEntry(packageName = "com.phone", className = ".Main", label = "Phone")

@@ -4,19 +4,27 @@ import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
 
+/** The fixture track every music fixture plays (see [fakeNowPlaying]). */
+internal const val FAKE_TRACK_TITLE = "Headlights"
+internal const val FAKE_TRACK_ARTIST = "The Static Drive"
+internal const val FAKE_TRACK_ALBUM = "Late Shift"
+
+/** The package of the fictional music app the music fixtures play from. */
+internal const val FAKE_MUSIC_PACKAGE = "com.example.music"
+
 /**
  * Fictional track and a neutral package: the fixture appears in public imagery
  * (goldens, the docs site, the screenshot catalog), so it names no real artist,
  * work or vendor.
  */
 internal fun fakeNowPlaying(
-    title: String = "Headlights",
-    artist: String? = "The Static Drive",
-    album: String? = "Late Shift",
+    title: String = FAKE_TRACK_TITLE,
+    artist: String? = FAKE_TRACK_ARTIST,
+    album: String? = FAKE_TRACK_ALBUM,
     isPlaying: Boolean = true,
     positionMs: Long = 92_000L,
     durationMs: Long = 281_000L,
-    packageName: String = "com.example.music",
+    packageName: String = FAKE_MUSIC_PACKAGE,
     canSeek: Boolean = false,
     canShuffle: Boolean = false,
     canRepeat: Boolean = false,

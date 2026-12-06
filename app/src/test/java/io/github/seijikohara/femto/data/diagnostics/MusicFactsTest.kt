@@ -7,6 +7,7 @@ import io.github.seijikohara.femto.data.music.NotStartedReason
 import io.github.seijikohara.femto.data.music.ResumeOutcome
 import io.github.seijikohara.femto.data.music.ResumeStep
 import io.github.seijikohara.femto.data.music.SpectrumDiagnosis
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FAKE_RADIO_PACKAGE
 import io.github.seijikohara.femto.testfixtures.fakeCardEntry
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
@@ -124,7 +125,7 @@ class MusicFactsTest {
     fun `resumeFact names the app and the step that started playback`() {
         assertEquals(
             DiagnosticFact("Last resume", FactValue.Text("com.example.music: started by the play media key")),
-            resumeFact(ResumeOutcome.Started("com.example.music", ResumeStep.MEDIA_KEY)),
+            resumeFact(ResumeOutcome.Started(FAKE_MUSIC_PACKAGE, ResumeStep.MEDIA_KEY)),
         )
     }
 
@@ -135,7 +136,7 @@ class MusicFactsTest {
                 "Last resume",
                 FactValue.Status("com.example.music: no step started playback", FactHealth.WARNING),
             ),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.NO_PLAYBACK)),
+            resumeFact(ResumeOutcome.NotStarted(FAKE_MUSIC_PACKAGE, NotStartedReason.NO_PLAYBACK)),
         )
     }
 
@@ -143,7 +144,7 @@ class MusicFactsTest {
     fun `resumeFact reports a gone app as plain info`() {
         assertEquals(
             DiagnosticFact("Last resume", FactValue.Text("com.example.music: app not installed or not launchable")),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.APP_GONE)),
+            resumeFact(ResumeOutcome.NotStarted(FAKE_MUSIC_PACKAGE, NotStartedReason.APP_GONE)),
         )
     }
 
@@ -154,7 +155,7 @@ class MusicFactsTest {
                 "Last resume",
                 FactValue.Status("com.example.music: another app started playing", FactHealth.WARNING),
             ),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.OTHER_APP_PLAYING)),
+            resumeFact(ResumeOutcome.NotStarted(FAKE_MUSIC_PACKAGE, NotStartedReason.OTHER_APP_PLAYING)),
         )
     }
 
@@ -165,7 +166,7 @@ class MusicFactsTest {
                 "Last resume",
                 FactValue.Text("com.example.music: dashboard left before the app would have opened"),
             ),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.LEFT_DASHBOARD)),
+            resumeFact(ResumeOutcome.NotStarted(FAKE_MUSIC_PACKAGE, NotStartedReason.LEFT_DASHBOARD)),
         )
     }
 

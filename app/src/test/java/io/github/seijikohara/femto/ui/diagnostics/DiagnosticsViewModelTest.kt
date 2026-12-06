@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.data.diagnostics.SectionCollector
 import io.github.seijikohara.femto.data.diagnostics.SectionId
 import io.github.seijikohara.femto.data.diagnostics.SectionPayload
 import io.github.seijikohara.femto.data.music.MusicCardState
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeDiagnosticSections
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
@@ -207,7 +208,7 @@ class DiagnosticsViewModelTest {
                 )
                 musicFlow.value = MusicCardState.Playing(fakeNowPlaying())
                 assertEquals(
-                    DiagnosticFact("Session", FactValue.Text("com.example.music (playing)")),
+                    DiagnosticFact("Session", FactValue.Text("$FAKE_MUSIC_PACKAGE (playing)")),
                     awaitItem().sessionFact(),
                 )
                 cancelAndIgnoreRemainingEvents()

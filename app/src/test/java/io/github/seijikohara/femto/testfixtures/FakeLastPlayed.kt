@@ -50,8 +50,7 @@ internal class FakeMediaApps(
     override fun labelOrNull(packageName: String): String? = launchable[packageName]
 }
 
-/** The package and the app name of the fictional music app the music fixtures play from (see fakeNowPlaying). */
-internal const val FAKE_MUSIC_PACKAGE = "com.example.music"
+/** The app name of the fictional music app the music fixtures play from, beside [FAKE_MUSIC_PACKAGE]. */
 internal const val FAKE_MUSIC_APP_NAME = "Example Music"
 
 /** The launcher's own package as the keeper tests name it. */
@@ -60,8 +59,8 @@ internal const val FAKE_OWN_PACKAGE = "com.example.launcher"
 /** A remembered track with test defaults: the fixture track of fakeNowPlaying. */
 internal fun fakeLastPlayedTrack(
     packageName: String = FAKE_MUSIC_PACKAGE,
-    title: String = "Headlights",
-    artist: String? = "The Static Drive",
+    title: String = FAKE_TRACK_TITLE,
+    artist: String? = FAKE_TRACK_ARTIST,
 ): LastPlayedTrack = LastPlayedTrack(packageName = packageName, title = title, artist = artist)
 
 /** The music card offering [track] from [FAKE_MUSIC_APP_NAME], idle or [resuming]. */
