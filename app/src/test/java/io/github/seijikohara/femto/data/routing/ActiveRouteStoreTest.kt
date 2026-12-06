@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.testfixtures.FakeRouteDestination
 import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
 import io.github.seijikohara.femto.testfixtures.fakeRoute
 import io.github.seijikohara.femto.testfixtures.withoutChoice
@@ -17,29 +18,35 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `start opens a new session each time`() {
-        val first = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
-        val second = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val first = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
+        val second = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
 
         assertNotEquals(first, second)
-        assertEquals(ActiveRoute(second, ROUTE, DESTINATION, FIRST_REFERENCE), store.active.value?.withoutChoice())
+        assertEquals(
+            ActiveRoute(second, ROUTE, FakeRouteDestination, FIRST_REFERENCE),
+            store.active.value?.withoutChoice(),
+        )
     }
 
     @Test
     fun `replace keeps the session and resets the status`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.setStatus(session, RerouteStatus.REROUTING)
 
         val replaced = store.replace(session, REROUTED, SECOND_REFERENCE)
 
         assertTrue(replaced)
-        assertEquals(ActiveRoute(session, REROUTED, DESTINATION, SECOND_REFERENCE), store.active.value?.withoutChoice())
+        assertEquals(
+            ActiveRoute(session, REROUTED, FakeRouteDestination, SECOND_REFERENCE),
+            store.active.value?.withoutChoice(),
+        )
     }
 
     // --- The choice between routes --------------------------------------------
 
     @Test
     fun `start opens the choice with the first route`() {
-        store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE, computingMs = 500L)
+        store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE, computingMs = 500L)
 
         val active = store.active.value
         assertEquals(listOf(RouteCandidate(ROUTE, FIRST_REFERENCE, 500L)), active?.candidates)
@@ -49,7 +56,7 @@ class ActiveRouteStoreTest {
     // "Suggest other routes" is off: the route stands alone, as a restored one does.
     @Test
     fun `a session started without a choice holds its one candidate and no open choice`() {
-        store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE, computingMs = 500L, choosing = false)
+        store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE, computingMs = 500L, choosing = false)
 
         val active = store.active.value
         assertEquals(listOf(RouteCandidate(ROUTE, FIRST_REFERENCE, 500L)), active?.candidates)
@@ -58,7 +65,7 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `select switches the active route and reference`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.addCandidate(session, RouteCandidate(REROUTED, SECOND_REFERENCE, 900L))
         store.setStatus(session, RerouteStatus.FAILED)
 
@@ -66,7 +73,7 @@ class ActiveRouteStoreTest {
 
         assertTrue(selected)
         assertEquals(
-            ActiveRoute(session, REROUTED, DESTINATION, SECOND_REFERENCE),
+            ActiveRoute(session, REROUTED, FakeRouteDestination, SECOND_REFERENCE),
             store.active.value
                 ?.withoutChoice(),
         )
@@ -75,8 +82,8 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `addCandidate for a stale session is dropped`() {
-        val old = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
-        store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val old = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
+        store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
 
         val added = store.addCandidate(old, RouteCandidate(REROUTED, SECOND_REFERENCE, 900L))
 
@@ -91,7 +98,7 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `addCandidate after the choice closed is dropped`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.closeChoice(session)
 
         val added = store.addCandidate(session, RouteCandidate(REROUTED, SECOND_REFERENCE, 900L))
@@ -102,7 +109,7 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `closeChoice keeps only the selected candidate`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.addCandidate(session, RouteCandidate(REROUTED, SECOND_REFERENCE, 900L))
         store.select(session, 1)
         store.setFinding(session, true)
@@ -117,7 +124,7 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `completeSearch says the search ended and lowers the finding flag, which a stop never does`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.setFinding(session, true)
         store.setFinding(session, false)
         val afterAStop = store.active.value?.searchCompleted
@@ -133,7 +140,7 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `completeSearch after the choice closed is dropped`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.closeChoice(session)
 
         assertFalse(store.completeSearch(session))
@@ -141,7 +148,7 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `a reroute's replace closes the choice`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.setFinding(session, true)
 
         store.replace(session, REROUTED, SECOND_REFERENCE)
@@ -152,7 +159,7 @@ class ActiveRouteStoreTest {
     @Test
     fun `a session keeps its conditions across replace`() {
         val conditions = RouteConditions(avoidTolls = true)
-        val session = store.start(ROUTE, DESTINATION, conditions, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, conditions, FIRST_REFERENCE)
 
         store.replace(session, REROUTED, SECOND_REFERENCE)
 
@@ -161,29 +168,35 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `replace for an old session changes nothing`() {
-        val old = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
-        val current = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val old = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
+        val current = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
 
         val replaced = store.replace(old, REROUTED, SECOND_REFERENCE)
 
         assertFalse(replaced)
-        assertEquals(ActiveRoute(current, ROUTE, DESTINATION, FIRST_REFERENCE), store.active.value?.withoutChoice())
+        assertEquals(
+            ActiveRoute(current, ROUTE, FakeRouteDestination, FIRST_REFERENCE),
+            store.active.value?.withoutChoice(),
+        )
     }
 
     @Test
     fun `setStatus for an old session changes nothing`() {
-        val old = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
-        val current = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val old = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
+        val current = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
 
         val set = store.setStatus(old, RerouteStatus.FAILED)
 
         assertFalse(set)
-        assertEquals(ActiveRoute(current, ROUTE, DESTINATION, FIRST_REFERENCE), store.active.value?.withoutChoice())
+        assertEquals(
+            ActiveRoute(current, ROUTE, FakeRouteDestination, FIRST_REFERENCE),
+            store.active.value?.withoutChoice(),
+        )
     }
 
     @Test
     fun `clear ends the session so a late replace is dropped`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.clear()
 
         val replaced = store.replace(session, REROUTED, SECOND_REFERENCE)
@@ -198,13 +211,13 @@ class ActiveRouteStoreTest {
     fun `the restored route has one candidate, no choice, no reference`() {
         val conditions = RouteConditions(avoidMotorways = true)
 
-        val session = assertNotNull(store.restore(ROUTE, DESTINATION, conditions))
+        val session = assertNotNull(store.restore(ROUTE, FakeRouteDestination, conditions))
 
         assertEquals(
             ActiveRoute(
                 session = session,
                 route = ROUTE,
-                destination = DESTINATION,
+                destination = FakeRouteDestination,
                 reference = null,
                 conditions = conditions,
                 candidates = listOf(RouteCandidate(ROUTE, reference = null, computingMs = 0L)),
@@ -215,27 +228,30 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `a restore takes its session from the store's counter`() {
-        val started = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val started = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
         store.clear()
 
-        val restored = store.restore(ROUTE, DESTINATION, NO_CONDITIONS)
+        val restored = store.restore(ROUTE, FakeRouteDestination, NO_CONDITIONS)
 
         assertTrue(restored != null && restored > started)
     }
 
     @Test
     fun `a restore never replaces an active session`() {
-        val current = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val current = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
 
-        val restored = store.restore(REROUTED, DESTINATION, NO_CONDITIONS)
+        val restored = store.restore(REROUTED, FakeRouteDestination, NO_CONDITIONS)
 
         assertNull(restored)
-        assertEquals(ActiveRoute(current, ROUTE, DESTINATION, FIRST_REFERENCE), store.active.value?.withoutChoice())
+        assertEquals(
+            ActiveRoute(current, ROUTE, FakeRouteDestination, FIRST_REFERENCE),
+            store.active.value?.withoutChoice(),
+        )
     }
 
     @Test
     fun `clearing a session ends it`() {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
 
         val cleared = store.clear(session)
 
@@ -245,8 +261,8 @@ class ActiveRouteStoreTest {
 
     @Test
     fun `clearing an old session leaves the current one`() {
-        val old = store.start(ROUTE, DESTINATION, NO_CONDITIONS, FIRST_REFERENCE)
-        val current = store.start(REROUTED, DESTINATION, NO_CONDITIONS, SECOND_REFERENCE)
+        val old = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
+        val current = store.start(REROUTED, FakeRouteDestination, NO_CONDITIONS, SECOND_REFERENCE)
 
         val cleared = store.clear(old)
 
@@ -257,7 +273,6 @@ class ActiveRouteStoreTest {
     private companion object {
         val ROUTE = fakeRoute()
         val REROUTED = fakeEquatorRoute()
-        val DESTINATION = RoutePoint(latitude = 34.07, longitude = 133.0)
         val FIRST_REFERENCE = File("route-1.bin")
         val SECOND_REFERENCE = File("route-2.bin")
         val NO_CONDITIONS = RouteConditions()

@@ -50,20 +50,9 @@ class NavigationPreferencesTest {
         runTest {
             val store = clearedStore()
 
-            store.setRerouteAutomatically(false)
-            store.setSuggestOtherRoutes(false)
-            store.setRestoreRouteAfterRestart(false)
-            store.setRouteRowTime(RouteRowTime.REMAINING)
-            store.setVehicleOnRouteLine(false)
-            store.setTurnCard(false)
-            store.setTurnCardNextAfter(false)
-            store.setTurnCardStraight(true)
-            store.setSpokenPrompts(false)
+            store.setEveryNonDefault()
 
-            assertEquals(
-                NavigationSettings(false, false, false, RouteRowTime.REMAINING, false, false, false, true, false),
-                store.settings.first(),
-            )
+            assertEquals(NON_DEFAULT, store.settings.first())
         }
 
     // A later build may add a choice; an older one that reads it shows the arrival time rather than fail.
@@ -84,15 +73,7 @@ class NavigationPreferencesTest {
     fun `a reset restores every setting`() =
         runTest {
             val store = clearedStore()
-            store.setRerouteAutomatically(false)
-            store.setSuggestOtherRoutes(false)
-            store.setRestoreRouteAfterRestart(false)
-            store.setRouteRowTime(RouteRowTime.REMAINING)
-            store.setVehicleOnRouteLine(false)
-            store.setTurnCard(false)
-            store.setTurnCardNextAfter(false)
-            store.setTurnCardStraight(true)
-            store.setSpokenPrompts(false)
+            store.setEveryNonDefault()
 
             store.resetToDefaults()
 
@@ -103,5 +84,33 @@ class NavigationPreferencesTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.navigationDataStore.edit { it.clear() }
         return NavigationPreferences(context)
+    }
+
+    // Leaves every setting the other way round from its default, as NON_DEFAULT reads them back.
+    private suspend fun NavigationPreferences.setEveryNonDefault() {
+        setRerouteAutomatically(false)
+        setSuggestOtherRoutes(false)
+        setRestoreRouteAfterRestart(false)
+        setRouteRowTime(RouteRowTime.REMAINING)
+        setVehicleOnRouteLine(false)
+        setTurnCard(false)
+        setTurnCardNextAfter(false)
+        setTurnCardStraight(true)
+        setSpokenPrompts(false)
+    }
+
+    private companion object {
+        val NON_DEFAULT =
+            NavigationSettings(
+                rerouteAutomatically = false,
+                suggestOtherRoutes = false,
+                restoreRouteAfterRestart = false,
+                routeRowTime = RouteRowTime.REMAINING,
+                vehicleOnRouteLine = false,
+                turnCard = false,
+                turnCardNextAfter = false,
+                turnCardStraight = true,
+                spokenPrompts = false,
+            )
     }
 }

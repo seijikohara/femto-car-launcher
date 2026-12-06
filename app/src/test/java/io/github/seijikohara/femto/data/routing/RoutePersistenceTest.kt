@@ -2,7 +2,8 @@
 
 package io.github.seijikohara.femto.data.routing
 
-import io.github.seijikohara.femto.data.common.writeAtomically
+import io.github.seijikohara.femto.testfixtures.RecordingSnapshotFiles
+import io.github.seijikohara.femto.testfixtures.TEST_EPOCH_MS
 import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
 import io.github.seijikohara.femto.testfixtures.fakeKeptRoute
 import io.github.seijikohara.femto.testfixtures.fakeOutAndBackRoute
@@ -35,21 +36,13 @@ class RoutePersistenceTest {
 
     private val dir: File get() = File(tempFolder.root, ACTIVE_ROUTE_DIR)
 
+    // Lazy because the temporary folder exists only once the test runs.
+    private val recording by lazy { RecordingSnapshotFiles(dir) }
+
+    private val files: RouteSnapshotFiles get() = recording.files
+
     // The files each write replaced, by name, in order.
-    private val written = mutableListOf<String>()
-
-    // Runs as each write starts, so a test can act while one is under way.
-    private var beforeWrite: (File) -> Unit = {}
-
-    // Whether the next writes fail, as on a full disk.
-    private var failWrites = false
-
-    private val files: RouteSnapshotFiles by lazy {
-        RouteSnapshotFiles(dir) { target, bytes ->
-            beforeWrite(target)
-            !failWrites && writeAtomically(target, bytes).also { written += target.name }
-        }
-    }
+    private val written: MutableList<String> get() = recording.written
 
     // The "Start a new trip automatically" time, as each decision reads it.
     private var parkedGapMs: suspend () -> Long? = { TWO_HOURS_MS }
@@ -532,10 +525,10 @@ class RoutePersistenceTest {
             keptBefore(lastDrivenMs = NOW_MS - ONE_HOUR_MS)
             started()
             val restored = assertNotNull(store.active.value).session
-            failWrites = true
+            recording.failWrites = true
             store.replace(restored, CHOSEN_ROUTE, reference = null)
             runCurrent()
-            failWrites = false
+            recording.failWrites = false
             nowEpochMs += TEN_MINUTES_MS
 
             store.replace(restored, REROUTED, reference = null)
@@ -589,7 +582,7 @@ class RoutePersistenceTest {
     fun `a clear that lands during a write leaves no files`() =
         runTest {
             started()
-            beforeWrite = { if (it.name == "route.json") store.clear() }
+            recording.beforeWrite = { if (it.name == "route.json") store.clear() }
 
             store.start(DRIVER_ROUTE, DRIVER_DESTINATION, NO_CONDITIONS, reference = null)
             runCurrent()
@@ -605,7 +598,7 @@ class RoutePersistenceTest {
             started()
             val session = store.start(DRIVER_ROUTE, DRIVER_DESTINATION, NO_CONDITIONS, reference = null)
             runCurrent()
-            failWrites = true
+            recording.failWrites = true
 
             store.replace(session, REROUTED, reference = null)
             runCurrent()
@@ -622,10 +615,10 @@ class RoutePersistenceTest {
             val session = store.start(DRIVER_ROUTE, DRIVER_DESTINATION, NO_CONDITIONS, reference = null)
             runCurrent()
             keeper.gpsFix(NOW_MS + 1_000L, this)
-            failWrites = true
+            recording.failWrites = true
             store.replace(session, REROUTED, reference = null)
             runCurrent()
-            failWrites = false
+            recording.failWrites = false
             nowEpochMs += TEN_MINUTES_MS
             nowElapsedMs += LAST_DRIVEN_STAMP_INTERVAL_MS - 1
             keeper.gpsFix(NOW_MS + 2_000L, this)
@@ -645,10 +638,10 @@ class RoutePersistenceTest {
             val keeper = started()
             val session = store.start(DRIVER_ROUTE, DRIVER_DESTINATION, NO_CONDITIONS, reference = null)
             runCurrent()
-            failWrites = true
+            recording.failWrites = true
             store.replace(session, REROUTED, reference = null)
             runCurrent()
-            failWrites = false
+            recording.failWrites = false
             store.clear()
             runCurrent()
             written.clear()
@@ -787,10 +780,10 @@ class RoutePersistenceTest {
             val keeper = started(keep)
             val session = store.start(DRIVER_ROUTE, DRIVER_DESTINATION, NO_CONDITIONS, reference = null)
             runCurrent()
-            failWrites = true
+            recording.failWrites = true
             store.replace(session, REROUTED, reference = null)
             runCurrent()
-            failWrites = false
+            recording.failWrites = false
             keep.value = false
             runCurrent()
 
@@ -914,8 +907,8 @@ class RoutePersistenceTest {
         }
 
     private companion object {
-        // 2026-11-22T09:00:00Z, and an hour into the boot clock.
-        const val NOW_MS = 1_795_338_000_000L
+        // The wall clock starts at the shared test epoch, and the boot clock an hour in.
+        const val NOW_MS = TEST_EPOCH_MS
         const val BOOT_MS = 3_600_000L
 
         // 2020-01-01T00:00:00Z: a unit that booted before its clock was set.

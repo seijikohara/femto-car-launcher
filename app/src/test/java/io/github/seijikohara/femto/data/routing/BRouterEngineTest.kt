@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.testfixtures.FakeRouteOrigin
 import io.github.seijikohara.femto.testfixtures.shippedAssetFile
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +20,7 @@ class BRouterEngineTest {
 
     @Test
     fun `an empty segment directory names the tile under the origin`() {
-        assertEquals(RouteResult.MissingTiles(listOf("E130_N30")), search(MATSUYAMA, OSAKA))
+        assertEquals(RouteResult.MissingTiles(listOf("E130_N30")), search(FakeRouteOrigin, OSAKA))
     }
 
     @Test
@@ -32,19 +33,19 @@ class BRouterEngineTest {
     fun `a request with every condition still parses the profile`() {
         val parameters = RouteConditions(avoidMotorways = true, avoidTolls = true).engineParameters()
 
-        assertEquals(RouteResult.MissingTiles(listOf("E130_N30")), search(MATSUYAMA, OSAKA, parameters))
+        assertEquals(RouteResult.MissingTiles(listOf("E130_N30")), search(FakeRouteOrigin, OSAKA, parameters))
     }
 
     // The engine takes the alternative's index and starts as for the best route, at the tile under the origin.
     @Test
     fun `an alternative request still names the missing tile`() {
-        assertEquals(RouteResult.MissingTiles(listOf("E130_N30")), search(MATSUYAMA, OSAKA, alternativeIndex = 2))
+        assertEquals(RouteResult.MissingTiles(listOf("E130_N30")), search(FakeRouteOrigin, OSAKA, alternativeIndex = 2))
     }
 
     // Why the parameters say "1": a profile given "true" for a boolean does not parse.
     @Test
     fun `a boolean parameter given as true does not parse`() {
-        assertFails { search(MATSUYAMA, OSAKA, mapOf("avoid_toll" to "true")) }
+        assertFails { search(FakeRouteOrigin, OSAKA, mapOf("avoid_toll" to "true")) }
     }
 
     private fun search(
@@ -69,7 +70,6 @@ class BRouterEngineTest {
 
     private companion object {
         // Each pair spans two tiles, so the tile named tells the origin from the destination.
-        val MATSUYAMA = RoutePoint(latitude = 33.84, longitude = 132.77)
         val OSAKA = RoutePoint(latitude = 34.69, longitude = 135.5)
         val BUENOS_AIRES = RoutePoint(latitude = -34.6, longitude = -58.38)
         val MENDOZA = RoutePoint(latitude = -32.89, longitude = -68.84)

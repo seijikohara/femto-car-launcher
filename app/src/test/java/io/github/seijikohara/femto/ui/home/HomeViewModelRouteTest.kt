@@ -28,6 +28,7 @@ import io.github.seijikohara.femto.testfixtures.FIX_ACCURACY_M
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.ROUTE_LONGITUDE
 import io.github.seijikohara.femto.testfixtures.RecordedVoice
+import io.github.seijikohara.femto.testfixtures.TEST_EPOCH_MS
 import io.github.seijikohara.femto.testfixtures.TEST_PROVIDER
 import io.github.seijikohara.femto.testfixtures.at
 import io.github.seijikohara.femto.testfixtures.collectUiState
@@ -1410,7 +1411,7 @@ class HomeViewModelRouteTest {
         // Past the trip meter's gap window: a seed the trip meter, and so the route keeper, never takes.
         val STALE_SEED_AGE_NANOS = ((MAX_GAP_SECONDS + 1) * 1_000_000_000).toLong()
 
-        // A GPS fix's own time: 2026-11-22T09:00:00Z.
-        const val GPS_TIME_MS = 1_795_338_000_000L
+        // A GPS fix's own time.
+        const val GPS_TIME_MS = TEST_EPOCH_MS
     }
 }

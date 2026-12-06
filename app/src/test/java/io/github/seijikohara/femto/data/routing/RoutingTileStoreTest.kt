@@ -9,6 +9,7 @@ import io.github.seijikohara.femto.data.common.download.RemoteFileFeed
 import io.github.seijikohara.femto.data.common.download.TransferResult
 import io.github.seijikohara.femto.testfixtures.FakeDownloadStop
 import io.github.seijikohara.femto.testfixtures.FakeRemoteFileFeed
+import io.github.seijikohara.femto.testfixtures.TEST_EPOCH_MS
 import io.github.seijikohara.femto.testfixtures.digitBytes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -779,7 +780,7 @@ class RoutingTileStoreTest {
         const val NEW_ETAG = "\"6b0b79c5-a\""
         const val MODIFIED_HEADER = "Sun, 22 Nov 2026 01:03:01 GMT"
         val MODIFIED_EPOCH_MS = Instant.parse("2026-11-22T01:03:01Z").toEpochMilli()
-        val START_EPOCH_MS = Instant.parse("2026-11-22T09:00:00Z").toEpochMilli()
+        const val START_EPOCH_MS = TEST_EPOCH_MS
         val TILE_BYTES = "0123456789".toByteArray()
         val NEW_BYTES = "abcdefghij".toByteArray()
         val LARGER_BYTES = "abcdefghijkl".toByteArray()

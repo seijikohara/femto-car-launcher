@@ -1,9 +1,11 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.testfixtures.FakeRouteAnswers
+import io.github.seijikohara.femto.testfixtures.FakeRouteDestination
+import io.github.seijikohara.femto.testfixtures.FakeRouteOrigin
+import io.github.seijikohara.femto.testfixtures.START_MS
 import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
 import io.github.seijikohara.femto.testfixtures.fakeRoute
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -23,7 +25,7 @@ class CandidateFinderTest {
     val tempFolder = TemporaryFolder()
 
     private val store = ActiveRouteStore()
-    private val planner = FakeAlternativePlanner()
+    private val planner = FakeRouteAnswers<AlternativeCall>(advanceClock = { nowMs += it })
     private val pruned = mutableListOf<Collection<File>>()
     private var nowMs = START_MS
 
@@ -31,7 +33,9 @@ class CandidateFinderTest {
     // routes" setting is on unless a test passes its own.
     private fun TestScope.finder(enabled: Flow<Boolean> = flowOf(true)): CandidateFinder =
         CandidateFinder(
-            route = planner::route,
+            route = { origin, destination, conditions, index ->
+                planner.take(AlternativeCall(origin, destination, conditions, index), key = index)
+            },
             store = store,
             scope = backgroundScope,
             pruneReferences = { pruned += it },
@@ -39,7 +43,8 @@ class CandidateFinderTest {
             enabled = enabled,
         )
 
-    private fun startSession(): Long = store.start(FIRST, DESTINATION, CONDITIONS, firstReference, computingMs = 500L)
+    private fun startSession(): Long =
+        store.start(FIRST, FakeRouteDestination, CONDITIONS, firstReference, computingMs = 500L)
 
     private val firstReference: File by lazy { tempFolder.newFile("route-0.bin") }
 
@@ -51,13 +56,13 @@ class CandidateFinderTest {
             planner.answer(1, RouteResult.Found(SECOND, null))
             planner.answer(2, RouteResult.Found(THIRD, null))
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(
                 listOf(
-                    AlternativeCall(ORIGIN, DESTINATION, CONDITIONS, 1),
-                    AlternativeCall(ORIGIN, DESTINATION, CONDITIONS, 2),
+                    AlternativeCall(FakeRouteOrigin, FakeRouteDestination, CONDITIONS, 1),
+                    AlternativeCall(FakeRouteOrigin, FakeRouteDestination, CONDITIONS, 2),
                 ),
                 planner.calls,
             )
@@ -74,7 +79,7 @@ class CandidateFinderTest {
         runTest {
             val finder = finder()
             val session = startSession()
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
             val whileSearching = store.active.value?.finding
 
@@ -93,7 +98,7 @@ class CandidateFinderTest {
             planner.answer(1, RouteResult.Found(FIRST, duplicateReference))
             planner.answer(2, RouteResult.Found(THIRD, null))
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(
@@ -112,10 +117,32 @@ class CandidateFinderTest {
             val session = startSession()
             planner.answer(1, RouteResult.TimedOut)
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(listOf(1), planner.calls.map { it.alternativeIndex })
+            assertEquals(
+                listOf(FIRST),
+                store.active.value
+                    ?.candidates
+                    ?.map { it.route },
+            )
+        }
+
+    // An exception from the planner must not end the process, which runs the home screen: the search ends as one that
+    // found no more routes, and the routes found so far stay.
+    @Test
+    fun `a route that throws ends the search with NO_MORE_ROUTES`() =
+        runTest {
+            val finder = finder()
+            val session = startSession()
+            planner.beforeAnswering = { error("the planner broke") }
+            planner.answer(1, RouteResult.TimedOut)
+
+            finder.start(session, FakeRouteOrigin)
+            runCurrent()
+
+            assertEquals(CandidateSearchEnding.NO_MORE_ROUTES, finder.lastSearch.value?.ending)
             assertEquals(
                 listOf(FIRST),
                 store.active.value
@@ -129,7 +156,7 @@ class CandidateFinderTest {
         runTest {
             val finder = finder()
             val session = startSession()
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             store.closeChoice(session)
@@ -144,10 +171,10 @@ class CandidateFinderTest {
         runTest {
             val finder = finder()
             val session = startSession()
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
-            store.start(SECOND, DESTINATION, CONDITIONS, reference = null)
+            store.start(SECOND, FakeRouteDestination, CONDITIONS, reference = null)
             runCurrent()
 
             assertTrue(planner.cancelled)
@@ -159,7 +186,7 @@ class CandidateFinderTest {
         runTest {
             val finder = finder()
             val session = startSession()
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             finder.cancel()
@@ -174,7 +201,7 @@ class CandidateFinderTest {
             val finder = finder()
             val session = startSession()
             planner.answer(1, RouteResult.Found(SECOND, null))
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             store.select(session, 1)
@@ -196,7 +223,7 @@ class CandidateFinderTest {
             planner.beforeAnswering = { store.closeChoice(session) }
             planner.answer(1, RouteResult.Found(SECOND, lateReference))
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(
@@ -217,7 +244,7 @@ class CandidateFinderTest {
             val thirdReference = tempFolder.newFile("route-2.bin")
             planner.answer(1, RouteResult.Found(SECOND, secondReference))
             planner.answer(2, RouteResult.Found(THIRD, thirdReference))
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
             store.select(session, 1)
 
@@ -240,7 +267,7 @@ class CandidateFinderTest {
             planner.answer(1, RouteResult.Found(SECOND, null))
             planner.answer(2, RouteResult.Failed("no track found"))
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(
@@ -257,7 +284,7 @@ class CandidateFinderTest {
             planner.answer(1, RouteResult.Found(SECOND, null))
             planner.answer(2, RouteResult.Found(THIRD, null))
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(CandidateSearchEnding.ALL_FOUND, finder.lastSearch.value?.ending)
@@ -270,7 +297,7 @@ class CandidateFinderTest {
             val session = startSession()
             planner.answer(1, RouteResult.Failed("no track found"))
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(
@@ -286,7 +313,7 @@ class CandidateFinderTest {
         runTest {
             val finder = finder()
             val session = startSession()
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             finder.cancel()
@@ -309,7 +336,7 @@ class CandidateFinderTest {
             val session = startSession()
             val secondReference = tempFolder.newFile("route-1.bin")
             planner.answer(1, RouteResult.Found(SECOND, secondReference))
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
             finder.cancel()
             runCurrent()
@@ -332,7 +359,7 @@ class CandidateFinderTest {
             val session = startSession()
             val secondReference = tempFolder.newFile("route-1.bin")
             planner.answer(1, RouteResult.Found(SECOND, secondReference))
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
             store.select(session, 1)
 
@@ -354,7 +381,7 @@ class CandidateFinderTest {
             val finder = finder(enabled = setting)
             val session = startSession()
             planner.answer(1, RouteResult.Failed("no track found"))
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
             val openBefore = store.active.value?.choosing
 
@@ -373,7 +400,7 @@ class CandidateFinderTest {
             runCurrent()
             val session = startSession()
 
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             assertEquals(emptyList(), planner.calls)
@@ -391,7 +418,7 @@ class CandidateFinderTest {
             setting.value = true
             runCurrent()
             val session = startSession()
-            finder.start(session, ORIGIN)
+            finder.start(session, FakeRouteOrigin)
             runCurrent()
 
             setting.value = false
@@ -407,45 +434,8 @@ class CandidateFinderTest {
         val alternativeIndex: Int,
     )
 
-    // The planner as the finder sees it: every call is recorded, takes [computingMs] on the test's clock, waits for
-    // the answer given for its alternative, and runs [beforeAnswering] just before it returns, with no suspension in
-    // between.
-    private inner class FakeAlternativePlanner {
-        val calls = mutableListOf<AlternativeCall>()
-        var computingMs = 0L
-        var cancelled = false
-        var beforeAnswering: () -> Unit = {}
-        private val answers = mutableMapOf<Int, CompletableDeferred<RouteResult>>()
-
-        fun answer(
-            alternativeIndex: Int,
-            result: RouteResult,
-        ) {
-            answers.getOrPut(alternativeIndex) { CompletableDeferred() }.complete(result)
-        }
-
-        suspend fun route(
-            origin: RoutePoint,
-            destination: RoutePoint,
-            conditions: RouteConditions,
-            alternativeIndex: Int,
-        ): RouteResult {
-            calls += AlternativeCall(origin, destination, conditions, alternativeIndex)
-            nowMs += computingMs
-            return try {
-                answers.getOrPut(alternativeIndex) { CompletableDeferred() }.await().also { beforeAnswering() }
-            } catch (e: CancellationException) {
-                cancelled = true
-                throw e
-            }
-        }
-    }
-
     private companion object {
-        const val START_MS = 1_000_000L
         val CONDITIONS = RouteConditions(avoidTolls = true)
-        val ORIGIN = RoutePoint(latitude = 33.84, longitude = 132.77)
-        val DESTINATION = RoutePoint(latitude = 34.07, longitude = 133.0)
 
         // Three routes with no point in common.
         val FIRST = fakeRoute()

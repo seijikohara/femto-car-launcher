@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.testfixtures
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.download.RevalidationResult
+import io.github.seijikohara.femto.data.common.writeAtomically
 import io.github.seijikohara.femto.data.routing.ActiveRoute
 import io.github.seijikohara.femto.data.routing.EngineOutcome
 import io.github.seijikohara.femto.data.routing.EnginePosition
@@ -15,6 +16,7 @@ import io.github.seijikohara.femto.data.routing.RouteConditions
 import io.github.seijikohara.femto.data.routing.RouteFix
 import io.github.seijikohara.femto.data.routing.RoutePlanner
 import io.github.seijikohara.femto.data.routing.RoutePoint
+import io.github.seijikohara.femto.data.routing.RouteSnapshotFiles
 import io.github.seijikohara.femto.data.routing.RouteTurn
 import io.github.seijikohara.femto.data.routing.RoutingProfileFiles
 import io.github.seijikohara.femto.data.routing.RoutingTileStore
@@ -114,21 +116,46 @@ internal class RoutingFixture(
         name: String,
         sizeBytes: Long,
     ) {
-        feed.probeAnswers[ROUTING_TILE_HOST_PREFIX + name + ".rd5"] =
+        feed.probeAnswers[tileUrl(name)] =
             ProbeResult.Found(RemoteFile(sizeBytes = sizeBytes, etag = "\"$name\"", lastModifiedEpochMs = null))
     }
 
     /** The server answers 404 for the tile [name]: no road crosses it. */
     fun goneTile(name: String) {
-        feed.probeAnswers[ROUTING_TILE_HOST_PREFIX + name + ".rd5"] = ProbeResult.Gone
+        feed.probeAnswers[tileUrl(name)] = ProbeResult.Gone
     }
 
     companion object {
         private const val PLENTY_OF_ROOM_BYTES = 1L shl 40
 
-        /** The fixture's wall clock at the start of a test: 2026-11-22T09:00:00Z. */
-        const val FIXTURE_EPOCH_MS = 1_795_338_000_000L
+        /** The fixture's wall clock at the start of a test. */
+        const val FIXTURE_EPOCH_MS = TEST_EPOCH_MS
     }
+}
+
+/** The wall clock a test starts from when it has no reason for another: 2026-11-22T09:00:00Z. */
+internal const val TEST_EPOCH_MS = 1_795_338_000_000L
+
+/**
+ * The snapshot files of [dir] with a writer that records what it replaces. A test sets [beforeWrite] to act while a
+ * write is under way, and [failWrites] to make the writes fail, as on a full disk.
+ */
+internal class RecordingSnapshotFiles(
+    dir: File,
+) {
+    /** The files each write replaced, by name, in order. */
+    val written = mutableListOf<String>()
+
+    /** Runs as each write starts. */
+    var beforeWrite: (File) -> Unit = {}
+
+    var failWrites = false
+
+    val files: RouteSnapshotFiles =
+        RouteSnapshotFiles(dir) { target, bytes ->
+            beforeWrite(target)
+            !failWrites && writeAtomically(target, bytes).also { written += target.name }
+        }
 }
 
 /** Put a one-byte tile [name] into the segment directory under [root], as an installed tile. */
@@ -250,13 +277,19 @@ internal fun fakeKeptRoute(): KeptRoute =
         conditions = RouteConditions(avoidTolls = true),
     )
 
+/** Where [fakeRoute] starts, in the routing tile E130_N30. */
+internal val FakeRouteOrigin = RoutePoint(latitude = 33.84, longitude = 132.77)
+
+/** Where [fakeRoute] ends, in the routing tile E130_N30. */
+internal val FakeRouteDestination = RoutePoint(latitude = 34.07, longitude = 133.0)
+
 /** A short route in the routing tile E130_N30, as the planner returns one. */
 internal fun fakeRoute(
     points: List<RoutePoint> =
         listOf(
-            RoutePoint(latitude = 33.84, longitude = 132.77),
+            FakeRouteOrigin,
             RoutePoint(latitude = 33.95, longitude = 132.9),
-            RoutePoint(latitude = 34.07, longitude = 133.0),
+            FakeRouteDestination,
         ),
     distanceMeters: Int = 41_200,
     durationSeconds: Int = 2_950,
