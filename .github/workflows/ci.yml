@@ -112,6 +112,17 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      # The app bundles the Standard map styles as generated output
+      # (scripts/build-standard-map-styles.mjs), so an edit of a base style
+      # or a palette colour that skips the generator would ship a stale
+      # style. This job already has the pinned Node.js; the step runs from
+      # the repository root because the script and the assets live there.
+      - name: Check the generated Standard map styles
+        working-directory: .
+        run: |
+          node scripts/build-standard-map-styles.mjs
+          git diff --exit-code app/src/main/assets/map
+
   # Single status check the branch ruleset requires by the name "Validate". It
   # stays stable regardless of how the matrix legs above are split or renamed, and
   # fails if any leg — the Gradle matrix or the docs-site job — failed.
