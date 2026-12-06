@@ -44,15 +44,11 @@ class PanelDismissTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val actions = mutableListOf<HomeAction>()
-
     private fun setDashboard(setContent: (@Composable () -> Unit) -> Unit = rule::setContent) {
-        actions.clear()
         setContent {
             FemtoTheme {
                 TestDashboard(
                     uiState = DashboardFixtures.state.copy(location = null),
-                    onAction = { actions += it },
                 )
             }
         }
