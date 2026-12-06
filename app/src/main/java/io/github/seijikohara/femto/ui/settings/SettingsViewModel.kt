@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
@@ -136,12 +135,12 @@ internal class SettingsViewModel(
     // can block; tests pass their own dispatcher.
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     // The routing data on the device while routing is offered, else null
-    // (routingDataSummaryFlow); off unless a test turns it on.
-    routingData: Flow<RoutingDataSummary?> = flowOf(null),
+    // (routingDataSummaryFlow).
+    routingData: Flow<RoutingDataSummary?>,
     // What the device's text-to-speech engines say about English, asked once and only where the Navigation category
     // is offered; null means not asked, which leaves the Spoken prompts switch working. The factory's engines are
     // started for the question, so it never runs in a build without routing.
-    private val speechAvailability: suspend () -> SpeechAvailability? = { null },
+    private val speechAvailability: suspend () -> SpeechAvailability?,
 ) : ViewModel() {
     // VM-local export progress folded into the derived UiState below; every
     // other UiState field mirrors a persisted store, the updater's state aside.

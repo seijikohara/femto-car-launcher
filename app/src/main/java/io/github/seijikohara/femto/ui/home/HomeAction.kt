@@ -141,7 +141,7 @@ internal sealed interface HomeAction {
         val order: List<DockNavId>,
     ) : HomeAction
 
-    /** The dock's long-press menu: drop a nav button from the visible order. */
+    /** The dock edit mode's × on a nav button: drop the button from the visible order. */
     data class HideDockNav(
         val id: DockNavId,
     ) : HomeAction
@@ -157,6 +157,9 @@ internal sealed interface HomeAction {
         val id: DockStatusId,
     ) : HomeAction
 
-    /** The dock/status long-press menu's "Reset dock" entry — same recovery path as Settings. */
+    /**
+     * The dock edit toolbar's Reset and the status long-press menu's "Reset dock" entry — same recovery path as
+     * Settings.
+     */
     data object ResetDock : HomeAction
 }

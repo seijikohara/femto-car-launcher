@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DiagnosticsReportTest {
-    // 2026-07-03 03:04:05 UTC — the assertion checks presence/shape, not zone.
+    // 2026-06-22 03:04:05 UTC — the assertion checks presence/shape, not zone.
     private val generatedAt = 1_782_097_445_000L
 
     // A minute before generatedAt: the weather refresh the report describes.

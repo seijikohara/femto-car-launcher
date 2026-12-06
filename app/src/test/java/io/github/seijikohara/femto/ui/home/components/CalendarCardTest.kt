@@ -55,9 +55,9 @@ class CalendarCardTest {
     fun shows_today_number_for_granted_snapshot() {
         val snapshot = fakeCalendarSnapshot()
         setCard(snapshot)
-        // The hero head renders the day-of-month of the fixture's `today`. Compose
-        // has no assertCountIsAtLeast, so fetch the matching nodes and assert the
-        // day-of-month rendered at least once.
+        // The day-of-month of the fixture's `today` renders at least once. Both the
+        // hero head and today's agenda row show it, so a blank hero number still
+        // passes. Compose has no assertCountIsAtLeast, so fetch the matching nodes.
         val dayNodes = rule.onAllNodesWithText("${snapshot.today.dayOfMonth}").fetchSemanticsNodes()
         assertTrue(dayNodes.isNotEmpty(), "expected the day-of-month to render at least once")
     }

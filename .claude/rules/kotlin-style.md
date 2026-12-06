@@ -26,3 +26,5 @@ The latest official Kotlin conventions are the authoritative external SSOT; the 
 ## Formatting wiring
 
 Spotless is configured at the project root (`build.gradle.kts`) for `*.gradle.kts` and `*.md` and at `:app` (`app/build.gradle.kts`) for `*.kt`. ktlint runs with the official code style plus the `io.nlopez.compose.rules:ktlint` Compose rule set. The `.editorconfig` at the project root is the configuration SSOT for both ktlint and Android Studio.
+
+Neither `spotlessCheck` nor the compiler's warnings-as-errors reports an unused import, so remove one by hand (Android Studio's Optimize Imports) when an edit leaves it behind.

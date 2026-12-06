@@ -55,8 +55,8 @@ internal class DiagnosticsViewModel(
     musicStateFlow: Flow<MusicCardState>,
     private val copyToClipboard: suspend (String) -> Unit,
     private val nowEpochMs: () -> Long = System::currentTimeMillis,
-    private val tileBenchmarkAvailable: suspend () -> Boolean = { false },
-    private val runTileBenchmark: suspend () -> Unit = {},
+    private val tileBenchmarkAvailable: suspend () -> Boolean,
+    private val runTileBenchmark: suspend () -> Unit,
 ) : ViewModel() {
     private val payloads = MutableStateFlow(emptyPayloads())
     private val problemsOnly = MutableStateFlow(false)

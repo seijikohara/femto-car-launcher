@@ -111,9 +111,8 @@ describe("satteriBaseUrls", () => {
     // `element` visitor never sees a hand-written JSX element in an MDX body
     // (it is an `mdxJsx*` node, not an `element`), so the plugin's
     // URL_ATTRIBUTES entries beyond Markdown's own `a[href]` and `img[src]`
-    // (`video[poster]`, `source[src]`, …) have no effect there, and the
-    // docstring's "elements an MDX body can render directly" does not hold
-    // for the real pipeline.
+    // (`video[poster]`, `source[src]`, …) have no effect there, as the
+    // comment on URL_ATTRIBUTES says.
     it("leaves a hand-written JSX element in an MDX body alone", async () => {
         const { code } = await mdxToJs(
             '<a href="/x/">x</a>\n\n<video poster="/poster.png" src="/clip.mp4"></video>',

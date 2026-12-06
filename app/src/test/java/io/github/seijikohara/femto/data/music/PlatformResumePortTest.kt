@@ -84,8 +84,10 @@ class PlatformResumePortTest {
             }
         }
 
+    // Covers the session joining only. In this test a state change pushed later inside that session is not heard
+    // (the callback registration on it does not take here), so that path has no case.
     @Test
-    fun `a session the app starts after the watch began is heard`() =
+    fun `a session the app starts after the watch began is heard as it joins`() =
         runTest {
             port.sessions(FAKE_MUSIC_PACKAGE).test {
                 assertEquals(ResumeWatch(), awaitItem())
