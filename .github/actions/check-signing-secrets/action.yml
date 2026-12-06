@@ -1,0 +1,50 @@
+name: Check the signing secrets
+description: >-
+  Fail the job if any of the four release-signing secrets is empty, so a
+  publish job never reaches Gradle half-configured and never publishes an
+  unsigned APK. Composite actions cannot read the secrets context, so the
+  caller passes each secret as an input.
+
+inputs:
+  keystore-base64:
+    description: 'The RELEASE_KEYSTORE_BASE64 secret'
+    required: true
+  keystore-password:
+    description: 'The RELEASE_KEYSTORE_PASSWORD secret'
+    required: true
+  key-alias:
+    description: 'The RELEASE_KEY_ALIAS secret'
+    required: true
+  key-password:
+    description: 'The RELEASE_KEY_PASSWORD secret'
+    required: true
+  channel:
+    description: "The channel word the failure message names ('nightly' or 'stable')"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Verify signing secrets are present
+      # Composite steps do not infer a shell; bash is explicit here.
+      shell: bash
+      # Secrets reach the script only through the environment, never by
+      # interpolation into the script text.
+      env:
+        RELEASE_KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        RELEASE_KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        RELEASE_KEY_ALIAS: ${{ inputs.key-alias }}
+        RELEASE_KEY_PASSWORD: ${{ inputs.key-password }}
+        CHANNEL: ${{ inputs.channel }}
+      run: |
+        # Fail fast (and clearly) if any signing secret is missing, so the job
+        # never reaches Gradle half-configured and never publishes an unsigned APK.
+        missing=""
+        [ -z "$RELEASE_KEYSTORE_BASE64" ] && missing="$missing RELEASE_KEYSTORE_BASE64"
+        [ -z "$RELEASE_KEYSTORE_PASSWORD" ] && missing="$missing RELEASE_KEYSTORE_PASSWORD"
+        [ -z "$RELEASE_KEY_ALIAS" ] && missing="$missing RELEASE_KEY_ALIAS"
+        [ -z "$RELEASE_KEY_PASSWORD" ] && missing="$missing RELEASE_KEY_PASSWORD"
+        if [ -n "$missing" ]; then
+          echo "::error::Missing signing secret(s):$missing. Add all four (RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD) so the $CHANNEL APK can be release-signed. Refusing to publish an unsigned APK."
+          exit 1
+        fi

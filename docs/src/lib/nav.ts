@@ -1,14 +1,3 @@
-import siteConfig from "@/site.config";
-
-// One list shared by Header and Footer so the two can never disagree.
-export function getEnabledNavItems(): Array<{
-    name: string;
-    href: string;
-    section?: string;
-}> {
-    return siteConfig.nav.main;
-}
-
 // currentPath is under the base-prefixed target: an exact match counts (so a
 // section equal to the current page is active), and so does anything one level
 // or deeper below it; trailing-slash tolerant, since hrefs are written with one.

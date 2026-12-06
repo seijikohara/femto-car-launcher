@@ -1,19 +1,18 @@
-// Site identity and navigation. The canonical origin + base path live in
-// ../site.base.json (astro.config reads them); `url` here is only the fallback
-// Seo uses when Astro.site is unavailable.
+// Site identity and navigation. The canonical origin, base path and repository
+// URL live in ../site.base.json (astro.config reads them too).
 import dashboardLight from "../../app/src/test/screenshots/dashboard-head-unit-853x512.png";
+import siteBase from "../site.base.json";
 
 export interface SiteConfig {
     name: string;
     title: string;
     description: string;
-    url: string;
     /** Default social-card image (an astro:assets URL or a public/ path). */
     ogImage: string;
     /** BCP47 language tag for <html lang>. */
     lang: string;
-    /** og:locale value; derived from `lang` when omitted. */
-    ogLocale?: string;
+    /** og:locale value (language_REGION, e.g. en_US). */
+    ogLocale: string;
     theme: {
         defaultColorMode: "light" | "dark" | "system";
         showThemeToggle: boolean;
@@ -34,12 +33,14 @@ export interface SiteConfig {
     nightlyRelease: string;
 }
 
+const { repository } = siteBase;
+const nightlyRelease = `${repository}/releases/tag/nightly`;
+
 const siteConfig: SiteConfig = {
     name: "Femto Car Launcher",
     title: "Femto Car Launcher — a glanceable Android home launcher for in-car displays",
     description:
         "A glanceable Android home launcher for in-car displays: live map, driving data, weather, calendar and media on one screen, built for aftermarket AI boxes, Android head units and car-mounted phones.",
-    url: "https://seijikohara.github.io/femto-car-launcher",
     // The committed screenshot-test golden is the canonical dashboard look, so
     // it doubles as the social card; CI verifies the PNG against the code on
     // every pull request.
@@ -65,46 +66,15 @@ const siteConfig: SiteConfig = {
     },
     footer: {
         links: [
-            {
-                name: "Source on GitHub",
-                href: "https://github.com/seijikohara/femto-car-launcher",
-            },
-            {
-                name: "Nightly build",
-                href: "https://github.com/seijikohara/femto-car-launcher/releases/tag/nightly",
-            },
+            { name: "Source on GitHub", href: repository },
+            { name: "Nightly build", href: nightlyRelease },
             { name: "Privacy Policy", href: "/privacy/" },
             { name: "Terms of Service", href: "/terms/" },
         ],
     },
-    repository: "https://github.com/seijikohara/femto-car-launcher",
-    stableRelease:
-        "https://github.com/seijikohara/femto-car-launcher/releases/latest",
-    nightlyRelease:
-        "https://github.com/seijikohara/femto-car-launcher/releases/tag/nightly",
+    repository,
+    stableRelease: `${repository}/releases/latest`,
+    nightlyRelease,
 };
-
-// Conventional region for language-only BCP47 tags, so 'en' → 'en_US' rather
-// than 'en_EN'. Set `ogLocale` explicitly for exact control.
-const COMMON_REGIONS: Record<string, string> = {
-    en: "US",
-    ja: "JP",
-    zh: "CN",
-    fr: "FR",
-    de: "DE",
-    es: "ES",
-    pt: "PT",
-    ko: "KR",
-    it: "IT",
-};
-
-export function deriveOgLocale(lang: string): string {
-    const [language = lang, region] = lang.split("-");
-    const fallbackRegion = COMMON_REGIONS[language.toLowerCase()] ?? language;
-    return `${language}_${(region ?? fallbackRegion).toUpperCase()}`;
-}
-
-export const resolvedOgLocale =
-    siteConfig.ogLocale ?? deriveOgLocale(siteConfig.lang);
 
 export default siteConfig;

@@ -99,6 +99,48 @@ class CatalogMatrixTest {
         )
     }
 
+    // The docs importer's test reads the same file (docs/scripts/import-catalog.test.ts),
+    // so a manifest field renamed or retyped on one side alone fails one of the two
+    // tests instead of the docs deploy. Compared as JSON trees, so the fixture's
+    // formatting is free.
+    @Test
+    fun manifest_json_matches_the_fixture_the_docs_importer_reads() =
+        assertEquals(
+            checkNotNull(javaClass.getResourceAsStream("/generator-manifest.json")) {
+                "generator-manifest.json is missing from the test resources"
+            }.bufferedReader().use { Json.parseToJsonElement(it.readText()) },
+            CatalogJson.encodeToJsonElement(
+                CatalogManifest.serializer(),
+                CatalogManifest(
+                    generatedAt = "2026-09-20T12:00:00Z",
+                    gitSha = "abc1234",
+                    axes =
+                        listOf(
+                            CatalogAxis(
+                                "geometry",
+                                "Geometry",
+                                listOf(CatalogAxisValue("floor-800x480", "Floor 800×480")),
+                            ),
+                            CatalogAxis(
+                                "scale",
+                                "Display size",
+                                listOf(CatalogAxisValue("small", "Small"), CatalogAxisValue("medium", "Medium")),
+                            ),
+                        ),
+                    entries =
+                        listOf("small", "medium").map { scale ->
+                            CatalogManifestEntry(
+                                id = "floor-800x480__$scale",
+                                file = "img/floor-800x480__$scale.png",
+                                widthDp = 800,
+                                heightDp = 480,
+                                values = mapOf("geometry" to "floor-800x480", "scale" to scale),
+                            )
+                        },
+                ),
+            ),
+        )
+
     @Test
     fun manifest_describes_axes_values_and_entries() {
         val manifest =

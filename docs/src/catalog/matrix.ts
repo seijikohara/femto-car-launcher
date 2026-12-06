@@ -28,6 +28,20 @@ export type Direction = "left" | "right" | "up" | "down";
 const axisById = (manifest: SiteManifest, id: string): Axis | undefined =>
     manifest.axes.find((axis) => axis.id === id);
 
+const labelOf = (
+    manifest: SiteManifest,
+    axisId: string,
+    valueId: string,
+): string =>
+    manifest.axes
+        .find((axis) => axis.id === axisId)
+        ?.values.find((value) => value.id === valueId)?.label ?? valueId;
+
+export const caption = (manifest: SiteManifest, entry: SiteEntry): string =>
+    manifest.axes
+        .map((axis) => labelOf(manifest, axis.id, entry.values[axis.id] ?? ""))
+        .join(" · ");
+
 const firstValueId = (axis: Axis): string => axis.values[0]?.id ?? "";
 
 const fixedFor = (
@@ -58,30 +72,49 @@ export const defaultState = (manifest: SiteManifest): ViewState => {
     };
 };
 
-/** `id` in axis order — the same rule the generator uses to name entries. */
-export const entryIdFor = (
+// A cell's lookup key: the values in manifest axis order. buildMatrix builds
+// it from each entry's own `values`, never from its id, so the viewer does
+// not depend on how the generator names entries. JSON keeps the key
+// unambiguous whatever characters a value id holds.
+const valuesKey = (
     values: Record<string, string>,
     manifest: SiteManifest,
-): string => manifest.axes.map((axis) => values[axis.id] ?? "").join("__");
+): string => JSON.stringify(manifest.axes.map((axis) => values[axis.id] ?? ""));
+
+const resolveAxes = (
+    manifest: SiteManifest,
+    rowsWanted: string,
+    colsWanted: string,
+): { rows: string; cols: string } => {
+    const defaults = defaultState(manifest);
+    // Each field falls back to the default independently; only a resulting
+    // collision (rows === cols) resets both — an unknown cols must not throw
+    // away an otherwise-valid, non-default rows (and vice versa).
+    const rowsResolved =
+        axisById(manifest, rowsWanted) !== undefined
+            ? rowsWanted
+            : defaults.rows;
+    const colsResolved =
+        axisById(manifest, colsWanted) !== undefined
+            ? colsWanted
+            : defaults.cols;
+    const collides = rowsResolved === colsResolved;
+    return {
+        rows: collides ? defaults.rows : rowsResolved,
+        cols: collides ? defaults.cols : colsResolved,
+    };
+};
 
 export const parseState = (
     search: string,
     manifest: SiteManifest,
 ): ViewState => {
     const params = new URLSearchParams(search);
-    const defaults = defaultState(manifest);
-    const rowsParam = params.get("rows") ?? "";
-    const colsParam = params.get("cols") ?? "";
-    // Each field falls back to the default independently; only a resulting
-    // collision (rows === cols) resets both — an unknown cols must not throw
-    // away an otherwise-valid, non-default rows (and vice versa).
-    const rowsResolved =
-        axisById(manifest, rowsParam) !== undefined ? rowsParam : defaults.rows;
-    const colsResolved =
-        axisById(manifest, colsParam) !== undefined ? colsParam : defaults.cols;
-    const collides = rowsResolved === colsResolved;
-    const rows = collides ? defaults.rows : rowsResolved;
-    const cols = collides ? defaults.cols : colsResolved;
+    const { rows, cols } = resolveAxes(
+        manifest,
+        params.get("rows") ?? "",
+        params.get("cols") ?? "",
+    );
     const openParam = params.get("open");
     const openEntry =
         openParam === null
@@ -111,6 +144,26 @@ export const parseState = (
     };
 };
 
+/**
+ * Return `state` laid out on new row and column axes, with nothing open:
+ * the same validation parseState applies to `rows`/`cols`, and the fixed
+ * values `state` already holds for the axes that stay fixed.
+ */
+export const withAxes = (
+    state: ViewState,
+    manifest: SiteManifest,
+    rowsWanted: string,
+    colsWanted: string,
+): ViewState => {
+    const { rows, cols } = resolveAxes(manifest, rowsWanted, colsWanted);
+    return {
+        rows,
+        cols,
+        fixed: fixedFor(manifest, rows, cols, state.fixed),
+        open: null,
+    };
+};
+
 export const serializeState = (
     state: ViewState,
     manifest: SiteManifest,
@@ -134,7 +187,12 @@ export const buildMatrix = (
         throw new Error(
             `Unknown axis in view state: ${state.rows} × ${state.cols}`,
         );
-    const byId = new Map(manifest.entries.map((entry) => [entry.id, entry]));
+    const byValues = new Map(
+        manifest.entries.map((entry) => [
+            valuesKey(entry.values, manifest),
+            entry,
+        ]),
+    );
     return {
         rowAxis,
         colAxis,
@@ -143,8 +201,8 @@ export const buildMatrix = (
             cells: colAxis.values.map((colValue) => ({
                 colValue,
                 entry:
-                    byId.get(
-                        entryIdFor(
+                    byValues.get(
+                        valuesKey(
                             {
                                 ...state.fixed,
                                 [rowAxis.id]: rowValue.id,

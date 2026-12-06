@@ -48,7 +48,8 @@ import io.github.seijikohara.femto.ui.theme.PreviewLightDark
  */
 @Composable
 internal fun MapCompass(
-    // Deferred read: the bearing updates at up to ~6.7 Hz while turning. Taking it
+    // Deferred read: the bearing updates as often as every
+    // BEARING_REPORT_INTERVAL_MS (webmap/src/bridge.ts) while turning. Taking it
     // as a lambda and reading it inside the graphicsLayer block below keeps those
     // updates in the layer phase, so only the layer re-records — the compass never
     // recomposes and the dashboard above it never re-lays-out per event.

@@ -7,6 +7,26 @@ import java.math.RoundingMode
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
+// The page functions the scripts below call (`interface Window` in
+// webmap/src/bridge.ts), named once for the builders and for
+// MapPageContractTest, which finds each one there. Every call is
+// feature-detected, so a name that drifts from the page fails silently.
+internal object HostFunctions {
+    const val UPDATE_CAMERA = "updateCamera"
+    const val SET_GOOGLE_MAPS_OPTIONS = "setGoogleMapsOptions"
+    const val SET_NORTH_UP = "setNorthUp"
+    const val SET_FOLLOW = "setFollow"
+    const val SET_FEATURES = "setFeatures"
+    const val ON_HOST_RESUME = "onHostResume"
+    const val SET_STYLE_URL = "setStyleUrl"
+    const val SET_ROUTE = "setRoute"
+    const val CLEAR_ROUTE = "clearRoute"
+    const val SET_ROUTE_ALTERNATIVES = "setRouteAlternatives"
+    const val CLEAR_ROUTE_ALTERNATIVES = "clearRouteAlternatives"
+    const val SET_ROUTE_OVERVIEW = "setRouteOverview"
+    const val CLEAR_ROUTE_OVERVIEW = "clearRouteOverview"
+}
+
 // The updateCamera bridge call: the camera position, the bearing, the camera
 // settings of [config] and the marker colour, in the page's argument order.
 // The numbers go out as Kotlin's toString writes them; an exponent form such
@@ -17,7 +37,7 @@ internal fun updateCameraScript(
     config: MapConfig,
     markerColor: String,
 ): String =
-    "window.updateCamera && updateCamera(" +
+    "window.${HostFunctions.UPDATE_CAMERA} && ${HostFunctions.UPDATE_CAMERA}(" +
         "${camera.latitude}, ${camera.longitude}, $bearing, ${config.zoom}, ${config.tiltDeg}, " +
         "${config.markerPos}, ${config.bottomSafeFraction}, ${config.rightSafeFraction}, " +
         "${config.leftSafeFraction}, '$markerColor')"
@@ -26,20 +46,25 @@ internal fun updateCameraScript(
 internal fun setGoogleMapsOptionsScript(
     mapType: GoogleMapType,
     traffic: Boolean,
-): String = "window.setGoogleMapsOptions && setGoogleMapsOptions('${mapType.name}', $traffic)"
+): String =
+    "window.${HostFunctions.SET_GOOGLE_MAPS_OPTIONS} && ${HostFunctions.SET_GOOGLE_MAPS_OPTIONS}(" +
+        "'${mapType.name}', $traffic)"
 
-internal fun setNorthUpScript(northUp: Boolean): String = "window.setNorthUp && setNorthUp($northUp)"
+internal fun setNorthUpScript(northUp: Boolean): String =
+    "window.${HostFunctions.SET_NORTH_UP} && ${HostFunctions.SET_NORTH_UP}($northUp)"
 
-internal const val SET_FOLLOW_SCRIPT = "window.setFollow && setFollow(true)"
+internal const val SET_FOLLOW_SCRIPT = "window.${HostFunctions.SET_FOLLOW} && ${HostFunctions.SET_FOLLOW}(true)"
 
 // The OSM page's 3D buildings and terrain flags and the buildings' colour.
 internal fun setFeaturesScript(
     buildings: Boolean,
     terrain: Boolean,
     buildingColor: String,
-): String = "window.setFeatures && setFeatures($buildings, $terrain, '$buildingColor')"
+): String =
+    "window.${HostFunctions.SET_FEATURES} && ${HostFunctions.SET_FEATURES}($buildings, $terrain, '$buildingColor')"
 
-internal const val ON_HOST_RESUME_SCRIPT = "window.onHostResume && onHostResume()"
+internal const val ON_HOST_RESUME_SCRIPT =
+    "window.${HostFunctions.ON_HOST_RESUME} && ${HostFunctions.ON_HOST_RESUME}()"
 
 // The setStyleUrl bridge call for a resolved style: the URL the page loads
 // plus the accent palette (empty = no recolour) and the attribution flag. The
@@ -50,7 +75,7 @@ internal fun setStyleUrlScript(
     accent: AccentMapColors?,
     pageAttribution: Boolean,
 ): String =
-    "window.setStyleUrl && setStyleUrl(${url.toJsStringLiteral()}, " +
+    "window.${HostFunctions.SET_STYLE_URL} && ${HostFunctions.SET_STYLE_URL}(${url.toJsStringLiteral()}, " +
         "'${accent?.background ?: ""}', '${accent?.water ?: ""}', '${accent?.land ?: ""}', " +
         "'${accent?.roadMajor ?: ""}', '${accent?.roadMinor ?: ""}', '${accent?.roadCasing ?: ""}', " +
         "'${accent?.building ?: ""}', '${accent?.label ?: ""}', $pageAttribution)"
@@ -71,7 +96,7 @@ internal fun setRouteScript(
         CLEAR_ROUTE_SCRIPT
     } else {
         buildString {
-            append("window.setRoute && setRoute([")
+            append("window.${HostFunctions.SET_ROUTE} && ${HostFunctions.SET_ROUTE}([")
             points.forEachIndexed { index, point ->
                 if (index > 0) append(',')
                 appendDegrees(point.latitude).append(',').appendDegrees(point.longitude)
@@ -84,7 +109,7 @@ internal fun setRouteScript(
         }
     }
 
-internal const val CLEAR_ROUTE_SCRIPT = "window.clearRoute && clearRoute()"
+internal const val CLEAR_ROUTE_SCRIPT = "window.${HostFunctions.CLEAR_ROUTE} && ${HostFunctions.CLEAR_ROUTE}()"
 
 // The setRouteAlternatives bridge call for [lines]: one flat lat, lon array per
 // route, encoded as setRouteScript encodes the route, plus the colour. A route
@@ -100,7 +125,7 @@ internal fun setRouteAlternativesScript(
         .takeIf { it.isNotEmpty() }
         ?.let { drawable ->
             buildString {
-                append("window.setRouteAlternatives && setRouteAlternatives([")
+                append("window.${HostFunctions.SET_ROUTE_ALTERNATIVES} && ${HostFunctions.SET_ROUTE_ALTERNATIVES}([")
                 drawable.forEachIndexed { lineIndex, line ->
                     if (lineIndex > 0) append(',')
                     append('[')
@@ -114,7 +139,8 @@ internal fun setRouteAlternativesScript(
             }
         } ?: CLEAR_ROUTE_ALTERNATIVES_SCRIPT
 
-internal const val CLEAR_ROUTE_ALTERNATIVES_SCRIPT = "window.clearRouteAlternatives && clearRouteAlternatives()"
+internal const val CLEAR_ROUTE_ALTERNATIVES_SCRIPT =
+    "window.${HostFunctions.CLEAR_ROUTE_ALTERNATIVES} && ${HostFunctions.CLEAR_ROUTE_ALTERNATIVES}()"
 
 // The setRouteOverview bridge call for [request]: the four side shares to the
 // thousandth (under a pixel on any map this launcher draws) and the zoom
@@ -122,9 +148,10 @@ internal const val CLEAR_ROUTE_ALTERNATIVES_SCRIPT = "window.clearRouteAlternati
 internal fun setRouteOverviewScript(request: RouteOverviewRequest): String =
     listOf(request.top, request.right, request.bottom, request.left)
         .joinToString(separator = ",", postfix = ",${request.zoomSteps})") { it.toShareLiteral() }
-        .let { "window.setRouteOverview && window.setRouteOverview($it" }
+        .let { "window.${HostFunctions.SET_ROUTE_OVERVIEW} && window.${HostFunctions.SET_ROUTE_OVERVIEW}($it" }
 
-internal const val CLEAR_ROUTE_OVERVIEW_SCRIPT = "window.clearRouteOverview && window.clearRouteOverview()"
+internal const val CLEAR_ROUTE_OVERVIEW_SCRIPT =
+    "window.${HostFunctions.CLEAR_ROUTE_OVERVIEW} && window.${HostFunctions.CLEAR_ROUTE_OVERVIEW}()"
 
 // [this] share in 0..1 cut off at the thousandth, as the shortest decimal: 0,
 // 0.1, 0.428, 1. Cut, never rounded: a share is what an overlay covers, and one

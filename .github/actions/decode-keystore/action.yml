@@ -1,0 +1,25 @@
+name: Decode the keystore
+description: >-
+  Decode the base64 release keystore to $RUNNER_TEMP/release.jks, the path
+  the caller's signed build step names in RELEASE_KEYSTORE_PATH. Composite
+  actions cannot read the secrets context, so the caller passes the secret as
+  an input.
+
+inputs:
+  keystore-base64:
+    description: 'The RELEASE_KEYSTORE_BASE64 secret'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Decode keystore
+      # Composite steps do not infer a shell; bash is explicit here.
+      shell: bash
+      # The secret reaches the script only through the environment, never by
+      # interpolation into the script text.
+      env:
+        RELEASE_KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+      run: |
+        # Write outside the checked-out tree; $RUNNER_TEMP is auto-cleaned.
+        echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"

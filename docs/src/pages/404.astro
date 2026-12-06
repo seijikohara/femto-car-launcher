@@ -1,41 +1,34 @@
 ---
-import BaseLayout from "@/layouts/BaseLayout.astro";
-import Header from "@/components/common/Header.astro";
-import Footer from "@/components/common/Footer.astro";
+import PageLayout from "@/layouts/PageLayout.astro";
 import Container from "@/components/ui/Container.astro";
 import Button from "@/components/ui/Button.astro";
 ---
 
-<BaseLayout
+<PageLayout
     title="Page not found"
     description="The page you were looking for does not exist or has moved."
     noIndex={true}
+    mainClass="py-16"
 >
-    <Header />
-
-    <main id="main" tabindex="-1" class="py-16">
-        <Container size="md">
-            <div class="rounded-xl border border-border bg-card p-8 text-center shadow-sm sm:p-12">
-                <p
-                    class="text-6xl font-semibold tracking-tight text-primary"
-                    aria-hidden="true"
-                >
-                    404
-                </p>
-                <h1 class="mt-4 text-3xl font-semibold tracking-tight">
-                    Page not found
-                </h1>
-                <p class="mt-3 text-muted-foreground">
-                    The page you were looking for does not exist or has moved.
-                </p>
-                <div class="mt-8">
-                    <Button href="/" variant="solid">
-                        Back to home
-                    </Button>
-                </div>
+    <Container size="md">
+        <div class="rounded-xl border border-border bg-card p-8 text-center shadow-sm sm:p-12">
+            <p
+                class="text-6xl font-semibold tracking-tight text-primary"
+                aria-hidden="true"
+            >
+                404
+            </p>
+            <h1 class="mt-4 text-3xl font-semibold tracking-tight">
+                Page not found
+            </h1>
+            <p class="mt-3 text-muted-foreground">
+                The page you were looking for does not exist or has moved.
+            </p>
+            <div class="mt-8">
+                <Button href="/" variant="solid">
+                    Back to home
+                </Button>
             </div>
-        </Container>
-    </main>
-
-    <Footer />
-</BaseLayout>
+        </div>
+    </Container>
+</PageLayout>

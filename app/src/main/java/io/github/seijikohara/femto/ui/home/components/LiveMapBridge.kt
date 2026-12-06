@@ -26,7 +26,7 @@ internal object MapEventKinds {
 }
 
 // One report of the page, decoded from its kind and detail (the kinds are
-// described in the WebMapView KDoc).
+// described at `MapEventKind` in webmap/src/bridge.ts).
 internal sealed interface MapEvent {
     data class Ready(
         val renderer: String,

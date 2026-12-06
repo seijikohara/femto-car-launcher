@@ -1,51 +1,23 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-    // Aliased: the bare name would shadow the DOM's own global
-    // `KeyboardEvent` type, which isFormControl's neighbours don't use today
-    // but a future addition easily could by mistake.
-    type KeyboardEvent as ReactKeyboardEvent,
-    type RefObject,
-} from "react";
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { Axis, SiteEntry, SiteManifest } from "./manifest";
+    needsInitialCleanup,
+    probe,
+    resolveInitialChannel,
+    withChannelParam,
+    type Channel,
+    type Resolution,
+} from "./channels";
+import { Controls, SingleToggleGroup } from "./Controls";
+import { Lightbox } from "./Lightbox";
+import type { SiteManifest } from "./manifest";
 import {
     buildMatrix,
-    neighbourId,
+    caption,
     parseState,
     serializeState,
-    type Direction,
     type ViewState,
 } from "./matrix";
 import { isSiteManifest } from "./schema.ts";
-
-export interface Channel {
-    /** Stable identifier; also the `?channel=` URL value for a non-default channel. */
-    id: string;
-    /** Toggle-item label, e.g. "Stable" / "Nightly". */
-    label: string;
-    /** Base-prefixed URL of that channel's manifest.json. */
-    manifestUrl: string;
-    /** Base-prefixed URL prefix the manifest's `full`/`thumb` paths hang off. */
-    assetBase: string;
-}
 
 interface Props {
     /** Non-empty; `channels[0]` is the default — selected when the URL names
@@ -80,242 +52,17 @@ type FetchOutcome =
           channelId: string;
       };
 
-// Which channel is showing: "pending" while a `?channel=` deep link to a
-// non-default channel waits on that channel's own probe (see the mount
-// effect) to know whether to honour it or fall back to the default. The
-// default channel is never "pending" — it needs no probe.
-type Resolution =
-    | { kind: "resolved"; id: string }
-    | { kind: "pending"; requestedId: string };
-
-const probe = async (manifestUrl: string): Promise<boolean> => {
-    try {
-        const response = await fetch(manifestUrl, { method: "HEAD" });
-        return response.ok;
-    } catch {
-        return false;
-    }
-};
-
-const resolveInitialChannel = (
-    channels: readonly Channel[],
-    search: string,
-): Resolution => {
-    const defaultId = channels[0].id;
-    const requestedId = new URLSearchParams(search).get("channel");
-    if (requestedId === null || requestedId === defaultId)
-        return { kind: "resolved", id: defaultId };
-    // An id that names no configured channel is never a valid deep link
-    // (nothing to probe), so it resolves to the default immediately instead
-    // of waiting on the mount effect.
-    return channels.some((channel) => channel.id === requestedId)
-        ? { kind: "pending", requestedId }
-        : { kind: "resolved", id: defaultId };
-};
-
-// Whether the initial `?channel=` param (if any) should be dropped from the
-// URL: true for a redundant `?channel=<default>` or an id naming no
-// configured channel — resolveInitialChannel above resolves both of those to
-// the default synchronously, so only the address bar is left stale. A valid
-// non-default id is left alone here; if its probe later fails, the mount
-// effect below cleans that one up itself, through the same withChannelParam.
-const needsInitialCleanup = (
-    channels: readonly Channel[],
-    search: string,
-): boolean => {
-    const requestedId = new URLSearchParams(search).get("channel");
-    if (requestedId === null) return false;
-    return (
-        requestedId === channels[0].id ||
-        !channels.some((channel) => channel.id === requestedId)
+// Every URL write of the viewer goes through here. Astro's ClientRouter keeps
+// {index, scrollX, scrollY} in history.state and ignores popstate when that
+// state is null, so passing it through (instead of null) keeps the Back
+// button working site-wide after any viewer interaction.
+const replaceSearch = (query: string): void => {
+    window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${query}`,
     );
 };
-
-// Sets or clears only the `channel` key of a query string, leaving the
-// matrix params (rows/cols/axis values/open) exactly as they are — the fetch
-// effect re-derives those against whichever manifest ends up loaded via
-// parseState, so this never needs the manifest itself.
-const withChannelParam = (
-    search: string,
-    channelId: string,
-    defaultId: string,
-): string => {
-    const params = new URLSearchParams(search);
-    if (channelId === defaultId) params.delete("channel");
-    else params.set("channel", channelId);
-    const query = params.toString();
-    return query ? `?${query}` : "";
-};
-
-const DIRECTION_ORDER: readonly Direction[] = ["left", "up", "down", "right"];
-
-const DIRECTIONS: Record<Direction, { glyph: string; label: string }> = {
-    left: { glyph: "←", label: "Previous column" },
-    right: { glyph: "→", label: "Next column" },
-    up: { glyph: "↑", label: "Previous row" },
-    down: { glyph: "↓", label: "Next row" },
-};
-
-const KEY_DIRECTIONS: Record<string, Direction> = {
-    ArrowLeft: "left",
-    ArrowRight: "right",
-    ArrowUp: "up",
-    ArrowDown: "down",
-};
-
-// Arrow keys typed into a form control (none exist inside the lightbox today,
-// but the dialog also catches bubbled keydowns) must not be hijacked as
-// navigation.
-const isFormControl = (target: EventTarget | null): boolean =>
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLSelectElement ||
-    target instanceof HTMLTextAreaElement;
-
-const labelOf = (
-    manifest: SiteManifest,
-    axisId: string,
-    valueId: string,
-): string =>
-    manifest.axes
-        .find((axis) => axis.id === axisId)
-        ?.values.find((value) => value.id === valueId)?.label ?? valueId;
-
-const caption = (manifest: SiteManifest, entry: SiteEntry): string =>
-    manifest.axes
-        .map((axis) => labelOf(manifest, axis.id, entry.values[axis.id] ?? ""))
-        .join(" · ");
-
-interface StateProps {
-    manifest: SiteManifest;
-    state: ViewState;
-    update: (manifest: SiteManifest, next: ViewState) => void;
-}
-
-function AxisSelect({
-    id,
-    label,
-    value,
-    axes,
-    onChange,
-}: {
-    id: string;
-    label: string;
-    value: string;
-    axes: Axis[];
-    onChange: (axisId: string) => void;
-}) {
-    // Select.Value only resolves a value to its label through the `items`
-    // map (or `itemToStringLabel`) — merely rendering SelectItem children
-    // feeds the popup's own list and selection, not the trigger's label
-    // lookup, so without this the trigger displays the raw axis id.
-    const items = useMemo(
-        () => Object.fromEntries(axes.map((axis) => [axis.id, axis.label])),
-        [axes],
-    );
-
-    return (
-        <div className="grid gap-1.5">
-            <label htmlFor={id} className="text-sm font-medium">
-                {label}
-            </label>
-            <Select
-                value={value}
-                onValueChange={(next) => next && onChange(next)}
-                items={items}
-            >
-                <SelectTrigger id={id} className="w-44" aria-label={label}>
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    {axes.map((axis) => (
-                        <SelectItem key={axis.id} value={axis.id}>
-                            {axis.label}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-        </div>
-    );
-}
-
-/**
- * The Rows/Columns selects and the fixed-axis toggle groups. Returns bare
- * fieldsets (no wrapping row) so the caller can lay them out in the same
- * flex toolbar as the build-channel switch.
- */
-function Controls({ manifest, state, update }: StateProps) {
-    const fixedAxes = manifest.axes.filter(
-        (axis) => axis.id !== state.rows && axis.id !== state.cols,
-    );
-
-    const setAxis = (which: "rows" | "cols", axisId: string) => {
-        const other = which === "rows" ? state.cols : state.rows;
-        // Picking the other axis swaps them instead of collapsing the matrix.
-        const next =
-            axisId === other
-                ? { rows: state.cols, cols: state.rows }
-                : { rows: state.rows, cols: state.cols, [which]: axisId };
-        update(
-            manifest,
-            parseState(
-                serializeState({ ...state, ...next, open: null }, manifest),
-                manifest,
-            ),
-        );
-    };
-
-    return (
-        <>
-            <AxisSelect
-                id="catalog-rows"
-                label="Rows"
-                value={state.rows}
-                axes={manifest.axes}
-                onChange={(id) => setAxis("rows", id)}
-            />
-            <AxisSelect
-                id="catalog-cols"
-                label="Columns"
-                value={state.cols}
-                axes={manifest.axes}
-                onChange={(id) => setAxis("cols", id)}
-            />
-            {fixedAxes.map((axis) => (
-                <fieldset key={axis.id} className="grid gap-1.5">
-                    <legend className="text-sm font-medium">
-                        {axis.label}
-                    </legend>
-                    <ToggleGroup
-                        variant="outline"
-                        value={[state.fixed[axis.id] ?? axis.values[0].id]}
-                        onValueChange={(next) => {
-                            // A single-select ToggleGroup lets the user un-press
-                            // the active item (`next` becomes `[]`) — ignore that
-                            // so one value stays selected at all times.
-                            const [chosen] = next;
-                            if (chosen)
-                                update(manifest, {
-                                    ...state,
-                                    fixed: {
-                                        ...state.fixed,
-                                        [axis.id]: chosen,
-                                    },
-                                    open: null,
-                                });
-                        }}
-                        aria-label={axis.label}
-                    >
-                        {axis.values.map((value) => (
-                            <ToggleGroupItem key={value.id} value={value.id}>
-                                {value.label}
-                            </ToggleGroupItem>
-                        ))}
-                    </ToggleGroup>
-                </fieldset>
-            ))}
-        </>
-    );
-}
 
 /** The build-channel switch (Stable/Nightly/…); rendered only when more than
  * one channel actually probed as available (see the mount effect below). */
@@ -331,197 +78,13 @@ function BuildSwitch({
     return (
         <fieldset className="grid gap-1.5">
             <legend className="text-sm font-medium">Build</legend>
-            <ToggleGroup
-                variant="outline"
-                value={[value]}
-                onValueChange={(next) => {
-                    // Same single-select guard as the fixed-axis groups above:
-                    // ignore the un-press case so a build is always selected.
-                    const [chosen] = next;
-                    if (chosen) onChange(chosen);
-                }}
-                aria-label="Build"
-            >
-                {channels.map((channel) => (
-                    <ToggleGroupItem key={channel.id} value={channel.id}>
-                        {channel.label}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
+            <SingleToggleGroup
+                label="Build"
+                items={channels}
+                value={value}
+                onChange={onChange}
+            />
         </fieldset>
-    );
-}
-
-interface LightboxProps extends StateProps {
-    assetBase: string;
-}
-
-/**
- * A controlled shadcn Dialog: Base UI supplies the top layer, the portal,
- * the focus trap, and Escape/outside-press dismissal (reasons `escape-key`
- * / `outside-press` reported through `onOpenChange`) — this component only
- * adds arrow-key navigation and the caption-as-title accessible name.
- */
-function Lightbox({
-    manifest,
-    state,
-    update,
-    assetBase,
-    returnFocusTo,
-}: LightboxProps & { returnFocusTo: RefObject<HTMLElement | null> }) {
-    const entry =
-        state.open === null
-            ? null
-            : (manifest.entries.find(
-                  (candidate) => candidate.id === state.open,
-              ) ?? null);
-
-    // Base UI keeps the popup mounted for its close animation, but `entry`
-    // already went null the same instant `state.open` did — without this,
-    // the figure unmounts mid-fade and the dialog visibly collapses around
-    // the vanished image instead of just fading out. `shownEntry` retains
-    // the last non-null entry across that window, following React's
-    // documented "adjust state during render" pattern (react.dev, storing
-    // information from previous renders) rather than a ref: a ref may not
-    // be read or written during render (React's own rule — a render can be
-    // discarded or replayed), and this needs to be read here, in render, to
-    // produce this render's output.
-    const [shownEntry, setShownEntry] = useState(entry);
-    if (entry !== null && entry !== shownEntry) setShownEntry(entry);
-
-    // Base UI's default initialFocus is the first tabbable descendant — the
-    // "open the file" link below, where Enter would navigate away from the
-    // page — so Close is pointed to explicitly, the same outcome the
-    // previous native <dialog>'s autofocus-attribute hack produced. Typed to
-    // the concrete element (not HTMLElement, which DialogContent's own
-    // `initialFocus` accepts): the shadcn Button's inferred ref type is
-    // Ref<HTMLButtonElement>, and a HTMLButtonElement ref widens cleanly to
-    // initialFocus's HTMLElement one, but not the other way around.
-    const closeRef = useRef<HTMLButtonElement | null>(null);
-
-    const close = () => {
-        if (state.open !== null) update(manifest, { ...state, open: null });
-    };
-
-    const step = (direction: Direction) => {
-        const next = neighbourId(state, manifest, direction);
-        if (next !== null) update(manifest, { ...state, open: next });
-    };
-
-    const onKeyDown = (event: ReactKeyboardEvent) => {
-        if (isFormControl(event.target)) return;
-        const direction = KEY_DIRECTIONS[event.key];
-        if (direction === undefined) return;
-        event.preventDefault();
-        step(direction);
-    };
-
-    return (
-        <Dialog
-            open={entry !== null}
-            onOpenChange={(open) => {
-                if (!open) close();
-            }}
-        >
-            <DialogContent
-                // Two independent width bugs in the generated defaults, both
-                // needing an override:
-                // 1. sm:max-w-sm (24rem) from 640px up: cn()'s conflict
-                //    resolution only drops a class within the same variant
-                //    scope, so the bare max-w-[...] below overrides the base
-                //    max-w-[calc(100%-2rem)] but leaves sm:max-w-sm in the
-                //    cascade, where it wins over an unprefixed rule at
-                //    ≥640px — repeating the same value under sm: is what
-                //    actually replaces it.
-                // 2. left-1/2 + -translate-x-1/2 (the generated centring
-                //    technique) plus width:auto: per CSS2.1 10.3.7, shrink-
-                //    to-fit width for a `position: fixed` box computes
-                //    against only the space to ONE side when just `left` is
-                //    constrained — here, half the viewport — so a wide
-                //    render was clamped to ~half its natural width even
-                //    after fix 1. inset-x-0 + mx-auto anchors both edges
-                //    (giving the correct centred layout via auto margins
-                //    instead of the transform trick) and w-fit (fit-content,
-                //    not auto) sizes correctly within that; translate-x-0
-                //    cancels only the now-unwanted horizontal half of the
-                //    base transform, leaving -translate-y-1/2 to keep doing
-                //    its job. Verified empirically at 1366px: the 853×512
-                //    render now measures 853×512 (was ~326×196 in the sm:
-                //    max-w-sm regression); a height-capped portrait render
-                //    is unaffected either way, since it never reached the
-                //    width cap.
-                className="inset-x-0 mx-auto max-h-[94vh] w-fit max-w-[min(96vw,1400px)] translate-x-0 overflow-hidden p-4 supports-[height:1dvh]:max-h-[94dvh] sm:max-w-[min(96vw,1400px)] sm:p-6"
-                onKeyDown={onKeyDown}
-                initialFocus={closeRef}
-                finalFocus={returnFocusTo}
-                showCloseButton={false}
-            >
-                {shownEntry && (
-                    <figure className="flex min-h-0 flex-col">
-                        <img
-                            src={assetBase + shownEntry.full}
-                            alt={caption(manifest, shownEntry)}
-                            width={shownEntry.widthPx}
-                            height={shownEntry.heightPx}
-                            className="block h-auto max-h-[calc(94vh-9rem)] w-auto max-w-full object-contain supports-[height:1dvh]:max-h-[calc(94dvh-9rem)]"
-                        />
-                        <figcaption className="mt-3 text-sm text-muted-foreground">
-                            <DialogTitle className="inline text-sm font-normal">
-                                {caption(manifest, shownEntry)} ·{" "}
-                                {shownEntry.widthDp}×{shownEntry.heightDp} dp
-                            </DialogTitle>
-                            {" · "}
-                            <a
-                                href={assetBase + shownEntry.full}
-                                className="text-primary underline-offset-4 hover:underline"
-                            >
-                                open the file
-                            </a>
-                        </figcaption>
-                        <DialogDescription className="sr-only">
-                            Use the arrow keys to move to a neighboring render.
-                        </DialogDescription>
-                    </figure>
-                )}
-                <div className="mt-4 flex flex-wrap gap-2">
-                    {DIRECTION_ORDER.map((direction) => {
-                        const target = neighbourId(state, manifest, direction);
-                        return (
-                            <Button
-                                key={direction}
-                                variant="outline"
-                                size="icon"
-                                aria-label={DIRECTIONS[direction].label}
-                                // Not the native `disabled` attribute: a focused
-                                // arrow button that disables itself on activation
-                                // would drop focus out of the dialog, so the
-                                // arrow/Escape keydown handling above then misses
-                                // keys until the user tabs back in.
-                                // focusableWhenDisabled keeps it in the tab order
-                                // (Base UI reports it via aria-disabled instead of
-                                // the disabled attribute); the aria-disabled:
-                                // utility below gives it the same dimmed look
-                                // buttonVariants' disabled: class gives a truly
-                                // disabled button (pointer-events:none already
-                                // covers the cursor, on top of Base UI's own
-                                // click-suppression once disabled is true).
-                                disabled={target === null}
-                                focusableWhenDisabled
-                                className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                                onClick={() => step(direction)}
-                            >
-                                <span aria-hidden="true">
-                                    {DIRECTIONS[direction].glyph}
-                                </span>
-                            </Button>
-                        );
-                    })}
-                    <Button variant="secondary" onClick={close} ref={closeRef}>
-                        Close
-                    </Button>
-                </div>
-            </DialogContent>
-        </Dialog>
     );
 }
 
@@ -562,10 +125,12 @@ export default function CatalogViewer({ channels }: Props) {
     // a channel that was never really in play.
     useEffect(() => {
         if (!needsInitialCleanup(channels, window.location.search)) return;
-        window.history.replaceState(
-            window.history.state,
-            "",
-            `${window.location.pathname}${withChannelParam(window.location.search, defaultChannel.id, defaultChannel.id)}`,
+        replaceSearch(
+            withChannelParam(
+                window.location.search,
+                defaultChannel.id,
+                defaultChannel.id,
+            ),
         );
     }, [channels, defaultChannel.id]);
 
@@ -597,10 +162,12 @@ export default function CatalogViewer({ channels }: Props) {
                 if (previous.kind !== "pending") return previous;
                 if (available.has(previous.requestedId))
                     return { kind: "resolved", id: previous.requestedId };
-                window.history.replaceState(
-                    window.history.state,
-                    "",
-                    `${window.location.pathname}${withChannelParam(window.location.search, defaultChannel.id, defaultChannel.id)}`,
+                replaceSearch(
+                    withChannelParam(
+                        window.location.search,
+                        defaultChannel.id,
+                        defaultChannel.id,
+                    ),
                 );
                 return { kind: "resolved", id: defaultChannel.id };
             });
@@ -692,19 +259,12 @@ export default function CatalogViewer({ channels }: Props) {
             // the fetch effect re-validates these params against it through
             // parseState. channelId is never null here — the matrix only
             // renders once a resolved channel has loaded.
-            const query = withChannelParam(
-                serializeState(next, manifest),
-                channelId ?? defaultChannel.id,
-                defaultChannel.id,
-            );
-            // Astro's ClientRouter keeps {index, scrollX, scrollY} in
-            // history.state and ignores popstate when that state is null, so
-            // passing it through here (instead of null) keeps the Back button
-            // working site-wide after any viewer interaction.
-            window.history.replaceState(
-                window.history.state,
-                "",
-                `${window.location.pathname}${query}`,
+            replaceSearch(
+                withChannelParam(
+                    serializeState(next, manifest),
+                    channelId ?? defaultChannel.id,
+                    defaultChannel.id,
+                ),
             );
         },
         [channelId, defaultChannel.id],
@@ -721,10 +281,8 @@ export default function CatalogViewer({ channels }: Props) {
     const switchChannel = (nextId: string) => {
         if (nextId === channelId) return;
         setResolution({ kind: "resolved", id: nextId });
-        window.history.replaceState(
-            window.history.state,
-            "",
-            `${window.location.pathname}${withChannelParam(window.location.search, nextId, defaultChannel.id)}`,
+        replaceSearch(
+            withChannelParam(window.location.search, nextId, defaultChannel.id),
         );
     };
 

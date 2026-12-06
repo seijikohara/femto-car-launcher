@@ -1,7 +1,5 @@
 ---
-import BaseLayout from "./BaseLayout.astro";
-import Header from "@/components/common/Header.astro";
-import Footer from "@/components/common/Footer.astro";
+import PageLayout from "./PageLayout.astro";
 import Container from "@/components/ui/Container.astro";
 
 interface Props {
@@ -14,31 +12,27 @@ interface Props {
 const { title, description, eyebrow, hideTitle = false } = Astro.props;
 ---
 
-<BaseLayout title={title} description={description}>
-    <Header />
-    <main id="main" tabindex="-1" class="py-12 sm:py-16">
-        <Container size="md">
-            <article class="rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-10">
-                {!hideTitle && (
-                    <header class="mb-10">
-                        {eyebrow && (
-                            <p class="text-sm font-medium tracking-wide text-primary uppercase">
-                                {eyebrow}
-                            </p>
-                        )}
-                        <h1 class="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-                            {title}
-                        </h1>
-                        <p class="mt-4 text-lg text-muted-foreground">
-                            {description}
+<PageLayout title={title} description={description} mainClass="py-12 sm:py-16">
+    <Container size="md">
+        <article class="rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-10">
+            {!hideTitle && (
+                <header class="mb-10">
+                    {eyebrow && (
+                        <p class="text-sm font-medium tracking-wide text-primary uppercase">
+                            {eyebrow}
                         </p>
-                    </header>
-                )}
-                <div class="prose max-w-none prose-neutral dark:prose-invert prose-headings:scroll-mt-24 prose-a:underline-offset-4 prose-code:before:content-none prose-code:after:content-none prose-img:rounded-lg">
-                    <slot />
-                </div>
-            </article>
-        </Container>
-    </main>
-    <Footer />
-</BaseLayout>
+                    )}
+                    <h1 class="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+                        {title}
+                    </h1>
+                    <p class="mt-4 text-lg text-muted-foreground">
+                        {description}
+                    </p>
+                </header>
+            )}
+            <div class="prose max-w-none prose-neutral dark:prose-invert prose-headings:scroll-mt-24 prose-a:underline-offset-4 prose-code:before:content-none prose-code:after:content-none prose-img:rounded-lg">
+                <slot />
+            </div>
+        </article>
+    </Container>
+</PageLayout>

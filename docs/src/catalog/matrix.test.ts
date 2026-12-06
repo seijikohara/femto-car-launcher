@@ -1,31 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { entry, siteManifest, value } from "./fixtures";
 import type { SiteManifest } from "./manifest";
 import {
     buildMatrix,
     defaultState,
-    entryIdFor,
     neighbourId,
     parseState,
     serializeState,
 } from "./matrix";
 
-const value = (id: string) => ({ id, label: id });
-const entry = (geometry: string, scale: string, theme: string) => ({
-    id: `${geometry}__${scale}__${theme}`,
-    widthDp: 800,
-    heightDp: 480,
-    values: { geometry, scale, theme },
-    full: `full/${geometry}__${scale}__${theme}.webp`,
-    thumb: `thumb/${geometry}__${scale}__${theme}.webp`,
-    widthPx: 800,
-    heightPx: 480,
-});
-
-const manifest: SiteManifest = {
-    schemaVersion: 1,
-    generatedAt: "2026-09-20T12:00:00Z",
-    gitSha: "abc1234",
-    thumbWidth: 480,
+const manifest: SiteManifest = siteManifest({
     axes: [
         {
             id: "geometry",
@@ -45,14 +29,14 @@ const manifest: SiteManifest = {
     ],
     // A filtered subset: head-unit has no "large" light render.
     entries: [
-        entry("floor", "small", "light"),
-        entry("floor", "medium", "light"),
-        entry("floor", "large", "light"),
-        entry("head-unit", "small", "light"),
-        entry("head-unit", "medium", "light"),
-        entry("floor", "small", "dark"),
+        entry({ geometry: "floor", scale: "small", theme: "light" }),
+        entry({ geometry: "floor", scale: "medium", theme: "light" }),
+        entry({ geometry: "floor", scale: "large", theme: "light" }),
+        entry({ geometry: "head-unit", scale: "small", theme: "light" }),
+        entry({ geometry: "head-unit", scale: "medium", theme: "light" }),
+        entry({ geometry: "floor", scale: "small", theme: "dark" }),
     ],
-};
+});
 
 const withOpen = (id: string) => ({ ...defaultState(manifest), open: id });
 
@@ -198,11 +182,7 @@ describe("serializeState", () => {
         // The 3-axis fixture above always leaves exactly one remaining axis,
         // which can never expose an ordering bug in the per-remaining-axis
         // loop; this local 4-axis manifest leaves two (theme, dock).
-        const fourAxisManifest: SiteManifest = {
-            schemaVersion: 1,
-            generatedAt: "2026-09-20T12:00:00Z",
-            gitSha: "abc1234",
-            thumbWidth: 480,
+        const fourAxisManifest: SiteManifest = siteManifest({
             axes: [
                 {
                     id: "geometry",
@@ -226,38 +206,20 @@ describe("serializeState", () => {
                 },
             ],
             entries: [
-                {
-                    id: "floor__small__dark__left",
-                    widthDp: 800,
-                    heightDp: 480,
-                    values: {
-                        geometry: "floor",
-                        scale: "small",
-                        theme: "dark",
-                        dock: "left",
-                    },
-                    full: "full/floor__small__dark__left.webp",
-                    thumb: "thumb/floor__small__dark__left.webp",
-                    widthPx: 800,
-                    heightPx: 480,
-                },
-                {
-                    id: "floor__small__light__right",
-                    widthDp: 800,
-                    heightDp: 480,
-                    values: {
-                        geometry: "floor",
-                        scale: "small",
-                        theme: "light",
-                        dock: "right",
-                    },
-                    full: "full/floor__small__light__right.webp",
-                    thumb: "thumb/floor__small__light__right.webp",
-                    widthPx: 800,
-                    heightPx: 480,
-                },
+                entry({
+                    geometry: "floor",
+                    scale: "small",
+                    theme: "dark",
+                    dock: "left",
+                }),
+                entry({
+                    geometry: "floor",
+                    scale: "small",
+                    theme: "light",
+                    dock: "right",
+                }),
             ],
-        };
+        });
         const state = parseState("?theme=dark&dock=left", fourAxisManifest);
         expect(serializeState(state, fourAxisManifest)).toBe(
             "?rows=geometry&cols=scale&theme=dark&dock=left",
@@ -298,16 +260,91 @@ describe("buildMatrix", () => {
             matrix.rows[0].cells.map((cell) => cell.entry?.id ?? null),
         ).toEqual(["floor__small__dark", null, null]);
     });
-});
 
-describe("entryIdFor", () => {
-    it("joins the values in axis order", () => {
+    it("finds cells by their values when entry ids use another separator", () => {
+        const slashManifest: SiteManifest = {
+            ...manifest,
+            entries: manifest.entries.map((candidate) => ({
+                ...candidate,
+                id: candidate.id.replaceAll("__", "/"),
+            })),
+        };
+        const matrix = buildMatrix(slashManifest, defaultState(slashManifest));
         expect(
-            entryIdFor(
-                { theme: "dark", scale: "small", geometry: "floor" },
-                manifest,
+            matrix.rows.map((row) =>
+                row.cells.map((cell) => cell.entry?.id ?? null),
             ),
-        ).toBe("floor__small__dark");
+        ).toEqual([
+            ["floor/small/light", "floor/medium/light", "floor/large/light"],
+            ["head-unit/small/light", "head-unit/medium/light", null],
+        ]);
+    });
+
+    it("reads each entry's values in manifest axis order, whatever their key order and the row and column axes", () => {
+        const reordered: SiteManifest = {
+            ...manifest,
+            entries: [
+                {
+                    ...entry({
+                        geometry: "head-unit",
+                        scale: "large",
+                        theme: "dark",
+                    }),
+                    values: {
+                        theme: "dark",
+                        scale: "large",
+                        geometry: "head-unit",
+                    },
+                },
+            ],
+        };
+        const matrix = buildMatrix(reordered, {
+            rows: "theme",
+            cols: "geometry",
+            fixed: { scale: "large" },
+            open: null,
+        });
+        expect(
+            matrix.rows.map((row) =>
+                row.cells.map((cell) => cell.entry?.id ?? null),
+            ),
+        ).toEqual([
+            [null, null],
+            [null, "head-unit__large__dark"],
+        ]);
+    });
+
+    it("leaves a cell empty for an entry that lacks a value of a fixed axis", () => {
+        const partial: SiteManifest = {
+            ...manifest,
+            entries: [
+                entry(
+                    { geometry: "floor", scale: "small" },
+                    { id: "floor__small__" },
+                ),
+            ],
+        };
+        const matrix = buildMatrix(partial, defaultState(partial));
+        expect(
+            matrix.rows.flatMap((row) =>
+                row.cells.map((cell) => cell.entry?.id ?? null),
+            ),
+        ).toEqual([null, null, null, null, null, null]);
+    });
+
+    it("shows the last of two entries with the same values", () => {
+        const duplicated: SiteManifest = {
+            ...manifest,
+            entries: [
+                entry({ geometry: "floor", scale: "small", theme: "light" }),
+                entry(
+                    { geometry: "floor", scale: "small", theme: "light" },
+                    { full: "full/second.webp" },
+                ),
+            ],
+        };
+        const matrix = buildMatrix(duplicated, defaultState(duplicated));
+        expect(matrix.rows[0].cells[0].entry?.full).toBe("full/second.webp");
     });
 });
 
@@ -357,8 +394,8 @@ describe("neighbourId", () => {
         const gapManifest: SiteManifest = {
             ...manifest,
             entries: [
-                entry("floor", "small", "light"),
-                entry("floor", "large", "light"),
+                entry({ geometry: "floor", scale: "small", theme: "light" }),
+                entry({ geometry: "floor", scale: "large", theme: "light" }),
             ],
         };
         expect(

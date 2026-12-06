@@ -1,10 +1,9 @@
 ---
 import siteConfig from "@/site.config";
 import { withBase } from "@/lib/url";
-import { getEnabledNavItems } from "@/lib/nav";
 
 const currentYear = new Date().getFullYear();
-const navItems = getEnabledNavItems();
+const navItems = siteConfig.nav.main;
 ---
 
 <footer class="border-t border-border bg-muted/40">

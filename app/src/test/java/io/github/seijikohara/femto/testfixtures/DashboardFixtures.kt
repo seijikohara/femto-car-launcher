@@ -194,7 +194,7 @@ private val RippleAlpha = 0.18f
 // The live marker's square icon box (ChevronHalfBox), housing a 30-unit
 // viewBox scaled uniformly to fill it.
 private val ChevronBoxSize = ChevronHalfBox * 2
-private val ChevronViewBoxSize = 30f
+internal val ChevronViewBoxSize = 30f
 private val ChevronStrokeWidth = 1.5.dp
 
 /**

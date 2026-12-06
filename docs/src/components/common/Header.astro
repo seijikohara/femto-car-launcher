@@ -1,6 +1,6 @@
 ---
 import SiteHeader from "@/components/site/SiteHeader";
-import { getEnabledNavItems, isNavItemActive } from "@/lib/nav";
+import { isNavItemActive } from "@/lib/nav";
 import { withBase } from "@/lib/url";
 import siteConfig from "@/site.config";
 import logo from "../../../../logo.svg";
@@ -9,7 +9,7 @@ import logo from "../../../../logo.svg";
 // base-prefixed hrefs/sections (withBase, passed in below).
 const currentPath = Astro.url.pathname;
 
-const items = getEnabledNavItems().map((item) => ({
+const items = siteConfig.nav.main.map((item) => ({
     name: item.name,
     href: withBase(item.href),
     active: isNavItemActive(currentPath, item, withBase),

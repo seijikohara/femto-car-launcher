@@ -1,0 +1,40 @@
+name: Check the catalog render
+description: >-
+  Check the screenshot catalog that ./gradlew :app:generateCatalog wrote to
+  app/build/outputs/catalog: a schema-1 manifest of the expected commit that
+  lists at least one entry, and exactly one image per entry. A partial render
+  must never pass for a whole one.
+
+inputs:
+  sha:
+    description: 'Commit the manifest must name as its gitSha'
+    required: true
+  entries:
+    description: 'Exact number of entries the manifest must list; empty accepts any count above zero'
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Check the catalog render
+      # Composite steps do not infer a shell; bash is explicit here.
+      shell: bash
+      env:
+        SHA: ${{ inputs.sha }}
+        ENTRIES: ${{ inputs.entries }}
+      run: |
+        set -euo pipefail
+        manifest=app/build/outputs/catalog/manifest.json
+        if [ -n "$ENTRIES" ]; then
+          if ! [[ "$ENTRIES" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::entries must be a whole number above zero (got '$ENTRIES')"
+            exit 1
+          fi
+          jq -e --arg sha "$SHA" --argjson entries "$ENTRIES" \
+            '.schemaVersion == 1 and .gitSha == $sha and (.entries | length) == $entries' "$manifest"
+        else
+          jq -e --arg sha "$SHA" \
+            '.schemaVersion == 1 and .gitSha == $sha and (.entries | length) > 0' "$manifest"
+        fi
+        test "$(ls app/build/outputs/catalog/img | wc -l)" -eq "$(jq '.entries | length' "$manifest")"
