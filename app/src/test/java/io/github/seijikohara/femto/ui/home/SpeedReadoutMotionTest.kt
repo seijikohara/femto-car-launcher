@@ -258,27 +258,6 @@ class SpeedReadoutMotionTest {
         }
 
     @Test
-    fun `the route row's distance and time dissolve as they change`() {
-        route = ROUTE
-        setReadout()
-        val texts = listOf(ROUTE_DISTANCE, ROUTE_ARRIVAL, NEXT_DISTANCE, NEXT_ARRIVAL)
-
-        rule.commit { route = NEXT_ROUTE }
-        val midDissolve = texts.map { rule.countOf(hasText(it)) }
-        rule.finishTransitions()
-
-        assertEquals(
-            listOf(listOf(1, 1, 1, 1), listOf(0, 0, 1, 1)),
-            listOf(
-                midDissolve,
-                texts.map {
-                    rule.countOf(hasText(it))
-                },
-            ),
-        )
-    }
-
-    @Test
     fun `a reroute's status dissolves in over the time it replaces`() {
         route = ROUTE
         setReadout()
@@ -310,38 +289,30 @@ class SpeedReadoutMotionTest {
         )
     }
 
-    // Mid-dissolve, both layers of each text sit on the baseline the settled text has, and the readout reports no new
-    // size: a dissolve changes no line box.
+    // Mid-dissolve, the old and the new layer of each text both sit on the baseline the settled text has, and the
+    // readout reports no new size: a dissolve changes no line box. Once settled, only the new texts are left.
     @Test
     fun `the route row's texts keep their baselines and the readout its size through a dissolve`() {
         route = ROUTE
         setReadout()
         val distance = baselines(ROUTE_DISTANCE).single()
         val arrival = baselines(ROUTE_ARRIVAL).single()
+        val texts = listOf(ROUTE_DISTANCE, NEXT_DISTANCE, ROUTE_ARRIVAL, NEXT_ARRIVAL)
         val reportsBefore = reported.size
 
         rule.commit { route = NEXT_ROUTE }
-        val midDissolve = baselines(ROUTE_DISTANCE) + baselines(NEXT_DISTANCE) to
-            baselines(ROUTE_ARRIVAL) + baselines(NEXT_ARRIVAL)
+        val midDissolve = texts.map(::baselines)
         rule.finishTransitions()
-        val settled = baselines(NEXT_DISTANCE) to baselines(NEXT_ARRIVAL)
+        val settled = texts.map(::baselines)
 
         assertEquals(
-            listOf(listOf(distance, distance) to listOf(arrival, arrival), listOf(distance) to listOf(arrival), 0),
+            listOf(
+                listOf(listOf(distance), listOf(distance), listOf(arrival), listOf(arrival)),
+                listOf(emptyList(), listOf(distance), emptyList(), listOf(arrival)),
+                0,
+            ),
             listOf(midDissolve, settled, reported.size - reportsBefore),
         )
-    }
-
-    @Test
-    fun `the address dissolves to a new place`() {
-        setReadout()
-        val places = listOf(ADDRESS.displayString(), NEXT_ADDRESS.displayString())
-
-        rule.commit { address = NEXT_ADDRESS }
-        val midDissolve = places.map { rule.countOf(hasText(it)) }
-        rule.finishTransitions()
-
-        assertEquals(listOf(listOf(1, 1), listOf(0, 1)), listOf(midDissolve, places.map { rule.countOf(hasText(it)) }))
     }
 
     // A fix shows the speed, so the address placeholder is the only dash on the readout.
@@ -376,19 +347,22 @@ class SpeedReadoutMotionTest {
         )
     }
 
+    // Mid-dissolve, the old and the new place both sit on the baseline the settled one has; once settled, only the new
+    // place is left.
     @Test
     fun `the address keeps its baseline and the readout its size through a dissolve`() {
         setReadout()
         val baseline = baselines(ADDRESS.displayString()).single()
+        val places = listOf(ADDRESS.displayString(), NEXT_ADDRESS.displayString())
         val reportsBefore = reported.size
 
         rule.commit { address = NEXT_ADDRESS }
-        val midDissolve = baselines(ADDRESS.displayString()) + baselines(NEXT_ADDRESS.displayString())
+        val midDissolve = places.map(::baselines)
         rule.finishTransitions()
 
         assertEquals(
-            listOf(listOf(baseline, baseline), listOf(baseline), 0),
-            listOf(midDissolve, baselines(NEXT_ADDRESS.displayString()), reported.size - reportsBefore),
+            listOf(listOf(listOf(baseline), listOf(baseline)), listOf(emptyList(), listOf(baseline)), 0),
+            listOf(midDissolve, places.map(::baselines), reported.size - reportsBefore),
         )
     }
 
