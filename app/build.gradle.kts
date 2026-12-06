@@ -395,6 +395,15 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.kotlin.test)
+
+    constraints {
+        // A floor, not a dependency: media3 brings in Guava, and the release it asks for is inside
+        // GHSA-xxph-c9ww-hj94. The app never deserializes Guava collections, the advisory's path, but the
+        // raise is cheap and clears the alert. Drop it once media3 asks for a fixed release on its own.
+        implementation(libs.guava) {
+            because("GHSA-xxph-c9ww-hj94: media3 brings in an affected Guava release")
+        }
+    }
 }
 
 // The dashboard screenshot catalog for the project website (docs/): every
