@@ -45,17 +45,6 @@ internal class FakeDockSettingsStore : DockSettingsStore {
         }
     }
 
-    override suspend fun moveNav(
-        id: DockNavId,
-        direction: Int,
-    ) {
-        navOrderState.update { moveWithinVisible(it, navHiddenState.value, id, direction) }
-    }
-
-    override suspend fun setStatusOrder(value: List<DockStatusId>) {
-        statusOrderState.value = value
-    }
-
     override suspend fun toggleStatusHidden(id: DockStatusId) {
         statusHiddenState.update { if (id in it) it - id else it + id }
     }

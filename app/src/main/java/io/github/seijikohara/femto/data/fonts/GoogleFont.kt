@@ -26,15 +26,6 @@ internal data class FontSelection(
             FontSlot.CJK -> cjk
         }
 
-    fun with(
-        slot: FontSlot,
-        source: FontSource,
-    ): FontSelection =
-        when (slot) {
-            FontSlot.LATIN -> copy(latin = source)
-            FontSlot.CJK -> copy(cjk = source)
-        }
-
     /**
      * Every distinct Google Fonts family the selection references, for cache
      * retention. System-installed families are deliberately excluded — their
@@ -69,8 +60,6 @@ internal data class GoogleFontFamily(
     val subsets: List<String> = emptyList(),
     val popularity: Int = Int.MAX_VALUE,
 ) {
-    val supportsJapanese: Boolean get() = "japanese" in subsets
-
     val supportsCjk: Boolean
         get() =
             subsets.any { subset ->

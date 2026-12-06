@@ -115,6 +115,12 @@ internal data class TripSummaryRow(
     val maxAltitude: Double?,
 )
 
+/**
+ * The database file name. `data_extraction_rules.xml` excludes it under the
+ * `database` domain, so a rename must move those rules too.
+ */
+internal const val TRACK_LOG_DB_NAME = "track_log.db"
+
 @Database(entities = [TrackPointEntity::class], version = 1)
 internal abstract class TrackLogDatabase : RoomDatabase() {
     abstract fun trackPointDao(): TrackPointDao
@@ -135,7 +141,7 @@ internal abstract class TrackLogDatabase : RoomDatabase() {
         fun get(context: Context): TrackLogDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room
-                    .databaseBuilder(context.applicationContext, TrackLogDatabase::class.java, "track_log.db")
+                    .databaseBuilder(context.applicationContext, TrackLogDatabase::class.java, TRACK_LOG_DB_NAME)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instance = it }

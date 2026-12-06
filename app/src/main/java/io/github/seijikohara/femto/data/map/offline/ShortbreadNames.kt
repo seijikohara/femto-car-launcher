@@ -29,19 +29,12 @@ private const val ASCII_LIMIT = 0x80
 internal const val MAX_NAME_PROPERTIES = 7
 
 /**
- * Derive the OpenMapTiles name properties that Shortbread omits.
+ * Derive the OpenMapTiles name properties that Shortbread omits, and append them to [destination], so a caller can
+ * build a feature's list in one allocation.
  *
  * The map styles read `name:latin` and `name:nonlatin`, so the split is decided by the script of [name]. This runs for
  * every labelled feature in a tile, hence no regex and no intermediate maps.
  */
-internal fun nameProperties(
-    name: String?,
-    nameEn: String?,
-    nameDe: String?,
-): List<TileProperty> =
-    ArrayList<TileProperty>(MAX_NAME_PROPERTIES).also { appendNameProperties(it, name, nameEn, nameDe) }
-
-/** Append the properties [nameProperties] derives to [destination], so a caller can build a feature's list in one allocation. */
 internal fun appendNameProperties(
     destination: MutableList<TileProperty>,
     name: String?,

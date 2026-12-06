@@ -45,5 +45,4 @@ internal fun precipOutlookOrNull(hourly: List<HourlyForecast>): PrecipOutlook? {
 
 private fun HourlyForecast.isWet(): Boolean = (precipitationMm ?: 0.0) >= PRECIP_ONSET_MM
 
-private fun HourlyForecast.isSnow(): Boolean =
-    code == WeatherCode.SNOW || code == WeatherCode.SNOW_SHOWERS || code == WeatherCode.SNOW_GRAINS
+private fun HourlyForecast.isSnow(): Boolean = code == WeatherCode.SNOW || code == WeatherCode.SNOW_SHOWERS

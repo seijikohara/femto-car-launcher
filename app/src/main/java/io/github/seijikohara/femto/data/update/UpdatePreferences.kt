@@ -143,9 +143,15 @@ internal interface UpdateSettingsStore {
     suspend fun resetToDefaults()
 }
 
+/**
+ * The DataStore file name. `data_extraction_rules.xml` excludes
+ * `datastore/<name>.preferences_pb`, so a rename must move those rules too.
+ */
+internal const val UPDATE_STORE_NAME = "update_preferences"
+
 // Internal (not private): UpdatePreferencesTest clears the raw store between
 // tests, because resetToDefaults() deliberately keeps the bookkeeping keys.
-internal val Context.updateDataStore: DataStore<Preferences> by preferencesDataStore(name = "update_preferences")
+internal val Context.updateDataStore: DataStore<Preferences> by preferencesDataStore(name = UPDATE_STORE_NAME)
 
 /** DataStore-backed accessor for [UpdateSettings]. Modelled on `LocationPreferences`. */
 internal class UpdatePreferences(

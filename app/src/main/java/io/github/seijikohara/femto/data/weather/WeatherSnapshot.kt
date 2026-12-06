@@ -77,7 +77,6 @@ internal enum class WeatherCode {
     RAIN,
     FREEZING_RAIN,
     SNOW,
-    SNOW_GRAINS,
     RAIN_SHOWERS,
     SNOW_SHOWERS,
     THUNDERSTORM,
@@ -88,8 +87,8 @@ internal enum class WeatherCode {
         // MET Norway symbol codes are concatenated word tokens with an optional
         // _day / _night / _polartwilight suffix, e.g. "lightrainshowers_day".
         // Match the base token by precedence: thunder > frozen (sleet/snow) >
-        // liquid (rain) > sky condition. SNOW_GRAINS / DRIZZLE have no exact MET
-        // equivalent — light rain maps to DRIZZLE; snow grains never occur.
+        // liquid (rain) > sky condition. DRIZZLE has no exact MET equivalent —
+        // light rain maps to DRIZZLE.
         internal fun fromMetSymbol(symbolCode: String?): WeatherCode {
             val base = symbolCode?.substringBefore('_').orEmpty()
             return when {

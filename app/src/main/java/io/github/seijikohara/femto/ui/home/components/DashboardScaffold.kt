@@ -50,7 +50,6 @@ import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DockWidth
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.MapBackend
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
@@ -192,7 +191,6 @@ internal fun DashboardScaffold(
     calendarDateOnly: Boolean = false,
     musicShowAlbum: Boolean = true,
     musicShowArt: Boolean = true,
-    motionTier: MotionTier = MotionTier.STANDARD,
     clock: Clock = Clock.systemDefaultZone(),
     // Forwarded to MapPanel; null means the real WebView map. Screenshot tests
     // pass a still capture that also needs the MapConfig placement inputs, to
@@ -237,7 +235,6 @@ internal fun DashboardScaffold(
     calendarDateOnly = calendarDateOnly,
     musicShowAlbum = musicShowAlbum,
     musicShowArt = musicShowArt,
-    motionTier = motionTier,
     clock = clock,
     mapSurface = mapSurface,
     online = online,
@@ -273,7 +270,6 @@ private fun DashboardContent(
     calendarDateOnly: Boolean = false,
     musicShowAlbum: Boolean = true,
     musicShowArt: Boolean = true,
-    motionTier: MotionTier = MotionTier.STANDARD,
     clock: Clock = Clock.systemDefaultZone(),
     // Forwarded to MapPanel; null means the real WebView map. Screenshot tests
     // pass a still capture that also needs the MapConfig placement inputs, to
@@ -642,7 +638,6 @@ private fun DashboardContent(
         // every event. MapCompass invokes it inside its graphicsLayer instead,
         // confining the churn to the layer phase.
         bearingDeg = { bearingDeg },
-        motionTier = motionTier,
         driverSide = driverSide,
         onRecenter = { recenterNonce++ },
         onZoom = onZoom,
@@ -695,7 +690,6 @@ private fun DashboardContent(
         hazeState = hazeState,
         glassConfig = glassConfig,
         dockConfig = dockConfig,
-        motionTier = motionTier,
         updateBadge = uiState.updateBadge,
         modifier =
             when (dockPosition) {
@@ -757,7 +751,6 @@ private fun DashboardOverlays(
     // Deferred read forwarded straight to MapCompass (see the call site in the
     // parent for why it is a lambda, not a Float).
     bearingDeg: () -> Float,
-    motionTier: MotionTier,
     // Which side the info-dense dashboard anchors to: RIGHT (default) keeps today's
     // layout; LEFT mirrors every alignment/padding site (start <-> end) so the cards,
     // clock, map controls, and speed reserve all flip to the driver's side.
@@ -854,7 +847,6 @@ private fun DashboardOverlays(
         val mapShown = uiState.location != null
         Motion.Presence(
             visible = mapShown,
-            tier = motionTier,
             modifier =
                 Modifier
                     .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
@@ -871,7 +863,6 @@ private fun DashboardOverlays(
         }
         Motion.Presence(
             visible = mapShown,
-            tier = motionTier,
             modifier =
                 Modifier
                     .align(if (mirror) Alignment.CenterEnd else Alignment.CenterStart)
@@ -900,7 +891,6 @@ private fun DashboardOverlays(
             showSeconds = showClockSeconds,
             hazeState = hazeState,
             glassConfig = glassConfig,
-            motionTier = motionTier,
             clock = clock,
             modifier =
                 Modifier
@@ -965,7 +955,6 @@ private fun DashboardOverlays(
                 onReset = { onAction(HomeAction.ResetTrip) },
                 hazeState = hazeState,
                 glassConfig = glassConfig,
-                motionTier = motionTier,
                 onExpand = onExpandTrip,
                 route = uiState.activeRoute?.progress,
                 reroute = uiState.activeRoute?.reroute ?: RerouteStatus.NONE,
@@ -1053,7 +1042,6 @@ private fun DashboardOverlays(
                     calendarDateOnly = calendarDateOnly,
                     musicShowAlbum = musicShowAlbum,
                     musicShowArt = musicShowArt,
-                    motionTier = motionTier,
                 )
             }
         }
@@ -1284,7 +1272,6 @@ private fun DashboardOverlays(
         // session ending mid-collapse still fades its last frame.
         Motion.Presence(
             visible = nowPlayingExpanded && expandedNowPlaying != null,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelNowPlaying?.let { nowPlaying ->
@@ -1298,7 +1285,6 @@ private fun DashboardOverlays(
                     spectrum = spectrum,
                     showAlbum = musicShowAlbum,
                     showArt = musicShowArt,
-                    motionTier = motionTier,
                     modifier = Modifier.fillMaxSize(),
                     // Same motion gate as the card below it: the panel's lines
                     // scroll while parked and rest as an ellipsis once moving.
@@ -1309,7 +1295,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = calendarExpanded && expandedCalendar != null,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelCalendar?.let { snapshot ->
@@ -1320,7 +1305,6 @@ private fun DashboardOverlays(
                     onClose = onCloseCalendar,
                     hazeState = hazeState,
                     glassConfig = glassConfig,
-                    motionTier = motionTier,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1328,7 +1312,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = weatherExpanded && expandedWeather != null,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             panelWeather?.let { snapshot ->
@@ -1342,7 +1325,6 @@ private fun DashboardOverlays(
                     onOpenLicenses = { onAction(HomeAction.OpenLicenses) },
                     hazeState = hazeState,
                     glassConfig = glassConfig,
-                    motionTier = motionTier,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1350,7 +1332,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = tripExpanded,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             // The trip flyover's native path is a media-overlay SurfaceView that
@@ -1371,7 +1352,6 @@ private fun DashboardOverlays(
 
         Motion.Presence(
             visible = videoExpanded && video.windowEnabled,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             VideoPanel(
@@ -1391,7 +1371,6 @@ private fun DashboardOverlays(
         // "has data" gate: an empty app list renders its own "No apps" state.
         Motion.Presence(
             visible = appsExpanded,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             AppDrawerPanelHost(
@@ -1411,7 +1390,6 @@ private fun DashboardOverlays(
         // has turned: what the close ends must end as the flag turns.
         Motion.Presence(
             visible = destinationExpanded,
-            tier = motionTier,
             modifier = Modifier.fillMaxSize().padding(outerPad),
         ) {
             DestinationPanelHost(
@@ -1486,8 +1464,8 @@ private fun cardSideInset(
     }
 
 /**
- * Test tags on the dashboard's overlays, so layout tests can check that the
- * video window keeps clear of each of them.
+ * Test tags on the dashboard's overlays, which the layout and route-overview
+ * tests look up.
  */
 internal object DashboardTags {
     const val COMPASS = "dashboard-compass"
@@ -1769,7 +1747,6 @@ private fun FloatingCardColumn(
     onExpandNowPlaying: () -> Unit,
     onExpandCalendar: () -> Unit,
     onExpandWeather: () -> Unit,
-    motionTier: MotionTier,
     modifier: Modifier = Modifier,
     spectrum: StateFlow<FloatArray?>? = null,
     calendarDateOnly: Boolean = false,
@@ -1783,7 +1760,6 @@ private fun FloatingCardColumn(
             onExpand = onExpandCalendar,
             hazeState = hazeState,
             glassConfig = glassConfig,
-            motionTier = motionTier,
             modifier = cardModifier,
             dateOnly = calendarDateOnly,
         )
@@ -1797,7 +1773,6 @@ private fun FloatingCardColumn(
             onExpand = onExpandWeather,
             hazeState = hazeState,
             glassConfig = glassConfig,
-            motionTier = motionTier,
             modifier = cardModifier,
         )
     }
@@ -1816,7 +1791,6 @@ private fun FloatingCardColumn(
             spectrum = spectrum,
             showAlbum = musicShowAlbum,
             showArt = musicShowArt,
-            motionTier = motionTier,
             // Parked, long title / artist / album lines may scroll to full
             // length; moving, they stay a static ellipsis to keep the ambient
             // card glanceable while driving.

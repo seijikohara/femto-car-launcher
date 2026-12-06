@@ -40,6 +40,7 @@ import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.locale.fromCelsius
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
+import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.WeatherDataColors
 import io.github.seijikohara.femto.ui.theme.sectionLabel
 import io.github.seijikohara.femto.ui.theme.weatherDataColors
@@ -92,7 +93,6 @@ internal fun WeatherTempCurve(
     sunset: LocalTime?,
     temperatureUnit: TemperatureUnit,
     is24Hour: Boolean,
-    motionTier: MotionTier,
     modifier: Modifier = Modifier,
 ) {
     val geometry = remember(hourly) { tempCurveGeometry(hourly) } ?: return
@@ -116,7 +116,8 @@ internal fun WeatherTempCurve(
     // REDUCED means no flourishes (Motion.kt), and OFF means no motion at all —
     // so composition settles in one frame (golden-safe, no work at 30 Hz once
     // drawn).
-    val reveal = remember(hourly) { Animatable(if (motionTier == MotionTier.STANDARD) 0f else 1f) }
+    val tier = Motion.tier(MaterialTheme.motionScheme)
+    val reveal = remember(hourly) { Animatable(if (tier == MotionTier.STANDARD) 0f else 1f) }
     LaunchedEffect(reveal) {
         if (reveal.value < 1f) {
             reveal.animateTo(1f, tween(REVEAL_MILLIS, easing = FastOutSlowInEasing))

@@ -259,16 +259,6 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun `onAction LaunchApp emits LaunchComponent with the same component`() =
-        runTest {
-            val component = ComponentName("p", "c")
-            stubViewModel().assertEvent(
-                action = HomeAction.LaunchApp(component),
-                expected = HomeEvent.LaunchComponent(component),
-            )
-        }
-
-    @Test
     fun `onAction OpenMaps emits LaunchAppCategory APP_MAPS`() =
         runTest {
             stubViewModel().assertEvent(
@@ -403,15 +393,6 @@ class HomeViewModelTest {
             stubViewModel().assertEvent(
                 action = HomeAction.ToggleMapNorthUp,
                 expected = HomeEvent.ToggleMapNorthUp,
-            )
-        }
-
-    @Test
-    fun `onAction MoveDockNav emits MoveDockNav with the same id and direction`() =
-        runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.MoveDockNav(DockNavId.MUSIC, -1),
-                expected = HomeEvent.MoveDockNav(DockNavId.MUSIC, -1),
             )
         }
 

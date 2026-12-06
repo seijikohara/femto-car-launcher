@@ -48,7 +48,6 @@ import com.composables.icons.lucide.X
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.data.location.MIN_MOVING_SPEED_MS
 import io.github.seijikohara.femto.data.location.TripState
@@ -131,7 +130,6 @@ internal fun SpeedOverlay(
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-    motionTier: MotionTier = MotionTier.STANDARD,
     // When set, a tap anywhere on the overlay (except the reset button, which
     // consumes its own taps) maximizes into the trip flyover — the same
     // whole-card idiom the calendar and weather cards use to expand.
@@ -250,7 +248,6 @@ internal fun SpeedOverlay(
             // the reset button) so it sits at the speed/distance height instead of
             // adding a row below. Null (no trip yet) hides the cell.
             sinceTimestamp = tripState.startedAtEpochMs?.let { tripStartTimestamp(it, is24Hour) },
-            tier = motionTier,
             onReset = onReset,
         )
         // Always render the address row (even with no fix / unresolved address) so
@@ -263,7 +260,6 @@ internal fun SpeedOverlay(
             AddressRow(
                 text = shortAddress.ifBlank { NO_ADDRESS_PLACEHOLDER },
                 altitudeM = altitudeM,
-                tier = motionTier,
             )
         }
         // The route row (issue #389 phase 3) follows the address row's divider
@@ -279,7 +275,6 @@ internal fun SpeedOverlay(
         Motion.Presence(
             visible = route != null,
             modifier = if (route == null) Modifier.consumePointerInput() else Modifier,
-            tier = motionTier,
             fadeOnly = true,
         ) {
             shownRoute?.let { shown ->
@@ -297,7 +292,6 @@ internal fun SpeedOverlay(
                             is24Hour = is24Hour,
                             clock = clock,
                             time = shown.time,
-                            tier = motionTier,
                             onClear = onClearRoute,
                         )
                     }
@@ -315,13 +309,12 @@ private fun MetricRow(
     distanceUnitLabel: String,
     avgSpeed: Int,
     sinceTimestamp: String?,
-    tier: MotionTier,
     onReset: () -> Unit,
 ) = Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
-    NowMetric(value = currentSpeed, unit = speedUnitLabel, tier = tier)
+    NowMetric(value = currentSpeed, unit = speedUnitLabel)
     Separator()
     SecondaryMetric(
         key = stringResource(R.string.speed_metric_distance),
@@ -330,7 +323,6 @@ private fun MetricRow(
         // Formatted through the same "%.1f" as the live value so the locale's
         // decimal separator is measured, not assumed.
         widthSample = "%.1f".format(DISTANCE_WIDTH_SAMPLE),
-        tier = tier,
     )
     Separator()
     SecondaryMetric(
@@ -338,14 +330,13 @@ private fun MetricRow(
         value = "$avgSpeed",
         unit = speedUnitLabel,
         widthSample = THREE_DIGIT_WIDTH_SAMPLE,
-        tier = tier,
     )
     Separator()
     // The cell takes part in the readout's width vote, so it comes and goes by
     // fading only: its room comes at once and goes only once it has faded, and
     // the readout's width never moves during the fade.
     val shownSince = Motion.rememberLastNonNull(sinceTimestamp)
-    Motion.Presence(visible = sinceTimestamp != null, tier = tier, fadeOnly = true) {
+    Motion.Presence(visible = sinceTimestamp != null, fadeOnly = true) {
         shownSince?.let { SinceCell(timestamp = it) }
     }
     RowEndButton(
@@ -360,7 +351,6 @@ private fun MetricRow(
 private fun NowMetric(
     value: String,
     unit: String,
-    tier: MotionTier,
 ) = Row(
     horizontalArrangement = Arrangement.spacedBy(4.dp),
 ) {
@@ -376,7 +366,6 @@ private fun NowMetric(
     // overlay even mid-swap; the boxes keep propagating the numeral's baseline.
     Motion.ContentCrossfade(
         targetState = value,
-        tier = tier,
         label = "speedHero",
         modifier = Modifier.alignByBaseline(),
     ) { numeral ->
@@ -435,7 +424,6 @@ private fun SecondaryMetric(
     value: String,
     unit: String,
     widthSample: String,
-    tier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(
@@ -459,7 +447,6 @@ private fun SecondaryMetric(
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Motion.ContentCrossfade(
             targetState = value,
-            tier = tier,
             label = "speedMetric",
             modifier = Modifier.alignByBaseline(),
         ) { metric ->
@@ -531,7 +518,6 @@ private fun SinceCell(timestamp: String) =
 private fun AddressRow(
     text: String,
     altitudeM: Int?,
-    tier: MotionTier,
 ) = Row(
     // Fill the width the metric row won (the [ZeroIntrinsicWidth] wrapper keeps
     // this row's long strings out of the overlay's intrinsic vote), so a long
@@ -550,7 +536,6 @@ private fun AddressRow(
     // layers centre in one height as the row centres its cells, so the line box holds.
     Motion.ContentCrossfade(
         targetState = text,
-        tier = tier,
         label = "speedAddress",
         modifier = Modifier.weight(1f),
         contentAlignment = Alignment.CenterStart,
@@ -570,7 +555,7 @@ private fun AddressRow(
     // fading only, taking its room at once and keeping it until it has faded,
     // and a leaving readout shows the last altitude it had.
     val shownAltitudeM = Motion.rememberLastNonNull(altitudeM)
-    Motion.Presence(visible = altitudeM != null, tier = tier, fadeOnly = true) {
+    Motion.Presence(visible = altitudeM != null, fadeOnly = true) {
         shownAltitudeM?.let { metres ->
             // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
             // always metres), matching the shared dashboard value/unit treatment.
@@ -711,7 +696,6 @@ private fun RouteRow(
     is24Hour: Boolean,
     clock: Clock,
     time: RouteRowTime,
-    tier: MotionTier,
     onClear: () -> Unit,
 ) = Row(
     modifier = Modifier.fillMaxWidth(),
@@ -746,7 +730,6 @@ private fun RouteRow(
     // that stood outside would wait at the wider layer's end until a shorter value's dissolve ended.
     Motion.ContentCrossfade(
         targetState = remainingDistanceText(progress.remainingMeters, speedUnit) to speedUnit.distanceLabel(),
-        tier = tier,
         label = "routeDistance",
         contentAlignment = Alignment.CenterStart,
     ) { (distance, unit) ->
@@ -769,7 +752,6 @@ private fun RouteRow(
                 RerouteStatus.NO_DATA -> stringResource(R.string.speed_route_reroute_no_data)
                 RerouteStatus.FAILED -> stringResource(R.string.speed_route_reroute_failed)
             },
-        tier = tier,
         label = "routeTime",
         modifier = Modifier.weight(1f),
         contentAlignment = Alignment.CenterStart,

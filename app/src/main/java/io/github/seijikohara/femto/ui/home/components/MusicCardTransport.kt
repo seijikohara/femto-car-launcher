@@ -249,7 +249,6 @@ private fun PlayPauseButton(
     // The play and pause glyphs dissolve as playback starts and stops.
     Motion.ContentCrossfade(
         targetState = isPlaying,
-        tier = Motion.tier(MaterialTheme.motionScheme),
         label = "playPause",
     ) { playing ->
         FemtoIcon(

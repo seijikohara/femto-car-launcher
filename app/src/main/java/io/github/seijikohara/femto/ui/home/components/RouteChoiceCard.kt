@@ -118,7 +118,6 @@ internal fun RouteChoiceCard(
         // both layers format at the same width and a width change alone re-formats in place.
         Motion.ContentCrossfade(
             targetState = tiles,
-            tier = Motion.tier(MaterialTheme.motionScheme),
             label = "routeChoiceTiles",
             modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
         ) { shown ->

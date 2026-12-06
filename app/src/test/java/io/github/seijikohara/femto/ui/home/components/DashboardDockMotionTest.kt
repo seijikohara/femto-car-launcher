@@ -68,7 +68,6 @@ class DashboardDockMotionTest {
                 DashboardDock(
                     systemStatus = fakeSystemStatus(),
                     onAction = { actions += it },
-                    motionTier = motionTier,
                     updateBadge = updateBadge,
                     position = position,
                     modifier = modifier,

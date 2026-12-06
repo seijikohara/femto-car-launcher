@@ -28,7 +28,6 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
@@ -73,7 +72,6 @@ internal fun CalendarPanel(
     onOpenExternal: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    motionTier: MotionTier = MotionTier.STANDARD,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
 ) = MaximizePanel(
@@ -106,7 +104,6 @@ internal fun CalendarPanel(
                 today = snapshot.today,
                 is24Hour = is24Hour,
                 showColorBars = snapshot.multipleCalendarsVisible,
-                motionTier = motionTier,
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
@@ -120,7 +117,6 @@ internal fun CalendarPanel(
                     today = snapshot.today,
                     is24Hour = is24Hour,
                     showColorBars = snapshot.multipleCalendarsVisible,
-                    motionTier = motionTier,
                     modifier = Modifier.weight(1f),
                 )
                 AgendaColumn(
@@ -128,7 +124,6 @@ internal fun CalendarPanel(
                     today = snapshot.today,
                     is24Hour = is24Hour,
                     showColorBars = snapshot.multipleCalendarsVisible,
-                    motionTier = motionTier,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -168,7 +163,6 @@ private fun AgendaColumn(
     today: LocalDate,
     is24Hour: Boolean,
     showColorBars: Boolean,
-    motionTier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Column(
     modifier = modifier,
@@ -181,7 +175,6 @@ private fun AgendaColumn(
             isFirst = index == 0,
             is24Hour = is24Hour,
             showColorBars = showColorBars,
-            motionTier = motionTier,
         )
     }
 }
@@ -197,7 +190,6 @@ private fun AgendaDay(
     isFirst: Boolean,
     is24Hour: Boolean,
     showColorBars: Boolean,
-    motionTier: MotionTier,
     modifier: Modifier = Modifier,
 ) = Motion.ContentCrossfade(
     // A day's block dissolves when its events change on a refresh (DayCell
@@ -205,7 +197,6 @@ private fun AgendaDay(
     // stays consistent across the swap; isToday derives from the faded day so the
     // outgoing frame stays internally consistent.
     targetState = day,
-    tier = motionTier,
     label = "agendaDay",
     modifier = modifier,
 ) { current ->

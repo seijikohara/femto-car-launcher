@@ -16,7 +16,7 @@ private val VideoPickerMimeTypes: Array<String> = arrayOf("video/*")
  * hands the picked document's URI to [onPick]. The picker is the only route
  * to a file: it reaches USB storage on a head unit without any storage
  * permission, and the URI it returns carries a read grant the store keeps
- * (adoptSource). Backing out of the picker picks nothing. A device without a
+ * (adoptSourceOrRefusal). Backing out of the picker picks nothing. A device without a
  * picker (some head units strip the system's documents app) logs and does
  * nothing rather than crash the launcher.
  */

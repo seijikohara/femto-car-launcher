@@ -6,6 +6,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ShortbreadNamesTest {
+    private fun nameProperties(
+        name: String?,
+        nameEn: String?,
+        nameDe: String?,
+    ): List<TileProperty> =
+        ArrayList<TileProperty>(MAX_NAME_PROPERTIES).also {
+            appendNameProperties(it, name, nameEn, nameDe)
+        }
+
     private fun names(
         name: String?,
         nameEn: String?,

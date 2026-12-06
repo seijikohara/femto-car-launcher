@@ -141,7 +141,6 @@ internal fun MapControlColumn(
             // wandering); muted while already following. The two looks dissolve.
             Motion.ContentCrossfade(
                 targetState = following,
-                tier = Motion.tier(MaterialTheme.motionScheme),
                 label = "locateFollowing",
             ) { followingLook ->
                 ControlIcon(

@@ -38,7 +38,6 @@ import com.composables.icons.lucide.Wind
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
@@ -103,7 +102,6 @@ internal fun WeatherCard(
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-    motionTier: MotionTier = MotionTier.STANDARD,
 ) = Surface(
     // glassChrome clips to the rounded shape (keeping the ripple inside) and
     // paints the frosted-glass backdrop over the map; the maximize tap lives on
@@ -118,7 +116,6 @@ internal fun WeatherCard(
     // own and whose forecast keeps its scroll state.
     Motion.ContentCrossfade(
         targetState = snapshot,
-        tier = motionTier,
         label = "weatherCardState",
         contentKey = { it != null },
     ) { shown ->
@@ -163,10 +160,10 @@ internal fun WeatherCard(
                 // nodes rather than one wrapping both. Keyed on the data, they stop
                 // above the scrolling forecast, which they would otherwise recreate on
                 // every refresh (see Motion.ContentCrossfade).
-                Motion.ContentCrossfade(targetState = shown, tier = motionTier, label = "weatherHead") { current ->
+                Motion.ContentCrossfade(targetState = shown, label = "weatherHead") { current ->
                     Head(current, temperatureUnit, asOf)
                 }
-                Motion.ContentCrossfade(targetState = shown, tier = motionTier, label = "weatherMetrics") { current ->
+                Motion.ContentCrossfade(targetState = shown, label = "weatherMetrics") { current ->
                     Metrics(current, temperatureUnit, speedUnit)
                 }
                 // The hourly forecast scrolls beneath the fixed hero: weight(1f) bounds
@@ -197,8 +194,8 @@ internal fun WeatherCard(
  * caption once the data ages past [WEATHER_STALE_THRESHOLD] during an outage.
  * The cached snapshot's `fetchedAt` does not change while the repository keeps
  * serving it (and the StateFlow conflates the identical value), so without this
- * local tick the card would show hours-old data as current. Mirrors
- * [rememberLocationFresh]; once stale, the loop stops until a new snapshot.
+ * local tick the card would show hours-old data as current. Once stale, the
+ * loop stops until a new snapshot.
  */
 @Composable
 private fun rememberWeatherFresh(snapshot: WeatherSnapshot): Boolean =

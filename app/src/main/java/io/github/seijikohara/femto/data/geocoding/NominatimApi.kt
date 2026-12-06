@@ -86,7 +86,6 @@ internal class NominatimApi(
     @Serializable
     data class NominatimResponse(
         val address: NominatimAddress? = null,
-        @SerialName("display_name") val displayName: String? = null,
     )
 
     @Serializable
@@ -111,8 +110,6 @@ internal class NominatimApi(
         @SerialName("city_block") val cityBlock: String? = null,
         val residential: String? = null,
         @SerialName("ISO3166-2-lvl4") val isoLvl4: String? = null,
-        val postcode: String? = null,
-        val country: String? = null,
         @SerialName("country_code") val countryCode: String? = null,
     )
 }
