@@ -22,13 +22,41 @@ internal fun ComposeTestRule.dragInEditMode(
 ) {
     onNode(press, useUnmergedTree = true).performTouchInput { longClick() }
     waitForIdle()
-    onNode(drag, useUnmergedTree = true).performTouchInput {
-        down(center)
+    pressAndDrag(drag, by)
+    lift(drag)
+}
+
+/**
+ * Put a finger down on the centre of the node [node] finds in the unmerged tree and move it by [by], a frame per move,
+ * then wait for idle with the finger still down, so a test can look at the screen in the middle of a drag.
+ */
+internal fun ComposeTestRule.pressAndDrag(
+    node: SemanticsMatcher,
+    by: Offset,
+) {
+    onNode(node, useUnmergedTree = true).performTouchInput { down(center) }
+    dragHeld(node, by)
+}
+
+/**
+ * Move the finger [pressAndDrag] left down by [by], a frame per move, then wait for idle with the finger still down.
+ * [node] finds any node of the window the finger is in; the move is relative to where the finger is.
+ */
+internal fun ComposeTestRule.dragHeld(
+    node: SemanticsMatcher,
+    by: Offset,
+) {
+    onNode(node, useUnmergedTree = true).performTouchInput {
         repeat(EDIT_DRAG_MOVES) {
             advanceEventTime(TEST_FRAME_MS)
             moveBy(by / EDIT_DRAG_MOVES.toFloat())
         }
-        up()
     }
+    waitForIdle()
+}
+
+/** Lift the finger [pressAndDrag] left down, then wait for idle. [node] finds any node of the window it is in. */
+internal fun ComposeTestRule.lift(node: SemanticsMatcher) {
+    onNode(node, useUnmergedTree = true).performTouchInput { up() }
     waitForIdle()
 }

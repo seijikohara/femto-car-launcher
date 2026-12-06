@@ -1,8 +1,13 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -16,7 +21,9 @@ import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.dragInEditMode
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
+import io.github.seijikohara.femto.testfixtures.lift
 import io.github.seijikohara.femto.testfixtures.performClickAndSettle
+import io.github.seijikohara.femto.testfixtures.pressAndDrag
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -106,6 +113,36 @@ class DashboardDockEditTest {
                 add(apps + 1, removeAt(apps))
             }
         assertEquals(listOf<HomeAction>(HomeAction.SetDockNavOrder(swapped)), actions)
+    }
+
+    @Test
+    fun a_second_drag_of_a_dropped_tile_moves_the_neighbour_it_crosses() {
+        // The dock fed back its own committed order, as the dashboard does, so a drop re-seeds the strip.
+        rule.setContent {
+            FemtoTheme {
+                var dockConfig by remember { mutableStateOf(DockConfig()) }
+                DashboardDock(
+                    systemStatus = fakeSystemStatus(),
+                    onAction = { action ->
+                        if (action is HomeAction.SetDockNavOrder) dockConfig = dockConfig.copy(navOrder = action.order)
+                    },
+                    dockConfig = dockConfig,
+                )
+            }
+        }
+        rule.waitForIdle()
+        val stepPx = with(rule.density) { (FemtoDimens.MinTouchTarget + FemtoDimens.DockButtonMargin * 2).toPx() }
+        rule.dragInEditMode(press = normalApps, drag = stripApps, by = Offset(stepPx, 0f))
+        val stripNavigation = hasContentDescription(context.getString(R.string.nav_navigation)) and !hasClickAction()
+        val navigationLeft = { rule.onNode(stripNavigation, useUnmergedTree = true).getBoundsInRoot().left }
+        val before = navigationLeft()
+
+        // Apps now sits just before Navigation: crossing half a slot swaps the two while the finger is down.
+        rule.pressAndDrag(stripApps, Offset(stepPx * 0.75f, 0f))
+        val moved = before - navigationLeft()
+        rule.lift(stripApps)
+
+        assertEquals(with(rule.density) { stepPx.toDp() }, moved)
     }
 
     @Test

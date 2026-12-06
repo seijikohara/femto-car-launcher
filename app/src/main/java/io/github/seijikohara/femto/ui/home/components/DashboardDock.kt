@@ -74,6 +74,7 @@ import io.github.seijikohara.femto.ui.common.RemoveBadge
 import io.github.seijikohara.femto.ui.common.ReorderDragState
 import io.github.seijikohara.femto.ui.common.UpdateBadge
 import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.common.rememberReorderInputs
 import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -729,6 +730,17 @@ private fun DockNavEditStrip(
     val visible = remember(dockConfig.navOrder, dockConfig.navHidden) { dockConfig.visibleNav }
     val order = remember(visible) { visible.toMutableStateList() }
     val drag = remember { ReorderDragState<DockNavId>() }
+    val inputs =
+        rememberReorderInputs(
+            order = order,
+            keyOf = { it },
+            revertTo = visible,
+            onCommit = { ids: List<DockNavId> ->
+                onAction(
+                    HomeAction.SetDockNavOrder(mergeVisibleOrder(dockConfig.navOrder, dockConfig.navHidden, ids)),
+                )
+            },
+        )
     val stepPx = with(LocalDensity.current) { (DockEditTileSize + DockEditTileGap).toPx() }
     val removeLabel = stringResource(R.string.dock_hide)
     val tiles: @Composable () -> Unit = {
@@ -754,22 +766,7 @@ private fun DockNavEditStrip(
                             // already in edit mode, so a plain press-drag on a tile
                             // reorders — no second long-press. There is no scroll to
                             // compete with (the strip wraps its content).
-                            .reorderDrag(
-                                state = drag,
-                                key = id,
-                                order = order,
-                                keyOf = { it },
-                                stepPx = stepPx,
-                                vertical = vertical,
-                                revertTo = visible,
-                                onCommit = { ids ->
-                                    onAction(
-                                        HomeAction.SetDockNavOrder(
-                                            mergeVisibleOrder(dockConfig.navOrder, dockConfig.navHidden, ids),
-                                        ),
-                                    )
-                                },
-                            ),
+                            .reorderDrag(state = drag, key = id, inputs = inputs, stepPx = stepPx, vertical = vertical),
                 )
             }
         }

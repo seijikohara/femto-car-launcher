@@ -14,9 +14,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -151,42 +153,59 @@ internal class ReorderDragState<K> {
 }
 
 /**
- * Reorder [order] by an immediate press-drag on the tile of [key]: the tile's
- * item swaps as it crosses neighbours along the [vertical] or horizontal axis,
- * [onCommit] receives the new key order on lift, and a cancelled drag restores
- * [revertTo]. [key], [stepPx] and [vertical] are the detector's restart keys.
- * Every other argument is captured when the detector coroutine launches (on
- * the first pointer event after the `pointerInput` block is attached or
- * reset) and is reused by every gesture until one of those keys changes. So
- * after a committed drop re-seeds the caller's order list, a later drag in
- * the same edit session still works on the list captured at launch.
+ * The inputs of one reorderable row that its tiles' drag detectors read at each pointer event: the working [order],
+ * the [keyOf] that names an item, the [revertTo] list a cancel restores, and [onCommit], which receives the new key
+ * order on lift. A committed drop re-seeds the caller's working order as a new list while the dropped tile's detector
+ * keeps running, so a detector that kept the inputs it saw at launch would swap a list no longer drawn on its next drag.
+ */
+internal class ReorderInputs<T, K>(
+    val order: SnapshotStateList<T>,
+    val keyOf: (T) -> K,
+    val revertTo: List<T>,
+    val onCommit: (List<K>) -> Unit,
+)
+
+/** Remember the row's [ReorderInputs], updated to this composition's arguments, for [reorderDrag] to read. */
+@Composable
+internal fun <T, K> rememberReorderInputs(
+    order: SnapshotStateList<T>,
+    keyOf: (T) -> K,
+    revertTo: List<T>,
+    onCommit: (List<K>) -> Unit,
+): State<ReorderInputs<T, K>> = rememberUpdatedState(ReorderInputs(order, keyOf, revertTo, onCommit))
+
+/**
+ * Reorder the row of [inputs] by an immediate press-drag on the tile of [key]: the tile's item swaps as it crosses
+ * neighbours along the [vertical] or horizontal axis, the row's commit callback receives the new key order on lift,
+ * and a cancelled drag restores the row's revert list. [key], [stepPx] and [vertical] are the detector's restart keys.
+ * The detector reads [inputs] at each event rather than capturing them at launch, so a drop that re-seeds the row
+ * neither restarts the detector nor leaves the next drag of the same tile working on the old list.
  */
 internal fun <T, K> Modifier.reorderDrag(
     state: ReorderDragState<K>,
     key: K,
-    order: SnapshotStateList<T>,
-    keyOf: (T) -> K,
+    inputs: State<ReorderInputs<T, K>>,
     stepPx: Float,
     vertical: Boolean,
-    revertTo: List<T>,
-    onCommit: (List<K>) -> Unit,
 ): Modifier =
     pointerInput(key, stepPx, vertical) {
         detectDragGestures(
             onDragStart = { state.start(key) },
             onDrag = { change, amount ->
                 change.consume()
-                state.dragBy(
-                    key = key,
-                    delta = if (vertical) amount.y else amount.x,
-                    touchSlop = viewConfiguration.touchSlop,
-                    order = order,
-                    keyOf = keyOf,
-                    stepPx = stepPx,
-                )
+                inputs.value.let { row ->
+                    state.dragBy(
+                        key = key,
+                        delta = if (vertical) amount.y else amount.x,
+                        touchSlop = viewConfiguration.touchSlop,
+                        order = row.order,
+                        keyOf = row.keyOf,
+                        stepPx = stepPx,
+                    )
+                }
             },
-            onDragEnd = { state.end(order, keyOf, onCommit) },
-            onDragCancel = { state.cancel(order, revertTo) },
+            onDragEnd = { inputs.value.let { row -> state.end(row.order, row.keyOf, row.onCommit) } },
+            onDragCancel = { inputs.value.let { row -> state.cancel(row.order, row.revertTo) } },
         )
     }
 
