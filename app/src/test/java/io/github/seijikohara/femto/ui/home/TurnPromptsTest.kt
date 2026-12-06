@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home
 
 import io.github.seijikohara.femto.data.routing.TurnKind
+import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -210,7 +211,7 @@ class TurnPromptsTest {
     private fun turn(
         meters: Double,
         pointIndex: Int = 0,
-    ) = TurnCardState(maneuver = TurnManeuver.Turn(TurnKind.LEFT), distanceMeters = meters, pointIndex = pointIndex)
+    ) = TurnCardFixtures.turn.copy(distanceMeters = meters, pointIndex = pointIndex)
 
-    private fun arrive(meters: Double) = TurnCardState(maneuver = TurnManeuver.Arrive, distanceMeters = meters)
+    private fun arrive(meters: Double) = TurnCardFixtures.arrive.copy(distanceMeters = meters)
 }

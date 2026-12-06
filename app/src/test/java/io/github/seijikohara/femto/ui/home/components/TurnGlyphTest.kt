@@ -18,19 +18,12 @@ import kotlin.test.assertTrue
  * inside its square with the margin, which is what keeps it unclipped at every size.
  */
 class TurnGlyphTest {
-    @Test
-    fun `every turn kind and the destination get their glyph`() {
-        assertEquals(
-            EXPECTED_GLYPHS,
-            EXPECTED_GLYPHS.keys.associateWith { turnGlyph(it) },
-        )
-    }
-
+    // The golden grid draws these, so a new turn kind cannot ship without a cell in turn-arrows-{light,dark}.png.
     @Test
     fun `the glyph table covers every turn kind`() {
         assertEquals(
             TurnKind.entries.toSet(),
-            EXPECTED_GLYPHS.keys
+            GridManeuvers
                 .filterIsInstance<TurnManeuver.Turn>()
                 .map { it.kind }
                 .toSet(),
@@ -172,7 +165,7 @@ class TurnGlyphTest {
 
     @Test
     fun `every glyph keeps inside its square with the margin`() {
-        EXPECTED_GLYPHS.values.distinct().forEach { glyph ->
+        GridManeuvers.map(::turnGlyph).distinct().forEach { glyph ->
             val ink = glyph.shape().inkBounds()
             assertTrue(
                 ink.left >= GLYPH_MARGIN - EPSILON &&
@@ -323,33 +316,6 @@ class TurnGlyphTest {
                 TurnKind.KEEP_LEFT to TurnKind.KEEP_RIGHT,
                 TurnKind.EXIT_LEFT to TurnKind.EXIT_RIGHT,
                 TurnKind.U_TURN_LEFT to TurnKind.U_TURN_RIGHT,
-            )
-
-        val EXPECTED_GLYPHS: Map<TurnManeuver, TurnGlyph> =
-            linkedMapOf(
-                TurnManeuver.Turn(TurnKind.STRAIGHT) to TurnGlyph.Bend(0),
-                TurnManeuver.Turn(TurnKind.SLIGHT_LEFT) to TurnGlyph.Bend(-45),
-                TurnManeuver.Turn(TurnKind.LEFT) to TurnGlyph.Bend(-90),
-                TurnManeuver.Turn(TurnKind.SHARP_LEFT) to TurnGlyph.Bend(-135),
-                TurnManeuver.Turn(TurnKind.SLIGHT_RIGHT) to TurnGlyph.Bend(45),
-                TurnManeuver.Turn(TurnKind.RIGHT) to TurnGlyph.Bend(90),
-                TurnManeuver.Turn(TurnKind.SHARP_RIGHT) to TurnGlyph.Bend(135),
-                TurnManeuver.Turn(TurnKind.KEEP_LEFT) to TurnGlyph.Fork(leftward = true),
-                TurnManeuver.Turn(TurnKind.KEEP_RIGHT) to TurnGlyph.Fork(leftward = false),
-                TurnManeuver.Turn(TurnKind.EXIT_LEFT) to TurnGlyph.Exit(leftward = true),
-                TurnManeuver.Turn(TurnKind.EXIT_RIGHT) to TurnGlyph.Exit(leftward = false),
-                TurnManeuver.Turn(TurnKind.U_TURN_LEFT) to TurnGlyph.UTurn(leftward = true),
-                TurnManeuver.Turn(TurnKind.U_TURN_RIGHT) to TurnGlyph.UTurn(leftward = false),
-                TurnManeuver.Turn(TurnKind.U_TURN, leftward = true) to TurnGlyph.UTurn(leftward = true),
-                TurnManeuver.Turn(TurnKind.U_TURN, leftward = false) to TurnGlyph.UTurn(leftward = false),
-                TurnManeuver.Turn(TurnKind.ROUNDABOUT_COUNTERCLOCKWISE, exitNumber = 2) to
-                    TurnGlyph.Ring(clockwise = false, exitNumber = 2),
-                TurnManeuver.Turn(TurnKind.ROUNDABOUT_CLOCKWISE, exitNumber = 12) to
-                    TurnGlyph.Ring(clockwise = true, exitNumber = 12),
-                TurnManeuver.Turn(TurnKind.ROUNDABOUT_CLOCKWISE) to TurnGlyph.Ring(clockwise = true, exitNumber = 0),
-                TurnManeuver.Turn(TurnKind.OFF_ROUTE) to TurnGlyph.Bend(0),
-                TurnManeuver.Turn(TurnKind.BEELINE) to TurnGlyph.Bend(0),
-                TurnManeuver.Arrive to TurnGlyph.Flag,
             )
     }
 }

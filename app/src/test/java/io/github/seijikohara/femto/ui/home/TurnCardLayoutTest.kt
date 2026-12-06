@@ -31,6 +31,7 @@ import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.TurnCardSpec
 import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.cutLines
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
@@ -455,11 +456,11 @@ class TurnCardLayoutTest {
                 ).fetchSemanticsNodes()
                 .maxOf { node -> with(node.layoutInfo.density) { (node.positionInRoot.x + node.size.width).toDp() } }
         return listOfNotNull(
-            "$case: speaker $speaker is not $CARD_PADDING_END from the card's end ${card.right}".takeIf {
-                (card.right - speaker.right - CARD_PADDING_END).value !in -PIXEL_ROUNDING..PIXEL_ROUNDING
+            "$case: speaker $speaker is not ${TurnCardSpec.EndPadding} from the card's end ${card.right}".takeIf {
+                (card.right - speaker.right - TurnCardSpec.EndPadding).value !in -PIXEL_ROUNDING..PIXEL_ROUNDING
             },
             "$case: the content ends at $contentRight, under the speaker $speaker".takeIf {
-                contentRight > speaker.left - CARD_CONTENT_GAP + PIXEL_ROUNDING.dp
+                contentRight > speaker.left - TurnCardSpec.ContentGap + PIXEL_ROUNDING.dp
             },
         )
     }
@@ -475,11 +476,6 @@ class TurnCardLayoutTest {
             DashboardFixtures.routeTurnThenState.withTurnCard(
                 TurnCardFixtures.turnThen.copy(maneuver = TurnManeuver.Turn(TurnKind.ROUNDABOUT_CLOCKWISE)),
             )
-
-        // The card's padding beside its content at its end edge, and the gap between its contents (CardPaddingHorizontal
-        // and ContentGap).
-        val CARD_PADDING_END = 16.dp
-        val CARD_CONTENT_GAP = 12.dp
 
         // A node's bounds in dp are whole pixels converted back, so they are exact to this many dp at a Display size.
         const val PIXEL_ROUNDING = 1f

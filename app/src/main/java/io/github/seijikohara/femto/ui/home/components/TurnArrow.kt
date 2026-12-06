@@ -553,7 +553,7 @@ private const val GRID_COLUMNS = 6
 private val GridGap = 12.dp
 private val GridCellWidth = 128.dp
 
-private val GridManeuvers: List<TurnManeuver> =
+internal val GridManeuvers: List<TurnManeuver> =
     listOf(
         TurnKind.SLIGHT_LEFT,
         TurnKind.LEFT,
