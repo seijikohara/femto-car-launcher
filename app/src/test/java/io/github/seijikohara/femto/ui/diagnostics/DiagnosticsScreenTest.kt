@@ -22,7 +22,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The diagnostics screen's taps and the states the goldens do not capture: a healthy section expanded by a tap, the
- * copy button's dispatch and its confirmation, and a log line once the logs section is expanded.
+ * copy button's dispatch and its confirmation, a log line once the logs section is expanded, and a failing section's
+ * issue count badge (too few pixels for the goldens' threshold).
  */
 @RunWith(RobolectricTestRunner::class)
 class DiagnosticsScreenTest {
@@ -44,6 +45,13 @@ class DiagnosticsScreenTest {
             SectionId.NETWORK,
             SectionPayload.Facts(
                 listOf(DiagnosticFact("Connectivity", FactValue.Status("Online (WIFI)", FactHealth.OK))),
+            ),
+        )
+    private val failingNetworkSection =
+        DiagnosticSection(
+            SectionId.NETWORK,
+            SectionPayload.Facts(
+                listOf(DiagnosticFact("Connectivity", FactValue.Status("OFFLINE", FactHealth.ERROR))),
             ),
         )
     private val healthyAppSection =
@@ -87,6 +95,12 @@ class DiagnosticsScreenTest {
         rule.onNodeWithContentDescription(expandLogsLabel).performClick()
         rule.onNodeWithText("W FemtoTag: something failed").assertIsDisplayed()
         rule.waitForIdle()
+    }
+
+    @Test
+    fun badge_shows_issue_count() {
+        setScreen(DiagnosticsUiState(sections = listOf(failingNetworkSection)))
+        rule.onNodeWithText("1").assertIsDisplayed()
     }
 
     private fun setScreen(

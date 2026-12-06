@@ -209,6 +209,19 @@ class DashboardDockTest {
     }
 
     @Test
+    fun renders_battery_percent_text() {
+        rule.setContent {
+            FemtoTheme {
+                DashboardDock(
+                    systemStatus = fakeSystemStatus(batteryPercent = 78),
+                    onAction = {},
+                )
+            }
+        }
+        rule.onNodeWithText(stringRes(R.string.battery_percent, 78)).assertIsDisplayed()
+    }
+
+    @Test
     fun does_not_render_a_charging_caption() {
         rule.setContent {
             FemtoTheme {

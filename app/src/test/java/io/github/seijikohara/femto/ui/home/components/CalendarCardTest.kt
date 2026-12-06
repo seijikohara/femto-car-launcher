@@ -1,7 +1,9 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
@@ -19,8 +21,9 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertTrue
 
 /**
- * The agenda calendar card: a free day's no-events line, the maximize tap on an event row, and the query-failed hint.
- * The date-only card is `CalendarDateOnlyClickTest`; the goldens pin the agenda's pixels.
+ * The agenda calendar card: every day's events, no row for a free day, today's day number, a free day's no-events
+ * line, the maximize tap on an event row, and the query-failed hint. The date-only card is `CalendarDateOnlyClickTest`;
+ * the goldens pin the agenda's pixels.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -28,6 +31,36 @@ import kotlin.test.assertTrue
 class CalendarCardTest {
     @get:Rule
     val rule = createComposeRule()
+
+    @Test
+    fun renders_each_days_events_in_the_agenda_list() {
+        val snapshot = fakeCalendarSnapshot()
+        setCard(snapshot)
+        // The agenda lists every day, so events from different days all render
+        // simultaneously (no per-day selection).
+        rule.onNodeWithText(snapshot.days[0].events[0].title).assertIsDisplayed()
+        rule.onNodeWithText(snapshot.days[2].events[0].title).assertIsDisplayed()
+    }
+
+    @Test
+    fun omits_days_without_events_from_the_agenda() {
+        val snapshot = fakeCalendarSnapshot()
+        setCard(snapshot)
+        // The fixture's second day is a free day (and not today), so its gutter
+        // day number must not render — free days no longer occupy agenda rows.
+        rule.onAllNodesWithText("${snapshot.days[1].date.dayOfMonth}").assertCountEquals(0)
+    }
+
+    @Test
+    fun shows_today_number_for_granted_snapshot() {
+        val snapshot = fakeCalendarSnapshot()
+        setCard(snapshot)
+        // The hero head renders the day-of-month of the fixture's `today`. Compose
+        // has no assertCountIsAtLeast, so fetch the matching nodes and assert the
+        // day-of-month rendered at least once.
+        val dayNodes = rule.onAllNodesWithText("${snapshot.today.dayOfMonth}").fetchSemanticsNodes()
+        assertTrue(dayNodes.isNotEmpty(), "expected the day-of-month to render at least once")
+    }
 
     @Test
     fun shows_no_events_line_when_today_is_free() {
