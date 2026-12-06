@@ -56,19 +56,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - name: Set up JDK and Gradle
+        uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
-          java-version: "25"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
-        with:
-          # setup-gradle writes the cache only on main/develop; a run can only restore a
-          # cache written on its own branch or its base. PRs now mostly target develop,
-          # so develop needs write access too, or its PRs would never see a warm cache.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+          cache: write
 
       # The three groups together mirror the local verify-android-build skill
       # (spotlessCheck + test + lint + assembleStableDebug); change both together.
@@ -166,16 +157,10 @@ jobs:
           # and app-version counts today's commits since midnight for its day counter.
           fetch-depth: 0
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - name: Set up JDK and Gradle
+        uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
-          java-version: "25"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
-        with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
+          cache: write
 
       - name: Verify signing secrets are present
         env:
