@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 // process-wide singleton bound to the first Application's filesDir, while
 // Robolectric hands each test method a fresh Application and temp dir. All
 // round-trip steps therefore live in one test method, so the persisted file
-// and the singleton never disagree across tests (mirrors DrawerPreferencesTest).
+// and the singleton never disagree across tests.
 @RunWith(RobolectricTestRunner::class)
 class CalendarPreferencesTest {
     private fun newStore() = CalendarPreferences(ApplicationProvider.getApplicationContext())
