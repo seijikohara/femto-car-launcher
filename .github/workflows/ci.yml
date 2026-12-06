@@ -150,6 +150,10 @@ jobs:
       # "true" only when this run put a new nightly out; empty when the APK was
       # unchanged and every publishing step was skipped.
       published: ${{ steps.publish.outputs.published }}
+    # The staged copy, the manifest and the upload must name one file; a miss
+    # would fail the upload after the old nightly is already deleted.
+    env:
+      APK_ASSET: femto-car-launcher-nightly.apk
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -214,7 +218,7 @@ jobs:
       - name: Stage the artifact with a meaningful asset name
         if: steps.apk.outputs.unchanged != 'true'
         run: |
-          cp app/build/outputs/apk/nightly/release/app-nightly-release.apk "$RUNNER_TEMP/femto-car-launcher-nightly.apk"
+          cp app/build/outputs/apk/nightly/release/app-nightly-release.apk "$RUNNER_TEMP/$APK_ASSET"
 
       # Hashes the staged, signed APK under its new version, never the
       # comparison build: the manifest must describe the file published below.
@@ -226,7 +230,7 @@ jobs:
           channel: nightly
           version-code: ${{ steps.version.outputs.code }}
           version-name: ${{ steps.version.outputs.name }}
-          apk-path: ${{ runner.temp }}/femto-car-launcher-nightly.apk
+          apk-path: ${{ runner.temp }}/${{ env.APK_ASSET }}
           release-tag: nightly
 
       - name: Publish rolling nightly prerelease
@@ -285,7 +289,7 @@ jobs:
           # release goes live, so the APK and the update manifest always appear
           # together — no window where a poller sees one without the other.
           gh release create nightly \
-            "$RUNNER_TEMP/femto-car-launcher-nightly.apk" \
+            "$RUNNER_TEMP/$APK_ASSET" \
             "$MANIFEST_PATH" \
             --target "$GITHUB_SHA" \
             --title "Nightly ${{ github.run_number }}" \
@@ -457,11 +461,12 @@ jobs:
           # The steps below name the asset and the release after the tag, so
           # they must see the resolved one rather than the recomputed one.
           echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "APK_ASSET=femto-car-launcher-$TAG.apk" >> "$GITHUB_ENV"
 
       - name: Stage the artifact with a meaningful asset name
         if: steps.apk.outputs.unchanged != 'true' && steps.tag.outputs.superseded != 'true'
         run: |
-          cp app/build/outputs/apk/stable/release/app-stable-release.apk "$RUNNER_TEMP/femto-car-launcher-$TAG.apk"
+          cp app/build/outputs/apk/stable/release/app-stable-release.apk "$RUNNER_TEMP/$APK_ASSET"
 
       # Hashes the staged, signed APK under the resolved tag's version, never
       # the comparison build: the manifest must describe the file published
@@ -474,7 +479,7 @@ jobs:
           channel: stable
           version-code: ${{ steps.version.outputs.code }}
           version-name: ${{ steps.version.outputs.name }}
-          apk-path: ${{ runner.temp }}/femto-car-launcher-${{ env.TAG }}.apk
+          apk-path: ${{ runner.temp }}/${{ env.APK_ASSET }}
           release-tag: ${{ env.TAG }}
 
       - name: Publish the release
@@ -505,7 +510,7 @@ jobs:
           # release goes live, so the APK and the update manifest always appear
           # together — no window where a poller sees one without the other.
           gh release create "$TAG" \
-            "$RUNNER_TEMP/femto-car-launcher-$TAG.apk" \
+            "$RUNNER_TEMP/$APK_ASSET" \
             "$MANIFEST_PATH" \
             --title "$TAG" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
