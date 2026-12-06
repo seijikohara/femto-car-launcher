@@ -1,3 +1,6 @@
 allowBuilds:
   esbuild: true
   sharp: true
+overrides:
+  # @tailwindcss/typography pins a 6.x release inside GHSA-rj75-hqrm-r3gf; lift only that line to its first fix.
+  postcss-selector-parser@<6.1.5: ^6.1.5
