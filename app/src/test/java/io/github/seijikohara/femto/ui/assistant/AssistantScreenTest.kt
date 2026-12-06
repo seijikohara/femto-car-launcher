@@ -6,20 +6,17 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
-
-private fun string(
-    @StringRes id: Int,
-) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RobolectricTestRunner
 
 // The mic and the no-op callbacks are never under test here; each case passes only the callback it asserts.
 private fun ComposeContentTestRule.setScreen(
@@ -46,7 +43,7 @@ private fun ComposeContentTestRule.setScreen(
  */
 @RunWith(Enclosed::class)
 class AssistantScreenTest {
-    @RunWith(Parameterized::class)
+    @RunWith(ParameterizedRobolectricTestRunner::class)
     internal class DelegationRows(
         private val option: AssistantOption,
     ) {
@@ -58,7 +55,7 @@ class AssistantScreenTest {
             val launched = mutableListOf<AssistantOption>()
             rule.setScreen(AssistantUiState(voice = VoiceState.Unavailable), onLaunchOption = { launched += it })
 
-            rule.onNodeWithText(string(labelRes(option))).assertIsDisplayed().performClick()
+            rule.onNodeWithText(stringRes(labelRes(option))).assertIsDisplayed().performClick()
             rule.waitForIdle()
 
             assertEquals(listOf(option), launched)
@@ -75,11 +72,12 @@ class AssistantScreenTest {
                 }
 
             @JvmStatic
-            @Parameterized.Parameters(name = "{0}")
+            @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
             fun options(): List<AssistantOption> = AssistantOption.entries
         }
     }
 
+    @RunWith(RobolectricTestRunner::class)
     class VoiceSurface {
         @get:Rule
         val rule = createComposeRule()
@@ -88,9 +86,9 @@ class AssistantScreenTest {
         fun renders_all_three_delegation_options_when_no_recognizer_exists() {
             rule.setScreen(AssistantUiState(voice = VoiceState.Unavailable))
 
-            rule.onNodeWithText(string(R.string.assistant_option_assistant)).assertIsDisplayed()
-            rule.onNodeWithText(string(R.string.assistant_option_voice_command)).assertIsDisplayed()
-            rule.onNodeWithText(string(R.string.assistant_option_voice_search)).assertIsDisplayed()
+            rule.onNodeWithText(stringRes(R.string.assistant_option_assistant)).assertIsDisplayed()
+            rule.onNodeWithText(stringRes(R.string.assistant_option_voice_command)).assertIsDisplayed()
+            rule.onNodeWithText(stringRes(R.string.assistant_option_voice_search)).assertIsDisplayed()
             rule.waitForIdle()
         }
 
@@ -100,7 +98,7 @@ class AssistantScreenTest {
             rule.setScreen(AssistantUiState(voice = VoiceState.Result(QUERY)), onSubmitQuery = { submitted += it })
 
             rule.onNodeWithText(QUERY).assertIsDisplayed()
-            rule.onNodeWithText(string(R.string.assistant_voice_search)).performClick()
+            rule.onNodeWithText(stringRes(R.string.assistant_voice_search)).performClick()
             rule.waitForIdle()
 
             assertEquals(listOf(QUERY), submitted)
@@ -111,7 +109,7 @@ class AssistantScreenTest {
             var resets = 0
             rule.setScreen(AssistantUiState(voice = VoiceState.Result(QUERY)), onReset = { resets++ })
 
-            rule.onNodeWithText(string(R.string.assistant_voice_again)).performClick()
+            rule.onNodeWithText(stringRes(R.string.assistant_voice_again)).performClick()
             rule.waitForIdle()
 
             assertEquals(1, resets)
@@ -121,9 +119,9 @@ class AssistantScreenTest {
         fun a_failure_shows_its_message_without_a_result_action() {
             rule.setScreen(AssistantUiState(voice = VoiceState.Failed(R.string.assistant_voice_error_no_match)))
 
-            rule.onNodeWithText(string(R.string.assistant_voice_error_no_match)).assertIsDisplayed()
-            rule.onNodeWithText(string(R.string.assistant_voice_search)).assertDoesNotExist()
-            rule.onNodeWithText(string(R.string.assistant_voice_again)).assertDoesNotExist()
+            rule.onNodeWithText(stringRes(R.string.assistant_voice_error_no_match)).assertIsDisplayed()
+            rule.onNodeWithText(stringRes(R.string.assistant_voice_search)).assertDoesNotExist()
+            rule.onNodeWithText(stringRes(R.string.assistant_voice_again)).assertDoesNotExist()
             rule.waitForIdle()
         }
     }

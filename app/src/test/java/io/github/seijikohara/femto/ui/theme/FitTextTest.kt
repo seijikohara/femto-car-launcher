@@ -8,6 +8,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertTrue
 
 /**
@@ -15,7 +18,11 @@ import kotlin.test.assertTrue
  * fit the available width, and never drops below the floor — it ellipsizes at the
  * floor instead of shrinking past it. Uses [calendarWeekday] (20sp, floor 16sp)
  * as the exemplar style.
+ *
+ * Native graphics, so the text is measured with real font metrics, as on a device.
  */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FitTextTest {
     @get:Rule
     val rule = createComposeRule()
