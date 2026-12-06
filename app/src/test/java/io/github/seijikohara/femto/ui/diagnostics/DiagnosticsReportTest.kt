@@ -8,6 +8,8 @@ import io.github.seijikohara.femto.data.diagnostics.PermissionRow
 import io.github.seijikohara.femto.data.diagnostics.SectionId
 import io.github.seijikohara.femto.data.diagnostics.SectionPayload
 import org.junit.Test
+import java.util.TimeZone
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -154,6 +156,216 @@ class DiagnosticsReportTest {
                 generatedAt,
             )
         assertTrue(report.contains("## Settings\n\n<details><summary>Settings dump</summary>\n\n- Map backend: OSM"))
+    }
+
+    @Test
+    fun `fixed fake sections render to the exact report text`() {
+        // The report is a frozen, grep-able format: this pins the whole text so
+        // a change to how a fact value, a permission row, or an issue renders
+        // shows up as one byte-level diff. The zone is pinned because the
+        // Generated line formats the instant in the default zone.
+        val sections =
+            listOf(
+                DiagnosticSection(
+                    SectionId.APP,
+                    SectionPayload.Facts(listOf(DiagnosticFact("App", FactValue.Text("1.0 (debug)")))),
+                ),
+                DiagnosticSection(SectionId.CRASH_HISTORY, SectionPayload.Facts(emptyList())),
+                DiagnosticSection(
+                    SectionId.DEVICE,
+                    SectionPayload.Facts(listOf(DiagnosticFact("Device", FactValue.Text("Acme TBox")))),
+                ),
+                DiagnosticSection(SectionId.DISPLAY, SectionPayload.Facts(emptyList())),
+                DiagnosticSection(SectionId.GRAPHICS, payload = null),
+                DiagnosticSection(
+                    SectionId.PERMISSIONS,
+                    SectionPayload.PermissionTable(
+                        rows =
+                            listOf(
+                                PermissionRow("ACCESS_FINE_LOCATION", granted = true, dangerous = true),
+                                PermissionRow("RECORD_AUDIO", granted = false, dangerous = true),
+                                PermissionRow("INTERNET", granted = true, dangerous = false),
+                                PermissionRow("WRITE_SETTINGS", granted = false, dangerous = false),
+                            ),
+                        extras =
+                            listOf(
+                                DiagnosticFact(
+                                    "Notification listener",
+                                    FactValue.Status("disabled", FactHealth.WARNING),
+                                ),
+                                DiagnosticFact("Battery optimisation", FactValue.Text("exempt")),
+                            ),
+                    ),
+                ),
+                DiagnosticSection(SectionId.MUSIC, SectionPayload.Facts(emptyList())),
+                DiagnosticSection(
+                    SectionId.NETWORK,
+                    SectionPayload.Facts(
+                        listOf(
+                            DiagnosticFact("Online", FactValue.Status("OFFLINE", FactHealth.ERROR)),
+                            DiagnosticFact("Metered", FactValue.Status("yes", FactHealth.WARNING)),
+                            DiagnosticFact("VPN", FactValue.Status("none", FactHealth.OK)),
+                            DiagnosticFact("Note", FactValue.Status("steady", FactHealth.INFO)),
+                            DiagnosticFact("Transports", FactValue.Text("Wi-Fi")),
+                        ),
+                    ),
+                ),
+                DiagnosticSection(SectionId.LOCATION, SectionPayload.Facts(emptyList())),
+                DiagnosticSection(SectionId.LOCALE_TIME, SectionPayload.Facts(emptyList())),
+                DiagnosticSection(
+                    SectionId.PERFORMANCE,
+                    SectionPayload.Facts(
+                        listOf(DiagnosticFact("Device memory", FactValue.Text("1024 / 3962 MB free"))),
+                    ),
+                ),
+                DiagnosticSection(SectionId.STORAGE, SectionPayload.Unavailable),
+                DiagnosticSection(SectionId.INPUT, SectionPayload.Facts(emptyList())),
+                DiagnosticSection(SectionId.WEBVIEW, SectionPayload.Facts(emptyList())),
+                DiagnosticSection(
+                    SectionId.MAP,
+                    SectionPayload.Facts(
+                        listOf(
+                            DiagnosticFact(
+                                "WebGL 2",
+                                FactValue.Status("unavailable (OpenGL ES 2.0, needs 3.0)", FactHealth.WARNING),
+                            ),
+                            DiagnosticFact("Page frames (30)", FactValue.Text("median 16 ms, worst 40 ms, 12s ago")),
+                            DiagnosticFact("Saved regions", FactValue.Text("2, 864 MB")),
+                            DiagnosticFact(
+                                "Last failure",
+                                FactValue.Status("no-webgl-context (90s ago)", FactHealth.ERROR),
+                            ),
+                        ),
+                    ),
+                ),
+                DiagnosticSection(
+                    SectionId.SETTINGS,
+                    SectionPayload.Facts(listOf(DiagnosticFact("Map backend", FactValue.Text("OSM")))),
+                ),
+                DiagnosticSection(
+                    SectionId.LOGS,
+                    SectionPayload.LogTail(
+                        listOf("06-12 12:00:00.000 W/Tag: first", "06-12 12:00:01.000 W/Tag: second"),
+                    ),
+                ),
+            )
+        val expected =
+            listOf(
+                "# Femto Car Launcher diagnostics",
+                "",
+                "- Generated: 2026-06-22 03:04 +00:00",
+                "- Note: review the log section for personal data before pasting publicly.",
+                "",
+                "## Issues",
+                "",
+                "- Permissions: RECORD_AUDIO: DENIED",
+                "- Permissions: Notification listener: disabled",
+                "- Network: Online: OFFLINE",
+                "- Network: Metered: yes",
+                "- Storage: Collection: UNAVAILABLE",
+                "- Map: WebGL 2: unavailable (OpenGL ES 2.0, needs 3.0)",
+                "- Map: Last failure: no-webgl-context (90s ago)",
+                "",
+                "## App",
+                "",
+                "- App: 1.0 (debug)",
+                "",
+                "## Crash history",
+                "",
+                "(none)",
+                "",
+                "## Device",
+                "",
+                "- Device: Acme TBox",
+                "",
+                "## Display",
+                "",
+                "(none)",
+                "",
+                "## Graphics",
+                "",
+                "(still collecting)",
+                "",
+                "## Permissions",
+                "",
+                "| Permission | State |",
+                "| --- | --- |",
+                "| ACCESS_FINE_LOCATION | granted |",
+                "| RECORD_AUDIO | DENIED |",
+                "| INTERNET | granted |",
+                "| WRITE_SETTINGS | DENIED |",
+                "| Notification listener | disabled |",
+                "| Battery optimisation | exempt |",
+                "",
+                "## Music",
+                "",
+                "(none)",
+                "",
+                "## Network",
+                "",
+                "- Online: OFFLINE",
+                "- Metered: yes",
+                "- VPN: none",
+                "- Note: steady",
+                "- Transports: Wi-Fi",
+                "",
+                "## Location & sensors",
+                "",
+                "(none)",
+                "",
+                "## Locale & time",
+                "",
+                "(none)",
+                "",
+                "## Performance",
+                "",
+                "- Device memory: 1024 / 3962 MB free",
+                "",
+                "## Storage",
+                "",
+                "Section UNAVAILABLE (collection failed; see app logs)",
+                "",
+                "## Input",
+                "",
+                "(none)",
+                "",
+                "## WebView",
+                "",
+                "(none)",
+                "",
+                "## Map",
+                "",
+                "- WebGL 2: unavailable (OpenGL ES 2.0, needs 3.0)",
+                "- Page frames (30): median 16 ms, worst 40 ms, 12s ago",
+                "- Saved regions: 2, 864 MB",
+                "- Last failure: no-webgl-context (90s ago)",
+                "",
+                "## Settings",
+                "",
+                "<details><summary>Settings dump</summary>",
+                "",
+                "- Map backend: OSM",
+                "</details>",
+                "",
+                "## Recent warnings (2)",
+                "",
+                "<details><summary>Log tail</summary>",
+                "",
+                "```text",
+                "06-12 12:00:00.000 W/Tag: first",
+                "06-12 12:00:01.000 W/Tag: second",
+                "```",
+                "</details>",
+                "",
+            ).joinToString(separator = "\n", postfix = "\n")
+
+        val defaultZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        try {
+            assertEquals(expected, diagnosticsReport(sections, generatedAt))
+        } finally {
+            TimeZone.setDefault(defaultZone)
+        }
     }
 
     @Test

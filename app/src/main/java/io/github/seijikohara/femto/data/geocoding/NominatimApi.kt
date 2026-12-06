@@ -1,16 +1,16 @@
 package io.github.seijikohara.femto.data.geocoding
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.download.requestTo
 import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.util.Locale
 
 private const val TAG = "NominatimApi"
@@ -39,8 +39,6 @@ internal class NominatimApi(
     private val apiKey: String? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
-
     suspend fun reverse(
         lat: Double,
         lon: Double,
@@ -59,12 +57,7 @@ internal class NominatimApi(
                         .addQueryParameter("lon", lon.toString())
                         .apply { apiKey?.let { addQueryParameter("key", it) } }
                         .build()
-                val request =
-                    Request
-                        .Builder()
-                        .url(url)
-                        .header("User-Agent", userAgent)
-                        .build()
+                val request = requestTo(url.toString(), userAgent).build()
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         // 429 in particular signals a Nominatim usage-policy
@@ -72,7 +65,7 @@ internal class NominatimApi(
                         Log.w(TAG, "reverse geocode HTTP ${response.code}")
                         return@use null
                     }
-                    json.decodeFromString<NominatimResponse>(response.body.string())
+                    LenientJson.decodeFromString<NominatimResponse>(response.body.string())
                 }
             }.getOrNull()
         }

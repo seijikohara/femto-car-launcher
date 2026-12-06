@@ -103,6 +103,20 @@ internal fun UpdateSettings.promptedFor(versionCode: Int): Boolean =
 internal fun UpdateSettings.skipped(versionCode: Int): Boolean = skippedVersionCode == versionCode
 
 /**
+ * Return the prompted record after asking about [versionCode]: the higher of
+ * the two, so the record never goes down. [UpdatePreferences.recordPrompted]
+ * and the test fake both apply this one rule.
+ */
+internal fun Int?.raisedTo(versionCode: Int): Int = maxOf(versionCode, this ?: versionCode)
+
+/**
+ * Return the skip record once skips older than [versionCode] are cleared: null
+ * for a skip of an older build, the record itself otherwise.
+ * [UpdatePreferences.clearSkipBelow] and the test fake both apply this one rule.
+ */
+internal fun Int?.clearedBelow(versionCode: Int): Int? = this?.takeUnless { it < versionCode }
+
+/**
  * Read/write surface for [UpdateSettings]. [UpdatePreferences] is the
  * DataStore-backed production implementation; tests substitute an in-memory
  * fake so the repository can be exercised without real DataStore IO.
@@ -192,7 +206,7 @@ internal class UpdatePreferences(
     // Updates section's record of what it showed) cannot lower the record.
     override suspend fun recordPrompted(versionCode: Int) {
         context.updateDataStore.editOrLog(TAG) { prefs ->
-            prefs[PROMPTED_KEY] = maxOf(versionCode, prefs[PROMPTED_KEY] ?: versionCode)
+            prefs[PROMPTED_KEY] = prefs[PROMPTED_KEY].raisedTo(versionCode)
         }
     }
 
@@ -204,7 +218,7 @@ internal class UpdatePreferences(
     // meanwhile is never cleared by a read that predates it.
     override suspend fun clearSkipBelow(versionCode: Int) {
         context.updateDataStore.editOrLog(TAG) { prefs ->
-            if (prefs[SKIPPED_KEY]?.let { it < versionCode } == true) prefs.remove(SKIPPED_KEY)
+            if (prefs[SKIPPED_KEY].clearedBelow(versionCode) == null) prefs.remove(SKIPPED_KEY)
         }
     }
 

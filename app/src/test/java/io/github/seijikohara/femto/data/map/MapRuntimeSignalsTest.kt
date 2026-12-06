@@ -22,6 +22,14 @@ class MapRuntimeSignalsTest {
     }
 
     @Test
+    fun `a repeated frame key keeps its last whole number`() {
+        assertEquals(
+            MapRuntimeSignals.PageFrames(medianMs = 33, worstMs = 66, sampledFrames = 30, elapsedRealtimeMs = 0L),
+            MapRuntimeSignals.pageFramesFrom("median=33,median=x,worst=66,samples=30", elapsedRealtimeMs = 0L),
+        )
+    }
+
+    @Test
     fun `parses the page's lens report`() {
         assertEquals(
             MapRuntimeSignals.GoogleLens(MapRuntimeSignals.LensStatus.MEASURED, source = "webgl", fovyDeg = 27.3),

@@ -2,12 +2,12 @@ package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
 import android.os.SystemClock
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -148,7 +148,9 @@ internal class Rerouter(
                         store.closeChoice(it.session)
                     }
             } ?: return
-        whileSessionCurrent(current.session) { reroute(current, fix) }
+        // A reroute for a session that has ended has nothing left to replace, and it would hold the planner that the
+        // next route needs, so it stops as soon as its session does.
+        store.runUntilOrNull({ it?.session != current.session }) { reroute(current, fix) }
     }
 
     // Switched off, a running reroute stops and the row stops speaking of rerouting: no reroute is coming to replace a
@@ -182,22 +184,6 @@ internal class Rerouter(
                 store.setStatus(stopped.session, RerouteStatus.NONE)
             }
         }
-    }
-
-    // A reroute for a session that has ended has nothing left to replace, and it would hold the planner that the next
-    // route needs, so it stops as soon as its session does.
-    private suspend fun whileSessionCurrent(
-        session: Long,
-        block: suspend () -> Unit,
-    ) = coroutineScope {
-        val work = launch { block() }
-        val watch =
-            launch {
-                store.active.first { it?.session != session }
-                work.cancel()
-            }
-        work.join()
-        watch.cancel()
     }
 
     private suspend fun reroute(
@@ -271,13 +257,10 @@ internal class Rerouter(
     )
 
     companion object {
-        @Volatile
-        private var instance: Rerouter? = null
-
-        fun get(context: Context): Rerouter =
-            instance ?: synchronized(this) {
-                instance ?: RoutePlanner
-                    .get(context)
+        private val holder =
+            ProcessSingleton { app ->
+                RoutePlanner
+                    .get(app)
                     .let { planner ->
                         Rerouter(
                             route = { origin, destination, heading, reference, conditions ->
@@ -293,14 +276,16 @@ internal class Rerouter(
                             store = ActiveRouteStore.shared,
                             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
                             pruneReferences = planner::pruneReferences,
-                            cancelCandidates = CandidateFinder.get(context)::cancel,
+                            cancelCandidates = CandidateFinder.get(app)::cancel,
                             enabled =
-                                NavigationPreferences(context.applicationContext).settings.map {
+                                NavigationPreferences(app).settings.map {
                                     it.rerouteAutomatically
                                 },
                         )
-                    }.also { instance = it }
+                    }
             }
+
+        fun get(context: Context): Rerouter = holder.get(context)
     }
 }
 

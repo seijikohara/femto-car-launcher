@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.joinStoredList
+import io.github.seijikohara.femto.data.common.splitStoredList
+import io.github.seijikohara.femto.data.common.toEnumOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.enums.enumEntries
@@ -48,9 +51,8 @@ internal inline fun <reified T : Enum<T>> resolveDockOrder(persisted: String?): 
     val all = enumEntries<T>()
     val kept =
         persisted
-            ?.split(ORDER_SEPARATOR)
-            ?.filter { it.isNotEmpty() }
-            ?.mapNotNull { name -> all.firstOrNull { it.name == name } }
+            ?.splitStoredList(ORDER_SEPARATOR)
+            ?.mapNotNull { name -> name.toEnumOrNull<T>() }
             ?.distinct()
             ?: emptyList()
     return kept + all.filterNot { it in kept }
@@ -62,7 +64,7 @@ internal inline fun <reified T : Enum<T>> resolveDockOrder(persisted: String?): 
  */
 internal inline fun <reified T : Enum<T>> resolveDockHidden(persisted: Set<String>?): Set<T> =
     persisted
-        ?.mapNotNull { name -> enumEntries<T>().firstOrNull { it.name == name } }
+        ?.mapNotNull { name -> name.toEnumOrNull<T>() }
         ?.toSet()
         ?: emptySet()
 
@@ -107,6 +109,19 @@ internal fun mergeVisibleOrder(
     val next = reorderedVisible.iterator()
     return fullOrder.map { id -> if (id in hidden) id else next.next() }
 }
+
+/**
+ * Return this hidden nav set with [id] shown again if hidden, or hidden if
+ * shown — unless hiding it would hide every nav id: that hide is refused and
+ * the set comes back unchanged. [DockPreferences.toggleNavHidden] and the
+ * test fake both apply this one rule.
+ */
+internal fun Set<DockNavId>.toggledKeepingOneVisible(id: DockNavId): Set<DockNavId> =
+    when {
+        id in this -> this - id
+        (this + id).containsAll(DockNavId.entries) -> this
+        else -> this + id
+    }
 
 private val Context.dockDataStore: DataStore<Preferences> by preferencesDataStore(name = "dock_preferences")
 
@@ -160,41 +175,35 @@ internal interface DockSettingsStore {
 internal class DockPreferences(
     private val context: Context,
 ) : DockSettingsStore {
+    private val prefs: Flow<Preferences> = context.dockDataStore.data.catchIoAsDefaults(TAG)
+
     override val navOrder: Flow<List<DockNavId>> =
-        context.dockDataStore.data
-            .catchIoAsDefaults(TAG)
-            .map { prefs -> resolveDockOrder(prefs[NAV_ORDER_KEY]) }
+        prefs.map { prefs -> resolveDockOrder(prefs[NAV_ORDER_KEY]) }
 
     override val navHidden: Flow<Set<DockNavId>> =
-        context.dockDataStore.data
-            .catchIoAsDefaults(TAG)
-            .map { prefs -> resolveDockHidden(prefs[NAV_HIDDEN_KEY]) }
+        prefs.map { prefs -> resolveDockHidden(prefs[NAV_HIDDEN_KEY]) }
 
     override val statusOrder: Flow<List<DockStatusId>> =
-        context.dockDataStore.data
-            .catchIoAsDefaults(TAG)
-            .map { prefs -> resolveDockOrder(prefs[STATUS_ORDER_KEY]) }
+        prefs.map { prefs -> resolveDockOrder(prefs[STATUS_ORDER_KEY]) }
 
     override val statusHidden: Flow<Set<DockStatusId>> =
-        context.dockDataStore.data
-            .catchIoAsDefaults(TAG)
-            .map { prefs -> resolveDockHidden(prefs[STATUS_HIDDEN_KEY]) }
+        prefs.map { prefs -> resolveDockHidden(prefs[STATUS_HIDDEN_KEY]) }
 
     override suspend fun setNavOrder(value: List<DockNavId>) {
         context.dockDataStore.editOrLog(
             TAG,
-        ) { it[NAV_ORDER_KEY] = value.joinToString(ORDER_SEPARATOR) { id -> id.name } }
+        ) { it[NAV_ORDER_KEY] = value.map { id -> id.name }.joinStoredList(ORDER_SEPARATOR) }
     }
 
     override suspend fun toggleNavHidden(id: DockNavId) {
         context.dockDataStore.editOrLog(TAG) { prefs ->
             val current = resolveDockHidden<DockNavId>(prefs[NAV_HIDDEN_KEY])
-            val hiding = id !in current
+            val updated = current.toggledKeepingOneVisible(id)
             // Never hide the last visible button — the dock must keep at least one
             // actionable id. The edit menu gates this too, but the invariant belongs
-            // at the data SSOT so any future caller cannot empty the dock.
-            if (hiding && (current + id).containsAll(DockNavId.entries)) return@editOrLog
-            val updated = if (hiding) current + id else current - id
+            // at the data SSOT so any future caller cannot empty the dock. A refused
+            // hide is the only toggle that leaves the set equal; it writes nothing.
+            if (updated == current) return@editOrLog
             prefs[NAV_HIDDEN_KEY] = updated.mapTo(mutableSetOf()) { it.name }
         }
     }
@@ -224,7 +233,7 @@ internal class DockPreferences(
             val order = resolveDockOrder<DockStatusId>(prefs[STATUS_ORDER_KEY])
             val hidden = resolveDockHidden<DockStatusId>(prefs[STATUS_HIDDEN_KEY])
             prefs[STATUS_ORDER_KEY] =
-                moveWithinVisible(order, hidden, id, direction).joinToString(ORDER_SEPARATOR) { it.name }
+                moveWithinVisible(order, hidden, id, direction).map { it.name }.joinStoredList(ORDER_SEPARATOR)
         }
     }
 

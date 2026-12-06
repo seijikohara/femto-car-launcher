@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import io.github.seijikohara.femto.data.common.METERS_PER_DEGREE
 import io.github.seijikohara.femto.data.location.MAX_GAP_SECONDS
 import io.github.seijikohara.femto.data.location.TrackPointEntity
 import io.github.seijikohara.femto.data.location.isTrackGap
@@ -49,8 +50,6 @@ internal class TripGeometry private constructor(
         // so relief is always legible regardless of the trip's real metres.
         private const val ALT_TARGET_VFRAC = 0.35f
 
-        private const val METERS_PER_DEG_LAT = 111_320.0
-
         /**
          * Build a [TripGeometry] from one trip's ordered points, or null when
          * there is nothing renderable (fewer than two points).
@@ -66,8 +65,8 @@ internal class TripGeometry private constructor(
             val lon0 = lon.average()
             val cosLat = cos(Math.toRadians(lat0))
 
-            val east = DoubleArray(sampled.size) { (lon[it] - lon0) * cosLat * METERS_PER_DEG_LAT }
-            val north = DoubleArray(sampled.size) { (sampled[it].latitude - lat0) * METERS_PER_DEG_LAT }
+            val east = DoubleArray(sampled.size) { (lon[it] - lon0) * cosLat * METERS_PER_DEGREE }
+            val north = DoubleArray(sampled.size) { (sampled[it].latitude - lat0) * METERS_PER_DEGREE }
             // Altitude with nulls filled from the nearest known neighbour, so a
             // trip mixing real and missing altitudes has no false drops to 0 m.
             val up = filledAltitudes(sampled)

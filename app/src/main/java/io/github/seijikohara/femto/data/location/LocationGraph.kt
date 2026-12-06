@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.location
 
 import android.content.Context
 import android.location.Location
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,12 +93,8 @@ internal class LocationGraph private constructor(
     fun resetTrip() = tripRepository.reset()
 
     companion object {
-        @Volatile
-        private var instance: LocationGraph? = null
+        private val holder = ProcessSingleton { app -> LocationGraph(app) }
 
-        fun get(context: Context): LocationGraph =
-            instance ?: synchronized(this) {
-                instance ?: LocationGraph(context.applicationContext).also { instance = it }
-            }
+        fun get(context: Context): LocationGraph = holder.get(context)
     }
 }

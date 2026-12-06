@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.routing
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.location.LocationPreferences
 import io.github.seijikohara.femto.data.location.TripAutoResetSetting
 import kotlinx.coroutines.CancellationException
@@ -420,26 +421,22 @@ internal class RoutePersistence(
     private fun ActiveRoute.mirrored(): MirroredRoute = MirroredRoute(session, route, destination, conditions)
 
     companion object {
-        @Volatile
-        private var instance: RoutePersistence? = null
-
-        fun get(context: Context): RoutePersistence =
-            instance ?: synchronized(this) {
-                instance ?: context.applicationContext
-                    .let { app ->
-                        RoutePersistence(
-                            store = ActiveRouteStore.shared,
-                            files = RouteSnapshotFiles(File(app.filesDir, ACTIVE_ROUTE_DIR)),
-                            parkedGapMs = {
-                                LocationPreferences(app)
-                                    .settings
-                                    .first()
-                                    .tripAutoReset.parkedGapMs
-                            },
-                            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-                            keep = NavigationPreferences(app).settings.map { it.restoreRouteAfterRestart },
-                        )
-                    }.also { instance = it }
+        private val holder =
+            ProcessSingleton { app ->
+                RoutePersistence(
+                    store = ActiveRouteStore.shared,
+                    files = RouteSnapshotFiles(File(app.filesDir, ACTIVE_ROUTE_DIR)),
+                    parkedGapMs = {
+                        LocationPreferences(app)
+                            .settings
+                            .first()
+                            .tripAutoReset.parkedGapMs
+                    },
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+                    keep = NavigationPreferences(app).settings.map { it.restoreRouteAfterRestart },
+                )
             }
+
+        fun get(context: Context): RoutePersistence = holder.get(context)
     }
 }

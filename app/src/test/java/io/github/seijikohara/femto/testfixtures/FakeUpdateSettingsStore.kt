@@ -3,6 +3,8 @@ package io.github.seijikohara.femto.testfixtures
 import io.github.seijikohara.femto.data.update.UpdateManifest
 import io.github.seijikohara.femto.data.update.UpdateSettings
 import io.github.seijikohara.femto.data.update.UpdateSettingsStore
+import io.github.seijikohara.femto.data.update.clearedBelow
+import io.github.seijikohara.femto.data.update.raisedTo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,7 +63,7 @@ internal class FakeUpdateSettingsStore(
 
     override suspend fun recordPrompted(versionCode: Int) {
         promptedWriteGate?.await()
-        state.update { it.copy(promptedVersionCode = maxOf(versionCode, it.promptedVersionCode ?: versionCode)) }
+        state.update { it.copy(promptedVersionCode = it.promptedVersionCode.raisedTo(versionCode)) }
     }
 
     override suspend fun setSkippedVersionCode(versionCode: Int?) =
@@ -69,7 +71,7 @@ internal class FakeUpdateSettingsStore(
 
     override suspend fun clearSkipBelow(versionCode: Int) =
         state.update { settings ->
-            settings.copy(skippedVersionCode = settings.skippedVersionCode?.takeUnless { it < versionCode })
+            settings.copy(skippedVersionCode = settings.skippedVersionCode.clearedBelow(versionCode))
         }
 
     override suspend fun setRefusedVersionCode(versionCode: Int?) =

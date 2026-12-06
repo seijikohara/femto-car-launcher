@@ -2,13 +2,13 @@ package io.github.seijikohara.femto.data.weather
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
+import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.download.requestTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.net.HttpURLConnection
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
@@ -35,7 +35,7 @@ private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.4f
  *   caller — never defaulted.
  * - **Coordinates**: lat/lon go out rounded to four decimals — see [coordinate].
  * - **Caching**: the injected [client] is expected to carry a disk `Cache` (see
- *   `HomeViewModelFactory`); OkHttp then enforces standard HTTP semantics — no
+ *   `HttpClients.cached`); OkHttp then enforces standard HTTP semantics — no
  *   request before the server's `Expires` horizon, revalidation with
  *   `If-Modified-Since`, transparent 304 reuse — and the entries survive process
  *   restarts. Without a cache every refresh degrades to a full fetch.
@@ -54,8 +54,6 @@ internal class MetNorwayApi(
     // java.time.Instant so the name never collides with the DTO's nested type.
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
-
     // Epoch-millis horizon announced by a 429 Retry-After; no request leaves
     // before it. Not synchronized: forecast() runs serialized under the
     // repository's refresh mutex.
@@ -75,11 +73,10 @@ internal class MetNorwayApi(
             }
             runCatching {
                 val request =
-                    Request
-                        .Builder()
-                        .url(apiUrl(FORECAST_PATH) + "?lat=${coordinate(latitude)}&lon=${coordinate(longitude)}")
-                        .header("User-Agent", userAgent)
-                        .build()
+                    requestTo(
+                        apiUrl(FORECAST_PATH) + "?lat=${coordinate(latitude)}&lon=${coordinate(longitude)}",
+                        userAgent,
+                    ).build()
                 client.newCall(request).execute().use { response ->
                     when {
                         response.code == HTTP_TOO_MANY_REQUESTS -> {
@@ -110,7 +107,7 @@ internal class MetNorwayApi(
                             if (response.code == HttpURLConnection.HTTP_NOT_AUTHORITATIVE) {
                                 Log.w(TAG, "forecast served with 203 — beta/deprecated product")
                             }
-                            json.decodeFromString<MetForecast>(response.body.string())
+                            LenientJson.decodeFromString<MetForecast>(response.body.string())
                         }
                     }
                 }

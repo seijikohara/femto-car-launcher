@@ -15,8 +15,20 @@ import kotlin.enums.enumEntries
 // Decode a stored enum name to [T], falling back to [fallback] for a missing or
 // unrecognised value so the read never throws on a downgrade / renamed entry.
 // Shared by every preferences store under data/.
-internal inline fun <reified T : Enum<T>> String?.toEnumOr(fallback: T): T =
-    this?.let { name -> enumEntries<T>().firstOrNull { it.name == name } } ?: fallback
+internal inline fun <reified T : Enum<T>> String?.toEnumOr(fallback: T): T = this?.toEnumOrNull<T>() ?: fallback
+
+// Decode a stored enum name to [T], or null when no entry carries that name (a
+// removed / renamed entry), so each caller picks its own fallback.
+internal inline fun <reified T : Enum<T>> String.toEnumOrNull(): T? = enumEntries<T>().firstOrNull { it.name == this }
+
+// Split a persisted, [separator]-joined list, dropping empty elements (a blank
+// string, a trailing separator, two separators in a row). The separator is each
+// store's own: every store persists its own list format.
+internal fun String.splitStoredList(separator: String): List<String> = split(separator).filter { it.isNotEmpty() }
+
+// Join a list to the persisted form [splitStoredList] reads: in order, no
+// trailing separator.
+internal fun Iterable<String>.joinStoredList(separator: String): String = joinToString(separator)
 
 // DataStore surfaces an unreadable prefs file as an IOException on the read
 // flow. The launcher is the HOME app, so a corrupted file (e.g. after a power

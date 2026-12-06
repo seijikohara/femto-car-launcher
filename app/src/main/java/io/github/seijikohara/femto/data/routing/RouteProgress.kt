@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.data.common.METERS_PER_DEGREE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -13,11 +14,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sqrt
-
-/** The mean earth radius; the projection below only needs the scale of a metre per degree. */
-private const val EARTH_RADIUS_METERS = 6_371_008.8
-
-private const val METERS_PER_DEGREE = EARTH_RADIUS_METERS * PI / 180.0
 
 // A fix this close to the line counts as on it: GPS error and the road's width
 // beside BRouter's centre line, with room to spare. A route that comes back

@@ -1,10 +1,10 @@
 package io.github.seijikohara.femto.data.fonts
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.LenientJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -33,8 +33,6 @@ internal class GoogleFontsApi(
     // bytes live on `fonts.gstatic.com` (URLs come from the manifest itself).
     private val metadataBaseUrl: String,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
-
     private fun apiUrl(path: String): String = metadataBaseUrl.trimEnd('/') + path
 
     /** Fetch the full catalog (~1.9k families), popularity-sorted. */
@@ -48,7 +46,7 @@ internal class GoogleFontsApi(
                         return@use null
                     }
                     response.body.string().let { body ->
-                        json
+                        LenientJson
                             .decodeFromString<CatalogResponse>(stripXssiPrefix(body))
                             .familyMetadataList
                             .sortedBy { it.popularity }
@@ -80,7 +78,7 @@ internal class GoogleFontsApi(
                         return@use null
                     }
                     response.body.string().let { body ->
-                        json
+                        LenientJson
                             .decodeFromString<DownloadListResponse>(stripXssiPrefix(body))
                             .manifest
                             .fileRefs

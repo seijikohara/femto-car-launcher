@@ -10,14 +10,17 @@ package io.github.seijikohara.femto.data.diagnostics
 internal enum class FactHealth { OK, WARNING, ERROR, INFO }
 
 internal sealed interface FactValue {
+    /** The text a fact shows on the screen and prints in the report. */
+    val value: String
+
     /** A plain value row / `- Label: value` report bullet. */
     data class Text(
-        val value: String,
+        override val value: String,
     ) : FactValue
 
     /** A verdict row: value tinted by health on screen, shouted in the report. */
     data class Status(
-        val value: String,
+        override val value: String,
         val health: FactHealth,
     ) : FactValue
 }
@@ -38,6 +41,14 @@ internal data class PermissionRow(
     // issue; install-time permissions are informational either way.
     val dangerous: Boolean,
 )
+
+/**
+ * The verdict of a permission row: a denied runtime grant is a WARNING, anything
+ * else (granted, or an install-time permission either way) is OK. The screen's
+ * row tint and the issue list both read this, so they cannot disagree.
+ */
+internal val PermissionRow.health: FactHealth
+    get() = if (dangerous && !granted) FactHealth.WARNING else FactHealth.OK
 
 internal sealed interface SectionPayload {
     data class Facts(
@@ -94,7 +105,13 @@ internal data class SectionCollector(
     val collect: suspend () -> SectionPayload,
 )
 
-/** Facts with a WARNING/ERROR verdict — the badge, summary, and TL;DR feed. */
+/**
+ * Facts with a WARNING/ERROR verdict — the badge, summary, and TL;DR feed.
+ *
+ * A denied runtime permission reads "DENIED" here; the report's permission
+ * table (`appendSection` in `DiagnosticsReport.kt`) is the other home of that
+ * word, and the screen shows the same row as lowercase "denied".
+ */
 internal fun DiagnosticSection.issues(): List<DiagnosticFact> =
     when (val payload = payload) {
         is SectionPayload.Facts -> {
@@ -106,7 +123,7 @@ internal fun DiagnosticSection.issues(): List<DiagnosticFact> =
 
         is SectionPayload.PermissionTable -> {
             payload.rows
-                .filter { it.dangerous && !it.granted }
+                .filter { it.health == FactHealth.WARNING }
                 .map { DiagnosticFact(it.name, FactValue.Status("DENIED", FactHealth.WARNING)) } +
                 payload.extras.filter { it.health == FactHealth.WARNING || it.health == FactHealth.ERROR }
         }

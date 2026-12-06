@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.atomicTempSibling
 import io.github.seijikohara.femto.data.common.download.RemoteFileApi
 import io.github.seijikohara.femto.data.common.download.RemoteFileFeed
 import io.github.seijikohara.femto.data.common.download.copyChunks
@@ -21,7 +22,7 @@ import java.net.HttpURLConnection.HTTP_OK
 
 private const val TAG = "RegionFeedApi"
 
-internal const val REGION_INDEX_URL = "https://download.geofabrik.de/index-v1.json"
+internal const val REGION_INDEX_URL = "${REGION_HOST_PREFIX}index-v1.json"
 
 /**
  * The largest index body kept. The real index is a few megabytes; a body past
@@ -54,7 +55,7 @@ internal class RegionFeedApi(
         target: File,
         etag: String?,
     ): IndexResult {
-        val staging = File(target.parentFile, target.name + ".tmp")
+        val staging = target.atomicTempSibling()
         return try {
             client.newCall(indexRequest(etag)).execute().use { response ->
                 when (val code = response.code) {

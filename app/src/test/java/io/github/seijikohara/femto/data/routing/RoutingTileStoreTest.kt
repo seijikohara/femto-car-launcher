@@ -1,12 +1,12 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.download.FREE_SPACE_MARGIN_BYTES
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.download.RemoteFileApi
 import io.github.seijikohara.femto.data.common.download.RemoteFileFeed
 import io.github.seijikohara.femto.data.common.download.TransferResult
-import io.github.seijikohara.femto.data.common.download.downloadHttpClient
 import io.github.seijikohara.femto.testfixtures.FakeDownloadStop
 import io.github.seijikohara.femto.testfixtures.FakeRemoteFileFeed
 import io.github.seijikohara.femto.testfixtures.digitBytes
@@ -685,7 +685,7 @@ class RoutingTileStoreTest {
             clock = { now },
         )
 
-    private fun transport(): RemoteFileApi = RemoteFileApi(downloadHttpClient(), USER_AGENT, hostPrefix())
+    private fun transport(): RemoteFileApi = RemoteFileApi(HttpClients.download, USER_AGENT, hostPrefix())
 
     // The real transport, cancelled from its first progress report, which comes once a full step is on disk.
     private fun cancellingOnFirstProgress(cancel: () -> Unit): RemoteFileFeed =

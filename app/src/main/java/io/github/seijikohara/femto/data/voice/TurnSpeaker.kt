@@ -2,7 +2,8 @@ package io.github.seijikohara.femto.data.voice
 
 import android.content.Context
 import android.util.Log
-import kotlinx.coroutines.CancellationException
+import io.github.seijikohara.femto.data.common.ProcessSingleton
+import io.github.seijikohara.femto.data.common.runCatchingExceptionsUnlessCancelled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,8 +20,8 @@ private const val TAG = "TurnSpeaker"
 
 // A prompt not reported ended this long after the engine accepted it counts as cut short. The longest sentence takes a
 // few seconds to say; an engine whose process dies mid-prompt reports nothing, and without a bound the sound would stay
-// lowered for the rest of the route.
-private const val PROMPT_MAX_MS = 15_000L
+// lowered for the rest of the route. Internal so tests probe both sides of it.
+internal const val PROMPT_MAX_MS = 15_000L
 
 /** One opened engine. */
 internal interface SpeechSession {
@@ -269,14 +270,9 @@ internal class TurnSpeaker(
 
     // An engine that throws has answered: it did not start.
     private suspend fun <T> askOrNull(block: suspend () -> T): T? =
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "voice engine failed: ${e.javaClass.simpleName}")
-            null
-        }
+        runCatchingExceptionsUnlessCancelled { block() }
+            .onFailure { Log.w(TAG, "voice engine failed: ${it.javaClass.simpleName}") }
+            .getOrNull()
 
     private fun finishOpening(answer: Command.Opened) {
         if (answer.generation != generation) {
@@ -407,20 +403,16 @@ internal class TurnSpeaker(
     }
 
     companion object {
-        @Volatile
-        private var instance: TurnSpeaker? = null
-
-        fun get(context: Context): TurnSpeaker =
-            instance ?: synchronized(this) {
-                instance ?: context.applicationContext
-                    .let { app ->
-                        TurnSpeaker(
-                            engines = PlatformSpeechEnginePort(app),
-                            sessions = PlatformSpeechSessions(app),
-                            focus = PlatformSoundFocus(app),
-                            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-                        )
-                    }.also { instance = it }
+        private val holder =
+            ProcessSingleton { app ->
+                TurnSpeaker(
+                    engines = PlatformSpeechEnginePort(app),
+                    sessions = PlatformSpeechSessions(app),
+                    focus = PlatformSoundFocus(app),
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                )
             }
+
+        fun get(context: Context): TurnSpeaker = holder.get(context)
     }
 }

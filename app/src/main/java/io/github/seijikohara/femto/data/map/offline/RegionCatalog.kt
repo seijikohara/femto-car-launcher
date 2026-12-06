@@ -2,6 +2,8 @@
 
 package io.github.seijikohara.femto.data.map.offline
 
+import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.allOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -10,7 +12,6 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
@@ -39,8 +40,6 @@ private val IdPattern = Regex("[a-z0-9]+([-/][a-z0-9]+)*")
 private val LineBreakTag = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 private val AnyTag = Regex("<[^>]*>")
 private val Whitespace = Regex("\\s+")
-
-private val IndexJson = Json { ignoreUnknownKeys = true }
 
 internal data class CatalogRegion(
     val id: String,
@@ -165,10 +164,9 @@ private fun packedRingOrNull(positions: JsonArray): DoubleArray? =
     positions
         .takeIf { it.size >= MIN_RING_POSITIONS }
         ?.map { position -> (position as? JsonArray)?.takeIf { it.size >= 2 } }
-        ?.takeIf { pairs -> pairs.all { it != null } }
-        ?.flatMap { pair -> listOf(pair!![0], pair[1]).map { (it as? JsonPrimitive)?.doubleOrNull } }
-        ?.takeIf { values -> values.all { it != null } }
-        ?.map { it!! }
+        ?.allOrNull()
+        ?.flatMap { pair -> listOf(pair[0], pair[1]).map { (it as? JsonPrimitive)?.doubleOrNull } }
+        ?.allOrNull()
         ?.toDoubleArray()
 
 private class Candidate(
@@ -266,7 +264,7 @@ private fun catalogOf(
 
 private inline fun <reified T> decodeOrNull(input: InputStream): T? =
     try {
-        IndexJson.decodeFromStream<T>(input)
+        LenientJson.decodeFromStream<T>(input)
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {

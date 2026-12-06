@@ -1,8 +1,8 @@
 package io.github.seijikohara.femto.data.map.offline
 
+import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
-import io.github.seijikohara.femto.data.common.download.downloadHttpClient
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -182,7 +182,7 @@ class RegionFeedApiTest {
 
     private fun newApi(indexUrl: String = server.url("/index-v1.json").toString()): RegionFeedApi =
         RegionFeedApi(
-            client = downloadHttpClient(),
+            client = HttpClients.download,
             userAgent = USER_AGENT,
             hostPrefix = server.url("/").toString(),
             indexUrl = indexUrl,

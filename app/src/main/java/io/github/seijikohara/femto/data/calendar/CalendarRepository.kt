@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.calendar
 
 import android.content.ContentUris
 import android.content.Context
+import android.database.Cursor
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import android.util.Log
@@ -157,7 +158,7 @@ internal class CalendarRepository(
      * One window scan: the day-grouped events plus the distinct calendars they
      * came from. [calendarIds] feeds `multipleCalendarsVisible`.
      */
-    private data class WindowScan(
+    internal data class WindowScan(
         val eventsByDay: Map<LocalDate, List<EventItem>>,
         val calendarIds: Set<Long>,
     ) {
@@ -168,12 +169,22 @@ internal class CalendarRepository(
     }
 
     /**
-     * Scan the window once, group every event onto each local day it covers (see
-     * [coveredDays]), and collect the distinct calendars those events belong to.
-     * The card lists each day's full set of events (no per-day cap — the card
-     * scrolls), so the whole day is held with no `BEGIN >= now` future-only
-     * filter. Rows arrive `BEGIN ASC`, so each day's list stays time-ordered,
-     * with a multi-day event leading the days it carries into.
+     * One titled `Instances` row as the window query's projection reads it. A
+     * column the provider leaves null reads as the cursor reads it: 0 for the
+     * numbers and false for [allDay]; [calendarId] alone keeps null apart.
+     */
+    internal data class InstanceRow(
+        val beginMs: Long,
+        val title: String,
+        val allDay: Boolean,
+        val endMs: Long,
+        val location: String?,
+        val color: Int,
+        val calendarId: Long?,
+    )
+
+    /**
+     * Query the window once and scan its rows with [scanRows].
      *
      * A mid-stream permission revoke (SecurityException) or an OEM provider
      * fault (SQLiteException) must not tear down the dashboard StateFlow, so the
@@ -188,8 +199,6 @@ internal class CalendarRepository(
         hidden: Set<Long>,
     ): WindowScan? =
         runCatching {
-            val byDay = linkedMapOf<LocalDate, MutableList<EventItem>>()
-            val calendarIds = mutableSetOf<Long>()
             // Respect the user's per-calendar visibility: events from a calendar
             // hidden in the calendar app must not surface on the dashboard.
             // Instances joins Calendars, so VISIBLE filters here. Additionally
@@ -224,60 +233,10 @@ internal class CalendarRepository(
                     selection,
                     null,
                     "${CalendarContract.Instances.BEGIN} ASC",
-                )?.use { cursor ->
-                    while (cursor.moveToNext()) {
-                        val startMs = cursor.getLong(0)
-                        // Skip null-title rows entirely: a row that cannot be shown
-                        // must not contribute to its day's list either.
-                        val title = cursor.getString(1) ?: continue
-                        val allDay = cursor.getInt(2) != 0
-                        val endMs = cursor.getLong(3)
-                        val startDate = localDateOf(startMs, allDay, zone)
-                        // END is exclusive on both row shapes (all-day rows end at
-                        // the next UTC midnight, timed rows at the closing instant),
-                        // so the last covered day is read one millisecond earlier —
-                        // which also keeps an event ending exactly at midnight off
-                        // the following day. A zero-length, absent, or reversed END
-                        // collapses to the start day.
-                        val endDate = localDateOf(maxOf(endMs - 1, startMs), allDay, zone)
-                        // A row whose covered days fall wholly outside the rendered
-                        // window contributes nothing — neither an event nor a
-                        // calendar id for the color-bar gate.
-                        val covered = coveredDays(startDate, endDate, today)
-                        if (covered.isEmpty()) continue
-                        val location = cursor.getString(4)?.takeUnless { it.isBlank() }
-                        // DISPLAY_COLOR may arrive with a zero alpha byte, which would
-                        // render the bar invisible; force it opaque before storing.
-                        val color = cursor.getInt(5) or 0xFF000000.toInt()
-                        // An OEM provider may answer the projection with a null id;
-                        // treat that as "unknown" rather than crash the scan.
-                        if (!cursor.isNull(6)) calendarIds += cursor.getLong(6)
-                        // All-day rows carry no clock time; surface null so the card
-                        // renders an "all day" label instead of a spurious 00:00
-                        // derived from the system zone. All-day END is the
-                        // next-midnight boundary, not a meaningful clock time, so it
-                        // goes the same way.
-                        val startTime = if (allDay) null else LocalTime.ofInstant(Instant.ofEpochMilli(startMs), zone)
-                        val endTime = if (allDay) null else LocalTime.ofInstant(Instant.ofEpochMilli(endMs), zone)
-                        covered.forEach { date ->
-                            byDay.getOrPut(date) { mutableListOf() } +=
-                                EventItem(
-                                    // A clock time belongs only to the day it falls
-                                    // on: printing an event's 14:00 start under each
-                                    // day it runs through would claim it starts afresh
-                                    // every morning. A day it merely spans carries
-                                    // neither bound and reads as "all day", which is
-                                    // what it is.
-                                    time = startTime.takeIf { date == startDate },
-                                    title = title,
-                                    endTime = endTime.takeIf { date == endDate },
-                                    location = location,
-                                    color = color,
-                                )
-                        }
-                    }
-                }
-            WindowScan(byDay.mapValues { (_, events) -> events.toList() }, calendarIds)
+                )
+                // A null cursor scans as no rows, the same empty window a cursor
+                // without rows yields.
+                .use { cursor -> scanRows(cursor?.instanceRows().orEmpty(), today, zone) }
         }.onFailure {
             when (it) {
                 // Mid-stream revoke is the expected degradation path (see KDoc);
@@ -289,53 +248,142 @@ internal class CalendarRepository(
         }.getOrElse { if (it is SecurityException) WindowScan.Empty else null }
 
     /**
-     * The local days an instance occupies, clamped to the rendered window.
-     *
-     * `Instances` returns every row that **overlaps** the query window, so an
-     * event already running when the window opens arrives with a BEGIN before
-     * [windowStart]. Bucketing on BEGIN's day alone dropped those rows on the
-     * floor — a five-day holiday vanished from the agenda on its third day, and
-     * its calendar still counted toward the color-bar gate. Listing an instance
-     * under every day it covers puts an ongoing event back under today and
-     * repeats a multi-day event across the days it spans, which is what an
-     * agenda answers "am I free on Thursday?" with.
-     *
-     * The window's last day is `windowStart + WINDOW_DAYS - 1`, matching the
-     * cells `buildSnapshot` builds; a row landing wholly outside yields no days.
+     * Read the cursor's rows by the column order of [readWindow]'s projection.
+     * The read stays lazy, so it runs inside the query's `use` and its guard.
      */
-    private fun coveredDays(
-        startDate: LocalDate,
-        endDate: LocalDate,
-        windowStart: LocalDate,
-    ): List<LocalDate> {
-        val first = maxOf(startDate, windowStart)
-        val last = minOf(endDate, windowStart.plusDays(WINDOW_DAYS - 1L))
-        return if (first > last) {
-            emptyList()
-        } else {
-            (0..ChronoUnit.DAYS.between(first, last)).map(first::plusDays)
+    private fun Cursor.instanceRows(): Sequence<InstanceRow> =
+        sequence {
+            while (moveToNext()) {
+                yield(
+                    InstanceRow(
+                        beginMs = getLong(0),
+                        // Skip null-title rows entirely: a row that cannot be shown
+                        // must not contribute to its day's list either.
+                        title = getString(1) ?: continue,
+                        allDay = getInt(2) != 0,
+                        endMs = getLong(3),
+                        location = getString(4),
+                        color = getInt(5),
+                        // Column 6 is CALENDAR_ID. An OEM provider may answer the
+                        // projection with a null id; treat that as "unknown" rather
+                        // than crash the scan: the row still lists, but counts
+                        // toward no calendar for the color-bar gate.
+                        calendarId = if (isNull(6)) null else getLong(6),
+                    ),
+                )
+            }
         }
-    }
-
-    /**
-     * Resolve an Instances epoch-millis to the local calendar day.
-     *
-     * All-day instances store their bounds as UTC midnight of the event day, so
-     * they must be read with [ZoneOffset.UTC]; applying the system zone west of
-     * UTC shifts the day one earlier. Timed instances are absolute instants and
-     * resolve in the system [zone].
-     */
-    private fun localDateOf(
-        epochMs: Long,
-        allDay: Boolean,
-        zone: ZoneId,
-    ): LocalDate =
-        Instant
-            .ofEpochMilli(epochMs)
-            .atZone(if (allDay) ZoneOffset.UTC else zone)
-            .toLocalDate()
 
     internal companion object {
+        /**
+         * Group every row onto each local day it covers (see [coveredDays]), and
+         * collect the distinct calendars those rows belong to. The card lists
+         * each day's full set of events (no per-day cap — the card scrolls), so
+         * the whole day is held with no `BEGIN >= now` future-only filter. Rows
+         * arrive `BEGIN ASC` (the order [readWindow] queries) and keep that
+         * order, so each day's list stays time-ordered, with a multi-day event
+         * leading the days it carries into.
+         */
+        fun scanRows(
+            rows: Sequence<InstanceRow>,
+            today: LocalDate,
+            zone: ZoneId,
+        ): WindowScan {
+            val byDay = linkedMapOf<LocalDate, MutableList<EventItem>>()
+            val calendarIds = mutableSetOf<Long>()
+            for (row in rows) {
+                val startDate = localDateOf(row.beginMs, row.allDay, zone)
+                // END is exclusive on both row shapes (all-day rows end at
+                // the next UTC midnight, timed rows at the closing instant),
+                // so the last covered day is read one millisecond earlier —
+                // which also keeps an event ending exactly at midnight off
+                // the following day. A zero-length, absent, or reversed END
+                // collapses to the start day.
+                val endDate = localDateOf(maxOf(row.endMs - 1, row.beginMs), row.allDay, zone)
+                // A row whose covered days fall wholly outside the rendered
+                // window contributes nothing — neither an event nor a
+                // calendar id for the color-bar gate.
+                val covered = coveredDays(startDate, endDate, today)
+                if (covered.isEmpty()) continue
+                val location = row.location?.takeUnless { it.isBlank() }
+                // DISPLAY_COLOR may arrive with a zero alpha byte, which would
+                // render the bar invisible; force it opaque before storing.
+                val color = row.color or 0xFF000000.toInt()
+                if (row.calendarId != null) calendarIds += row.calendarId
+                // All-day rows carry no clock time; surface null so the card
+                // renders an "all day" label instead of a spurious 00:00
+                // derived from the system zone. All-day END is the
+                // next-midnight boundary, not a meaningful clock time, so it
+                // goes the same way.
+                val startTime = if (row.allDay) null else LocalTime.ofInstant(Instant.ofEpochMilli(row.beginMs), zone)
+                val endTime = if (row.allDay) null else LocalTime.ofInstant(Instant.ofEpochMilli(row.endMs), zone)
+                covered.forEach { date ->
+                    byDay.getOrPut(date) { mutableListOf() } +=
+                        EventItem(
+                            // A clock time belongs only to the day it falls
+                            // on: printing an event's 14:00 start under each
+                            // day it runs through would claim it starts afresh
+                            // every morning. A day it merely spans carries
+                            // neither bound and reads as "all day", which is
+                            // what it is.
+                            time = startTime.takeIf { date == startDate },
+                            title = row.title,
+                            endTime = endTime.takeIf { date == endDate },
+                            location = location,
+                            color = color,
+                        )
+                }
+            }
+            return WindowScan(byDay.mapValues { (_, events) -> events.toList() }, calendarIds)
+        }
+
+        /**
+         * The local days an instance occupies, clamped to the rendered window.
+         *
+         * `Instances` returns every row that **overlaps** the query window, so an
+         * event already running when the window opens arrives with a BEGIN before
+         * [windowStart]. Bucketing on BEGIN's day alone dropped those rows on the
+         * floor — a five-day holiday vanished from the agenda on its third day, and
+         * its calendar still counted toward the color-bar gate. Listing an instance
+         * under every day it covers puts an ongoing event back under today and
+         * repeats a multi-day event across the days it spans, which is what an
+         * agenda answers "am I free on Thursday?" with.
+         *
+         * The window's last day is `windowStart + WINDOW_DAYS - 1`, matching the
+         * cells `buildSnapshot` builds; a row landing wholly outside yields no days.
+         */
+        private fun coveredDays(
+            startDate: LocalDate,
+            endDate: LocalDate,
+            windowStart: LocalDate,
+        ): List<LocalDate> {
+            val first = maxOf(startDate, windowStart)
+            val last = minOf(endDate, windowStart.plusDays(WINDOW_DAYS - 1L))
+            return if (first > last) {
+                emptyList()
+            } else {
+                (0..ChronoUnit.DAYS.between(first, last)).map(first::plusDays)
+            }
+        }
+
+        /**
+         * Resolve an Instances epoch-millis to the local calendar day.
+         *
+         * All-day instances store their bounds as UTC midnight of the event day, so
+         * they must be read with [ZoneOffset.UTC]; applying the system zone west of
+         * UTC shifts the day one earlier. Timed instances are absolute instants and
+         * resolve in the system [zone].
+         */
+        private fun localDateOf(
+            epochMs: Long,
+            allDay: Boolean,
+            zone: ZoneId,
+        ): LocalDate =
+            Instant
+                .ofEpochMilli(epochMs)
+                .atZone(if (allDay) ZoneOffset.UTC else zone)
+                .toLocalDate()
+
         // Vertical day-list horizon (today .. today + WINDOW_DAYS). Internal
         // rather than private because it is the contract the surfaces and their
         // tests are written against, not a detail of the scan.
