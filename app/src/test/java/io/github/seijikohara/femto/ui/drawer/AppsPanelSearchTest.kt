@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
  * Contract tests for the apps panel's expanded search: the top bar's search
  * button opens the full-screen search view with its field focused, the results
  * filter as the user types, and a launch or the close button collapses the view
- * and clears the query. The device-side counterpart is `AppsPanelTest`.
+ * and clears the query. The sibling suite for the rest of the panel is `AppsPanelTest`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
