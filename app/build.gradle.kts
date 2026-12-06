@@ -304,6 +304,7 @@ android {
         // dominated CI lint time (~63s combined, vs ~1s for the main sources); test-code
         // lint findings carry little value since tests are not shipped.
         ignoreTestSources = true
+        warningsAsErrors = true
         // Reported, never failing: the named exceptions in AGENTS.md#no-suppress.
         informational += setOf("OldTargetApi", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }
