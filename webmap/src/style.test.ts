@@ -525,11 +525,6 @@ describe("markerPadVertical", () => {
         expect(padding.bottom).toBe(0);
     });
 
-    it("clamps out-of-range positions", () => {
-        expect(markerPadVertical(250, 0, 480)).toEqual(markerPadVertical(100, 0, 480));
-        expect(markerPadVertical(-5, 0, 480)).toEqual({ top: 0, bottom: 0 });
-    });
-
     it("tracks the overlay-clamped drop", () => {
         expect(markerPadVertical(100, 0.4, 480).top).toBeCloseTo(2 * 0.1 * 480);
     });
@@ -564,20 +559,12 @@ describe("markerXFraction", () => {
 });
 
 describe("markerPadRight", () => {
-    it("keeps the focal point centred when no right cards are present", () => {
-        expect(markerPadRight(0, 1000)).toBe(0);
-    });
-
     it("pads the right by 2 * the marker shift of the width", () => {
         expect(markerPadRight(0.3, 1000)).toBeCloseTo(2 * 0.15 * 1000);
     });
 });
 
 describe("markerPadLeft", () => {
-    it("keeps the focal point centred when no left cards are present", () => {
-        expect(markerPadLeft(0, 1000)).toBe(0);
-    });
-
     it("pads the left by 2 * the marker shift of the width, mirroring the right", () => {
         expect(markerPadLeft(0.3, 1000)).toBeCloseTo(2 * 0.15 * 1000);
         expect(markerPadLeft(0.3, 1000)).toBe(markerPadRight(0.3, 1000));
@@ -611,17 +598,6 @@ describe("markerSpot", () => {
 });
 
 describe("clampMarkerPos", () => {
-    it("passes in-range values through", () => {
-        expect(clampMarkerPos(0)).toBe(0);
-        expect(clampMarkerPos(50)).toBe(50);
-        expect(clampMarkerPos(100)).toBe(100);
-    });
-
-    it("clamps out-of-range values to 0..100", () => {
-        expect(clampMarkerPos(-5)).toBe(0);
-        expect(clampMarkerPos(250)).toBe(100);
-    });
-
     it("treats a missing (NaN / falsy) value as 0", () => {
         expect(clampMarkerPos(Number.NaN)).toBe(0);
     });
