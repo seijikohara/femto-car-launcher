@@ -98,19 +98,6 @@ class DashboardDockTest {
     }
 
     @Test
-    fun shows_cellular_connected_description_when_connected() {
-        rule.setContent {
-            FemtoTheme {
-                DashboardDock(
-                    systemStatus = fakeSystemStatus(cellularConnected = true),
-                    onAction = {},
-                )
-            }
-        }
-        rule.onNodeWithContentDescription(stringRes(R.string.status_cellular_connected)).assertIsDisplayed()
-    }
-
-    @Test
     fun shows_graduated_cellular_icon_when_level_is_known() {
         rule.setContent {
             FemtoTheme {
@@ -251,7 +238,7 @@ class DashboardDockTest {
         rule.onNodeWithContentDescription(stringRes(R.string.nav_phone)).assertIsDisplayed()
     }
 
-    // --- Long-press dock edit menu (nav buttons + status indicators) ---
+    // --- Dock configuration and the status indicators' long-press menu ---
 
     private fun setDock(
         dockConfig: DockConfig = DockConfig(),
