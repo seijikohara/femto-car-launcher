@@ -10,6 +10,7 @@ import io.github.seijikohara.femto.data.common.download.TransferResult
 import io.github.seijikohara.femto.testfixtures.FakeDownloadStop
 import io.github.seijikohara.femto.testfixtures.FakeRemoteFileFeed
 import io.github.seijikohara.femto.testfixtures.TEST_EPOCH_MS
+import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.digitBytes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -24,8 +25,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -46,21 +45,12 @@ class RoutingTileStoreTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private lateinit var server: MockWebServer
+    @get:Rule
+    val server = MockWebServer()
 
     private var now = START_EPOCH_MS
 
     private var freeBytes = PLENTY_OF_SPACE_BYTES
-
-    @Before
-    fun setUp() {
-        server = MockWebServer().apply { start() }
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
-    }
 
     // --- fetch ----------------------------------------------------------------
 
@@ -79,7 +69,7 @@ class RoutingTileStoreTest {
             val requests = List(2) { server.takeRequest() }
             assertEquals(listOf("HEAD", "GET"), requests.map { it.method })
             assertEquals(listOf("/$TILE.rd5", "/$TILE.rd5"), requests.map { it.path })
-            assertEquals(List(2) { USER_AGENT }, requests.map { it.getHeader("User-Agent") })
+            assertEquals(List(2) { TEST_USER_AGENT }, requests.map { it.getHeader("User-Agent") })
         }
 
     @Test
@@ -686,7 +676,7 @@ class RoutingTileStoreTest {
             clock = { now },
         )
 
-    private fun transport(): RemoteFileApi = RemoteFileApi(HttpClients.download, USER_AGENT, hostPrefix())
+    private fun transport(): RemoteFileApi = RemoteFileApi(HttpClients.download, TEST_USER_AGENT, hostPrefix())
 
     // The real transport, cancelled from its first progress report, which comes once a full step is on disk.
     private fun cancellingOnFirstProgress(cancel: () -> Unit): RemoteFileFeed =
@@ -775,7 +765,6 @@ class RoutingTileStoreTest {
     private companion object {
         const val TILE = "E130_N30"
         const val OTHER_TILE = "E160_N30"
-        const val USER_AGENT = "FemtoCarLauncher/test (+https://example.test)"
         const val ETAG = "\"6b023f45-a\""
         const val NEW_ETAG = "\"6b0b79c5-a\""
         const val MODIFIED_HEADER = "Sun, 22 Nov 2026 01:03:01 GMT"

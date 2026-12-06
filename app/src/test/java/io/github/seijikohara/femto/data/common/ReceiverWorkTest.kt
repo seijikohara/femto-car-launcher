@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.assertEquals
 
 /**
@@ -37,6 +38,15 @@ class ReceiverWorkTest {
     fun `finish lands once when the work fails`() =
         runTest {
             backgroundScope.launchFinishing(TAG, finish = { finishes++ }) { throw IllegalStateException("disk broke") }
+            runCurrent()
+
+            assertEquals(1, finishes)
+        }
+
+    @Test
+    fun `finish lands once when the scope is cancelled`() =
+        runTest {
+            backgroundScope.launchFinishing(TAG, finish = { finishes++ }) { throw CancellationException("gone") }
             runCurrent()
 
             assertEquals(1, finishes)
