@@ -3,8 +3,10 @@ package io.github.seijikohara.femto
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -54,6 +56,19 @@ class MapLibreWebViewActivity : ComponentActivity() {
                                     view: WebView,
                                     request: WebResourceRequest,
                                 ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+                                // Returning true claims the renderer death, which the default
+                                // turns into a process crash; the dead view must be detached
+                                // and destroyed, as any other call on it can crash.
+                                override fun onRenderProcessGone(
+                                    view: WebView,
+                                    detail: RenderProcessGoneDetail,
+                                ): Boolean {
+                                    Log.w("MapWebView", "renderer gone (crashed=${detail.didCrash()}); WebView removed")
+                                    (view.parent as? ViewGroup)?.removeView(view)
+                                    view.destroy()
+                                    return true
+                                }
                             }
                         // Surface MapLibre GL JS console output to logcat for diagnosis.
                         webChromeClient =

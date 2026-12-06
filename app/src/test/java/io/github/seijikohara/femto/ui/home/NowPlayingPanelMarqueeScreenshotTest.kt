@@ -2,10 +2,11 @@ package io.github.seijikohara.femto.ui.home
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeOverflowingNowPlaying
 import io.github.seijikohara.femto.testfixtures.goldenPath
@@ -35,7 +36,10 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NowPlayingPanelMarqueeScreenshotTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val mainLooperDrain = MainLooperDrainRule()
+
+    @get:Rule(order = 1)
     val rule = createComposeRule()
 
     @Test

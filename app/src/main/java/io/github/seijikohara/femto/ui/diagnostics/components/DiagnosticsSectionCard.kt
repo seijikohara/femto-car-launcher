@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,7 +131,7 @@ private fun SectionHeader(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = FemtoDimens.MinTouchTarget)
-                .clickable(onClick = onToggle)
+                .clickable(role = Role.Button, onClick = onToggle)
                 .semantics { contentDescription = toggleDescription },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -205,7 +206,7 @@ private fun LogsCopyButton(
             modifier
                 .size(FemtoDimens.MinTouchTarget)
                 .clip(PanelIconButtonShape)
-                .clickable {
+                .clickable(role = Role.Button) {
                     scope.launch {
                         clipboard.setClipEntry(
                             ClipEntry(ClipData.newPlainText("diagnostics-logs", lines.joinToString("\n"))),

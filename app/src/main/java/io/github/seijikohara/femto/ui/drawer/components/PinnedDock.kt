@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.zIndex
 import androidx.core.graphics.createBitmap
 import io.github.seijikohara.femto.R
@@ -164,6 +165,8 @@ private fun DockTile(
                         Modifier
                     } else {
                         Modifier.combinedClickable(
+                            role = Role.Button,
+                            onLongClickLabel = stringResource(R.string.dock_edit),
                             onClick = { onLaunch(entry.componentName) },
                             onLongClick = onEnterEdit,
                         )

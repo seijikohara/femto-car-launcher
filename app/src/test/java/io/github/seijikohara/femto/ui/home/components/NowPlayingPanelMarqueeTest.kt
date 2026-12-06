@@ -4,11 +4,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
 import io.github.seijikohara.femto.testfixtures.fakeOverflowingNowPlaying
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -38,7 +39,10 @@ import kotlin.test.assertNotNull
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
 class NowPlayingPanelMarqueeTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val mainLooperDrain = MainLooperDrainRule()
+
+    @get:Rule(order = 1)
     val rule = createComposeRule()
 
     private val track = fakeOverflowingNowPlaying()

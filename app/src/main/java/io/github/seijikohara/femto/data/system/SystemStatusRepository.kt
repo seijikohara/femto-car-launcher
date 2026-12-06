@@ -2,7 +2,7 @@
 
 package io.github.seijikohara.femto.data.system
 
-import android.annotation.SuppressLint
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -22,13 +22,12 @@ import android.telephony.SignalStrength
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import io.github.seijikohara.femto.data.common.broadcastFlow
-import io.github.seijikohara.femto.data.common.hasBluetoothConnectPermission
 import io.github.seijikohara.femto.data.common.hasReadPhoneStatePermission
 import io.github.seijikohara.femto.data.location.LocationRepository
 import io.github.seijikohara.femto.data.location.TripRepository
-import io.github.seijikohara.femto.data.location.hasFineLocationPermission
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -329,7 +328,6 @@ internal class SystemStatusRepository(
         return SystemPermissionSignals.rerunOnGrant { telephonySignalFlow(tm) }
     }
 
-    @SuppressLint("MissingPermission") // Permission is checked via hasReadPhoneStatePermission().
     private fun telephonySignalFlow(tm: TelephonyManager): Flow<Int?> =
         callbackFlow {
             // Without READ_PHONE_STATE the listener cannot be registered, so emit
@@ -395,9 +393,14 @@ internal class SystemStatusRepository(
         return SystemPermissionSignals.rerunOnGrant { gnssSatelliteCallbackFlow(lm) }
     }
 
-    @SuppressLint("MissingPermission") // Gated on hasFineLocationPermission() below.
     private fun gnssSatelliteCallbackFlow(lm: LocationManager): Flow<Int> {
-        if (!context.hasFineLocationPermission()) return flowOf(0)
+        // Inline, not hasFineLocationPermission(): Lint's MissingPermission only
+        // sees a checkSelfPermission in the same function.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return flowOf(0)
+        }
         return callbackFlow {
             trySend(0)
             val callback = object : GnssStatus.Callback() {
@@ -444,15 +447,18 @@ internal class SystemStatusRepository(
         return context.broadcastFlow(filter) { readBluetooth(bluetoothManager?.adapter) }
     }
 
-    @SuppressLint("MissingPermission") // Permission is checked via hasBluetoothConnectPermission().
     private fun readBluetooth(adapter: BluetoothAdapter?): BluetoothReading {
         val enabled = adapter?.isEnabled == true
         if (!enabled) return BluetoothReading(enabled = false, connected = false)
         // Without BLUETOOTH_CONNECT the connected-device APIs throw, so the precise
         // pairing state is unknowable; treat an enabled adapter as connected so a
-        // head unit paired to a phone is not under-reported.
+        // head unit paired to a phone is not under-reported. The check is inline,
+        // not hasBluetoothConnectPermission(), because Lint's MissingPermission only
+        // sees a checkSelfPermission in the same function.
         val connected =
-            if (!context.hasBluetoothConnectPermission()) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
                 true
             } else {
                 val devices = bluetoothManager?.getConnectedDevices(BluetoothProfile.GATT) ?: emptyList()

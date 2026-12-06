@@ -2,7 +2,7 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries

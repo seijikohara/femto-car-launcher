@@ -320,7 +320,8 @@
     <!-- Dashboard footer: long-press edit menu (nav buttons and status icons share it) -->
     <string name="dock_hide">Hide</string>
     <!-- Accessibility label for the long press that OPENS the edit menu (move/hide/reset);
-         a menu-item label like "Hide" would misdescribe the action itself. -->
+         a menu-item label like "Hide" would misdescribe the action itself. The drawer's
+         pinned dock uses it too: a long press there enters its edit mode. -->
     <string name="dock_edit">Edit dock</string>
     <!-- Move labels for a vertical rail dock (left/right edge), where a -1/+1 reorder
          moves the item up/down rather than left/right; drawer_move_left / drawer_move_right
@@ -366,6 +367,9 @@
     <string name="drawer_show_hidden">Show hidden apps</string>
     <string name="drawer_app_info">App info</string>
     <string name="drawer_uninstall">Uninstall</string>
+    <!-- Accessibility label for the long press on an app tile or row that opens its menu
+         (pin, hide, app info, uninstall). -->
+    <string name="drawer_open_app_menu">Open app menu</string>
     <string name="drawer_move_left">Move left</string>
     <string name="drawer_move_right">Move right</string>
     <string name="drawer_search_hint">Search apps</string>
@@ -726,7 +730,10 @@
     <string name="settings_video_show_picture_confirm">Turn off</string>
     <string name="settings_visible_calendars">Visible calendars</string>
     <string name="settings_visible_calendars_all">All calendars</string>
-    <string name="settings_visible_calendars_count">%1$d of %2$d shown</string>
+    <plurals name="settings_visible_calendars_count">
+        <item quantity="one">%1$d of %2$d shown</item>
+        <item quantity="other">%1$d of %2$d shown</item>
+    </plurals>
     <string name="settings_visible_calendars_none">Calendar access not granted</string>
     <string name="settings_visible_calendars_empty">No calendars found</string>
     <string name="settings_dialog_close">Close</string>

@@ -2,12 +2,16 @@ package io.github.seijikohara.femto.ui.home
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -105,6 +109,18 @@ class PanelDismissTest {
         rule.onRoot().performTouchInput { click(topLeft) }
 
         rule.onNodeWithContentDescription("Collapse").assertDoesNotExist()
+    }
+
+    // The flyover's collapse is a hand-built circle, not an IconButton, so its
+    // role is what makes TalkBack announce it as a button.
+    @Test
+    fun trip_panel_collapse_is_announced_as_a_button() {
+        setDashboard()
+        openTripPanel()
+
+        rule
+            .onNodeWithContentDescription("Collapse")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
     }
 
     @Test

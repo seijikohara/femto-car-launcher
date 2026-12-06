@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,7 +153,7 @@ private fun VoiceSurface(
                 Modifier
                     .defaultMinSize(minHeight = FemtoDimens.MinTouchTarget)
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(onClick = onReset)
+                    .clickable(role = Role.Button, onClick = onReset)
                     .wrapContentHeight()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
         )
@@ -181,7 +182,7 @@ private fun MicButton(
                 .clip(CircleShape)
                 .background(
                     if (listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                ).clickable(onClick = onClick),
+                ).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         FemtoIcon(
@@ -205,7 +206,7 @@ private fun PrimaryAction(
             .defaultMinSize(minHeight = FemtoDimens.MinTouchTarget)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -263,7 +264,7 @@ private fun AssistantOptionRow(
         modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = FemtoDimens.MinTouchTarget)
-            .clickable { onLaunchOption(option) }
+            .clickable(role = Role.Button) { onLaunchOption(option) }
             .padding(horizontal = FemtoDimens.GridGutter),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(FemtoDimens.GridGutter),
