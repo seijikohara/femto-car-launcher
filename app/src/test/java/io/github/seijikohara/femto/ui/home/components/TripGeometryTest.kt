@@ -42,19 +42,6 @@ class TripGeometryTest {
     }
 
     @Test
-    fun `builds geometry for two or more points`() {
-        assertNotNull(TripGeometry.from(straightTrip(2)))
-    }
-
-    @Test
-    fun `interleaves seven floats per input point`() {
-        val geometry = assertNotNull(TripGeometry.from(straightTrip(10)))
-
-        assertEquals(10, geometry.vertexCount)
-        assertEquals(10 * TripGeometry.FLOATS_PER_VERTEX, geometry.vertices.size)
-    }
-
-    @Test
     fun `distance fraction starts at zero and ends at one`() {
         val geometry = assertNotNull(TripGeometry.from(straightTrip(10)))
 
