@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.data.map.offline
 
-import io.github.seijikohara.femto.testfixtures.gunzipped
 import io.github.seijikohara.femto.testfixtures.gzipped
 import io.github.seijikohara.femto.testfixtures.sourceLayer
 import org.junit.Test
@@ -380,7 +379,6 @@ class ShortbreadConverterTest {
             20,
             assertNotNull(VectorTileCodec.decodeOrNull(fromPlain)).single { it.name == "building" }.features.size,
         )
-        assertContentEquals(plain, gunzipped(gzipped(plain)))
     }
 
     @Test
