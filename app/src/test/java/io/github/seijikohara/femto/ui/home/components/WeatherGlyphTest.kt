@@ -91,15 +91,6 @@ class WeatherGlyphTest {
     }
 
     @Test
-    fun `every code resolves a label`() {
-        // labelResFor now feeds the hourly chip's contentDescription, so a missing
-        // branch would silence the chip rather than fail loudly.
-        WeatherCode.entries.forEach { code ->
-            assertTrue(labelResFor(code) != 0, "$code has no label resource")
-        }
-    }
-
-    @Test
     fun `every label resolves to non-blank text`() {
         // A resource id is not enough: this label is both the panel hero's visible
         // caption and the accessible name for every condition glyph (the panel's

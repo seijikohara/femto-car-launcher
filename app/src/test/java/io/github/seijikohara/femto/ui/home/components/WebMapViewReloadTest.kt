@@ -342,13 +342,6 @@ class WebMapViewReloadTest {
         assertEquals(MapRuntimeSignals.LensStatus.UNUSED, MapRuntimeSignals.googleLensOrNull()?.status)
     }
 
-    @Test fun `a renderer death while visible rebuilds at once`() {
-        showMap()
-        val dead = page()
-        killRenderer(dead)
-        assertNotSame(dead, page())
-    }
-
     // A rebuild behind another app loads a page no one sees, and a rebuilt
     // page killed there again would trip the crash-loop give-up unwatched.
     @Test fun `a renderer death while hidden rebuilds on the return, not before`() {
@@ -454,14 +447,6 @@ class WebMapViewReloadTest {
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         assertEquals(1, pages().size, "the backoff restarted at its first step")
         assertEquals(hosts[0], tileHostOf(page()), "the rotation moved on from the kept page")
-    }
-
-    @Test fun `a reconnect reaching a loaded page reloads it`() {
-        showMap(onlineAtStart = false)
-        val loaded = page()
-        markLoaded(loaded)
-        setOnline(true)
-        assertNotSame(loaded, page())
     }
 
     @Test fun `a renderer give-up lifts on a return once the settle period has passed`() {

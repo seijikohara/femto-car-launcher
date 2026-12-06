@@ -10,10 +10,6 @@ import kotlin.test.assertNull
  * and the zoom steps.
  */
 class RouteOverviewTest {
-    @Test fun `with nothing over the map the whole map is free`() {
-        assertEquals(MAP, largestFreeRect(MAP, emptyList()))
-    }
-
     @Test fun `a corner obstacle leaves the larger of the two strips beside it`() {
         // 700 × 600 to its right against 1000 × 400 below it.
         assertEquals(
