@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -42,8 +43,7 @@ class CalendarCardTest {
         }
         // The fixture's 2026-05-02 is a free day (and not today), so its gutter
         // day number must not render — free days no longer occupy agenda rows.
-        val freeDayGutters = rule.onAllNodesWithText("2").fetchSemanticsNodes()
-        assert(freeDayGutters.isEmpty()) { "expected the free day '2' to be omitted from the agenda" }
+        rule.onAllNodesWithText("2").assertCountEquals(0)
     }
 
     @Test
@@ -76,7 +76,7 @@ class CalendarCardTest {
         // (2026-05-01). Compose has no assertCountIsAtLeast, so fetch the matching
         // nodes and assert the day-of-month rendered at least once.
         val dayNodes = rule.onAllNodesWithText("1").fetchSemanticsNodes()
-        assert(dayNodes.isNotEmpty()) { "expected the day-of-month '1' to render at least once" }
+        assertTrue(dayNodes.isNotEmpty(), "expected the day-of-month '1' to render at least once")
     }
 
     @Test

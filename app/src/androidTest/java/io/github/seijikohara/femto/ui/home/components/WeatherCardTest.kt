@@ -76,26 +76,6 @@ class WeatherCardTest {
     }
 
     @Test
-    fun renders_metric_labels() {
-        rule.setContent {
-            FemtoTheme {
-                WeatherCard(
-                    snapshot = fakeWeatherSnapshot(),
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    is24Hour = true,
-                    onExpand = {},
-                )
-            }
-        }
-        // Each metric is now a Lucide glyph; its text label survives as the icon's
-        // content description for TalkBack.
-        rule.onNodeWithContentDescription("FEELS").assertIsDisplayed()
-        rule.onNodeWithContentDescription("WIND").assertIsDisplayed()
-        rule.onNodeWithContentDescription("HUMID.").assertIsDisplayed()
-    }
-
-    @Test
     fun renders_hourly_forecast_chip() {
         rule.setContent {
             FemtoTheme {

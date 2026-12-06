@@ -26,6 +26,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import kotlin.test.assertTrue
 
 class AppsPanelTest {
     @get:Rule
@@ -85,7 +86,7 @@ class AppsPanelTest {
         var closed = false
         setPanel(uiState = AppDrawerUiState.Content(listOf(maps)), onClose = { closed = true })
         rule.onNodeWithContentDescription("Collapse").performClick()
-        assert(closed)
+        assertTrue(closed)
     }
 
     @Test
