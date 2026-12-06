@@ -1,10 +1,10 @@
 package io.github.seijikohara.femto.ui.video
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import io.github.seijikohara.femto.data.common.WhileUiSubscribedFresh
 import io.github.seijikohara.femto.data.common.catchAsDefault
@@ -18,6 +18,7 @@ import io.github.seijikohara.femto.data.video.VideoSettingsStore
 import io.github.seijikohara.femto.data.video.VideoSourceGrants
 import io.github.seijikohara.femto.data.video.adoptSourceOrRefusal
 import io.github.seijikohara.femto.data.video.videoPictureVisibleFlow
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -109,7 +110,7 @@ internal class VideoViewModel(
      * does not drop the window state an open panel depends on.
      */
     val pictureVisible: StateFlow<Boolean> =
-        videoPictureVisibleFlow(motion, store.settings.map { it.hidePictureWhileDriving })
+        videoPictureVisibleFlow(motion, settings.map { it.hidePictureWhileDriving })
             .stateIn(viewModelScope, WhileUiSubscribedFresh, false)
 
     init {
@@ -172,21 +173,17 @@ internal class VideoViewModel(
             }
 }
 
-internal class VideoViewModelFactory(
-    private val application: Application,
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(
-        modelClass: Class<T>,
-        extras: CreationExtras,
-    ): T {
-        @Suppress("UNCHECKED_CAST")
-        return VideoViewModel(
-            store = VideoPreferences(application),
-            grants = ContentResolverVideoSourceGrants(application),
-            // The dashboard's own location pipeline: one GPS registration
-            // shared with every other motion gate.
-            motion = LocationGraph.get(application).vehicleMotion(),
-            player = ExoVideoPlayer(application),
-        ) as T
+internal val VideoViewModelFactory: ViewModelProvider.Factory =
+    viewModelFactory {
+        initializer {
+            val application = application()
+            VideoViewModel(
+                store = VideoPreferences(application),
+                grants = ContentResolverVideoSourceGrants(application),
+                // The dashboard's own location pipeline: one GPS registration
+                // shared with every other motion gate.
+                motion = LocationGraph.get(application).vehicleMotion(),
+                player = ExoVideoPlayer(application),
+            )
+        }
     }
-}

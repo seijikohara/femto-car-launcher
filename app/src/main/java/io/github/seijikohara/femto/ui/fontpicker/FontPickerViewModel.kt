@@ -1,15 +1,16 @@
 package io.github.seijikohara.femto.ui.fontpicker
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.common.WhileUiSubscribed
 import io.github.seijikohara.femto.data.fonts.CatalogState
 import io.github.seijikohara.femto.data.fonts.FontRepository
 import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.data.fonts.SystemFontFamily
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -70,15 +71,9 @@ internal class FontPickerViewModel(
     )
 }
 
-internal class FontPickerViewModelFactory(
-    private val application: Application,
-    private val slot: FontSlot,
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(
-        modelClass: Class<T>,
-        extras: CreationExtras,
-    ): T {
-        @Suppress("UNCHECKED_CAST")
-        return FontPickerViewModel(FontRepository.get(application), slot) as T
+internal fun fontPickerViewModelFactory(slot: FontSlot): ViewModelProvider.Factory =
+    viewModelFactory {
+        initializer {
+            FontPickerViewModel(FontRepository.get(application()), slot)
+        }
     }
-}

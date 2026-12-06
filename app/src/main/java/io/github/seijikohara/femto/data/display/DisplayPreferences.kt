@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.toEnumOr
 import io.github.seijikohara.femto.data.fonts.FontPreferences
 import io.github.seijikohara.femto.data.map.offline.OfflineStorageLimit
@@ -22,6 +23,7 @@ private const val TAG = "DisplayPreferences"
 // rather than against another hand-typed set.
 internal val Context.displayDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "display_preferences",
+    corruptionHandler = resetOnCorruption(TAG),
     produceMigrations = { listOf(RetiredMapboxKeysMigration) },
 )
 

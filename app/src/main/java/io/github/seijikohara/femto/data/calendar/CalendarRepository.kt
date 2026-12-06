@@ -8,6 +8,7 @@ import android.text.format.DateFormat
 import android.util.Log
 import io.github.seijikohara.femto.data.clock.ClockTick
 import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -56,6 +57,7 @@ internal class CalendarRepository(
     // labels until the process dies.
     private val zoneProvider: () -> ZoneId = ZoneId::systemDefault,
     private val localeProvider: () -> Locale = Locale::getDefault,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     fun snapshotFlow(): Flow<CalendarSnapshot?> =
         combine(
@@ -74,7 +76,7 @@ internal class CalendarRepository(
             // The build consumes the key's own values (not fresh provider
             // reads) so the snapshot always matches the key that produced it.
             buildSnapshot(date, granted, zone, hidden)
-        }.distinctUntilChanged().flowOn(Dispatchers.IO)
+        }.distinctUntilChanged().flowOn(ioDispatcher)
 
     private fun buildSnapshot(
         today: LocalDate,

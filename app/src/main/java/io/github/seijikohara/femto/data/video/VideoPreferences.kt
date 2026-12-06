@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.setOrRemove
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -64,7 +65,10 @@ internal interface VideoSettingsStore {
 internal const val VIDEO_STORE_NAME = "video_preferences"
 
 // Internal (not private): VideoPreferencesTest clears the raw store between tests.
-internal val Context.videoDataStore: DataStore<Preferences> by preferencesDataStore(name = VIDEO_STORE_NAME)
+internal val Context.videoDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = VIDEO_STORE_NAME,
+    corruptionHandler = resetOnCorruption(TAG),
+)
 
 /** DataStore-backed accessor for [VideoSettings]. Modelled on `UpdatePreferences`. */
 internal class VideoPreferences(

@@ -13,6 +13,8 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import io.github.seijikohara.femto.data.common.survivingActivityStart
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +33,7 @@ import kotlinx.coroutines.withContext
 internal class AppsRepository(
     private val context: Context,
     launcher: ((ComponentName) -> Unit)? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val launcherApps: LauncherApps = checkNotNull(context.getSystemService())
 
@@ -47,7 +50,7 @@ internal class AppsRepository(
      * `Drawable` references.
      */
     suspend fun queryApps(): List<AppEntry> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             launcherApps
                 .getActivityList(null, Process.myUserHandle())
                 // Isolate per-app resolution: getIcon() can throw
@@ -69,27 +72,16 @@ internal class AppsRepository(
      * after an uninstall) and [SecurityException] (an OEM activity that turns
      * out to be non-exported or permission-guarded). Either would otherwise
      * crash the launcher process. Other errors still propagate
-     * (matches `MainActivity#tryStartActivity`).
+     * (matches `ExternalIntents#tryStart`).
      */
     fun launch(componentName: ComponentName): Boolean =
-        runCatching { startActivity(componentName) }
-            .fold(
-                onSuccess = { true },
-                onFailure = { error ->
-                    when (error) {
-                        is ActivityNotFoundException, is SecurityException -> {
-                            // The only field trail for a dead tap — head units
-                            // are typically adb-unreachable.
-                            Log.w(TAG, "could not launch ${componentName.flattenToShortString()}", error)
-                            false
-                        }
-
-                        else -> {
-                            throw error
-                        }
-                    }
-                },
-            )
+        survivingActivityStart(
+            log = { error ->
+                // The only field trail for a dead tap — head units
+                // are typically adb-unreachable.
+                Log.w(TAG, "could not launch ${componentName.flattenToShortString()}", error)
+            },
+        ) { startActivity(componentName) }
 
     /**
      * Open the system App-info page for the app — the sanctioned entry point

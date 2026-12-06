@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
 import io.github.seijikohara.femto.data.common.joinStoredList
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.splitStoredList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -92,6 +93,7 @@ internal interface RecentAppsStore {
 
 private val Context.recentAppsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "recent_apps_preferences",
+    corruptionHandler = resetOnCorruption(TAG),
 )
 
 private const val TAG = "RecentAppsPreferences"

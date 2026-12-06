@@ -1,10 +1,16 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package io.github.seijikohara.femto.data.weather
 
 import app.cash.turbine.test
 import io.github.seijikohara.femto.testfixtures.fakeLocation
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -15,7 +21,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -24,11 +29,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
 class WeatherRepositoryTest {
     private lateinit var server: MockWebServer
     private lateinit var client: OkHttpClient
+
+    // The test body, the repository's flow and the API call share one
+    // dispatcher, so every step runs in order on virtual time.
+    private val io = StandardTestDispatcher()
 
     @Before
     fun setUp() {
@@ -46,11 +57,12 @@ class WeatherRepositoryTest {
             client = client,
             baseUrl = server.url("/").toString(),
             userAgent = "FemtoCarLauncher/test (+https://example.com)",
+            ioDispatcher = io,
         )
 
     @Test
     fun `maps current conditions from the first timeseries entry`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
 
             val repo =
@@ -60,6 +72,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.fixed(NOW, ZoneOffset.UTC),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -80,7 +93,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `slices up to twenty-four hourly entries starting at the current hour`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
 
             val repo =
@@ -90,6 +103,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.fixed(NOW, ZoneOffset.UTC),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -108,7 +122,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `aggregates the timeseries into daily max min and a midday symbol`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
 
             val repo =
@@ -118,6 +132,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.fixed(NOW, ZoneOffset.UTC),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -139,7 +154,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `maps precipitation and wind direction through to the snapshot`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
 
             val repo =
@@ -149,6 +164,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.fixed(NOW, ZoneOffset.UTC),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -175,7 +191,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `the current hour's precipitation comes from the 1-hour block only`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setBody(CURRENT_PRECIP_BODY))
 
             val repo =
@@ -185,6 +201,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.fixed(NOW, ZoneOffset.UTC),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -197,7 +214,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `returns null when http call fails`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setResponseCode(500))
 
             val repo =
@@ -207,6 +224,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.systemUTC(),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -217,7 +235,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `returns null when location is null`() =
-        runTest {
+        runTest(io) {
             val repo =
                 WeatherRepository(
                     api = newApi(),
@@ -225,6 +243,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.systemUTC(),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -234,33 +253,186 @@ class WeatherRepositoryTest {
         }
 
     @Test
+    fun `records a fetch with the time of its attempt`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.Fetched, NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
+    fun `records a refusal with the service's HTTP code`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setResponseCode(500))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.Refused(500), NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
+    fun `records an answer without a current temperature as a failure`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setBody("""{ "properties": { "timeseries": [] } }"""))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                assertNull(awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(
+                listOf(WeatherAttempt(WeatherOutcome.Failed("no usable forecast entry"), NOW.toEpochMilli())),
+                attempts,
+            )
+        }
+
+    @Test
+    fun `an answer the mapping cannot read is recorded as a failure, not thrown`() =
+        runTest(io) {
+            // Instant.parse accepts a year past LocalDateTime's range, and
+            // placing it in a zone then throws a DateTimeException.
+            server.enqueue(MockResponse().setBody(OUT_OF_RANGE_TIME_BODY))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                assertNull(awaitItem())
+                awaitComplete()
+            }
+
+            assertEquals(
+                listOf(WeatherAttempt(WeatherOutcome.Failed("DateTimeException"), NOW.toEpochMilli())),
+                attempts,
+            )
+        }
+
+    @Test
+    fun `records waiting for a fix while no fix has arrived`() =
+        runTest(io) {
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(null),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.NoFix, NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
+    fun `a fix lost after an attempt keeps that attempt's outcome`() =
+        runTest(io) {
+            server.enqueue(MockResponse().setResponseCode(500))
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            val repo =
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation(), null),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                )
+
+            repo.snapshotFlow().test {
+                awaitItem()
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(WeatherAttempt(WeatherOutcome.Refused(500), NOW.toEpochMilli())), attempts)
+        }
+
+    @Test
     fun `throttles outage retries within the minimum retry interval to a single request`() =
-        runTest {
+        runTest(io) {
             // Sustained outage: every forecast call fails.
             server.enqueue(MockResponse().setResponseCode(500))
             server.enqueue(MockResponse().setResponseCode(500))
 
-            // The clock advances off the server request count, not wall time, so the
-            // second emit is seen as +10s (inside MIN_RETRY_INTERVAL) only once the
-            // first attempt has actually hit the server — immune to the flowOn(IO) /
-            // merge scheduling that made a manually-advanced clock flaky on CI.
-            val clock =
-                RequestCountClock(
-                    NOW,
-                    server,
-                    listOf(Duration.ZERO, Duration.ofSeconds(10)),
-                )
+            // The second fix arrives 10s after the first, inside
+            // MIN_RETRY_INTERVAL. The delay runs on virtual time, which the
+            // clock reads, and the first attempt completes before time moves.
             val repo =
                 WeatherRepository(
                     api = newApi(),
                     locationFlow =
                         flow {
                             emit(fakeLocation())
+                            delay(10.seconds)
                             emit(fakeLocation())
                         },
                     clockFlow = emptyFlow(),
-                    clock = clock,
+                    clock = virtualClock(),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -276,30 +448,25 @@ class WeatherRepositoryTest {
 
     @Test
     fun `retries after the minimum retry interval elapses during an outage`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setResponseCode(500))
             server.enqueue(MockResponse().setResponseCode(500))
 
-            // +61s once the first attempt has landed (just past MIN_RETRY_INTERVAL), so
-            // the second emit triggers a real retry. Driven off the request count, not
-            // wall time, to stay deterministic under flowOn(IO) / merge.
-            val clock =
-                RequestCountClock(
-                    NOW,
-                    server,
-                    listOf(Duration.ZERO, Duration.ofSeconds(61)),
-                )
+            // The second fix arrives 61s after the first (just past
+            // MIN_RETRY_INTERVAL), so it triggers a real retry.
             val repo =
                 WeatherRepository(
                     api = newApi(),
                     locationFlow =
                         flow {
                             emit(fakeLocation())
+                            delay(61.seconds)
                             emit(fakeLocation())
                         },
                     clockFlow = emptyFlow(),
-                    clock = clock,
+                    clock = virtualClock(),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -313,36 +480,33 @@ class WeatherRepositoryTest {
 
     @Test
     fun `applies the retry floor after a failed refresh of a stale cache`() =
-        runTest {
+        runTest(io) {
             // First call succeeds and seeds the cache; the outage starts after.
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
             server.enqueue(MockResponse().setResponseCode(500))
             server.enqueue(MockResponse().setResponseCode(500))
 
             // Staleness is driven by DISTANCE (each fix ~10 km from the last, far
-            // past REFRESH_DISTANCE_M) so the cache ages play no role. The clock
-            // is keyed off the request count: the failed second attempt happens
-            // at +2min, and the third emission arrives 10s after that failure —
-            // inside MIN_RETRY_INTERVAL, so it must not reach the network even
-            // though the fix has moved far enough to warrant a refresh.
-            val clock =
-                RequestCountClock(
-                    NOW,
-                    server,
-                    listOf(Duration.ZERO, Duration.ofMinutes(2), Duration.ofMinutes(2).plusSeconds(10)),
-                )
+            // past REFRESH_DISTANCE_M) so the cache ages play no role. The failed
+            // second attempt happens at +2min, and the third emission arrives 10s
+            // after that failure — inside MIN_RETRY_INTERVAL, so it must not reach
+            // the network even though the fix has moved far enough to warrant a
+            // refresh.
             val repo =
                 WeatherRepository(
                     api = newApi(),
                     locationFlow =
                         flow {
                             emit(fakeLocation())
+                            delay(2.minutes)
                             emit(fakeLocation(latitude = 35.7480))
+                            delay(10.seconds)
                             emit(fakeLocation(latitude = 35.8380))
                         },
                     clockFlow = emptyFlow(),
-                    clock = clock,
+                    clock = virtualClock(),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -359,7 +523,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `keeps the floor after a successful fetch even when the fix moves far`() =
-        runTest {
+        runTest(io) {
             server.enqueue(MockResponse().setBody(FORECAST_BODY))
             server.enqueue(MockResponse().setResponseCode(500))
 
@@ -367,23 +531,19 @@ class WeatherRepositoryTest {
             // beyond REFRESH_DISTANCE_M but inside MIN_RETRY_INTERVAL. The floor
             // wins: a real vehicle cannot cover 5 km inside the one-minute floor,
             // so the distance trigger never needs to bypass it.
-            val clock =
-                RequestCountClock(
-                    NOW,
-                    server,
-                    listOf(Duration.ZERO, Duration.ofSeconds(30)),
-                )
             val repo =
                 WeatherRepository(
                     api = newApi(),
                     locationFlow =
                         flow {
                             emit(fakeLocation())
+                            delay(30.seconds)
                             emit(fakeLocation(latitude = 35.7480))
                         },
                     clockFlow = emptyFlow(),
-                    clock = clock,
+                    clock = virtualClock(),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -397,7 +557,7 @@ class WeatherRepositoryTest {
 
     @Test
     fun `yields a snapshot from temperature and code when secondary instant fields are missing`() =
-        runTest {
+        runTest(io) {
             // An instant block lacking wind_speed, relative_humidity, and UV must
             // still decode and fall back to sensible defaults instead of discarding
             // the reading.
@@ -410,6 +570,7 @@ class WeatherRepositoryTest {
                     clockFlow = emptyFlow(),
                     clock = Clock.fixed(NOW, ZoneOffset.UTC),
                     zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
                 )
 
             repo.snapshotFlow().test {
@@ -424,23 +585,19 @@ class WeatherRepositoryTest {
             }
         }
 
-    // Clock that advances off the MockWebServer request count rather than wall time:
-    // it returns base + offsets[requestCount] (the last entry holds beyond the list).
-    // Driving the clock off observable progress (not emission timing) makes the
-    // outage-retry throttle tests immune to the flowOn(IO) / merge scheduling race that
-    // a manually-advanced clock suffered on slow CI runners.
-    private class RequestCountClock(
-        private val base: Instant,
-        private val server: MockWebServer,
-        private val offsetsByRequestCount: List<Duration>,
+    // NOW plus the virtual time the test has advanced, so a delay between two
+    // fixes moves the repository's clock by exactly that much.
+    private fun virtualClock(): Clock = VirtualClock(io.scheduler)
+
+    private class VirtualClock(
+        private val scheduler: TestCoroutineScheduler,
         private val zone: ZoneId = ZoneOffset.UTC,
     ) : Clock() {
         override fun getZone(): ZoneId = zone
 
-        override fun withZone(zone: ZoneId): Clock = RequestCountClock(base, server, offsetsByRequestCount, zone)
+        override fun withZone(zone: ZoneId): Clock = VirtualClock(scheduler, zone)
 
-        override fun instant(): Instant =
-            base.plus(offsetsByRequestCount[server.requestCount.coerceAtMost(offsetsByRequestCount.size - 1)])
+        override fun instant(): Instant = NOW.plusMillis(scheduler.currentTime)
     }
 
     private companion object {
@@ -483,6 +640,19 @@ class WeatherRepositoryTest {
               "properties": {
                 "timeseries": [
                   { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 0.4, "probability_of_precipitation": 17.4 } }, "next_6_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 3.0, "probability_of_precipitation": 90.0 } } } }
+                ]
+              }
+            }
+        """
+
+        // A readable current entry beside an hourly entry whose time lies past
+        // the last year a local date can hold.
+        const val OUT_OF_RANGE_TIME_BODY = """
+            {
+              "properties": {
+                "timeseries": [
+                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" } } } },
+                  { "time": "+1000000000-01-01T00:00:00Z", "data": { "instant": { "details": { "air_temperature": 13.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" } } } }
                 ]
               }
             }

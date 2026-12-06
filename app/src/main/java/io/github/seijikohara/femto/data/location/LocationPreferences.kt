@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.toEnumOr
 import io.github.seijikohara.femto.data.display.DisplayPreferences
 import kotlinx.coroutines.flow.Flow
@@ -168,7 +169,10 @@ internal interface LocationSettingsStore {
  */
 internal const val LOCATION_STORE_NAME = "location_preferences"
 
-private val Context.locationDataStore: DataStore<Preferences> by preferencesDataStore(name = LOCATION_STORE_NAME)
+private val Context.locationDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = LOCATION_STORE_NAME,
+    corruptionHandler = resetOnCorruption(TAG),
+)
 
 /** DataStore-backed accessor for [LocationSettings]. Modelled on [DisplayPreferences]. */
 internal class LocationPreferences(

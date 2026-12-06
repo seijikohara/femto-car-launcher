@@ -180,6 +180,22 @@ class DiagnosticsViewModelTest {
         }
 
     @Test
+    fun `Reset collects the report again and shows every fact`() =
+        runTest {
+            var providerCalls = 0
+            val collectors = collectorsFor(fakeDiagnosticSections())
+            val viewModel = viewModel(collectorsProvider = { collectors.also { providerCalls++ } })
+            viewModel.uiState.test {
+                awaitItem()
+                viewModel.onAction(DiagnosticsAction.ToggleProblemsOnly)
+                assertTrue(awaitItem().problemsOnly)
+                viewModel.onAction(DiagnosticsAction.Reset)
+                assertEquals(false to 2, expectMostRecentItem().problemsOnly to providerCalls)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a live music emission updates the MUSIC Session fact without a refresh`() =
         runTest {
             val musicFlow = MutableStateFlow<MusicCardState>(MusicCardState.NoActiveSession)

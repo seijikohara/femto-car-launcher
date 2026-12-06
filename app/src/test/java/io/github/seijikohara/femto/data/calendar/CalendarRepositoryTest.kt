@@ -13,6 +13,8 @@ import io.github.seijikohara.femto.data.clock.ClockTick
 import io.github.seijikohara.femto.testfixtures.MatrixContentProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +47,7 @@ class CalendarRepositoryTest {
                     application,
                     clockFlow = flowOf(ClockTick(LocalTime.NOON, LocalDate.of(2026, 6, 3))),
                     hiddenCalendarIds = flowOf(emptySet()),
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 )
 
             val snapshot = repository.snapshotFlow().first()
@@ -222,6 +225,7 @@ class CalendarRepositoryTest {
                             ClockTick(LocalTime.of(12, 2), date),
                         ),
                     hiddenCalendarIds = flowOf(emptySet()),
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 )
 
             val snapshot = repository.snapshotFlow().first()
@@ -436,7 +440,7 @@ class CalendarRepositoryTest {
      * return the first snapshot of a repository whose clock reads noon on
      * [today].
      */
-    private suspend fun <T : ContentProvider> snapshotWith(
+    private suspend fun <T : ContentProvider> TestScope.snapshotWith(
         provider: Class<T>,
         today: LocalDate,
         hidden: Set<Long> = emptySet(),
@@ -451,6 +455,7 @@ class CalendarRepositoryTest {
             clockFlow = flowOf(ClockTick(LocalTime.NOON, today)),
             hiddenCalendarIds = flowOf(hidden),
             zoneProvider = { zone },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
         ).snapshotFlow().first()
     }
 
@@ -470,6 +475,7 @@ class CalendarRepositoryTest {
                         clockFlow = flowOf(ClockTick(LocalTime.NOON, today)),
                         hiddenCalendarIds = flowOf(emptySet()),
                         localeProvider = { locale },
+                        ioDispatcher = StandardTestDispatcher(testScheduler),
                     )
 
                 val snapshot = repository.snapshotFlow().first()
@@ -494,6 +500,7 @@ class CalendarRepositoryTest {
                     clockFlow = flowOf(ClockTick(LocalTime.NOON, today)),
                     hiddenCalendarIds = flowOf(emptySet()),
                     localeProvider = { Locale.ENGLISH },
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 ).snapshotFlow().first()!!.monthLabel
             val jaLabel =
                 CalendarRepository(
@@ -501,6 +508,7 @@ class CalendarRepositoryTest {
                     clockFlow = flowOf(ClockTick(LocalTime.NOON, today)),
                     hiddenCalendarIds = flowOf(emptySet()),
                     localeProvider = { Locale.JAPANESE },
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
                 ).snapshotFlow().first()!!.monthLabel
             assertTrue(enLabel != jaLabel)
         }

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.LenientJson
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -80,7 +81,7 @@ internal const val SAVED_PLACES_STORE_NAME = "saved_places"
 
 // Internal (not private): SavedPlacesPreferencesTest seeds and clears the raw store.
 internal val Context.savedPlacesDataStore: DataStore<Preferences> by
-    preferencesDataStore(name = SAVED_PLACES_STORE_NAME)
+    preferencesDataStore(name = SAVED_PLACES_STORE_NAME, corruptionHandler = resetOnCorruption(TAG))
 
 /**
  * The destination panel's saved places, in insertion order (newest last, so a

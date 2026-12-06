@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
 import android.os.storage.StorageManager
+import android.util.Log
 import androidx.core.content.getSystemService
 import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.ProcessSingleton
@@ -15,7 +16,7 @@ import io.github.seijikohara.femto.data.common.download.TransferResult
 import io.github.seijikohara.femto.data.common.download.allocatableBytesOrZero
 import io.github.seijikohara.femto.data.common.download.hasRoomFor
 import io.github.seijikohara.femto.data.common.femtoUserAgent
-import io.github.seijikohara.femto.data.common.syncToDisk
+import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+
+private const val TAG = "RoutingTileStore"
 
 /** Where brouter.de publishes the routing data of the whole world, one `<tile>.rd5` file per 5° tile. */
 internal const val ROUTING_TILE_HOST_PREFIX = "https://brouter.de/brouter/segments4/"
@@ -430,7 +433,10 @@ internal class RoutingTileStore(
         val data = files.dataFile(name)
         val committed =
             part.length() == file.sizeBytes &&
-                part.syncToDisk() &&
+                part
+                    .syncToDiskCatching()
+                    .onFailure { Log.w(TAG, "tile not synced: ${it.javaClass.simpleName}") }
+                    .isSuccess &&
                 (segmentDir.isDirectory || segmentDir.mkdirs()) &&
                 part.renameTo(data)
         if (!committed) part.delete()

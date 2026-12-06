@@ -15,7 +15,7 @@ import androidx.core.view.WindowInsetsControllerCompat
  * or dialog's own window while [fullscreen] is on. A modal sheet or dialog renders
  * in a separate window that does not inherit the Activity's immersive flags, so
  * without this the launcher's fullscreen visibly drops — the status / navigation
- * bars reappear — for as long as it is open (`MainActivity.applyFullscreen` only
+ * bars reappear — for as long as it is open (`SystemWindowEffects` only
  * governs the Activity window). Mirrors the Activity's transient-swipe behaviour
  * so a swipe still reveals the bars and they auto-hide again.
  *

@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.assistant
 
 import android.Manifest
-import android.app.Application
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -12,6 +11,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.seijikohara.femto.data.common.hasRecordAudioPermission
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.ui.common.OnDismissal
+import io.github.seijikohara.femto.ui.common.OncePerOpening
 
 /**
  * Assistant entry point: binds [AssistantViewModel], collects its state, and
@@ -28,9 +29,16 @@ internal fun AssistantRoute(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val viewModel: AssistantViewModel =
-        viewModel(factory = AssistantViewModelFactory(context.applicationContext as Application))
+    val viewModel: AssistantViewModel = viewModel(factory = AssistantViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The view model outlives the sheet: without this, a reopened sheet showed
+    // the last visit's result or error.
+    OncePerOpening { viewModel.onAction(AssistantAction.Reset) }
+    // A dismissed sheet must not leave the microphone open; a rotation keeps
+    // listening, as the sheet comes straight back and shows it.
+    OnDismissal {
+        if (viewModel.uiState.value.voice is VoiceState.Listening) viewModel.onAction(AssistantAction.StopListening)
+    }
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) viewModel.onAction(AssistantAction.StartListening)

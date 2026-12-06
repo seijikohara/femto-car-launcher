@@ -89,7 +89,7 @@ Every `<uses-permission>` follows the procedure in `.claude/rules/permissions.md
 
 ### Suppression policy <a id="no-suppress"></a>
 
-Fix warnings, deprecations, and lint findings at the source (migrate the API, fix the code). Never `@Suppress` to silence them, never baseline entries, never Spotless `suppressLintsFor`. Mechanical compiler-required casts (`@Suppress("UNCHECKED_CAST")` in a `ViewModelProvider.Factory`) are not finding-suppressions.
+Fix warnings, deprecations, and lint findings at the source (migrate the API, fix the code). Never `@Suppress` to silence them, never baseline entries, never Spotless `suppressLintsFor`.
 
 ### SSOT / DRY <a id="ssot-dry"></a>
 

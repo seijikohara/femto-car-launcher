@@ -4,7 +4,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.core.net.toUri
+
+private const val TAG = "DestinationHandoff"
 
 /**
  * Return the implicit intent that hands [target] to whichever app handles
@@ -115,7 +118,8 @@ internal fun Context.hasDestinationHandler(): Boolean =
     runCatching {
         PackageManagerGeoLookup(packageManager, destinationIntent(PlaceTarget.Query("")))
             .geoHandoffChoice(packageName) != GeoHandoffChoice.NoHandler
-    }.getOrDefault(true)
+    }.onFailure { Log.w(TAG, "geo handler lookup failed: ${it.javaClass.simpleName}") }
+        .getOrDefault(true)
 
 private class PackageManagerGeoLookup(
     private val packageManager: PackageManager,

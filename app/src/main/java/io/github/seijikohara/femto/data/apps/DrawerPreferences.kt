@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
 import io.github.seijikohara.femto.data.common.joinStoredList
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.splitStoredList
 import io.github.seijikohara.femto.data.common.toEnumOr
 import kotlinx.coroutines.flow.Flow
@@ -81,7 +82,10 @@ internal fun resolvePinnedOrder(
         ?: legacy?.sorted()
         ?: emptyList()
 
-private val Context.drawerDataStore: DataStore<Preferences> by preferencesDataStore(name = "drawer_preferences")
+private val Context.drawerDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "drawer_preferences",
+    corruptionHandler = resetOnCorruption(TAG),
+)
 
 private const val TAG = "DrawerPreferences"
 

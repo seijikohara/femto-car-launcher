@@ -1,6 +1,8 @@
 package io.github.seijikohara.femto.data.common.download
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.await
+import io.github.seijikohara.femto.data.common.awaitUse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -78,9 +80,9 @@ internal class RemoteFileApi(
             }
         }
 
-    private fun fetchProbe(url: String): ProbeResult =
+    private suspend fun fetchProbe(url: String): ProbeResult =
         try {
-            client.newCall(fileRequest(url).head().build()).execute().use { response ->
+            client.newCall(fileRequest(url).head().build()).await().use { response ->
                 when (val code = response.code) {
                     HTTP_OK -> response.remoteFileOrNull()?.let { ProbeResult.Found(it) } ?: ProbeResult.SizeUnknown
                     HTTP_NOT_FOUND, HTTP_GONE -> ProbeResult.Gone
@@ -95,12 +97,12 @@ internal class RemoteFileApi(
     // A 200 to the conditional request still says "unchanged" when it describes
     // the kept file: a server may ignore If-None-Match, and a kept file without a
     // sendable ETag is checked with a plain look.
-    private fun fetchRevalidation(
+    private suspend fun fetchRevalidation(
         url: String,
         kept: RemoteFile,
     ): RevalidationResult =
         try {
-            client.newCall(revalidationRequest(url, kept)).execute().use { response ->
+            client.newCall(revalidationRequest(url, kept)).await().use { response ->
                 when (val code = response.code) {
                     HTTP_NOT_MODIFIED -> RevalidationResult.NotModified
                     HTTP_OK -> response.remoteFileOrNull()?.comparedWith(kept) ?: RevalidationResult.Unavailable
@@ -128,7 +130,7 @@ internal class RemoteFileApi(
         val resumeFrom = heldBytes.takeIf { it > 0 && resumeEtag != null }
         if (resumeFrom == null) part.delete()
         return try {
-            client.newCall(downloadRequest(url, resumeFrom, resumeEtag)).execute().use { response ->
+            client.newCall(downloadRequest(url, resumeFrom, resumeEtag)).awaitUse { response ->
                 // Only an answer that proves the part unusable deletes it. A redirect, a
                 // busy or refusing server says nothing about the part, and one such answer
                 // must not throw away gigabytes that a later resume can still use.
@@ -337,7 +339,8 @@ internal fun openForWriting(
 
 /**
  * Copy at most [limit] bytes into [output] and return how many. A read failure surfaces as the IOException it is, a
- * write failure as one from the file side; a cancel stops between chunks.
+ * write failure as one from the file side; a cancel stops between chunks, and a read that fails once the coroutine is
+ * cancelled surfaces as the cancellation.
  */
 internal suspend fun InputStream.copyChunks(
     output: OutputStream,
@@ -352,8 +355,15 @@ internal suspend fun InputStream.copyChunks(
         // A blocking read ignores cancellation; checking per chunk lets a cancel
         // stop between chunks instead of streaming on to the end.
         currentCoroutineContext().ensureActive()
-        // At most one chunk, so the Int holds whatever the limit is.
-        val read = read(buffer, 0, minOf(COPY_CHUNK_BYTES.toLong(), limit - copied).toInt())
+        // At most one chunk, so the Int holds whatever the limit is. A cancel also cancels the call under awaitUse,
+        // which fails a read blocked on the body: that failure is the cancel, not a dropped connection.
+        val read =
+            try {
+                read(buffer, 0, minOf(COPY_CHUNK_BYTES.toLong(), limit - copied).toInt())
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                throw e
+            }
         if (read == -1) break
         writing { output.write(buffer, 0, read) }
         copied += read

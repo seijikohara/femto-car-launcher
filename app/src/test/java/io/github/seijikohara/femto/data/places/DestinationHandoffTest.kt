@@ -1,16 +1,14 @@
 package io.github.seijikohara.femto.data.places
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.testfixtures.installGeoMapsApp
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -48,7 +46,7 @@ class DestinationHandoffTest {
 
     @Test
     fun `an app that filters on the geo scheme takes a destination`() {
-        installMapsApp()
+        application.installGeoMapsApp()
 
         assertTrue(application.hasDestinationHandler())
     }
@@ -60,7 +58,7 @@ class DestinationHandoffTest {
 
     @Test
     fun `the one other app is started explicitly with the hand-off's URI`() {
-        val maps = installMapsApp()
+        val maps = application.installGeoMapsApp()
         val view = destinationIntent(PlaceTarget.Point(35.681236, 139.767125), label = "Home")
 
         val launch = assertNotNull(application.geoLaunchIntentOrNull(view))
@@ -73,21 +71,6 @@ class DestinationHandoffTest {
                 launch.flags and Intent.FLAG_ACTIVITY_NEW_TASK,
             ),
         )
-    }
-
-    private fun installMapsApp(): ComponentName {
-        val maps = ComponentName("com.example.maps", "com.example.maps.MapActivity")
-        shadowOf(application.packageManager).run {
-            addActivityIfNotPresent(maps)
-            addIntentFilterForActivity(
-                maps,
-                IntentFilter(Intent.ACTION_VIEW).apply {
-                    addCategory(Intent.CATEGORY_DEFAULT)
-                    addDataScheme("geo")
-                },
-            )
-        }
-        return maps
     }
 
     @Test

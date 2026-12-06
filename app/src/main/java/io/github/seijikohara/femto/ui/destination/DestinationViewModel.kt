@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.ui.destination
 
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -34,6 +33,7 @@ import io.github.seijikohara.femto.data.routing.routingAvailableFlow
 import io.github.seijikohara.femto.data.voice.SpeechInput
 import io.github.seijikohara.femto.data.voice.VoiceRecognizer
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.ui.common.application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -385,8 +385,7 @@ private data class PickedPoint(
 internal val DestinationViewModelFactory =
     viewModelFactory {
         initializer {
-            val application =
-                checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
+            val application = application()
             // The panel and its route run share one geocoder and one conditions store.
             val placeLocator = PlatformPlaceLocator(application)
             val conditionsStore = RoutePreferences(application)

@@ -44,7 +44,7 @@ Visual verification on the head-unit geometry. `$ARGUMENTS` names the screen or 
 
    Note: `connectedStableDebugAndroidTest` **uninstalls the app afterward** — run `:app:installStableDebug` (or `adb install -r`) again before manual screenshots. After a reinstall, `am force-stop` + restart the app so the running process is the new code.
 
-4. **Pre-grant runtime permissions** — the startup permission dialog blocks the dashboard (`MainActivity.requestRuntimePermissions()` pops a location dialog on first run; uiautomator shows `com.google.android.permissioncontroller`). Pre-grant to skip it:
+4. **Pre-grant runtime permissions** — the startup permission dialog blocks the dashboard (`requestRuntimePermissions`, called from `MainActivity#onCreate`, pops a location dialog on first run; uiautomator shows `com.google.android.permissioncontroller`). Pre-grant to skip it:
 
    ```bash
    adb shell pm grant io.github.seijikohara.femto android.permission.{ACCESS_FINE_LOCATION,ACCESS_COARSE_LOCATION,READ_CALENDAR,READ_PHONE_STATE,BLUETOOTH_CONNECT}

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.toEnumOr
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -94,7 +95,10 @@ internal interface NavigationSettingsStore {
 internal const val NAVIGATION_STORE_NAME = "navigation_preferences"
 
 // Internal (not private): NavigationPreferencesTest clears the raw store between tests.
-internal val Context.navigationDataStore: DataStore<Preferences> by preferencesDataStore(name = NAVIGATION_STORE_NAME)
+internal val Context.navigationDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = NAVIGATION_STORE_NAME,
+    corruptionHandler = resetOnCorruption(TAG),
+)
 
 /** DataStore-backed accessor for [NavigationSettings]. Modelled on `VideoPreferences`. */
 internal class NavigationPreferences(

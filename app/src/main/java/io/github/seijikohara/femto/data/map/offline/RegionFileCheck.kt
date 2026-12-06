@@ -1,7 +1,10 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
 import java.io.File
+
+private const val TAG = "RegionFileCheck"
 
 /** Decides whether a downloaded file is a map database worth keeping. */
 internal fun interface RegionFileCheck {
@@ -18,7 +21,8 @@ internal val SqliteRegionFileCheck: RegionFileCheck =
     RegionFileCheck { file, expectedBytes ->
         runCatching {
             file.isFile && file.length() == expectedBytes && hasSqliteHeader(file) && hasTilesTable(file)
-        }.getOrDefault(false)
+        }.onFailure { Log.w(TAG, "region file check failed: ${it.javaClass.simpleName}") }
+            .getOrDefault(false)
     }
 
 private fun hasSqliteHeader(file: File): Boolean =

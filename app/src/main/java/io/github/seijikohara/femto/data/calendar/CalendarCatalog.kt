@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.CalendarContract
 import androidx.compose.runtime.Immutable
 import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,6 +28,7 @@ internal data class CalendarCatalogState(
 /** Reads the set of device calendars the user could choose to show or hide. */
 internal class CalendarCatalog(
     private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     fun availableCalendarsFlow(): Flow<CalendarCatalogState> =
         calendarChangeFlow(context)
@@ -38,7 +40,7 @@ internal class CalendarCatalog(
                     calendars = if (hasAccess) readCalendars() else emptyList(),
                 )
             }.distinctUntilChanged()
-            .flowOn(Dispatchers.IO)
+            .flowOn(ioDispatcher)
 
     private fun readCalendars(): List<CalendarInfo> {
         val projection =

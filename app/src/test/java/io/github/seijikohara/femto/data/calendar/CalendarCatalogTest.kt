@@ -6,6 +6,7 @@ import android.provider.CalendarContract
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.testfixtures.MatrixContentProvider
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +29,7 @@ class CalendarCatalogTest {
                 .buildContentProvider(VisibleCalendarsProvider::class.java)
                 .create(CalendarContract.AUTHORITY)
 
-            val catalog = CalendarCatalog(app)
+            val catalog = CalendarCatalog(app, ioDispatcher = StandardTestDispatcher(testScheduler))
             val state = catalog.availableCalendarsFlow().first()
 
             assertTrue(state.hasAccess)
@@ -41,7 +42,7 @@ class CalendarCatalogTest {
         runTest {
             // READ_CALENDAR intentionally not granted: hasAccess must be false
             // and the calendar list must be empty.
-            val catalog = CalendarCatalog(app)
+            val catalog = CalendarCatalog(app, ioDispatcher = StandardTestDispatcher(testScheduler))
             val state = catalog.availableCalendarsFlow().first()
 
             assertFalse(state.hasAccess)

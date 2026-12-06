@@ -137,20 +137,24 @@ private fun representativeFile(files: List<File>): File =
 /**
  * Loads the installed-font catalog: enumerate the device's font files, group
  * them into families, then probe each family's Latin / CJK coverage from its
- * representative file. Runs on [Dispatchers.Default] — building a [Typeface]
- * per family is CPU work, not I/O. [nameReader] is exposed (beyond its
- * [groupIntoFamilies] default) so tests can drive grouping without real font
- * files.
+ * representative file. The enumeration and the name-table reads are file I/O
+ * and run on the caller's dispatcher ([FontRepository] calls this on its I/O
+ * dispatcher); the probe runs on [Dispatchers.Default] — building a
+ * [Typeface] per family is CPU work, not I/O. [nameReader] is exposed (beyond
+ * its [groupIntoFamilies] default) so tests can drive grouping without real
+ * font files.
  */
 internal suspend fun installedFontFamilies(
     fileSource: SystemFontFileSource = PlatformSystemFontFileSource,
     checker: GlyphCoverageChecker = TypefaceGlyphCoverageChecker,
     nameReader: (File) -> String? = OpenTypeFontName::familyNameOrNull,
 ): List<SystemFontFamily> =
-    withContext(Dispatchers.Default) {
-        groupIntoFamilies(fileSource.files(), nameReader)
-            .map { (name, files) -> toSystemFontFamily(name, files, checker) }
-            .sortedBy { it.familyName.lowercase() }
+    groupIntoFamilies(fileSource.files(), nameReader).let { families ->
+        withContext(Dispatchers.Default) {
+            families
+                .map { (name, files) -> toSystemFontFamily(name, files, checker) }
+                .sortedBy { it.familyName.lowercase() }
+        }
     }
 
 private fun toSystemFontFamily(

@@ -1,7 +1,12 @@
 package io.github.seijikohara.femto.data.common.download
 
 import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.testfixtures.CallRecorder
+import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
+import io.github.seijikohara.femto.testfixtures.StalledBodyServer
+import io.github.seijikohara.femto.testfixtures.cancelOnceReady
 import io.github.seijikohara.femto.testfixtures.digitBytes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -19,6 +24,7 @@ import java.time.Instant
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -481,6 +487,33 @@ class RemoteFileApiTest {
             assertTrue(kept.isNotEmpty() && kept.size < body.size, "kept ${kept.size} bytes")
             assertContentEquals(body.copyOf(kept.size), kept)
         }
+
+    // Real threads: the read blocks on a stalled body while the cancel arrives from another thread.
+    @Test
+    fun `a cancel during a stalled body cancels the call and keeps the part`() {
+        val body = digitBytes(4 * MIB)
+        val sent = body.copyOf(STALLED_SENT_BYTES)
+        StalledBodyServer(mapOf("ETag" to ETAG), bodyLength = body.size.toLong(), sentBytes = sent).use { server ->
+            val recorder = CallRecorder()
+            val api = RemoteFileApi(recorder.client, USER_AGENT, hostPrefix = server.url("/"))
+            val part = part()
+
+            val outcome =
+                cancelOnceReady(ready = { part.length() == sent.size.toLong() }) {
+                    api.download(
+                        server.url("/europe/monaco-shortbread-1.0.mbtiles"),
+                        part,
+                        RemoteFile(body.size.toLong(), ETAG, null),
+                        onRestart = { fail("same file, no restart") },
+                        onProgress = { _, _ -> },
+                    )
+                }
+
+            assertIs<CancellationException>(outcome.exceptionOrNull())
+            assertTrue(recorder.calls.single().isCanceled())
+            assertContentEquals(sent, part.readBytes())
+        }
+    }
 
     @Test
     fun `progress is reported in bytes and ends at the total`() =

@@ -14,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.seijikohara.femto.R
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +37,7 @@ internal class MusicSessionRepository(
     // MUSIC diagnostics. The session tests pass a fresh one, as the
     // process-wide trace outlives them.
     private val trace: SessionTraceSink = SessionTrace.processWide,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val sessionManager: MediaSessionManager = checkNotNull(context.getSystemService())
     private val audioManager: AudioManager = checkNotNull(context.getSystemService())
@@ -86,7 +88,10 @@ internal class MusicSessionRepository(
         media3Generation++
         media3Controller?.release()
         media3Controller = null
-        media3Future?.let { runCatching { Media3Controller.releaseFuture(it) } }
+        media3Future?.let { future ->
+            runCatching { Media3Controller.releaseFuture(future) }
+                .onFailure { Log.w(TAG, "media3 controller not released: ${it.javaClass.simpleName}") }
+        }
         media3Future = null
         media3PackageName = null
         media3Token = null
@@ -121,7 +126,12 @@ internal class MusicSessionRepository(
                 if (generation != media3Generation) {
                     // A rewatch happened while connecting; this controller belongs
                     // to a session we no longer track — release, don't leak.
-                    runCatching { Media3Controller.releaseFuture(controllerFuture) }
+                    runCatching { Media3Controller.releaseFuture(controllerFuture) }.onFailure {
+                        Log.w(
+                            TAG,
+                            "media3 controller not released for ${controller.packageName}: ${it.javaClass.simpleName}",
+                        )
+                    }
                     return@addListener
                 }
                 val connected =
@@ -160,7 +170,7 @@ internal class MusicSessionRepository(
             // What the card finally shows, before the icon joins it.
             .onEach { state -> tracing { trace.recordCard(state.shown()) } }
             .map { it.withSourceIcon() }
-            .flowOn(Dispatchers.Default)
+            .flowOn(defaultDispatcher)
 
     /**
      * Forward a transport command to the active media session. The
@@ -271,6 +281,7 @@ internal class MusicSessionRepository(
             awaitClose {
                 watch.stop()
                 runCatching { sessionManager.removeOnActiveSessionsChangedListener(sessionsListener) }
+                    .onFailure { Log.w(TAG, "active-session listener not removed: ${it.javaClass.simpleName}") }
             }
         }
 
@@ -320,7 +331,11 @@ internal class MusicSessionRepository(
         /** Reconcile the watch set against a fresh enumeration, then emit. */
         fun rewatch(sessions: List<MediaController>) {
             val update = reconcileWatchSet(watched, sessions) { it.sessionToken }
-            update.removed.forEach { gone -> runCatching { gone.unregisterCallback(this) } }
+            update.removed.forEach { gone ->
+                runCatching { gone.unregisterCallback(this) }.onFailure {
+                    Log.w(TAG, "callback not removed for ${gone.packageName}: ${it.javaClass.simpleName}")
+                }
+            }
             update.added.forEach { controller ->
                 // A refused registration freezes the card on stale metadata
                 // while it looks healthy; leave a trail.
@@ -345,7 +360,11 @@ internal class MusicSessionRepository(
 
         /** Drop every registration and the media3 controller with them. */
         fun stop() {
-            watched.values.forEach { controller -> runCatching { controller.unregisterCallback(this) } }
+            watched.values.forEach { controller ->
+                runCatching { controller.unregisterCallback(this) }.onFailure {
+                    Log.w(TAG, "callback not removed for ${controller.packageName}: ${it.javaClass.simpleName}")
+                }
+            }
             watched = emptyMap()
             trackCache.invalidate()
             releaseMedia3()
@@ -536,6 +555,7 @@ internal class MusicSessionRepository(
 
     private fun MediaController.queueEntries(): List<QueueEntry> =
         runCatching { queue.orEmpty() }
+            .onFailure { Log.w(TAG, "queue not read for $packageName: ${it.javaClass.simpleName}") }
             .getOrDefault(emptyList())
             .map { item ->
                 QueueEntry(

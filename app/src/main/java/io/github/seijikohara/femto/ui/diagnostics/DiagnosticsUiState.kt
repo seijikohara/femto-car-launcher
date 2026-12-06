@@ -29,4 +29,7 @@ internal sealed interface DiagnosticsAction {
     data object ToggleProblemsOnly : DiagnosticsAction
 
     data object RunTileBenchmark : DiagnosticsAction
+
+    /** Start a fresh visit: collect the report again and show every fact. */
+    data object Reset : DiagnosticsAction
 }

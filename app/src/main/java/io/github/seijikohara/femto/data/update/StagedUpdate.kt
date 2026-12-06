@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.update
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.writeAtomicallyCatching
 import java.io.File
 import java.security.MessageDigest
 
@@ -40,9 +41,11 @@ internal class StagedUpdate(
 
     // Written only once the APK verified: while the APK stays it vouches for
     // it, and if the system trims the APK it still carries the offer across a
-    // restart. A failed write costs only that restore.
+    // restart. A failed write costs only that restore. Written whole or not at
+    // all: a manifest torn by a power cut would read as unreadable, and the
+    // next start would delete the verified APK it vouches for.
     fun writeManifest(manifest: UpdateManifest) {
-        runCatching { stagedManifest.writeText(manifest.toJson()) }
+        writeAtomicallyCatching(stagedManifest, manifest.toJson().toByteArray())
             .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staging the manifest failed", it) }
     }
 
@@ -64,7 +67,10 @@ private fun File.hasSizeOf(manifest: UpdateManifest): Boolean = isFile && length
 // Size first: a mismatch there settles it without reading ~45 MB. A file that
 // cannot be read counts as a mismatch, so the gate fails closed.
 private fun File.matches(manifest: UpdateManifest): Boolean =
-    hasSizeOf(manifest) && runCatching { sha256Hex() }.getOrNull() == manifest.apk.sha256
+    hasSizeOf(manifest) &&
+        runCatching { sha256Hex() }
+            .onFailure { Log.w(UPDATE_REPOSITORY_TAG, "staged APK unreadable: ${it.javaClass.simpleName}") }
+            .getOrNull() == manifest.apk.sha256
 
 private fun File.sha256Hex(): String =
     MessageDigest

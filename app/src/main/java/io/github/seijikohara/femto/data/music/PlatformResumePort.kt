@@ -53,7 +53,16 @@ internal class PlatformResumePort(
                 trySend(
                     resumeWatchOf(
                         packageName,
-                        watched.values.map { it.packageName to runCatching { it.playbackState?.state }.getOrNull() },
+                        watched.values.map {
+                            it.packageName to
+                                runCatching { it.playbackState?.state }
+                                    .onFailure { e ->
+                                        Log.w(
+                                            TAG,
+                                            "playback state not read for ${it.packageName}: ${e.javaClass.simpleName}",
+                                        )
+                                    }.getOrNull()
+                        },
                     ),
                 )
             }
@@ -65,8 +74,16 @@ internal class PlatformResumePort(
 
             fun rewatch(sessions: List<MediaController>) {
                 val update = reconcileWatchSet(watched, sessions) { it.sessionToken }
-                update.removed.forEach { runCatching { it.unregisterCallback(callback) } }
-                update.added.forEach { runCatching { it.registerCallback(callback) } }
+                update.removed.forEach { controller ->
+                    runCatching { controller.unregisterCallback(callback) }.onFailure {
+                        Log.w(TAG, "callback not removed for ${controller.packageName}: ${it.javaClass.simpleName}")
+                    }
+                }
+                update.added.forEach { controller ->
+                    runCatching { controller.registerCallback(callback) }.onFailure {
+                        Log.w(TAG, "callback not registered for ${controller.packageName}: ${it.javaClass.simpleName}")
+                    }
+                }
                 watched = update.watched
                 publish()
             }
@@ -82,7 +99,12 @@ internal class PlatformResumePort(
             fun release() {
                 context.contentResolver.unregisterContentObserver(accessObserver)
                 runCatching { sessionManager.removeOnActiveSessionsChangedListener(sessionsListener) }
-                watched.values.forEach { runCatching { it.unregisterCallback(callback) } }
+                    .onFailure { Log.w(TAG, "session listener not removed: ${it.javaClass.simpleName}") }
+                watched.values.forEach { controller ->
+                    runCatching { controller.unregisterCallback(callback) }.onFailure {
+                        Log.w(TAG, "callback not removed for ${controller.packageName}: ${it.javaClass.simpleName}")
+                    }
+                }
                 watched = emptyMap()
             }
 
@@ -113,7 +135,13 @@ internal class PlatformResumePort(
                 }
             }.onFailure { Log.w(TAG, "media browser connect failed for $packageName", it) }
                 .getOrNull()
-                ?.let { browser -> BrowserConnection { runCatching { browser.disconnect() } } }
+                ?.let { browser ->
+                    BrowserConnection {
+                        runCatching { browser.disconnect() }.onFailure {
+                            Log.w(TAG, "browser not disconnected for $packageName: ${it.javaClass.simpleName}")
+                        }
+                    }
+                }
         }
 
     override fun dispatchPlayMediaKey() {
@@ -137,6 +165,7 @@ internal class PlatformResumePort(
     // launcher, as the home app, may start activities from the background.
     override fun openApp(packageName: String): Boolean =
         runCatching { context.packageManager.getLaunchIntentForPackage(packageName) }
+            .onFailure { Log.w(TAG, "launch intent lookup failed for $packageName: ${it.javaClass.simpleName}") }
             .getOrNull()
             ?.let { launch ->
                 runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -155,7 +184,8 @@ internal class PlatformResumePort(
                 ).firstOrNull()
                 ?.serviceInfo
                 ?.let { ComponentName(it.packageName, it.name) }
-        }.getOrNull()
+        }.onFailure { Log.w(TAG, "browser service query failed for $packageName: ${it.javaClass.simpleName}") }
+            .getOrNull()
 
     /**
      * Once connected, ask the session to prepare its recent item and play it, in that order, as Android's own

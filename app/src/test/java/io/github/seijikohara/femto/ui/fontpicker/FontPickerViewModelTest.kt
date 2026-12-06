@@ -2,16 +2,15 @@ package io.github.seijikohara.femto.ui.fontpicker
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
-import io.github.seijikohara.femto.data.fonts.FontCatalogSource
-import io.github.seijikohara.femto.data.fonts.FontRepository
 import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.data.fonts.FontSource
 import io.github.seijikohara.femto.data.fonts.GoogleFontFamily
 import io.github.seijikohara.femto.data.fonts.SystemFontFamily
 import io.github.seijikohara.femto.data.fonts.SystemFontSource
 import io.github.seijikohara.femto.testfixtures.FakeFontFaceStore
-import io.github.seijikohara.femto.testfixtures.FakeFontSelectionStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
+import io.github.seijikohara.femto.testfixtures.NoInstalledFonts
+import io.github.seijikohara.femto.testfixtures.fontRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -72,6 +71,22 @@ class FontPickerViewModelTest {
         }
 
     @Test
+    fun `an empty search clears the query and lists the whole catalog again`() =
+        runTest {
+            val viewModel = viewModel(FontSlot.LATIN)
+            viewModel.uiState.test {
+                awaitUntil { it.status == PickerStatus.READY }
+                viewModel.onAction(FontPickerAction.Search("noTO"))
+                awaitUntil { it.query == "noTO" && it.status == PickerStatus.READY }
+
+                viewModel.onAction(FontPickerAction.Search(""))
+
+                val cleared = awaitUntil { it.query.isEmpty() }
+                assertEquals(listOf("Inter", "Noto Sans JP", "Roboto"), cleared.families.map { it.family })
+            }
+        }
+
+    @Test
     fun `a failed download is exposed for the affected family`() =
         runTest {
             val cache = FakeFontFaceStore().apply { failing += "Inter" }
@@ -107,17 +122,15 @@ class FontPickerViewModelTest {
     private fun TestScope.viewModel(
         slot: FontSlot,
         cache: FakeFontFaceStore = FakeFontFaceStore(),
-        systemFontSource: SystemFontSource = SystemFontSource { emptyList() },
+        systemFontSource: SystemFontSource = NoInstalledFonts,
     ): FontPickerViewModel =
         FontPickerViewModel(
             repository =
-                FontRepository(
-                    api = FontCatalogSource { Catalog },
-                    cache = cache,
-                    preferences = FakeFontSelectionStore(),
-                    systemFontSource = systemFontSource,
+                fontRepository(
                     catalogFile = File(tempFolder.root, "catalog.json"),
-                    scope = backgroundScope,
+                    cache = cache,
+                    systemFontSource = systemFontSource,
+                    catalog = Catalog,
                 ),
             slot = slot,
         )

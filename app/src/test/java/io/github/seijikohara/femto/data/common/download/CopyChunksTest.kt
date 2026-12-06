@@ -1,6 +1,10 @@
 package io.github.seijikohara.femto.data.common.download
 
 import io.github.seijikohara.femto.testfixtures.digitBytes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -9,6 +13,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 
 class CopyChunksTest {
     @Test
@@ -38,5 +43,27 @@ class CopyChunksTest {
                     droppedConnection.copyChunks(ByteArrayOutputStream(), limit = 100)
                 }
             assertFalse(failure is FileWriteException)
+        }
+
+    @Test
+    fun `a read that fails once the copy is cancelled is the cancellation`() =
+        runTest {
+            val thrown = CompletableDeferred<Throwable?>()
+            launch {
+                val self = coroutineContext.job
+                // What a read blocked on a call that the cancel cancelled looks like to the copy loop.
+                val cancelledCall =
+                    object : InputStream() {
+                        override fun read(): Int {
+                            self.cancel()
+                            throw IOException("Socket closed")
+                        }
+                    }
+                thrown.complete(
+                    runCatching { cancelledCall.copyChunks(ByteArrayOutputStream(), limit = 100) }.exceptionOrNull(),
+                )
+            }
+
+            assertIs<CancellationException>(thrown.await())
         }
 }

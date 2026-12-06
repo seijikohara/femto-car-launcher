@@ -3,7 +3,10 @@ package io.github.seijikohara.femto.data.weather
 import android.util.Log
 import io.github.seijikohara.femto.data.common.HTTP_TOO_MANY_REQUESTS
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.await
 import io.github.seijikohara.femto.data.common.download.requestTo
+import io.github.seijikohara.femto.data.common.retryAfterMsOrNull
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -24,6 +27,13 @@ private const val FORECAST_PATH = "/weatherapi/locationforecast/2.0/complete"
 // rounds rather than floor-truncates: the term's intent is a precision cap,
 // and rounding stays nearest the actual fix (a ~11 m grid either way).
 private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.4f", value)
+
+/** What one forecast request brought: the [Received] forecast, or a [WeatherOutcome.NoForecast] saying why none. */
+internal sealed interface ForecastResult {
+    data class Received(
+        val forecast: MetForecast,
+    ) : ForecastResult
+}
 
 /**
  * MET Norway Locationforecast 2.0 client. api.met.no is the only free global JSON
@@ -53,6 +63,7 @@ internal class MetNorwayApi(
     // Injectable clock for the Retry-After horizon; epoch millis rather than
     // java.time.Instant so the name never collides with the DTO's nested type.
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     // Epoch-millis horizon announced by a 429 Retry-After; no request leaves
     // before it. Not synchronized: forecast() runs serialized under the
@@ -64,12 +75,12 @@ internal class MetNorwayApi(
     suspend fun forecast(
         latitude: Double,
         longitude: Double,
-    ): MetForecast? =
-        withContext(Dispatchers.IO) {
+    ): ForecastResult =
+        withContext(ioDispatcher) {
             val suppressedUntil = retryAfterUntilMs
             if (suppressedUntil != null && nowMs() < suppressedUntil) {
                 Log.w(TAG, "forecast suppressed by Retry-After for another ${(suppressedUntil - nowMs()) / 1000}s")
-                return@withContext null
+                return@withContext WeatherOutcome.Throttled
             }
             runCatching {
                 val request =
@@ -77,27 +88,22 @@ internal class MetNorwayApi(
                         apiUrl(FORECAST_PATH) + "?lat=${coordinate(latitude)}&lon=${coordinate(longitude)}",
                         userAgent,
                     ).build()
-                client.newCall(request).execute().use { response ->
+                client.newCall(request).await().use { response ->
                     when {
                         response.code == HTTP_TOO_MANY_REQUESTS -> {
-                            // Honour the server's horizon. Absent (or in the
-                            // HTTP-date form, which MET does not use), pacing
+                            // Honour the server's horizon. Absent, negative (or in
+                            // the HTTP-date form, which MET does not use), pacing
                             // falls to the repository's attempt floor alone.
-                            retryAfterUntilMs =
-                                response
-                                    .header("Retry-After")
-                                    ?.trim()
-                                    ?.toLongOrNull()
-                                    ?.let { nowMs() + it * 1000 }
+                            retryAfterUntilMs = response.retryAfterMsOrNull()?.let { nowMs() + it }
                             Log.w(TAG, "forecast HTTP 429; Retry-After horizon ${retryAfterUntilMs ?: "unset"}")
-                            null
+                            WeatherOutcome.Throttled
                         }
 
                         !response.isSuccessful -> {
                             // Status only; a sustained non-2xx (e.g. a 403 UA or
                             // coordinate rejection) is diagnosable instead of silent.
                             Log.w(TAG, "forecast HTTP ${response.code}")
-                            null
+                            WeatherOutcome.Refused(response.code)
                         }
 
                         else -> {
@@ -107,7 +113,7 @@ internal class MetNorwayApi(
                             if (response.code == HttpURLConnection.HTTP_NOT_AUTHORITATIVE) {
                                 Log.w(TAG, "forecast served with 203 — beta/deprecated product")
                             }
-                            LenientJson.decodeFromString<MetForecast>(response.body.string())
+                            ForecastResult.Received(LenientJson.decodeFromString<MetForecast>(response.body.string()))
                         }
                     }
                 }
@@ -116,7 +122,7 @@ internal class MetNorwayApi(
                 // propagates instead of logging as a phantom outage.
                 if (it is CancellationException) throw it
                 Log.w(TAG, "forecast failed", it)
-            }.getOrNull()
+            }.getOrElse { WeatherOutcome.Failed(it.javaClass.simpleName) }
         }
 }
 

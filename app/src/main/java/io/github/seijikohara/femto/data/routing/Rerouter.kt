@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.routing
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Log
 import io.github.seijikohara.femto.data.common.ProcessSingleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.math.roundToInt
+
+private const val TAG = "Rerouter"
 
 /**
  * The least time from the end of one reroute of a session to the start of the next. A vehicle that drives off the road
@@ -214,6 +217,7 @@ internal class Rerouter(
                 throw e
             } catch (e: Exception) {
                 // An uncaught failure here would end the launcher's process, which runs the home screen.
+                Log.w(TAG, "reroute search failed: ${e.javaClass.simpleName}")
                 RouteResult.Failed(e.message ?: e.toString())
             }
         mutableStats.update { stats ->

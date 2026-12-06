@@ -1,6 +1,8 @@
 package io.github.seijikohara.femto.data.fonts
 
 import android.util.Log
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val TAG = "FontCache"
@@ -30,6 +32,7 @@ internal sealed interface CachedFont {
 internal class FontCache(
     private val root: File,
     private val api: GoogleFontsApi,
+    private val ioDispatcher: CoroutineDispatcher,
 ) {
     /** Return the on-disk font for [family] without touching the network. */
     fun cachedFontOrNull(family: String): CachedFont? {
@@ -56,7 +59,7 @@ internal class FontCache(
      * download yields null so the caller falls back to the system font.
      */
     suspend fun ensure(family: String): CachedFont? =
-        cachedFontOrNull(family) ?: run {
+        withContext(ioDispatcher) { cachedFontOrNull(family) } ?: run {
             when (val plan = api.plan(family)) {
                 is FontDownloadPlan.Variable -> downloadVariable(family, plan)
                 is FontDownloadPlan.Static -> downloadStatic(family, plan)
@@ -65,10 +68,11 @@ internal class FontCache(
         }
 
     /**
-     * Delete the cached directories of every family outside [keep].
-     * [alsoProtect] shields families whose download is still in flight — a fast
-     * re-selection cancels the previous resolve pass mid-download, and evicting
-     * its directory here would delete the file the cancelled pass is writing.
+     * Delete the cached directories of every family outside [keep], and outside
+     * [alsoProtect]: a guard, kept, for a family whose download could still be
+     * writing. FontRepository passes the families it is downloading, which is
+     * none in practice: it cancels a superseded resolve pass and joins it, so
+     * that pass's download has stopped, before the next pass evicts.
      */
     fun evictExcept(
         keep: Collection<String>,

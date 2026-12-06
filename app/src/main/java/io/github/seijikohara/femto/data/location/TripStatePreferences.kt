@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.seijikohara.femto.data.common.catchIoAsDefaults
 import io.github.seijikohara.femto.data.common.editOrLog
+import io.github.seijikohara.femto.data.common.resetOnCorruption
 import io.github.seijikohara.femto.data.common.setOrRemove
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -57,8 +58,14 @@ internal interface TripStateStore {
 
 // Deliberately its own DataStore file, NOT location_preferences: the Settings
 // section reset clears that store wholesale, and resetting location *settings*
-// must never wipe the running odometer.
-private val Context.tripStateDataStore: DataStore<Preferences> by preferencesDataStore(name = "trip_state")
+// must never wipe the running odometer. Internal (not private):
+// TripStatePreferencesTest damages the file under this name.
+internal const val TRIP_STATE_STORE_NAME = "trip_state"
+
+private val Context.tripStateDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = TRIP_STATE_STORE_NAME,
+    corruptionHandler = resetOnCorruption(TAG),
+)
 
 // A total the odometer can never legitimately hold. The store is written
 // through on every accepted fix, so a poisoned value outlives the fix that

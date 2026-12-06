@@ -1,7 +1,10 @@
 package io.github.seijikohara.femto.data.weather
 
 import android.location.Location
+import android.util.Log
 import io.github.seijikohara.femto.data.clock.ClockTick
+import io.github.seijikohara.femto.data.common.runCatchingExceptionsUnlessCancelled
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
+private const val TAG = "WeatherRepository"
+
 internal class WeatherRepository(
     private val api: MetNorwayApi,
     private val locationFlow: Flow<Location?>,
@@ -27,6 +32,10 @@ internal class WeatherRepository(
     // mounted as car nav crosses borders) — a captured ZoneId would keep grouping
     // by the old zone until the process dies (mirrors ClockRepository).
     private val zoneProvider: () -> ZoneId = ZoneId::systemDefault,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    // Where each refresh's outcome goes: the process-wide record the
+    // diagnostics report reads; a test passes its own.
+    private val record: (WeatherAttempt) -> Unit = WeatherAttempts::record,
 ) {
     // Serialises refresh: merge() lets the location and clock upstreams reach
     // refresh concurrently on the IO pool, and an unguarded check-fetch-write
@@ -52,13 +61,22 @@ internal class WeatherRepository(
             // is empty; combine would stall until the clock emitted at least once.
             clockFlow.map { latest.value },
         ).map { location -> refresh(location) }
-            .flowOn(Dispatchers.IO)
+            .flowOn(ioDispatcher)
 
     // The cached fallback is read inside [mutex] alongside refreshLocked, so a
     // concurrent writer can never race it — rather than reading cached unlocked
     // at the call site.
     private suspend fun refresh(location: Location?): WeatherSnapshot? =
-        mutex.withLock { location?.let { refreshLocked(it) } ?: cached }
+        mutex.withLock {
+            if (location != null) {
+                refreshLocked(location)
+            } else {
+                // Only until the first attempt: after it, a lost fix leaves the
+                // last attempt's outcome in the report.
+                if (lastAttemptAt == null) recordOutcome(WeatherOutcome.NoFix, clock.instant())
+                cached
+            }
+        }
 
     // Runs under [mutex]: the throttle read, network call, and cache write must
     // be one atomic step or two near-simultaneous ticks both pass shouldRefetch.
@@ -66,14 +84,33 @@ internal class WeatherRepository(
         if (!shouldRefetch(location)) return cached
         // Record the attempt before the network call so a failing call still
         // throttles subsequent outage retries via MIN_RETRY_INTERVAL.
-        lastAttemptAt = clock.instant()
-        val forecast = api.forecast(location.latitude, location.longitude) ?: return cached
+        val attemptAt = clock.instant()
+        lastAttemptAt = attemptAt
+        val forecast =
+            when (val result = api.forecast(location.latitude, location.longitude)) {
+                is ForecastResult.Received -> result.forecast
+                is WeatherOutcome.NoForecast -> return cached.also { recordOutcome(result, attemptAt) }
+            }
         // One read per refresh so the whole snapshot (sun times plus the hourly
         // and daily grouping) uses a single consistent zone.
-        cached = forecast.toSnapshot(location, zone = zoneProvider(), now = clock.instant()) ?: return cached
+        // A decoded answer can still hold a value the mapping cannot place (a
+        // timestamp past the last year a local date holds); it ends as a failed
+        // fetch does, instead of ending the weather flow for good.
+        cached = runCatchingExceptionsUnlessCancelled {
+            forecast.toSnapshot(location, zone = zoneProvider(), now = clock.instant())
+        }.getOrElse { error ->
+            Log.w(TAG, "forecast mapping failed: ${error.javaClass.simpleName}")
+            return cached.also { recordOutcome(WeatherOutcome.Failed(error.javaClass.simpleName), attemptAt) }
+        } ?: return cached.also { recordOutcome(WeatherOutcome.Failed(NO_USABLE_ENTRY), attemptAt) }
         lastFetchLocation = location
+        recordOutcome(WeatherOutcome.Fetched, attemptAt)
         return cached
     }
+
+    private fun recordOutcome(
+        outcome: WeatherOutcome,
+        attemptAt: Instant,
+    ) = record(WeatherAttempt(outcome, attemptAt.toEpochMilli()))
 
     private fun shouldRefetch(location: Location): Boolean {
         // Attempt floor first, regardless of cache state. When it only guarded
@@ -100,5 +137,9 @@ internal class WeatherRepository(
         // traffic minimal (a refetch is usually a cheap 304).
         val MIN_RETRY_INTERVAL: Duration = Duration.ofMinutes(1)
         const val REFRESH_DISTANCE_M = 5_000f
+
+        // The cause recorded for an answer that decodes but carries no current
+        // temperature: nothing failed with an exception, yet the card stays empty.
+        const val NO_USABLE_ENTRY = "no usable forecast entry"
     }
 }
