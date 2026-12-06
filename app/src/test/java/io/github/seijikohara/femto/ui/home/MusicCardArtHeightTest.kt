@@ -3,15 +3,15 @@ package io.github.seijikohara.femto.ui.home
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import io.github.seijikohara.femto.data.music.MusicCardState
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
+import io.github.seijikohara.femto.testfixtures.unmergedBoundsOf
 import io.github.seijikohara.femto.ui.home.components.MUSIC_ART_TAG
 import io.github.seijikohara.femto.ui.home.components.MUSIC_META_TAG
 import io.github.seijikohara.femto.ui.home.components.MusicCard
@@ -39,7 +39,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class MusicCardArtHeightTest {
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -69,16 +69,11 @@ class MusicCardArtHeightTest {
         composeTestRule.waitForIdle()
     }
 
-    // The card merges its descendants' semantics (the whole card is one clickable
-    // node), so the tagged children exist only in the unmerged tree.
-    private fun bounds(tag: String) =
-        composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    private fun artHeight(): Dp = composeTestRule.unmergedBoundsOf(MUSIC_ART_TAG).height
 
-    private fun artHeight(): Dp = bounds(MUSIC_ART_TAG).height
+    private fun artWidth(): Dp = composeTestRule.unmergedBoundsOf(MUSIC_ART_TAG).width
 
-    private fun artWidth(): Dp = bounds(MUSIC_ART_TAG).width
-
-    private fun metaHeight(): Dp = bounds(MUSIC_META_TAG).height
+    private fun metaHeight(): Dp = composeTestRule.unmergedBoundsOf(MUSIC_META_TAG).height
 
     private fun assertMatchesMeta(tolerance: Dp = 2.dp) {
         val art = artHeight()

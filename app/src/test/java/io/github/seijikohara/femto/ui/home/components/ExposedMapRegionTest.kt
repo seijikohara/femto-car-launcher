@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
  * the dock on the other), and no lower than the middle of the upper half where the bottom reserve passes the middle.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w1200dp-h700dp-mdpi")
+@Config(qualifiers = "w1200dp-h700dp-mdpi")
 class ExposedMapRegionTest {
     @get:Rule
     val rule = createComposeRule()

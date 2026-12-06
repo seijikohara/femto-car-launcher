@@ -4,9 +4,11 @@ import android.content.ComponentName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.apps.AppEntry
@@ -19,10 +21,12 @@ import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.routing.RouteConditions
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.destination.DestinationPanel
 import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.LastFix
@@ -30,6 +34,7 @@ import io.github.seijikohara.femto.ui.destination.RenameDraft
 import io.github.seijikohara.femto.ui.destination.RouteStep
 import io.github.seijikohara.femto.ui.drawer.AppDrawerUiState
 import io.github.seijikohara.femto.ui.drawer.AppsPanel
+import io.github.seijikohara.femto.ui.home.components.CalendarCard
 import io.github.seijikohara.femto.ui.home.components.CalendarPanel
 import io.github.seijikohara.femto.ui.home.components.WeatherPanel
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -45,16 +50,16 @@ import java.time.LocalTime
 
 /**
  * Calendar / weather maximize-panel goldens across a head-unit landscape and a
- * portrait geometry. Same recording flow as the music panel: goldens are
+ * portrait geometry, plus the calendar card with its colour bars. Same
+ * recording flow as the music panel: goldens are
  * recorded on CI and committed from the artifact (macOS and Linux anti-alias
  * differently, so a local record would not match the CI runner).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class PanelScreenshotTest {
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun calendar_panel_head_unit() =
         capture("calendar-panel-head-unit-853x512") {
             CalendarPanel(
@@ -67,7 +72,7 @@ class PanelScreenshotTest {
         }
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun calendar_panel_portrait() =
         capture("calendar-panel-portrait-412x915") {
             CalendarPanel(
@@ -84,7 +89,7 @@ class PanelScreenshotTest {
     // over the glass rather than Material roles that follow the theme. Weather
     // and apps already have a dark golden; the calendar was the gap.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun calendar_panel_head_unit_dark() =
         capture("calendar-panel-head-unit-853x512-dark", darkTheme = true) {
             CalendarPanel(
@@ -96,8 +101,23 @@ class PanelScreenshotTest {
             )
         }
 
+    // The card's colour-bar path, which lays its event rows out apart from the
+    // panel's: each bar spans its title's lines, and the time shares the
+    // title's left edge.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun calendar_card_colour_bars_head_unit() =
+        capture("calendar-card-head-unit-853x512-colour-bars") {
+            CalendarCard(
+                snapshot = COLOURED_CALENDAR,
+                is24Hour = true,
+                onExpand = {},
+                modifier = Modifier.width(CALENDAR_CARD_WIDTH),
+            )
+        }
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun weather_panel_head_unit() =
         capture("weather-panel-head-unit-853x512") {
             WeatherPanel(
@@ -112,7 +132,7 @@ class PanelScreenshotTest {
         }
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun weather_panel_portrait() =
         capture("weather-panel-portrait-412x915") {
             WeatherPanel(
@@ -130,7 +150,7 @@ class PanelScreenshotTest {
     // (temperature ramp, precipitation blue, UV scale) that the light-theme
     // goldens above never exercise.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun weather_panel_head_unit_dark() =
         capture("weather-panel-head-unit-853x512-dark", darkTheme = true) {
             WeatherPanel(
@@ -149,15 +169,15 @@ class PanelScreenshotTest {
     // them collapsed to a single line. Head-unit + portrait geometries, plus a
     // dark variant (the grid/dock render over the dark glass chrome).
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun apps_panel_head_unit() = capture("apps-panel-head-unit-853x512") { AppsPanelSample() }
 
     @Test
-    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun apps_panel_portrait() = capture("apps-panel-portrait-412x915") { AppsPanelSample() }
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun apps_panel_head_unit_dark() =
         capture("apps-panel-head-unit-853x512-dark", darkTheme = true) { AppsPanelSample() }
 
@@ -167,14 +187,14 @@ class PanelScreenshotTest {
     // panel's body over. The tests run the stable build, where routing is off,
     // so the state turns it on explicitly.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_route_head_unit() =
         capture("destination-panel-head-unit-853x512-route") {
             DestinationPanelSample(RouteStep.Idle, conditions = RouteConditions(avoidTolls = true))
         }
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_route_download_head_unit() =
         capture("destination-panel-head-unit-853x512-route-download") {
             DestinationPanelSample(RouteStep.ConfirmDownload(bytes = 48_200_000L))
@@ -183,7 +203,7 @@ class PanelScreenshotTest {
     // The panel a long press on the map opens: the picked point in place of
     // the search, with Open in maps app and Show route.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_map_point_head_unit() =
         capture("destination-panel-head-unit-853x512-map-point") {
             DestinationPanelSample(RouteStep.Idle, pickedPoint = PlaceTarget.Point(35.658581, 139.745433))
@@ -192,7 +212,7 @@ class PanelScreenshotTest {
     // A place another app sent: a point with the name it came with, shown over its coordinates; and a share the
     // launcher could not read a place from, which says so under the search field.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_received_point_head_unit() =
         capture("destination-panel-head-unit-853x512-received-point") {
             DestinationPanelSample(
@@ -203,7 +223,7 @@ class PanelScreenshotTest {
         }
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_received_unreadable_head_unit() =
         capture("destination-panel-head-unit-853x512-received-unreadable") {
             DestinationPanelSample(RouteStep.Idle, query = "", receivedUnreadable = true)
@@ -212,7 +232,7 @@ class PanelScreenshotTest {
     // Saved places the driver named: a typed place and a saved point carry a name over the line that says what they
     // were saved as, next to one that was never named, each row with its route, rename and delete buttons.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_named_places_head_unit() =
         capture("destination-panel-head-unit-853x512-named-places") {
             DestinationPanelSample(RouteStep.Idle, places = NamedPlaces)
@@ -222,7 +242,7 @@ class PanelScreenshotTest {
     // place starts with its name selected; an unnamed one (the dark capture) with an empty field that shows what it
     // was saved as.
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_rename_head_unit() =
         capture("destination-panel-head-unit-853x512-rename") {
             DestinationPanelSample(
@@ -233,7 +253,7 @@ class PanelScreenshotTest {
         }
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun destination_panel_rename_head_unit_dark() =
         capture("destination-panel-head-unit-853x512-rename-dark", darkTheme = true) {
             DestinationPanelSample(RouteStep.Idle, places = NamedPlaces, renaming = RenameDraft(id = 3L, text = ""))
@@ -312,6 +332,9 @@ class PanelScreenshotTest {
     }
 
     private companion object {
+        // A card wide enough that the titles wrap only where they are long.
+        val CALENDAR_CARD_WIDTH = 320.dp
+
         val DefaultPlaces =
             listOf(
                 fakeSavedPlace(id = 1L, label = "Office", target = PlaceTarget.Query("1st & Pike, Seattle")),
@@ -383,7 +406,7 @@ class PanelScreenshotTest {
         darkTheme: Boolean = false,
         content: @Composable () -> Unit,
     ) {
-        captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+        captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             FemtoTheme(darkTheme = darkTheme) {
                 if (darkTheme) {
                     // The glass panel is translucent; the light captures read fine

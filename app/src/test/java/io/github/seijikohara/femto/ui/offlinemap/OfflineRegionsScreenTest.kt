@@ -47,7 +47,7 @@ import kotlin.test.assertFalse
  * pins these.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h1600dp")
+@Config(qualifiers = "w853dp-h1600dp")
 class OfflineRegionsScreenTest {
     @get:Rule
     val rule = createComposeRule()
@@ -84,6 +84,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText(context.getString(R.string.offline_regions_limit)).performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.OpenStorageLimit), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -103,6 +104,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText(context.getString(R.string.offline_regions_download_cancel)).performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.CancelDownload), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -133,6 +135,7 @@ class OfflineRegionsScreenTest {
             listOf(OfflineRegionsAction.ResumeDownload, OfflineRegionsAction.CancelDownload),
             actions,
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -197,6 +200,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText(context.getString(R.string.offline_regions_download_dismiss)).performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.DismissDownload), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -225,6 +229,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText(context.getString(R.string.offline_regions_add)).assertIsEnabled().performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.AddRegion), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -254,6 +259,7 @@ class OfflineRegionsScreenTest {
             .performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.DeleteRegion("berlin")), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -284,6 +290,7 @@ class OfflineRegionsScreenTest {
             listOf(OfflineRegionsAction.PickRegion("bayern"), OfflineRegionsAction.OpenRegion("europe")),
             actions,
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -321,6 +328,7 @@ class OfflineRegionsScreenTest {
             listOf(OfflineRegionsAction.PickRegion("germany"), OfflineRegionsAction.Back),
             actions,
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -348,6 +356,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText("Germany").assertHasNoClickAction().performClick()
 
         assertEquals(emptyList(), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -381,6 +390,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText(context.getString(R.string.offline_regions_picker_retry)).performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.RetryCatalog), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -424,6 +434,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText(context.getString(R.string.offline_regions_save)).performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.ConfirmSave), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -449,6 +460,7 @@ class OfflineRegionsScreenTest {
         rule.onNodeWithText(context.getString(R.string.offline_regions_change_limit)).performClick()
 
         assertEquals(listOf<OfflineRegionsAction>(OfflineRegionsAction.ChangeLimit), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -461,6 +473,7 @@ class OfflineRegionsScreenTest {
             listOf<OfflineRegionsAction>(OfflineRegionsAction.SetStorageLimit(OfflineStorageLimit.GB_10)),
             actions,
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -483,6 +496,7 @@ class OfflineRegionsScreenTest {
             .performClick()
 
         assertEquals(1, opened)
+        rule.waitForIdle()
     }
 
     @Test

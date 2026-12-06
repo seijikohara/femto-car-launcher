@@ -1,16 +1,15 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeHomeUiState
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -38,30 +37,29 @@ import kotlin.test.assertNotNull
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class WeatherMetricFitTest {
     @get:Rule
     val rule = createComposeRule()
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun a_two_digit_amount_keeps_its_millimetres() = assertReadsInFull("12.4 mm", mm = 12.4)
 
     @Test
-    @Config(qualifiers = "w800dp-h480dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.FLOOR_800X480)
     fun the_narrowest_head_unit_keeps_its_millimetres() = assertReadsInFull("12.4 mm", mm = 12.4)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun an_imperial_amount_keeps_its_inches() =
         assertReadsInFull("0.49 in", mm = 12.4, speedUnit = SpeedUnit.MILES_PER_HOUR)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun a_raised_font_size_keeps_the_unit() = assertReadsInFull("12.4 mm", mm = 12.4, fontBaseSizeSp = 20)
 
     @Test
-    @Config(qualifiers = "w853dp-h512dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun the_wind_reading_keeps_its_unit() {
         // The other slot that carries a worded unit, and the one that has to stay
         // intact while the precipitation fix moves the shared Metric composable.
@@ -109,7 +107,7 @@ class WeatherMetricFitTest {
     ) {
         rule.setContent {
             FemtoTheme(fontBaseSizeSp = fontBaseSizeSp) {
-                DashboardScaffold(
+                TestDashboard(
                     // No published probability: MET carries one only inside its Nordic
                     // domain, and the amount is what the rest of the world reads.
                     uiState =
@@ -120,15 +118,7 @@ class WeatherMetricFitTest {
                                     precipitationMm = mm,
                                 ),
                         ),
-                    is24Hour = true,
-                    showClockSeconds = true,
                     speedUnit = speedUnit,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(),
-                    glassConfig = GlassConfig(),
-                    onAction = {},
-                    modifier = Modifier.fillMaxSize(),
                     // Nothing behind the glass: the card geometry under test is
                     // unaffected by the map, and an empty surface keeps Robolectric
                     // away from the WebView shadow.

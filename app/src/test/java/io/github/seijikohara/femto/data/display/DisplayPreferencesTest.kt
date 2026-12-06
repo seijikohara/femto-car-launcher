@@ -11,14 +11,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class DisplayPreferencesTest {
     // The displayDataStore delegate is a process-wide singleton bound to the
     // first Application's filesDir, while Robolectric hands each test method a

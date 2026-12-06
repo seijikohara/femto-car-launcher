@@ -30,6 +30,7 @@ import io.github.seijikohara.femto.data.places.MAX_PLACE_NAME_LENGTH
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -49,7 +50,7 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class DestinationPanelTest {
     // The activity rule's form, so a test can recreate the activity as a
     // configuration change does.
@@ -122,6 +123,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Avoid tolls").performScrollTo().performClick()
 
         assertEquals(listOf<DestinationAction>(DestinationAction.SetAvoidTolls(on = true)), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -185,6 +187,7 @@ class DestinationPanelTest {
             ),
             actions,
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -192,6 +195,7 @@ class DestinationPanelTest {
         setPanel(stationary = true)
         rule.onNodeWithContentDescription("Delete Office").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.DeletePlace(office.id)), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -205,6 +209,7 @@ class DestinationPanelTest {
         setPanel(stationary = true)
         rule.onNodeWithContentDescription("Rename Office").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.StartRename(office.id)), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -240,6 +245,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Mum's (new) place").performClick()
 
         assertEquals(listOf(home.target to "Mum's (new) place"), handoffs)
+        rule.waitForIdle()
     }
 
     @Test
@@ -370,7 +376,7 @@ class DestinationPanelTest {
 
     // The buttons beside the place at 800x480 and Display size MEDIUM, the narrowest geometry the app supports.
     @Test
-    @Config(qualifiers = "w800dp-h480dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.FLOOR_800X480)
     fun at_800x480_a_row_keeps_route_rename_and_delete_beside_the_text() {
         setPanel(stationary = true, routeAvailable = true)
 
@@ -398,7 +404,7 @@ class DestinationPanelTest {
     }
 
     @Test
-    @Config(qualifiers = "w800dp-h480dp-mdpi")
+    @Config(qualifiers = DashboardGeometries.FLOOR_800X480)
     fun at_800x480_the_rename_field_keeps_save_and_cancel_beside_it() {
         setPanel(stationary = true, renaming = RenameDraft(office.id, "Work"))
 
@@ -451,6 +457,7 @@ class DestinationPanelTest {
         rule.onNodeWithTag(DESTINATION_RENAME_TEST_TAG).performTextInput("Work")
 
         assertEquals(listOf<DestinationAction>(DestinationAction.RenameChanged("Work")), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -460,6 +467,7 @@ class DestinationPanelTest {
         rule.onNodeWithTag(DESTINATION_RENAME_TEST_TAG).performImeAction()
 
         assertEquals(listOf<DestinationAction>(DestinationAction.SaveRename), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -470,6 +478,7 @@ class DestinationPanelTest {
         rule.onNodeWithContentDescription("Cancel renaming").performClick()
 
         assertEquals(listOf(DestinationAction.SaveRename, DestinationAction.CancelRename), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -477,6 +486,7 @@ class DestinationPanelTest {
         setPanel(stationary = false)
         rule.onNodeWithText("Home").performClick()
         assertEquals(listOf(home.target to "Home"), handoffs)
+        rule.waitForIdle()
     }
 
     @Test
@@ -484,6 +494,7 @@ class DestinationPanelTest {
         setPanel(stationary = false)
         rule.onNodeWithContentDescription("Microphone").performClick()
         assertEquals(1, micTaps)
+        rule.waitForIdle()
     }
 
     @Test
@@ -491,6 +502,7 @@ class DestinationPanelTest {
         setPanel(stationary = false, query = "  Central Station ")
         rule.onNodeWithText("Open in maps app").performScrollTo().performClick()
         assertEquals(listOf<Pair<PlaceTarget, String>>(PlaceTarget.Query("Central Station") to ""), handoffs)
+        rule.waitForIdle()
     }
 
     @Test
@@ -504,6 +516,7 @@ class DestinationPanelTest {
         setPanel(stationary = false)
         rule.onNodeWithContentDescription("Open maps app").performClick()
         assertEquals(1, mapsOpens)
+        rule.waitForIdle()
     }
 
     @Test
@@ -574,6 +587,7 @@ class DestinationPanelTest {
         // The launch can pause the activity before the panel's exit disposes
         // it, so the cancel must come first.
         assertEquals(listOf(DestinationAction.CancelListening.toString(), "navigate Home"), order)
+        rule.waitForIdle()
     }
 
     @Test
@@ -587,6 +601,7 @@ class DestinationPanelTest {
         setPanel(stationary = true, query = "Central Station", handOffAvailable = false)
         rule.onNodeWithTag(DESTINATION_QUERY_TEST_TAG).performImeAction()
         assertEquals(emptyList(), handoffs)
+        rule.waitForIdle()
     }
 
     @Test
@@ -594,6 +609,7 @@ class DestinationPanelTest {
         setPanel(stationary = true, handOffAvailable = false)
         rule.onNodeWithText("Home").performClick()
         assertEquals(emptyList(), handoffs)
+        rule.waitForIdle()
     }
 
     @Test
@@ -617,6 +633,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Open in maps app").performScrollTo().performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.CancelListening), actions)
         assertEquals(listOf<Pair<PlaceTarget, String>>(PlaceTarget.Query("Central Station") to ""), handoffs)
+        rule.waitForIdle()
     }
 
     // --- Route preview (issue #389 phase 3) -----------------------------------
@@ -636,6 +653,7 @@ class DestinationPanelTest {
             DestinationAction.RouteTo(PlaceTarget.Query("Imabari"), origin = FIX),
             actions.last(),
         )
+        rule.waitForIdle()
     }
 
     @Test
@@ -643,6 +661,7 @@ class DestinationPanelTest {
         setPanel(stationary = false, routeAvailable = true)
         rule.onNodeWithContentDescription("Show route to Home").performClick()
         assertEquals(DestinationAction.RouteTo(home.target, origin = FIX), actions.last())
+        rule.waitForIdle()
     }
 
     @Test
@@ -659,6 +678,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("brouter.de, built from OpenStreetMap", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Download").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.ConfirmDownload), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -667,6 +687,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("The route took too long to compute. Try a closer destination.").assertIsDisplayed()
         rule.onNodeWithText("OK").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.DismissRoute), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -675,6 +696,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Finding your position…").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.DismissRoute), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -696,6 +718,7 @@ class DestinationPanelTest {
         )
         rule.onNodeWithText("Download again").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.DownloadAgain), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -757,6 +780,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Update").performClick()
 
         assertEquals(listOf(DestinationAction.UseStoredData, DestinationAction.ConfirmDownload), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -772,6 +796,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Cancel").performClick()
 
         assertEquals(listOf<DestinationAction>(DestinationAction.DismissRoute), actions)
+        rule.waitForIdle()
     }
 
     // --- a point picked on the map ---------------------------------------------
@@ -791,6 +816,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Open in maps app").performClick()
 
         assertEquals(listOf<Pair<PlaceTarget, String>>(PICKED to ""), handoffs)
+        rule.waitForIdle()
     }
 
     @Test
@@ -800,6 +826,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Show route").performClick()
 
         assertEquals(DestinationAction.RouteTo(PICKED, FIX), actions.last())
+        rule.waitForIdle()
     }
 
     @Test
@@ -824,6 +851,7 @@ class DestinationPanelTest {
         rule.onNodeWithText("Search instead").performScrollTo().performClick()
 
         assertEquals(DestinationAction.ClearPickedPoint, actions.last())
+        rule.waitForIdle()
     }
 
     @Test

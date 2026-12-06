@@ -7,7 +7,6 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -28,7 +27,6 @@ import kotlin.test.assertTrue
  * dropping either would change what the HOME button does.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class LauncherActivityManifestTest {
     private val activityInfo: ActivityInfo
         get() =

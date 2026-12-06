@@ -2,16 +2,13 @@ package io.github.seijikohara.femto.ui.routingdata
 
 import io.github.seijikohara.femto.data.routing.InstalledRoutingTile
 import io.github.seijikohara.femto.testfixtures.FakeRoutingDataPort
-import kotlinx.coroutines.Dispatchers
+import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,15 +19,8 @@ import kotlin.test.assertTrue
 class RoutingDataViewModelTest {
     private val port = FakeRoutingDataPort(listOf(WEST, EAST))
 
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
+    @get:Rule
+    val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())
 
     // uiState is shared WhileUiSubscribed, so every test holds a subscriber the way the sheet does.
     private fun TestScope.subscribedViewModel(): RoutingDataViewModel =

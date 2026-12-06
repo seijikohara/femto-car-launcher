@@ -19,7 +19,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -29,7 +28,6 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class InstallStatusReceiverTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val verdicts = FakeInstallVerdicts()

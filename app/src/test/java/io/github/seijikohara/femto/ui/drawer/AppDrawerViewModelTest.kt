@@ -1,14 +1,11 @@
 package io.github.seijikohara.femto.ui.drawer
 
 import app.cash.turbine.test
-import kotlinx.coroutines.Dispatchers
+import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -18,15 +15,8 @@ import kotlin.test.assertIs
 // icon needs an Android runtime).
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppDrawerViewModelTest {
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
+    @get:Rule
+    val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())
 
     @Test
     fun `refresh emits content when the query succeeds`() =

@@ -8,7 +8,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.IOException
 import kotlin.test.assertEquals
 
@@ -16,7 +15,6 @@ import kotlin.test.assertEquals
 // Robolectric hands each test method a fresh Application, so the round trip lives in one test method (as in
 // CalendarPreferencesTest).
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class RoutePreferencesTest {
     @Test
     fun `each update changes the stored conditions it names, starting from none`() =

@@ -177,9 +177,9 @@ jobs:
           # only be refused.
           cache-disabled: true
 
-      # 960 dashboard renders (12 geometries × 5 sizes × 2 themes × 2 driver
-      # sides × 4 dock positions) via Roborazzi; category-gated, so this
-      # workflow is the only place the full set is ever rendered.
+      # The full matrix of dashboard renders (CatalogMatrix.kt defines its axes)
+      # via Roborazzi; category-gated, so this workflow is the only place the
+      # full set is ever rendered.
       - name: Render the screenshot catalog (stable)
         working-directory: .
         run: ./gradlew :app:generateCatalog --stacktrace

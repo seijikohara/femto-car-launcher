@@ -60,6 +60,15 @@ class WebMapPageTest {
         )
     }
 
+    @Test fun `control characters and line terminators in a url become unicode escapes`() {
+        // A user-typed URL must stay one string literal: a raw control
+        // character or line terminator would break the script around it.
+        assertEquals(
+            "\"https://example.test/s.json?a=1\\u000ab\\u0001c\\u2028d\\u2029e\"",
+            "https://example.test/s.json?a=1\nb\u0001c d e".toJsStringLiteral(),
+        )
+    }
+
     @Test fun `tile hosts put the override first and the build default behind it`() {
         assertEquals(
             listOf("https://tiles.example.test", "https://tiles.openfreemap.org"),
@@ -255,6 +264,60 @@ class WebMapPageTest {
         googleMapsBackend = false,
         customStyleActive = customStyleActive,
         fatalDetail = fatalDetail,
+    )
+
+    // Every input together, so the order of the checks shows: a renderer
+    // give-up wins over everything, and a missing key wins over the fatal the
+    // blank key makes the Google page report.
+    @Test fun `the notice follows the precedence of its inputs`() {
+        val unreachable = "tile-host-unreachable: AJAXError: Failed to fetch (0): https://tiles.openfreemap.org/planet"
+        val googleUnreachable = "backend-load-failed: The Google Maps JavaScript API could not load."
+        val refused = "tile-host-rejected: AJAXError: Forbidden (403): https://tiles.example.test/planet"
+        val rendererGone = LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint)
+        val noKey = LiveMapNoticeText(R.string.map_googlemaps_no_key, R.string.map_googlemaps_no_key_hint)
+        val googleFailed = LiveMapNoticeText(R.string.map_googlemaps_failed, R.string.map_googlemaps_failed_hint)
+        val customStyle = LiveMapNoticeText(R.string.map_custom_style_failed, R.string.map_custom_style_failed_hint)
+        val unavailable = LiveMapNoticeText(R.string.map_live_data_unavailable, R.string.map_live_data_unavailable_hint)
+        val dataRefused = LiveMapNoticeText(R.string.map_live_data_refused, R.string.map_live_data_refused_hint)
+        val initFailed = LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint)
+        listOf(
+            NoticeRow(gaveUp = true, fatal = null) to rendererGone,
+            NoticeRow(gaveUp = true, fatal = unreachable) to rendererGone,
+            NoticeRow(gaveUp = true, keyMissing = true, google = true, custom = true, fatal = googleUnreachable) to
+                rendererGone,
+            NoticeRow(keyMissing = true, google = true, fatal = null) to noKey,
+            NoticeRow(keyMissing = true, google = true, fatal = googleUnreachable) to noKey,
+            NoticeRow(keyMissing = true, google = true, custom = true, fatal = "google-maps-auth") to noKey,
+            NoticeRow(google = true, fatal = null) to googleFailed,
+            NoticeRow(google = true, fatal = googleUnreachable) to googleFailed,
+            NoticeRow(google = true, custom = true, fatal = unreachable) to googleFailed,
+            NoticeRow(custom = true, fatal = null) to customStyle,
+            NoticeRow(custom = true, fatal = refused) to customStyle,
+            NoticeRow(fatal = unreachable) to unavailable,
+            NoticeRow(fatal = refused) to dataRefused,
+            NoticeRow(fatal = "no-webgl-context") to initFailed,
+            NoticeRow(fatal = null) to initFailed,
+        ).forEach { (row, expected) ->
+            assertEquals(
+                expected,
+                liveMapNoticeText(
+                    rendererGaveUp = row.gaveUp,
+                    googleMapsKeyMissing = row.keyMissing,
+                    googleMapsBackend = row.google,
+                    customStyleActive = row.custom,
+                    fatalDetail = row.fatal,
+                ),
+                row.toString(),
+            )
+        }
+    }
+
+    private data class NoticeRow(
+        val gaveUp: Boolean = false,
+        val keyMissing: Boolean = false,
+        val google: Boolean = false,
+        val custom: Boolean = false,
+        val fatal: String?,
     )
 
     @Test fun `a failure is a network failure only by its leading kind`() {

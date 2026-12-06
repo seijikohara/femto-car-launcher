@@ -18,7 +18,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
@@ -35,7 +34,6 @@ import kotlin.test.assertEquals
  * idle composition.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
-@Config(sdk = [33])
 internal class WavyProgressTest(
     private val tier: MotionTier,
     private val expectedAmplitudeScale: Float,

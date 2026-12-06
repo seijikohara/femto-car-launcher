@@ -25,11 +25,14 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.endIdle
+import io.github.seijikohara.femto.testfixtures.finishTransitions
+import io.github.seijikohara.femto.testfixtures.goldenPath
+import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
@@ -59,7 +62,6 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33])
 class ContentCrossfadeDissolveTest {
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -107,7 +109,7 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.onAllNodesWithTag("second").assertCountEquals(1)
 
         composeTestRule.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/dissolve-mid-transition.png",
+            filePath = goldenPath("dissolve-mid-transition"),
             roborazziOptions = ScreenshotCompareOptions,
         )
     }
@@ -121,7 +123,7 @@ class ContentCrossfadeDissolveTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/dissolve-settled.png",
+            filePath = goldenPath("dissolve-settled"),
             roborazziOptions = ScreenshotCompareOptions,
         )
     }
@@ -151,8 +153,7 @@ class ContentCrossfadeDissolveTest {
                 contentKey = { it.first() },
             ) { shown -> Box(modifier = Modifier.size(64.dp).testTag(shown).clickable { taps += shown }) }
         }
-        composeTestRule.waitForIdle()
-        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.settleAndHoldClock()
     }
 
     // Commit a test-thread write and land early in the fade, as the backdrop test does: two commits in a row still
@@ -182,11 +183,11 @@ class ContentCrossfadeDissolveTest {
         state = "a1"
         setKeyedContent()
         commitMidFade("a2")
-        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+        composeTestRule.finishTransitions()
 
         commitMidFade("b1")
         val midDissolve = shown("a2", "b1")
-        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+        composeTestRule.finishTransitions()
 
         assertEquals(listOf(listOf(1, 1), listOf(0, 1)), listOf(midDissolve, shown("a2", "b1")))
     }
@@ -213,8 +214,7 @@ class ContentCrossfadeDissolveTest {
                 }
             }
         }
-        composeTestRule.waitForIdle()
-        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.settleAndHoldClock()
 
         commitMidFade("b1")
 
@@ -231,11 +231,10 @@ class ContentCrossfadeDissolveTest {
         commitMidFade("b1")
         commitMidFade("a1")
         val returned = shown("a1", "b1")
-        composeTestRule.mainClock.advanceTimeBy(SETTLE_MS)
+        composeTestRule.finishTransitions()
         val settled = shown("a1", "b1")
         composeTestRule.onNodeWithTag("a1").performClick()
-        composeTestRule.mainClock.autoAdvance = true
-        composeTestRule.waitForIdle()
+        composeTestRule.endIdle()
 
         assertEquals(Triple(listOf(1, 1), listOf(1, 0), listOf("a1")), Triple(returned, settled, taps))
     }
@@ -258,8 +257,7 @@ class ContentCrossfadeDissolveTest {
                 }
             }
         }
-        composeTestRule.waitForIdle()
-        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.settleAndHoldClock()
     }
 
     // The tap lands on the control's target below the leaving layer's bounds: it must neither act on the control nor
@@ -270,8 +268,7 @@ class ContentCrossfadeDissolveTest {
 
         commitMidFade("second")
         composeTestRule.onNodeWithTag("first").performTouchInput { click(bottomCenter) }
-        composeTestRule.mainClock.autoAdvance = true
-        composeTestRule.waitForIdle()
+        composeTestRule.endIdle()
 
         assertEquals(emptyList(), taps)
     }
@@ -279,9 +276,6 @@ class ContentCrossfadeDissolveTest {
     private companion object {
         val Backdrop = Color.Red
         val SharedContent = Color(0xFF808080)
-
-        // Longer than any dissolve Motion gives.
-        const val SETTLE_MS = 2_000L
         const val EARLY_IN_FADE_MS = 50L
     }
 }

@@ -11,15 +11,11 @@ import io.github.seijikohara.femto.data.fonts.SystemFontFamily
 import io.github.seijikohara.femto.data.fonts.SystemFontSource
 import io.github.seijikohara.femto.testfixtures.FakeFontFaceStore
 import io.github.seijikohara.femto.testfixtures.FakeFontSelectionStore
-import kotlinx.coroutines.Dispatchers
+import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -36,17 +32,10 @@ private val Catalog =
 @OptIn(ExperimentalCoroutinesApi::class)
 class FontPickerViewModelTest {
     @get:Rule
+    val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())
+
+    @get:Rule
     val tempFolder = TemporaryFolder()
-
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
 
     @Test
     fun `latin slot lists the whole catalog`() =

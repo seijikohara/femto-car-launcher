@@ -11,12 +11,10 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class DiagnosticsCollectorsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 

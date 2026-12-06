@@ -9,13 +9,11 @@ import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** The track identity a session's metadata, the card and the remembered track each yield, which must agree. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class TrackIdentityTest {
     @Test
     fun `the title is the title key when it is not blank`() {

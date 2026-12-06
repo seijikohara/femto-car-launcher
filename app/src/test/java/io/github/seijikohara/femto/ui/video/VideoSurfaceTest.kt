@@ -17,7 +17,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -27,7 +26,6 @@ import kotlin.test.assertNull
  * player's, so a detach never touches it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class VideoSurfaceTest {
     @get:Rule
     val rule = createComposeRule()

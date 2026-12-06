@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,7 +21,13 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.dock.DockNavId
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.commit
+import io.github.seijikohara.femto.testfixtures.countOf
+import io.github.seijikohara.femto.testfixtures.endIdle
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
+import io.github.seijikohara.femto.testfixtures.finishTransitions
+import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -41,7 +46,7 @@ import kotlin.test.assertEquals
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w853dp-h512dp-mdpi")
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class DashboardDockMotionTest {
     @get:Rule
     val rule = createComposeRule()
@@ -80,36 +85,13 @@ class DashboardDockMotionTest {
     // Long-press into edit mode with the clock running, then hold the clock and tap Done.
     private fun leaveEditMode() {
         rule.onNode(normalSettings, useUnmergedTree = true).performTouchInput { longClick() }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
-        rule.onNodeWithText(context.getString(R.string.edit_done)).performClick()
-        Snapshot.sendApplyNotifications()
-        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
+        rule.settleAndHoldClock()
+        rule.commit { rule.onNodeWithText(context.getString(R.string.edit_done)).performClick() }
     }
 
-    private fun commit(change: () -> Unit) {
-        rule.mainClock.autoAdvance = false
-        change()
-        Snapshot.sendApplyNotifications()
-        repeat(COMMIT_FRAMES) { rule.mainClock.advanceTimeByFrame() }
-    }
+    private fun content() = rule.countOf(stripSettings) to rule.countOf(normalSettings)
 
-    private fun finishTransitions() = rule.mainClock.advanceTimeBy(TRANSITION_BOUND_MS)
-
-    private fun endIdle() {
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-    }
-
-    private fun count(matcher: SemanticsMatcher) =
-        rule
-            .onAllNodes(matcher, useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .size
-
-    private fun content() = count(stripSettings) to count(normalSettings)
-
-    private fun badges() = count(hasContentDescription(context.getString(R.string.update_available)))
+    private fun badges() = rule.countOf(hasContentDescription(context.getString(R.string.update_available)))
 
     @Test
     fun `the edit strip dissolves into the normal bar as edit mode ends`() {
@@ -117,9 +99,9 @@ class DashboardDockMotionTest {
 
         leaveEditMode()
         val midTransition = content()
-        finishTransitions()
+        rule.finishTransitions()
         val after = content()
-        endIdle()
+        rule.endIdle()
 
         assertEquals(listOf(1 to 1, 0 to 1), listOf(midTransition, after))
     }
@@ -130,7 +112,7 @@ class DashboardDockMotionTest {
 
         leaveEditMode()
         val after = content()
-        endIdle()
+        rule.endIdle()
 
         assertEquals(0 to 1, after)
     }
@@ -147,10 +129,10 @@ class DashboardDockMotionTest {
         val badge = uncoveredHideBadge()
         rule.onNode(SemanticsMatcher("uncovered hide badge") { it.id == badge }, useUnmergedTree = true).performClick()
         val midDissolve = actions.toList()
-        finishTransitions()
+        rule.finishTransitions()
         rule.onNode(normalSettings, useUnmergedTree = true).performClick()
         val after = actions.toList()
-        endIdle()
+        rule.endIdle()
 
         assertEquals(
             listOf(emptyList<HomeAction>(), listOf(navSpecFor(DockNavId.SETTINGS).action)),
@@ -181,11 +163,12 @@ class DashboardDockMotionTest {
         updateBadge = true
         setDock()
 
-        commit { updateBadge = false }
+        rule.mainClock.autoAdvance = false
+        rule.commit { updateBadge = false }
         val midExit = badges()
-        finishTransitions()
+        rule.finishTransitions()
         val after = badges()
-        endIdle()
+        rule.endIdle()
 
         assertEquals(listOf(1, 0), listOf(midExit, after))
     }
@@ -195,19 +178,15 @@ class DashboardDockMotionTest {
         updateBadge = true
         setDock(MotionTier.OFF)
 
-        commit { updateBadge = false }
+        rule.mainClock.autoAdvance = false
+        rule.commit { updateBadge = false }
         val after = badges()
-        endIdle()
+        rule.endIdle()
 
         assertEquals(0, after)
     }
 
     private companion object {
-        const val COMMIT_FRAMES = 2
-
-        // Longer than any dissolve or exit Motion gives.
-        const val TRANSITION_BOUND_MS = 2_000L
-
         // A rail that shows the status cluster and centres the strip so that a hide badge lies over the gap between
         // the arriving nav buttons and the cluster (measured: rail heights 748 to 856 dp do).
         val GAPPED_RAIL_HEIGHT = 800.dp

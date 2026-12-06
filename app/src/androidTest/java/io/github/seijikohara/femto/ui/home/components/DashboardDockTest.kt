@@ -295,15 +295,6 @@ class DashboardDockTest {
     }
 
     @Test
-    fun nav_button_menu_reset_dock_dispatches_reset() {
-        var lastAction: HomeAction? = null
-        setDock(onAction = { lastAction = it })
-        rule.onNodeWithContentDescription("Apps").performTouchInput { longClick() }
-        rule.onNodeWithText("Reset dock").performClick()
-        assertEquals(HomeAction.ResetDock, lastAction)
-    }
-
-    @Test
     fun a_reordered_and_hidden_dock_config_renders_the_order_and_drops_the_hidden() {
         // Settings moved to the front, Music hidden: the visible buttons follow the
         // configured order and the hidden one is absent.

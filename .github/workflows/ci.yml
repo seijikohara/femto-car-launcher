@@ -47,8 +47,8 @@ jobs:
             # set still gets a PR check — see lintNightlyRelease on static-checks above.
             #
             # generateCatalog with a one-entry filter proves the screenshot-catalog
-            # generator still boots Robolectric, without paying for the full 960-image
-            # render on every PR.
+            # generator still boots Robolectric, without paying for the full-matrix
+            # render (CatalogMatrix.kt) on every PR.
             tasks: test verifyRoborazziStableDebug generateCatalog -Pfemto.catalog.filter=head-unit-853x512__medium__light__right__bottom
           - name: assemble
             tasks: assembleStableDebug

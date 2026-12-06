@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
  * has no screenshot goldens, so nothing else pins these.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], qualifiers = "w853dp-h1600dp-mdpi")
+@Config(qualifiers = "w853dp-h1600dp-mdpi")
 class PanelsSectionVideoTest {
     @get:Rule
     val rule = createComposeRule()
@@ -54,6 +54,7 @@ class PanelsSectionVideoTest {
         rule.onNodeWithText("Video window").assertIsOff().performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.SetVideoWindow(true)), actions)
+        rule.waitForIdle()
     }
 
     @Test
@@ -120,6 +121,7 @@ class PanelsSectionVideoTest {
         rule.onNodeWithText("Turn off").performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.SetVideoHidePicture(false)), actions)
+        rule.waitForIdle()
     }
 
     @Test

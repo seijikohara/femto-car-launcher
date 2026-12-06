@@ -8,9 +8,9 @@ import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
+import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeLocation
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -20,38 +20,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 // rawLocationFlow registers its listener on getMainLooper, so it runs on
-// Dispatchers.Main.immediate. setUp redirects Main to an UnconfinedTestDispatcher;
+// Dispatchers.Main.immediate. mainRule redirects Main to an UnconfinedTestDispatcher;
 // its eager execution runs the shareIn fan-out and the on-subscribe
 // getLastKnownLocation seed synchronously, so the seeded fix is observable without
 // advancing a clock and no explicit scheduler linkage is required.
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class LocationRepositoryTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
 
-    @Before
-    fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
+    @get:Rule
+    val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())
 
     @Test
     fun `emits the seeded last-known fix before any live update`() =

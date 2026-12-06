@@ -30,7 +30,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
@@ -46,7 +45,6 @@ import kotlin.test.assertEquals
  * goldens, so nothing else pins these.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class UpdatesSectionTest {
     @get:Rule
     val rule = createComposeRule()
@@ -100,6 +98,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.StartUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -111,6 +110,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.StartUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -130,6 +130,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.InstallUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -148,6 +149,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(updateTitle).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.InstallUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -203,6 +205,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(context.getString(R.string.settings_updates_discard)).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.DiscardUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -223,6 +226,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(context.getString(R.string.settings_updates_skip)).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.SkipUpdate), tapActions())
+        rule.waitForIdle()
     }
 
     @Test
@@ -261,6 +265,7 @@ class UpdatesSectionTest {
         rule.onNodeWithText(context.getString(R.string.settings_updates_check)).performClick()
 
         assertEquals(listOf<SettingsAction>(SettingsAction.CheckForUpdates), tapActions())
+        rule.waitForIdle()
     }
 
     @Test

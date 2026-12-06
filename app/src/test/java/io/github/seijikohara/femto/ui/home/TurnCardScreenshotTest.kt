@@ -14,6 +14,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.testfixtures.RobolectricHaze
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.TurnCard
 import io.github.seijikohara.femto.ui.home.components.TurnCardForm
 import io.github.seijikohara.femto.ui.home.components.TurnCardMinWidth
@@ -33,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w400dp-h360dp-xhdpi")
+@Config(qualifiers = "w400dp-h360dp-xhdpi")
 class TurnCardScreenshotTest {
     @Test
     fun turn_card_light() = capture("turn-card-light", darkTheme = false)
@@ -82,7 +83,7 @@ class TurnCardScreenshotTest {
         darkTheme: Boolean,
         compact: Boolean = false,
         voice: Boolean? = null,
-    ) = captureRoboImage(filePath = "src/test/screenshots/$name.png", roborazziOptions = ScreenshotCompareOptions) {
+    ) = captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
         FemtoTheme(darkTheme = darkTheme) {
             RobolectricHaze { Cards(compact, voice) }
         }

@@ -14,7 +14,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -27,7 +26,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class WeatherRepositoryTest {
     private lateinit var server: MockWebServer
     private lateinit var client: OkHttpClient

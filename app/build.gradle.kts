@@ -84,18 +84,20 @@ val localProperties =
             ?.inputStream()
             ?.use { load(it) }
     }
-val geocoderBaseUrl = localProperties.getProperty("GEOCODER_BASE_URL", "")
-val geocoderApiKey = localProperties.getProperty("GEOCODER_API_KEY", "")
-val weatherBaseUrl = localProperties.getProperty("WEATHER_BASE_URL", "https://api.met.no/")
-val fontsMetadataBaseUrl = localProperties.getProperty("FONTS_METADATA_BASE_URL", "https://fonts.google.com/")
-val mapTileHost = localProperties.getProperty("MAP_TILE_HOST", "https://tiles.openfreemap.org")
-val mapTerrainTileJsonUrl =
-    localProperties.getProperty("MAP_TERRAIN_TILEJSON_URL", "https://tiles.mapterhorn.com/tilejson.json")
-val updateFeedBaseUrl =
-    localProperties.getProperty(
-        "UPDATE_FEED_BASE_URL",
-        "https://github.com/seijikohara/femto-car-launcher/releases",
+
+// Endpoint name to default: each name is both the local.properties key and the
+// BuildConfig field name. The declaration order is the field order in BuildConfig.
+val endpointDefaults =
+    mapOf(
+        "GEOCODER_BASE_URL" to "",
+        "GEOCODER_API_KEY" to "",
+        "WEATHER_BASE_URL" to "https://api.met.no/",
+        "FONTS_METADATA_BASE_URL" to "https://fonts.google.com/",
+        "MAP_TILE_HOST" to "https://tiles.openfreemap.org",
+        "MAP_TERRAIN_TILEJSON_URL" to "https://tiles.mapterhorn.com/tilejson.json",
+        "UPDATE_FEED_BASE_URL" to "https://github.com/seijikohara/femto-car-launcher/releases",
     )
+
 // Release signing is driven entirely by environment variables so CI can sign
 // both channels' release APKs without committing a keystore, while a local
 // `assembleStableRelease` / `assembleNightlyRelease` stays unsigned (no signing
@@ -130,7 +132,8 @@ android {
     }
 
     // Pinned NDK for the native Vulkan trip-flyover renderer (app/src/main/cpp).
-    // The version lives in the catalog (SSOT); CI provisions the same NDK.
+    // The version lives in the catalog (SSOT). No CI step provisions an NDK: AGP
+    // resolves ndkVersion from the SDK on the runner.
     ndkVersion = libs.versions.ndk.get()
 
     defaultConfig {
@@ -157,13 +160,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "GEOCODER_BASE_URL", "\"${geocoderBaseUrl}\"")
-        buildConfigField("String", "GEOCODER_API_KEY", "\"${geocoderApiKey}\"")
-        buildConfigField("String", "WEATHER_BASE_URL", "\"${weatherBaseUrl}\"")
-        buildConfigField("String", "FONTS_METADATA_BASE_URL", "\"${fontsMetadataBaseUrl}\"")
-        buildConfigField("String", "MAP_TILE_HOST", "\"${mapTileHost}\"")
-        buildConfigField("String", "MAP_TERRAIN_TILEJSON_URL", "\"${mapTerrainTileJsonUrl}\"")
-        buildConfigField("String", "UPDATE_FEED_BASE_URL", "\"${updateFeedBaseUrl}\"")
+        endpointDefaults.forEach { (name, default) ->
+            buildConfigField("String", name, "\"${localProperties.getProperty(name, default)}\"")
+        }
         // CI always injects VERSION_CODE (and a local E2E build can too); a plain
         // local build never sets it, so it stays versionCode 1 / debug-signed and
         // must never see "update available" — it would find one and then fail the
@@ -275,8 +274,8 @@ android {
             // Returning defaults lets the void Log calls no-op instead.
             isReturnDefaultValues = true
             // The screenshot-catalog generator (DashboardCatalogTest) renders
-            // 960 images; it belongs to the generateCatalog task below, never to
-            // `test` / verifyRoborazziStableDebug.
+            // the full matrix (CatalogMatrix.kt); it belongs to the generateCatalog
+            // task below, never to `test` / verifyRoborazziStableDebug.
             all { it.useJUnit { excludeCategories(catalogCategory) } }
         }
     }

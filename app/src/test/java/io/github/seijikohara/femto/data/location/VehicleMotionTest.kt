@@ -20,14 +20,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 // Location is an Android type Robolectric supplies; the classification itself
 // is pure, and the clock is always passed in (Robolectric's starts at zero).
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
 class VehicleMotionTest {
     private val parked = fakeTripState(currentSpeedMs = 0.0)
     private val moving = fakeTripState(currentSpeedMs = MIN_MOVING_SPEED_MS)

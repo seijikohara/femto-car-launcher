@@ -30,7 +30,7 @@ import kotlin.test.assertEquals
  * page is the real WebMapView over a Robolectric WebView, played as WebMapViewReloadTest plays it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], shadows = [ScriptRecordingWebView::class])
+@Config(shadows = [ScriptRecordingWebView::class])
 class WebMapViewOverviewTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

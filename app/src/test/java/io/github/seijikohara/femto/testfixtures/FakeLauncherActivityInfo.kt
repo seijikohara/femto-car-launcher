@@ -13,7 +13,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
  * Build a real [LauncherActivityInfo] for Robolectric tests. The platform class
  * has no public constructor, so this goes through the hidden
  * `LauncherActivityInfoInternal` / `IncrementalStatesInfo` types reflectively,
- * matching the API 33 constructor shapes (tests pin `@Config(sdk = [33])`).
+ * matching the API 33 constructor shapes (tests run on API 33 via `robolectric.properties`).
  *
  * Pass `label = null` together with `hasApplicationInfo = false` to produce an
  * entry whose label resolution throws (`ComponentInfo.loadUnsafeLabel`
