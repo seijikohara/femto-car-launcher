@@ -208,7 +208,7 @@ private const val GOOGLE_MAPS_PLATFORM_TERMS_URL = "https://cloud.google.com/map
 // This build's channel's latest release page (Settings -> Updates -> Open release
 // page), derived from the feed the updater reads so that a fork or a test feed
 // sends the manual path to the same releases as the in-app one. A getter, not a
-// stored value: the file's other members load with onCreate, and this one waits
-// for the tap.
+// stored value: a stored top-level value would be computed when this file's
+// class first loads, and the getter waits for the tap.
 private val ReleasePageUrl: String
     get() = releasePageUrl(BuildConfig.UPDATE_FEED_BASE_URL, UpdateChannel.ofThisBuildOrNull)

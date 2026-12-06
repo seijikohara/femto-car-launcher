@@ -35,7 +35,7 @@ internal interface LastPlayedStore {
 }
 
 /**
- * The DataStore file name. The backup and data-extraction rules exclude
+ * The DataStore file name. The data-extraction rules exclude
  * `datastore/<name>.preferences_pb`, so a rename must move those rules too.
  */
 internal const val LAST_PLAYED_STORE_NAME = "music_resume"

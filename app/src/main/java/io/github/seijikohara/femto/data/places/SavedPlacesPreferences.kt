@@ -74,7 +74,7 @@ internal fun placeNameOrNull(
         ?.takeIf { it.isNotEmpty() && it != label }
 
 /**
- * The DataStore file name. The backup and data-extraction rules exclude
+ * The DataStore file name. The data-extraction rules exclude
  * `datastore/<name>.preferences_pb`, so a rename must move those rules too.
  */
 internal const val SAVED_PLACES_STORE_NAME = "saved_places"

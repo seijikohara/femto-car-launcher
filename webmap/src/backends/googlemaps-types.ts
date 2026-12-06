@@ -1,5 +1,5 @@
 // Minimal type stubs for the Google Maps JS API (CDN-loaded at runtime,
-// never bundled). These cover only the surface this module exercises — kept
+// never bundled). These cover only the surface googlemaps.ts exercises — kept
 // narrow and local on purpose, decoupled from the full weekly-channel
 // @types/google.maps global surface the loader package pulls in; the
 // importLibrary call assigns the loader's typing to them, which type-checks
