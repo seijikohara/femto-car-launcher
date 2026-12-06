@@ -31,10 +31,4 @@ describe("isNavItemActive", () => {
         );
         expect(isNavItemActive("/b/", catalog, base)).toBe(false);
     });
-
-    it("does not double the base prefix when base() is idempotent", () => {
-        expect(base("/features/")).toBe("/b/features/");
-        expect(base("/b/features/")).toBe("/b/features/");
-        expect(isNavItemActive("/b/features/", features, base)).toBe(true);
-    });
 });

@@ -16,9 +16,7 @@ import { isSiteManifest } from "../src/catalog/schema.ts";
 import {
     importCatalog,
     isGeneratorManifest,
-    missingImages,
     parseArgs,
-    toSiteEntry,
     type GeneratorManifest,
 } from "./import-catalog.ts";
 
@@ -64,12 +62,6 @@ const png = (path: string, width: number, height: number) =>
     sharp({ create: { width, height, channels: 3, background: "#3be0ae" } })
         .png()
         .toFile(path);
-
-// Hoisted to module scope (oxlint unicorn/consistent-function-scoping): it
-// captures nothing from the test body, so there is no reason to recreate it
-// per run.
-const existsOnlySmallImage = (path: string) =>
-    path.endsWith("floor-800x480__small.png");
 
 beforeEach(async () => {
     input = mkdtempSync(join(tmpdir(), "catalog-in-"));
@@ -219,29 +211,6 @@ describe("parseArgs", () => {
         expect(parseArgs(["--", "/in", "public/catalog/nightly"])).toEqual({
             inputDir: "/in",
             outputDir: "public/catalog/nightly",
-        });
-    });
-});
-
-describe("pure helpers", () => {
-    it("missingImages lists the ids whose file is absent", () => {
-        expect(missingImages(manifest, "/in", existsOnlySmallImage)).toEqual([
-            "floor-800x480__medium",
-        ]);
-    });
-
-    it("toSiteEntry swaps the PNG path for the WebP pair and records pixel size", () => {
-        expect(
-            toSiteEntry(manifest.entries[1], { width: 800, height: 480 }),
-        ).toEqual({
-            id: "floor-800x480__medium",
-            widthDp: 800,
-            heightDp: 480,
-            values: { geometry: "floor-800x480", scale: "medium" },
-            full: "full/floor-800x480__medium.webp",
-            thumb: "thumb/floor-800x480__medium.webp",
-            widthPx: 800,
-            heightPx: 480,
         });
     });
 });

@@ -1,7 +1,9 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import io.github.seijikohara.femto.R
@@ -22,8 +24,8 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
 /**
- * The speed overlay's placeholder without a fix and its trip-reset tap. The width is `SpeedOverlayWidthTest`, the
- * readout's motion `SpeedReadoutMotionTest`.
+ * The speed overlay's placeholder without a fix, its imperial unit labels (the goldens render metric only) and its
+ * trip-reset tap. The width is `SpeedOverlayWidthTest`, the readout's motion `SpeedReadoutMotionTest`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -49,6 +51,28 @@ class SpeedOverlayTest {
         // With no fix the hero cell shows the em-dash placeholder instead of "0",
         // so a denied/missing location reads as "unknown", not "standstill".
         rule.onNodeWithText("—").assertIsDisplayed()
+    }
+
+    @Test
+    fun renders_imperial_distance_and_speed_labels_for_imperial_unit() {
+        rule.setContent {
+            FemtoTheme {
+                SpeedOverlay(
+                    location = fakeLocation(),
+                    address = fakeAddress(),
+                    tripState = fakeTripState(currentSpeedMs = 18.0),
+                    speedUnit = SpeedUnit.MILES_PER_HOUR,
+                    is24Hour = true,
+                    onReset = {},
+                )
+            }
+        }
+        // The imperial set is "mph" on the hero + avg cells and "mi" on the
+        // distance cell, with no metric "km" label present. "mi" matches only
+        // the distance cell ("mph" does not contain "mi").
+        rule.onAllNodesWithText("mph", substring = true).assertCountEquals(2)
+        rule.onAllNodesWithText("mi", substring = true).assertCountEquals(1)
+        rule.onAllNodesWithText("km", substring = true).assertCountEquals(0)
     }
 
     @Test

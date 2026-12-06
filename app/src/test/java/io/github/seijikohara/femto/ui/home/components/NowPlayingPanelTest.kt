@@ -30,9 +30,9 @@ import kotlin.test.assertTrue
 
 /**
  * The full-screen player's taps and capability gates: collapse and open-the-app dispatch, the seek surface exists only
- * with the seek capability, shuffle and repeat dispatch and expose their toggle state, and the queue shows and
- * dispatches only with the skip-to-item capability. The goldens in `NowPlayingPanelScreenshotTest` pin the metadata,
- * the album switch and the bare panel's pixels.
+ * with the seek capability, shuffle and repeat show only with their capabilities and dispatch and expose their toggle
+ * state, and the queue shows and dispatches only with the skip-to-item capability. The goldens in
+ * `NowPlayingPanelScreenshotTest` pin the metadata, the album switch and the bare panel's pixels.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -106,6 +106,22 @@ class NowPlayingPanelTest {
             }
         }
         rule.onNodeWithContentDescription(stringRes(R.string.music_seek)).assertIsDisplayed()
+    }
+
+    @Test
+    fun shuffle_and_repeat_are_hidden_without_capabilities() {
+        rule.setContent {
+            FemtoTheme {
+                NowPlayingPanel(
+                    nowPlaying = fakeNowPlaying(canShuffle = false, canRepeat = false),
+                    onCommand = {},
+                    onLaunchSource = {},
+                    onClose = {},
+                )
+            }
+        }
+        rule.onNodeWithContentDescription(stringRes(R.string.music_shuffle)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(stringRes(R.string.music_repeat)).assertDoesNotExist()
     }
 
     @Test

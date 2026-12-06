@@ -123,7 +123,7 @@ private fun SunTile(
     val now = snapshot.hourly.firstOrNull()?.time
     val dayFraction = now?.let { daylightFraction(sunrise, sunset, it) }
     Canvas(modifier = Modifier.fillMaxWidth().height(TileCanvasHeight)) {
-        val radius = minOf(size.width / 2.4f, size.height.toFloat())
+        val radius = minOf(size.width / 2.4f, size.height)
         val center = Offset(size.width / 2f, size.height)
         val stroke = Stroke(width = 1.5f.dp.toPx(), cap = StrokeCap.Round)
         val arcPath = Path().apply {

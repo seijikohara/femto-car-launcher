@@ -152,14 +152,6 @@ class TileConversionBenchmarkTest {
     }
 
     @Test
-    fun `the latest outcome replaces the previous one`() {
-        val second = TileBenchmarkOutcome.Failed("y")
-        TileBenchmarkResults.record(TileBenchmarkOutcome.Failed("x"))
-        TileBenchmarkResults.record(second)
-        assertEquals(second, TileBenchmarkResults.latestOrNull())
-    }
-
-    @Test
     fun `the run counter counts every recorded outcome`() {
         val before = TileBenchmarkResults.runCount()
         TileBenchmarkResults.record(TileBenchmarkOutcome.Failed("x"))

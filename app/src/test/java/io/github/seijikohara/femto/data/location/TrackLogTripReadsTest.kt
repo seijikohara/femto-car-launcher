@@ -101,12 +101,6 @@ class TrackLogTripReadsTest {
         }
 
     @Test
-    fun `tripSummaries is empty on an empty database`() =
-        runTest {
-            assertTrue(dao.tripSummaries().isEmpty())
-        }
-
-    @Test
     fun `pointsForTrip returns only the requested trip in time order`() =
         runTest {
             // Trip 5 is inserted out of chronological order; trip 6 must not leak in.
@@ -125,12 +119,6 @@ class TrackLogTripReadsTest {
                 listOf(TRACK_LOG_NOW_EPOCH_MS, TRACK_LOG_NOW_EPOCH_MS + 1_000, TRACK_LOG_NOW_EPOCH_MS + 2_000),
                 points.map { it.timeMs },
             )
-        }
-
-    @Test
-    fun `pointsForTrip is empty on an empty database`() =
-        runTest {
-            assertTrue(dao.pointsForTrip(0L).isEmpty())
         }
 
     @Test

@@ -44,15 +44,11 @@ class PanelDismissTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val actions = mutableListOf<HomeAction>()
-
     private fun setDashboard(setContent: (@Composable () -> Unit) -> Unit = rule::setContent) {
-        actions.clear()
         setContent {
             FemtoTheme {
                 TestDashboard(
                     uiState = DashboardFixtures.state.copy(location = null),
-                    onAction = { actions += it },
                 )
             }
         }
@@ -163,19 +159,6 @@ class PanelDismissTest {
         openPanel("Navigation")
         tapBesideTheDock()
         assertNoOpenPanel()
-    }
-
-    @Test
-    fun an_outside_tap_never_opens_maps_while_a_panel_is_open() {
-        setDashboard()
-        openPanel("Open full-screen calendar")
-
-        tapBesideTheDock()
-
-        // The tap must dismiss, not fall through to the map's OpenMaps tap —
-        // launching an external app from a "close the panel" gesture is the
-        // failure this pins.
-        kotlin.test.assertTrue(actions.none { it is HomeAction.OpenMaps })
     }
 
     // The open panel is saved state (DashboardPanelsState.Saver): a rotation

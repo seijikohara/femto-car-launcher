@@ -1,9 +1,12 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // advanceUntilIdle below.
+
 package io.github.seijikohara.femto.ui.home.components
 
 import io.github.seijikohara.femto.data.location.TrackPointEntity
 import io.github.seijikohara.femto.data.location.TripSummaryRow
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest

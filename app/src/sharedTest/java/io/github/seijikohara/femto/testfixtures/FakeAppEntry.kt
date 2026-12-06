@@ -11,10 +11,8 @@ import io.github.seijikohara.femto.data.apps.AppEntry
  * label and the resolved [ComponentName], not on pixels — so the
  * smallest valid [Bitmap] keeps allocation negligible per entry.
  *
- * Shared across both test source sets (`sharedTest`): the instrumented
- * Compose tests run it on a device, and the JVM ViewModel test runs it
- * under Robolectric, which is why [AppEntry]'s real [Bitmap] resolves
- * there without a device.
+ * The JVM tests run it under Robolectric, which is why [AppEntry]'s real
+ * [Bitmap] resolves there without a device.
  */
 internal fun fakeAppEntry(
     packageName: String = "com.example.app",

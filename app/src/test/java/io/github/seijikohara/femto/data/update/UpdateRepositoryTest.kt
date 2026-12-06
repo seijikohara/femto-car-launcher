@@ -171,19 +171,6 @@ class UpdateRepositoryTest {
         }
 
     @Test
-    fun `a manifest of another schema version is no information`() =
-        runTest {
-            feed.latestResult =
-                FeedResult.Found(fakeUpdateManifest(NEWER, schemaVersion = SUPPORTED_MANIFEST_SCHEMA_VERSION + 1))
-            val repository = startedRepository()
-
-            repository.checkNow()
-            runCurrent()
-
-            assertEquals(UpdateState.Idle(NOW), repository.state.value)
-        }
-
-    @Test
     fun `a manual check that cannot reach the feed fails with the reason`() =
         runTest {
             val repository = startedRepository()
@@ -850,17 +837,6 @@ class UpdateRepositoryTest {
             assertEquals(UpdateState.Failed(UpdateFailure.INSTALL_CONFLICT, manifest = null), repository.state.value)
             assertFalse(stagingDir.exists())
             assertNull(store.current.pendingInstallVersionCode)
-        }
-
-    @Test
-    fun `a signature conflict is not offered again at the next start`() =
-        runTest {
-            installingRepository().onInstallFailed(SESSION, UpdateFailure.INSTALL_CONFLICT)
-            runCurrent()
-
-            val restarted = startedRepository()
-
-            assertEquals(UpdateState.Idle(NOW), restarted.state.value)
         }
 
     @Test

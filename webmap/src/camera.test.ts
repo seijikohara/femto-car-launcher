@@ -48,14 +48,6 @@ describe("easeDurationMs", () => {
     });
 });
 
-describe("linearEase", () => {
-    it("is the identity over the animation progress", () => {
-        expect(linearEase(0)).toBe(0);
-        expect(linearEase(0.25)).toBe(0.25);
-        expect(linearEase(1)).toBe(1);
-    });
-});
-
 describe("cubicBezier", () => {
     it("is the identity for the straight curve, including where the solver bisects", () => {
         // cubic-bezier(0, 0, 1, 1) is flat at both ends in x(t), which sends

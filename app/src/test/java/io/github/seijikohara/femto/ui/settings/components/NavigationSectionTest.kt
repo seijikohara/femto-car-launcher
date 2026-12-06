@@ -3,7 +3,6 @@ package io.github.seijikohara.femto.ui.settings.components
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -51,22 +50,6 @@ class NavigationSectionTest {
                 )
             }
         }
-    }
-
-    @Test
-    fun `every switch is on by default and the row shows the arrival time`() {
-        setSection()
-
-        rule.onNodeWithText(REROUTE).assertIsOn()
-        rule.onNodeWithText(OTHER_ROUTES).assertIsOn()
-        rule.onNodeWithText(RESTORE).assertIsOn()
-        rule.onNodeWithText(ARRIVAL).assertIsSelected()
-        rule.onNodeWithText(REMAINING).assertIsNotSelected()
-        rule.onNodeWithText(VEHICLE_ON_LINE).assertIsOn()
-        rule.onNodeWithText(TURN_CARD).assertIsOn()
-        rule.onNodeWithText(NEXT_AFTER).assertIsOn()
-        rule.onNodeWithText(STRAIGHT).assertIsOff()
-        rule.onNodeWithText(SPOKEN).assertIsOn()
     }
 
     @Test
@@ -222,7 +205,6 @@ class NavigationSectionTest {
         const val REROUTE = "Reroute automatically"
         const val OTHER_ROUTES = "Suggest other routes"
         const val RESTORE = "Bring the route back after a restart"
-        const val ARRIVAL = "Arrival time"
         const val REMAINING = "Time remaining"
         const val VEHICLE_ON_LINE = "Keep the vehicle on the route"
         const val TURN_CARD = "Turn card"

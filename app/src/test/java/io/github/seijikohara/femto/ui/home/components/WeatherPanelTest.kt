@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
@@ -18,7 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertTrue
 
-/** The weather panel's header buttons: collapse and open-the-app reach their callbacks. */
+/** The weather panel's humidity reading and its header buttons: collapse and open-the-app reach their callbacks. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
@@ -40,6 +41,15 @@ class WeatherPanelTest {
                 onClose = onClose,
             )
         }
+    }
+
+    @Test
+    fun renders_humidity_tile() {
+        setPanel()
+        // assertExists (not assertIsDisplayed): the tile grid sits below the
+        // temperature curve in a scrolling column, so on a short window the
+        // node is composed but off-screen.
+        rule.onNodeWithText("58%").assertExists()
     }
 
     @Test

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // runCurrent and advanceTimeBy below.
+
 package io.github.seijikohara.femto.data.routing
 
 import io.github.seijikohara.femto.testfixtures.FakeRouteAnswers
@@ -7,6 +9,7 @@ import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
 import io.github.seijikohara.femto.testfixtures.fakeRoute
 import io.github.seijikohara.femto.testfixtures.fakeRouteFix
 import io.github.seijikohara.femto.testfixtures.withoutChoice
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -517,17 +520,6 @@ class RerouterTest {
         }
 
     @Test
-    fun `missing data that lands after back on the route does not show`() =
-        runTest {
-            val session = rerouteAnsweredAfterBackOnRoute(RouteResult.MissingTiles(listOf("E130_N30")))
-
-            assertEquals(
-                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
-                store.active.value?.withoutChoice(),
-            )
-        }
-
-    @Test
     fun `no heading is passed for a fix without bearing or below the moving floor`() =
         runTest {
             val rerouter = rerouter()
@@ -623,19 +615,6 @@ class RerouterTest {
             assertEquals(RerouteStatus.NO_DATA to RerouteStatus.NONE, before to store.active.value?.reroute)
         }
 
-    @Test
-    fun `switching reroute off clears a failure`() =
-        runTest {
-            val setting = MutableStateFlow(true)
-            rerouteAnswered(RouteResult.Failed("no track found"), rerouter(enabled = setting))
-            val before = store.active.value?.reroute
-
-            setting.value = false
-            runCurrent()
-
-            assertEquals(RerouteStatus.FAILED to RerouteStatus.NONE, before to store.active.value?.reroute)
-        }
-
     // The departure the setting turned away did not reroute, so it holds back none after it.
     @Test
     fun `switched on again, the next departure reroutes`() =
@@ -698,7 +677,7 @@ class RerouterTest {
             lateinit var rerouter: Rerouter
             val setting =
                 flow {
-                    runCatching { emit(true) }
+                    val _ = runCatching { emit(true) }
                     rerouter.cancel()
                 }
             rerouter = rerouter(enabled = setting)

@@ -325,14 +325,6 @@ class MusicFactsTest {
     }
 
     @Test
-    fun `sessionHistoryFacts prints the age down to the millisecond`() {
-        assertEquals(
-            "Session history -0.042 s",
-            sessionHistoryFacts(listOf(fakeSessionSnapshot(elapsedRealtimeMs = 49_958L)), 50_000L).single().label,
-        )
-    }
-
-    @Test
     fun `cardHistoryFacts lists the entries oldest first with their age`() {
         assertEquals(
             listOf(

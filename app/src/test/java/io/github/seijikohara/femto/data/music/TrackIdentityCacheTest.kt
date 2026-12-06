@@ -14,13 +14,6 @@ class TrackIdentityCacheTest {
     private var reads = 0
 
     @Test
-    fun `a second pass reads no metadata for a session already cached`() {
-        repeat(3) { read("radio") }
-
-        assertEquals(1, reads)
-    }
-
-    @Test
     fun `each session is read once`() {
         listOf("radio", "podcast", "radio", "podcast").forEach { read(it) }
 

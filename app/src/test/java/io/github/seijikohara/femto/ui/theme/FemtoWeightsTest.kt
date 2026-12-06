@@ -30,8 +30,8 @@ class FemtoWeightsTest {
     }
 
     @Test
-    fun `positive step two shifts every tier up by 200`() {
-        assertTiers(step = 2, light = 400, normal = 600, strong = 800)
+    fun `positive step four clamps the strong tier at the 900 ceiling`() {
+        assertTiers(step = 4, light = 600, normal = 800, strong = 900)
     }
 
     @Test

@@ -211,9 +211,8 @@ private fun CategoryGrid(
             line.map { it.measure(Constraints.fixed(cellWidth, rowHeight)) }
         }
     layout(width, lines.sumOf { line -> line.maxOf { it.height } }) {
-        lines.fold(0) { y, line ->
+        lines.zip(lines.runningFold(0) { y, line -> y + line.maxOf { it.height } }).forEach { (line, y) ->
             line.forEachIndexed { column, cell -> cell.placeRelative(column * (cellWidth + gapPx), y) }
-            y + line.maxOf { it.height }
         }
     }
 }

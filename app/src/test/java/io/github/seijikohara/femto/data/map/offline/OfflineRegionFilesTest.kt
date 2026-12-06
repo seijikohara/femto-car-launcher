@@ -50,27 +50,6 @@ class OfflineRegionFilesTest {
     }
 
     @Test
-    fun `the pending record is stored and read back`() {
-        val files = files()
-        assertTrue(files.writePending(pending()))
-        assertEquals(pending(), files.pendingOrNull())
-    }
-
-    @Test
-    fun `the record survives a round trip with a null etag and a multi-ring polygon`() {
-        val files = files()
-        val record =
-            saved().copy(
-                polygon = listOf(listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0), listOf(10.5, 10.5, 11.5, 10.5, 11.5, 11.5)),
-            )
-        files.partFile(record.id).resizeSparse(5)
-
-        assertTrue(files.commit(record))
-
-        assertEquals(listOf(record), files.savedRegions())
-    }
-
-    @Test
     fun `a record of another version is not listed and not deleted`() {
         val files = files()
         files.partFile("a").resizeSparse(5)

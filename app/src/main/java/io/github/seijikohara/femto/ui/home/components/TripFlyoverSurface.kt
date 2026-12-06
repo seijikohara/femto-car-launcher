@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import android.content.Context
+import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.runtime.Composable
@@ -8,6 +9,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+
+private const val FLYOVER_LOG_TAG = "TripFlyoverController"
 
 /**
  * Owns one native Vulkan renderer handle across a [SurfaceView]'s lifecycle. The
@@ -29,6 +32,10 @@ internal class TripFlyoverController {
     // Latest scene theme, applied on every (re)start so a surface that mounts
     // after the theme was pushed still clears/blends with the right palette.
     private var theme: TripScenePalette? = null
+
+    // The progress push runs every frame, so a failing call would log every
+    // frame; the first failure per instance is the one worth recording.
+    private var progressFailureLogged = false
 
     var vulkanUsable: Boolean = false
         private set
@@ -68,12 +75,14 @@ internal class TripFlyoverController {
                     }
                 } else {
                     runCatching { TripFlyoverNative.nativeResize(handle, width, height) }
+                        .onFailure { Log.w(FLYOVER_LOG_TAG, "flyover resize failed", it) }
                 }
             }
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 if (handle != 0L && started) {
                     runCatching { TripFlyoverNative.nativeStop(handle) }
+                        .onFailure { Log.w(FLYOVER_LOG_TAG, "flyover stop failed", it) }
                     started = false
                 }
             }
@@ -82,11 +91,20 @@ internal class TripFlyoverController {
     fun setTrack(wireframe: FloatArray) {
         if (handle != 0L && wireframe.isNotEmpty()) {
             runCatching { TripFlyoverNative.nativeSetTrack(handle, wireframe, wireframe.size) }
+                .onFailure { Log.w(FLYOVER_LOG_TAG, "flyover track upload failed", it) }
         }
     }
 
     fun setProgress(progress: Float) {
-        if (handle != 0L) runCatching { TripFlyoverNative.nativeSetProgress(handle, progress) }
+        if (handle != 0L) {
+            runCatching { TripFlyoverNative.nativeSetProgress(handle, progress) }
+                .onFailure {
+                    if (!progressFailureLogged) {
+                        Log.w(FLYOVER_LOG_TAG, "flyover progress update failed", it)
+                        progressFailureLogged = true
+                    }
+                }
+        }
     }
 
     fun setTheme(palette: TripScenePalette) {
@@ -111,7 +129,7 @@ internal class TripFlyoverController {
                 palette.head[2],
                 palette.isDark,
             )
-        }
+        }.onFailure { Log.w(FLYOVER_LOG_TAG, "flyover theme update failed", it) }
     }
 
     /** False once the render thread has started and then died (a runtime Vulkan error). */
@@ -121,6 +139,7 @@ internal class TripFlyoverController {
     fun release() {
         if (handle != 0L) {
             runCatching { TripFlyoverNative.nativeDestroy(handle) }
+                .onFailure { Log.w(FLYOVER_LOG_TAG, "flyover destroy failed", it) }
             handle = 0L
             started = false
             vulkanUsable = false

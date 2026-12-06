@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // select's onTimeout below.
+
 package io.github.seijikohara.femto.data.location
 
 import android.location.Location
@@ -6,6 +8,7 @@ import io.github.seijikohara.femto.data.common.runCatchingUnlessCancelled
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

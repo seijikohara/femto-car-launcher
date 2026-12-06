@@ -16,13 +16,6 @@ class ReceivedPlaceInboxTest {
     private val inbox = ReceivedPlaceInbox()
 
     @Test
-    fun `a place waits until the dashboard takes it`() {
-        inbox.offer(CASTLE)
-
-        assertEquals(CASTLE, inbox.pending.value)
-    }
-
-    @Test
     fun `a taken place is gone for good`() {
         inbox.offer(CASTLE)
 

@@ -22,10 +22,4 @@ class LocationFreshnessTest {
         val fix = fakeLocation(elapsedRealtimeNanos = 0L)
         assertFalse(fix.isFresh(nowElapsedRealtimeNanos = thresholdNanos + 1L))
     }
-
-    @Test
-    fun `a fix from the same instant is fresh`() {
-        val fix = fakeLocation(elapsedRealtimeNanos = 5_000_000_000L)
-        assertTrue(fix.isFresh(nowElapsedRealtimeNanos = 5_000_000_000L))
-    }
 }

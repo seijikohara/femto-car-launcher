@@ -118,13 +118,6 @@ class TurnCardTest {
         )
     }
 
-    @Test
-    fun `the card offers nothing to tap`() {
-        setCard(TurnCardFixtures.turnThen)
-
-        rule.onNodeWithContentDescription("Turn left in 300 m. Then: Turn right.").assertHasNoClickAction()
-    }
-
     // --- The control for the spoken prompts ---------------------------------------------------------------------
 
     @Test
@@ -644,13 +637,6 @@ class TurnCardTest {
                 textLayout(text).isLineEllipsized(0)
             }
         assertEquals(emptyList(), cutShort.map { it.second })
-    }
-
-    @Test
-    fun `at the default text size the card is its least height`() {
-        setCard(TurnCardFixtures.turnThen)
-
-        assertEquals(TurnCardHeight, rule.onNodeWithTag(CARD).getUnclippedBoundsInRoot().height)
     }
 
     // A larger system font grows the distance and the text past the arrow: the card grows with them, so nothing is

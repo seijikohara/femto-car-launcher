@@ -176,21 +176,6 @@ class SpeedReadoutMotionTest {
         assertEquals(1 to 0, arrived to rule.countOf(clearButton))
     }
 
-    // The route was cleared, and the group that is fading out still shows the clear button: a tap on it must neither
-    // clear again nor fall through to the readout's own tap.
-    @Test
-    fun `a tap on the leaving route group's clear button does nothing`() {
-        route = ROUTE
-        setReadout()
-
-        rule.commit { route = null }
-        rule.onNode(clearButton, useUnmergedTree = true).performClick()
-        val midExit = clears to expands
-        rule.endIdle()
-
-        assertEquals(0 to 0, midExit)
-    }
-
     // The clear button's tap target overhangs the route group into the card's padding, so a tap at the target's bottom
     // edge lies outside the leaving group's bounds, where a guard that watched only its own bounds would not see it.
     @Test

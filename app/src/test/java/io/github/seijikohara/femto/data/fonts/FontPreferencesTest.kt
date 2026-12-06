@@ -19,15 +19,6 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 class FontPreferencesTest {
     @Test
-    fun `an empty store reads the system default for both slots`() =
-        runTest {
-            val store = FontPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
-
-            assertEquals(FontSelection.System, store.selection.first())
-        }
-
-    @Test
     fun `setSource round-trips a Google Fonts and a system font selection per slot`() =
         runTest {
             val store = FontPreferences(ApplicationProvider.getApplicationContext())

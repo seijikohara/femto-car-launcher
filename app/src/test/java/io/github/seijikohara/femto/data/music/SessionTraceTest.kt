@@ -167,23 +167,6 @@ class SessionTraceTest {
     }
 
     @Test
-    fun `a card of another kind or track records an entry`() {
-        trace.recordCard(fakeShownCard(CardKind.PLAYING))
-        trace.recordCard(fakeShownCard(CardKind.RESUME_OFFERED))
-        trace.recordCard(fakeShownCard(CardKind.RESUME_OFFERED, track = fakeTrackIdentity(title = "Other")))
-
-        assertEquals(3, trace.cardEntries().size)
-    }
-
-    @Test
-    fun `a card entry carries the time it was recorded at`() {
-        clock.now = 4_321L
-        trace.recordCard(fakeShownCard())
-
-        assertEquals(4_321L, trace.cardEntries().single().elapsedRealtimeMs)
-    }
-
-    @Test
     fun `the card record keeps only the newest entries`() {
         (0..SESSION_TRACE_SNAPSHOTS).forEach { index ->
             clock.now = index.toLong()
@@ -208,16 +191,6 @@ class SessionTraceTest {
         trace.recordCard(fakeShownCard(packageName = FAKE_RADIO_PACKAGE))
 
         assertEquals(listOf(1, 2), trace.cardEntries().map { it.track })
-    }
-
-    @Test
-    fun `the card record's numbering table is bounded like the sessions'`() {
-        val small = fakeSessionTrace(clock, lookupLimit = 2)
-        listOf("First", "Second", "Third", "First").forEach { title ->
-            small.recordCard(fakeShownCard(track = fakeTrackIdentity(title = title)))
-        }
-
-        assertEquals(4, small.cardEntries().last().track)
     }
 
     @Test

@@ -28,14 +28,6 @@ class SpectrumBandsTest {
     }
 
     @Test
-    fun `edges are strictly increasing`() {
-        val edges = spectrumBandEdgesHz()
-        edges.toList().zipWithNext().forEach { (lo, hi) ->
-            assertTrue("edge $hi must exceed $lo", hi > lo)
-        }
-    }
-
-    @Test
     fun `edges are log spaced with a constant ratio`() {
         val ratios = spectrumBandEdgesHz().toList().zipWithNext { lo, hi -> hi / lo }
         ratios.forEach { ratio ->

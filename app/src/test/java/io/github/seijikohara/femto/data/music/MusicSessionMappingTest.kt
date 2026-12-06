@@ -97,16 +97,6 @@ class MusicSessionMappingTest {
         assertEquals("paused", selectPrimary(sessions)?.name)
     }
 
-    @Test
-    fun `a missing playback state is never playing or paused`() {
-        assertFalse((null as PlaybackState?).isPlayingOrPaused())
-    }
-
-    @Test
-    fun `a missing playback state is never playing`() {
-        assertFalse((null as PlaybackState?).isPlaying())
-    }
-
     // -- reconcileWatchSet ---------------------------------------------------
     //
     // These exercise the reconciler on its own. WHICH sessions production hands

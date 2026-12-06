@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // runCurrent below.
+
 package io.github.seijikohara.femto.data.routing
 
 import io.github.seijikohara.femto.testfixtures.FakeRouteAnswers
@@ -6,6 +8,7 @@ import io.github.seijikohara.femto.testfixtures.FakeRouteOrigin
 import io.github.seijikohara.femto.testfixtures.START_MS
 import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
 import io.github.seijikohara.femto.testfixtures.fakeRoute
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf

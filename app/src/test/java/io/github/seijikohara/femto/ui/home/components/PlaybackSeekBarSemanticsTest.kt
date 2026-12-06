@@ -75,7 +75,7 @@ class PlaybackSeekBarSemanticsTest {
         }
         rule
             .onNodeWithContentDescription(stringRes(R.string.music_seek))
-            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(0.5f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> val _ = setProgress(0.5f) }
         rule.waitForIdle()
         assertEquals(100_000L, seekedToMs)
     }

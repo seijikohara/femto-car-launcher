@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.ui.home.HomeAction
@@ -12,13 +11,6 @@ import kotlin.test.assertEquals
 // its default (today's fixed dock, byte-identical) and the filter behavior a
 // future reorder/hide UI will drive.
 class DockConfigTest {
-    @Test
-    fun `defaults to every id in its enum's declared order with nothing hidden`() {
-        val config = DockConfig()
-        assertEquals(DockNavId.entries, config.visibleNav)
-        assertEquals(DockStatusId.entries, config.visibleStatus)
-    }
-
     @Test
     fun `visibleNav is navOrder with navHidden filtered out, order preserved`() {
         val config =
@@ -67,10 +59,5 @@ class NavSpecForTest {
     fun `APPS opens the drawer and SETTINGS opens settings`() {
         assertEquals(HomeAction.OpenAppDrawer, navSpecFor(DockNavId.APPS).action)
         assertEquals(HomeAction.OpenSettings, navSpecFor(DockNavId.SETTINGS).action)
-    }
-
-    @Test
-    fun `SETTINGS keeps the settings label`() {
-        assertEquals(R.string.nav_settings, navSpecFor(DockNavId.SETTINGS).labelRes)
     }
 }

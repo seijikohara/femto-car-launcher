@@ -95,16 +95,15 @@ export const isGeneratorManifest = (
     isArrayOf(value.axes, isAxis) &&
     isArrayOf(value.entries, isGeneratorEntry);
 
-export const missingImages = (
+const missingImages = (
     manifest: GeneratorManifest,
     inputDir: string,
-    exists: (path: string) => boolean,
 ): string[] =>
     manifest.entries
-        .filter((entry) => !exists(join(inputDir, entry.file)))
+        .filter((entry) => !existsSync(join(inputDir, entry.file)))
         .map((entry) => entry.id);
 
-export const toSiteEntry = (
+const toSiteEntry = (
     entry: GeneratorEntry,
     size: { width: number; height: number },
 ): SiteEntry => ({
@@ -192,7 +191,7 @@ export async function importCatalog(
         throw new Error(
             `import-catalog: ${manifestPath} does not match the generator manifest shape`,
         );
-    const missing = missingImages(manifest, inputDir, existsSync);
+    const missing = missingImages(manifest, inputDir);
     // The generator writes the manifest before it renders, so a partial run lists
     // entries that have no image; shipping those would be a broken catalog.
     if (missing.length > 0)

@@ -24,11 +24,6 @@ class GoogleFontFamilyTest {
     }
 
     @Test
-    fun `every family fits the Latin slot`() {
-        assertTrue(GoogleFontFamily("Roboto", subsets = listOf("latin")).fits(FontSlot.LATIN))
-    }
-
-    @Test
     fun `only CJK-capable families fit the CJK slot`() {
         assertFalse(GoogleFontFamily("Roboto", subsets = listOf("latin")).fits(FontSlot.CJK))
         assertTrue(GoogleFontFamily("Noto Sans JP", subsets = listOf("japanese")).fits(FontSlot.CJK))

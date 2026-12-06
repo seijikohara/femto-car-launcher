@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher below.
+
 package io.github.seijikohara.femto.ui.settings
 
 import io.github.seijikohara.femto.data.routing.InstalledRoutingTile
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf

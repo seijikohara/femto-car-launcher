@@ -29,8 +29,8 @@ import kotlin.test.assertTrue
 
 /**
  * The music card's own taps and switches: a transport button keeps its tap from the card's open-the-app tap, with and
- * without the spectrum behind it, the connect and nothing-playing states dispatch their calls, and the album switch
- * drops the album line. The art and eyebrow taps are `MusicCardLastPlayedClickTest`; the goldens pin the pixels.
+ * without the spectrum behind it, the connect and nothing-playing states dispatch their calls, and the album line
+ * shows unless the album switch drops it. The art and eyebrow taps are `MusicCardLastPlayedClickTest`; the goldens pin the pixels.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -138,6 +138,24 @@ class MusicCardTest {
         }
         rule.onNodeWithText(stringRes(R.string.music_nothing_playing)).performClickAndSettle(rule)
         assertTrue(played)
+    }
+
+    @Test
+    fun renders_album_when_present() {
+        rule.setContent {
+            FemtoTheme {
+                MusicCard(
+                    state = MusicCardState.Playing(fakeNowPlaying(album = FAKE_TRACK_ALBUM)),
+                    onCommand = {},
+                    onConnect = {},
+                    onLaunchSource = {},
+                    onExpand = {},
+                    onPlay = {},
+                    onResume = {},
+                )
+            }
+        }
+        rule.onNodeWithText(FAKE_TRACK_ALBUM).assertIsDisplayed()
     }
 
     @Test

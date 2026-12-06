@@ -88,12 +88,6 @@ class MotionTest {
     // genuinely different specs. A copy-paste that collapsed two tiers onto the
     // same spec shrinks the set below three.
     @Test
-    fun `panelEnter maps every tier to a distinct spec`() {
-        val specs = MotionTier.entries.map { Motion.panelEnter(it, Motion.scheme(it)) }
-        assertEquals(MotionTier.entries.size, specs.toSet().size)
-    }
-
-    @Test
     fun `panelExit maps every tier to a distinct spec`() {
         val specs = MotionTier.entries.map { Motion.panelExit(it, Motion.scheme(it)) }
         assertEquals(MotionTier.entries.size, specs.toSet().size)

@@ -130,6 +130,7 @@ internal class AudioSpectrumRepository(
             }
             awaitClose {
                 runCatching { visualizer.enabled = false }
+                    .onFailure { Log.w(TAG, "Visualizer disable failed; releasing it anyway", it) }
                 visualizer.release()
             }
         }

@@ -1,7 +1,10 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // runCurrent and advanceUntilIdle below.
+
 package io.github.seijikohara.femto.data.video
 
 import io.github.seijikohara.femto.testfixtures.FakeVideoSettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeVideoSourceGrants
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent

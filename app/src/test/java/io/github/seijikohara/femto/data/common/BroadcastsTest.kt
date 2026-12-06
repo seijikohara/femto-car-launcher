@@ -68,13 +68,16 @@ class BroadcastsTest {
         runTest {
             application.broadcastFlow(IntentFilter(ACTION), ::valueOrNull).test {
                 runCurrent()
-                assertTrue(shadowOf(application).hasReceiverForIntent(ping(value = 3)))
+                assertTrue(receiverRegistered())
                 cancelAndIgnoreRemainingEvents()
             }
             runCurrent()
 
-            assertFalse(shadowOf(application).hasReceiverForIntent(ping(value = 3)))
+            assertFalse(receiverRegistered())
         }
+
+    private fun receiverRegistered(): Boolean =
+        shadowOf(application).registeredReceivers.any { it.intentFilter.matchAction(ACTION) }
 
     private fun valueOrNull(intent: Intent?): Int? = intent?.getIntExtra(EXTRA_VALUE, -1)
 

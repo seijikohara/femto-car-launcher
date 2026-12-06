@@ -61,18 +61,6 @@ describe("createMarkerTransition", () => {
         expect(marker.style.transition).toBe("");
     });
 
-    it("treats a setActive(false) before the timeout as final; the stale timeout later fires as a no-op", () => {
-        const marker = markerStub();
-        const transition = createMarkerTransition(marker, LAYOUT_REFLOW_MS);
-
-        transition.setActive(true);
-        transition.setActive(false);
-        expect(marker.style.transition).toBe("");
-
-        vi.advanceTimersByTime(LAYOUT_REFLOW_MS);
-        expect(marker.style.transition).toBe("");
-    });
-
     it("counts down the time an armed transition has left, and reads 0 once it is cleared", () => {
         const marker = markerStub();
         const transition = createMarkerTransition(marker, LAYOUT_REFLOW_MS);

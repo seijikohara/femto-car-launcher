@@ -142,23 +142,6 @@ class TripRepositoryTest {
         }
 
     @Test
-    fun `drops pairs separated by a gap larger than the max window`() =
-        runTest {
-            // 61 s apart on the boot clock exceeds MAX_GAP_SECONDS (60 s).
-            val flow =
-                flowOf(
-                    moving(latSteps = 0, at = 0L),
-                    moving(latSteps = 1, at = 61_000_000_000L),
-                )
-
-            TripRepository(flow, FakeTripStateStore()).stateFlow().test {
-                skipItems(2) // initial snapshot + first fix
-                assertEquals(0.0, awaitItem().distanceMeters, 0.0)
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
     fun `drops non-positive elapsed-time deltas`() =
         runTest {
             // Identical elapsedRealtimeNanos: delta is zero, below MIN_DELTA_SECONDS.

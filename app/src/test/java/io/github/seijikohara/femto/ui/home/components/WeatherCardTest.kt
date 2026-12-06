@@ -27,9 +27,9 @@ import java.time.format.DateTimeFormatter
 import kotlin.test.assertTrue
 
 /**
- * The weather card's spoken labels, its forecast hours, its "as of" caption and the maximize tap on the forecast. Each
- * metric of the card is an icon over a reading; the icon's content description is the metric's only spoken label, so a
- * metric that loses it is silent to TalkBack.
+ * The weather card's hero temperature, its spoken labels, its forecast hours, its "as of" caption and the maximize tap
+ * on the forecast. Each metric of the card is an icon over a reading; the icon's content description is the metric's
+ * only spoken label, so a metric that loses it is silent to TalkBack.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -70,6 +70,13 @@ class WeatherCardTest {
         rule
             .onNodeWithContentDescription(stringRes(R.string.weather_cond_partly_cloudy), ignoreCase = true)
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun renders_rounded_temperature_for_celsius() {
+        setCard(fakeWeatherSnapshot(tempC = 18.0))
+        // The big temperature label is the rounded integer with no unit suffix.
+        rule.onNodeWithText("18").assertIsDisplayed()
     }
 
     @Test

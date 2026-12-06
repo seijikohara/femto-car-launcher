@@ -87,7 +87,13 @@ class StagedUpdateTest {
         StagedUpdate(dir).writeManifest(fakeUpdateManifest(versionCode = 3))
 
         assertEquals(
-            listOf(Triple(Log.WARN, "staging the manifest failed", FileNotFoundException::class.java.simpleName)),
+            listOf(
+                Triple<Int, String, String?>(
+                    Log.WARN,
+                    "staging the manifest failed",
+                    FileNotFoundException::class.java.simpleName,
+                ),
+            ),
             ShadowLog
                 .getLogsForTag(UPDATE_REPOSITORY_TAG)
                 .map { Triple(it.type, it.msg, it.throwable?.javaClass?.simpleName) },

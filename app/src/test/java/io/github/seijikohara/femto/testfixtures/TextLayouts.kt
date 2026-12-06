@@ -13,7 +13,7 @@ import kotlin.test.assertNotNull
  */
 internal fun SemanticsNode.textLayoutOrNull(): TextLayoutResult? =
     mutableListOf<TextLayoutResult>()
-        .also { config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) }
+        .also { val _ = config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) }
         .firstOrNull()
 
 /** The text layout of the node, which must exist and must expose one. */
