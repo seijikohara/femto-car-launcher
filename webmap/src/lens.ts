@@ -126,8 +126,8 @@ export function lensGroundOffset(
 // How far a re-measured lens must move the picture before the page re-places
 // the camera without waiting for a fix: well under what an eye notices, well
 // over the float noise of measuring the same camera again.
-export const LENS_REPLACE_YAW_DEG = 0.05;
-export const LENS_REPLACE_OFFSET_PX = 0.5;
+const LENS_REPLACE_YAW_DEG = 0.05;
+const LENS_REPLACE_OFFSET_PX = 0.5;
 
 // Whether swapping lens [before] for [after] visibly changes the yaw or the
 // ground offset for a chevron at screen offset ([offsetXPx], [offsetYPx]) at

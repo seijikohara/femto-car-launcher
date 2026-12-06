@@ -8,32 +8,18 @@ import {
     type TouchPoint,
     touchPoints,
 } from "./long-press";
-
-// A fake clock: timers run when the test advances time past their due time.
-function fakeTimer() {
-    const clock = { now: 0, timers: [] as { dueMs: number; callback: () => void }[] };
-    return {
-        timer: {
-            schedule: (callback: () => void, delayMs: number) => {
-                clock.timers.push({ dueMs: clock.now + delayMs, callback });
-            },
-        },
-        advance: (ms: number): void => {
-            clock.now += ms;
-            const due = clock.timers.filter((t) => t.dueMs <= clock.now);
-            clock.timers = clock.timers.filter((t) => t.dueMs > clock.now);
-            due.forEach((t) => t.callback());
-        },
-    };
-}
+import { fakeClock } from "./testing/fake-clock";
 
 const finger = (x: number, y: number, id = 1): TouchPoint => ({ id, x, y });
 
 describe("createLongPressRecognizer", () => {
     const fired: { x: number; y: number }[] = [];
     const setup = (): { recognizer: LongPressRecognizer; advance: (ms: number) => void } => {
-        const clock = fakeTimer();
-        const recognizer = createLongPressRecognizer((x, y) => fired.push({ x, y }), clock.timer);
+        const clock = fakeClock();
+        const recognizer = createLongPressRecognizer(
+            (x, y) => fired.push({ x, y }),
+            clock.schedule,
+        );
         return { recognizer, advance: clock.advance };
     };
 

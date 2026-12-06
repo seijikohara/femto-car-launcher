@@ -16,6 +16,9 @@ import {
     ROUTE_OVERVIEW_MOTION,
 } from "./camera";
 import { createFollowEngine, type FollowCameraOpts } from "./follow-camera";
+import { chevronStyleStub } from "./testing/chevron-stub";
+import { fakeReporter } from "./testing/fake-reporter";
+import { DEFAULT_LAYOUT, HEAD_UNIT } from "./testing/head-unit";
 
 const FIX = { lat: 35.681, lon: 139.767 };
 
@@ -41,24 +44,9 @@ function asElement<T extends object>(stub: T): T & HTMLElement {
 // interrupts, inside the call, as MapLibre does when one ease cuts another
 // short (camera_movement_scheduler.ts).
 function setup({ interruptEvents = false } = {}) {
-    // The chevron's inline style, recording every property written.
-    const styleWrites: string[] = [];
-    const style = {
-        left: "50%",
-        top: "50%",
-        transform: "",
-        transition: "",
-        display: "none",
-        setProperty: vi.fn<(name: string, value: string) => void>(),
-        getPropertyValue: () => "",
-    };
+    const { style, styleWrites } = chevronStyleStub();
     const marker = asElement({
-        style: new Proxy(style, {
-            set(target, property, value) {
-                styleWrites.push(String(property));
-                return Reflect.set(target, property, value);
-            },
-        }),
+        style,
         classList: { remove: vi.fn(), toggle: vi.fn(), contains: () => false },
         querySelector: () => null,
         // The detached-mode clone (geoMarkerElement).
@@ -115,11 +103,11 @@ function setup({ interruptEvents = false } = {}) {
         getPadding() {
             return this.camera.padding;
         },
-        getContainer: () => ({ clientWidth: 853, clientHeight: 512 }),
+        getContainer: () => ({ clientWidth: HEAD_UNIT.width, clientHeight: HEAD_UNIT.height }),
         resize: vi.fn(),
         triggerRepaint: vi.fn(),
     };
-    const reporter = { log: vi.fn(), report: vi.fn(), reportErrorThrottled: vi.fn() };
+    const reporter = fakeReporter();
     const engine = createFollowEngine({
         reporter,
         chevron: { el: marker, path: null },
@@ -133,21 +121,21 @@ function setup({ interruptEvents = false } = {}) {
     });
     const push = (
         fix: { lat: number; lon: number },
-        rightSafe = 0.428,
-        zoom = 16,
-        bottomSafe = 0.1,
+        rightSafe: number = DEFAULT_LAYOUT.rightSafe,
+        zoom: number = DEFAULT_LAYOUT.zoom,
+        bottomSafe: number = DEFAULT_LAYOUT.bottomSafe,
     ): void =>
         engine.updateCamera(
             fix.lat,
             fix.lon,
             90,
             zoom,
-            55,
-            70,
+            DEFAULT_LAYOUT.tilt,
+            DEFAULT_LAYOUT.markerPos,
             bottomSafe,
             rightSafe,
-            0,
-            "#3367d6",
+            DEFAULT_LAYOUT.leftSafe,
+            DEFAULT_LAYOUT.markerColor,
         );
     const gesture = (type: string): void => listeners.get(type)?.({ originalEvent: {} });
     // A camera event without a user's input, as the end of any ease fires.
@@ -273,7 +261,12 @@ describe("the route overview", () => {
     // px of the 853 × 512 map.
     const SIDES = [0.1, 0.428, 0.2, 0] as const;
     const INSETS = [...SIDES, 0] as const;
-    const PADDING = { top: 0.1 * 512, bottom: 0.2 * 512, left: 0, right: 0.428 * 853 };
+    const PADDING = {
+        top: 0.1 * HEAD_UNIT.height,
+        bottom: 0.2 * HEAD_UNIT.height,
+        left: 0,
+        right: 0.428 * HEAD_UNIT.width,
+    };
     // The ease that shows [points], [steps] zoom levels off the fit.
     // overviewFit's own arithmetic is pinned in camera.test.ts; this pins
     // what the engine hands it and how it moves.
@@ -283,8 +276,8 @@ describe("the route overview", () => {
         steps = 0,
     ): FollowCameraOpts => {
         const fit = overviewFit({
-            widthPx: 853,
-            heightPx: 512,
+            widthPx: HEAD_UNIT.width,
+            heightPx: HEAD_UNIT.height,
             insetsPx: padding,
             marginPx: OVERVIEW_MARGIN_PX,
             minZoom: OVERVIEW_MIN_ZOOM,

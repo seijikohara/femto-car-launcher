@@ -156,6 +156,15 @@ export function redactSecrets(detail: string): string {
     return detail.replace(SECRET_QUERY_PARAM, "$1<redacted>");
 }
 
+// The longest error or fatal detail the page sends the host: an error message
+// can be any length.
+export const MAX_DETAIL_CHARS = 200;
+
+// The message of anything thrown or rejected; a non-Error value as its string.
+export function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
 // Module-scoped (it captures nothing per reporter): the one funnel for every
 // JS -> Android event.
 function reportToHost(kind: MapEventKind, detail: string | boolean): void {
@@ -185,7 +194,7 @@ export function createReporter(prefix: string): PageReporter {
             const now = Date.now();
             if (now - throttle.lastMs >= ERROR_REPORT_INTERVAL_MS) {
                 throttle.lastMs = now;
-                reportToHost("error", detail.slice(0, 200));
+                reportToHost("error", detail.slice(0, MAX_DETAIL_CHARS));
             }
         },
     };
@@ -207,19 +216,27 @@ export function createReporter(prefix: string): PageReporter {
 // a float compare would re-send visually identical bearings.
 export const BEARING_REPORT_INTERVAL_MS = 150;
 
+// The timer seam of the page's timed logic (the bearing report, the load
+// watchdogs, the long press, the auto re-follow): the page runs it on
+// setTimeout, and the tests inject a fake clock to drive time. It returns a
+// cancel that drops the timer before it runs (clearTimeout on the page);
+// callers that never cancel ignore it.
+export type Schedule = (callback: () => void, delayMs: number) => () => void;
+
+export const defaultSchedule: Schedule = (callback, delayMs) => {
+    const id = setTimeout(callback, delayMs);
+    return () => clearTimeout(id);
+};
+
 export function createBearingReporter(
     report: (kind: MapEventKind, detail: string) => void,
     deps: {
         now?: () => number;
-        schedule?: (callback: () => void, delayMs: number) => void;
+        schedule?: Schedule;
     } = {},
 ): (bearingDeg: number) => void {
     const now = deps.now ?? (() => Date.now());
-    const schedule =
-        deps.schedule ??
-        ((callback: () => void, delayMs: number) => {
-            setTimeout(callback, delayMs);
-        });
+    const schedule = deps.schedule ?? defaultSchedule;
     // Mutable throttle state in a const holder (let/var are banned — see the
     // lint block in vite.config.ts and no-let.js). held is the bearing
     // waiting for the interval to end; armed, whether a timer is pending for
@@ -275,7 +292,7 @@ export function installGlobalErrorHooks(reporter: PageReporter): void {
         reporter.reportErrorThrottled(e.message || "uncaught error");
     });
     window.addEventListener("unhandledrejection", (e) => {
-        const reason = e.reason instanceof Error ? e.reason.message : String(e.reason);
+        const reason = errorMessage(e.reason);
         reporter.log(`unhandledrejection: ${reason}`);
         reporter.reportErrorThrottled(reason);
     });
@@ -287,7 +304,7 @@ export function installGlobalErrorHooks(reporter: PageReporter): void {
 // run, but the backend chunk behind the dynamic import — and the Google CDN
 // load inside it — resolve later. The stubs record the LATEST
 // call per function; the backend module replays them after installing the
-// real implementations (each in its own push order).
+// real implementations (replayPendingCalls).
 export interface PendingBridgeCalls {
     updateCamera: Parameters<Window["updateCamera"]> | null;
     setStyleUrl: Parameters<Window["setStyleUrl"]> | null;
@@ -304,8 +321,8 @@ export interface PendingBridgeCalls {
     onHostResume: boolean;
 }
 
-export function installPendingStubs(): PendingBridgeCalls {
-    const pending: PendingBridgeCalls = {
+export function emptyPendingCalls(): PendingBridgeCalls {
+    return {
         updateCamera: null,
         setStyleUrl: null,
         setFeatures: null,
@@ -317,6 +334,10 @@ export function installPendingStubs(): PendingBridgeCalls {
         setNorthUp: null,
         onHostResume: false,
     };
+}
+
+export function installPendingStubs(): PendingBridgeCalls {
+    const pending = emptyPendingCalls();
     window.updateCamera = (...a) => {
         pending.updateCamera = a;
     };
@@ -357,6 +378,25 @@ export function installPendingStubs(): PendingBridgeCalls {
         pending.onHostResume = true;
     };
     return pending;
+}
+
+// Replay the calls the boot stubs recorded, once the backend module has
+// installed its real implementations. One order for every backend, mirroring
+// the host's push sequence; the route overview comes after the camera push,
+// so its first fit already counts the fix. A function the backend does not
+// implement still holds its stub, so replaying it only records the same
+// arguments again.
+export function replayPendingCalls(pending: PendingBridgeCalls): void {
+    if (pending.setStyleUrl) window.setStyleUrl(...pending.setStyleUrl);
+    if (pending.setFeatures) window.setFeatures(...pending.setFeatures);
+    if (pending.setGoogleMapsOptions) window.setGoogleMapsOptions(...pending.setGoogleMapsOptions);
+    if (pending.setRoute) window.setRoute(...pending.setRoute);
+    if (pending.setRouteAlternatives) window.setRouteAlternatives(...pending.setRouteAlternatives);
+    if (pending.setNorthUp != null) window.setNorthUp(pending.setNorthUp);
+    if (pending.setFollow != null) window.setFollow(pending.setFollow);
+    if (pending.updateCamera) window.updateCamera(...pending.updateCamera);
+    if (pending.setRouteOverview) window.setRouteOverview(...pending.setRouteOverview);
+    if (pending.onHostResume) window.onHostResume();
 }
 
 // WebGL availability probe. Each backend applies its own policy: maplibre-gl 6
@@ -402,8 +442,8 @@ export function webglRenderer(): string {
 // cost CPU) on a page that has nothing to animate, whereas a burst of thirty
 // every ten seconds is a ~10% duty cycle that still catches a renderer that
 // has fallen to one frame per second.
-export const FRAME_SAMPLE_PERIOD_MS = 10_000;
-export const FRAME_SAMPLE_FRAMES = 30;
+const FRAME_SAMPLE_PERIOD_MS = 10_000;
+const FRAME_SAMPLE_FRAMES = 30;
 
 // The median and worst of a run of frame intervals, as the `frames` event
 // detail the host parses: "median=<ms>,worst=<ms>,samples=<n>".

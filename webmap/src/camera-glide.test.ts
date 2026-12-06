@@ -16,6 +16,7 @@ import {
     type LatLng,
     lerpPose,
 } from "./camera-glide";
+import { mercatorNorth } from "./testing/web-mercator-oracle";
 
 const REST: CameraPose = {
     lat: 0,
@@ -33,11 +34,6 @@ const SECOND: CameraMotion = { durationMs: 1_000, easing: linearEase };
 // 75 px below the viewport centre.
 const CHEVRON = { offsetX: -183, offsetY: 75 };
 const TOKYO: LatLng = { lat: 35.681, lng: 139.767 };
-
-// A latitude's Mercator y as a fraction of the world's height, growing north.
-function mercatorNorth(lat: number): number {
-    return Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
-}
 
 // Where [loc] lands on screen, in px from the viewport centre (x right, y
 // down), under a flat Web Mercator camera centred on [center] and turned

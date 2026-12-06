@@ -5,10 +5,21 @@
 // pivot, and the gesture options. The test environment has no DOM, so the
 // page's few element and window accesses are stubbed here.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { MapEventKind, PageReporter, PendingBridgeCalls } from "../bridge";
+import type { MapEventKind } from "../bridge";
+import { emptyPendingCalls } from "../bridge";
 import { LAYOUT_REFLOW_MS, shortestBearingDelta, smoothedBearing } from "../camera";
 import { markerDrop, markerXFraction } from "../style";
+import { chevronStyleStub } from "../testing/chevron-stub";
+import { fakeReporter } from "../testing/fake-reporter";
+import { DEFAULT_LAYOUT, HEAD_UNIT } from "../testing/head-unit";
+import { seeded } from "../testing/seeded";
+import { mercatorNorth } from "../testing/web-mercator-oracle";
 import { init } from "./googlemaps";
+
+// The fake map's Web Mercator. vi.hoisted runs its factory before the file's
+// imports are evaluated, so the factory below cannot read a static import. It
+// reads the oracle from this dynamic import, which vi.hoisted places ahead of it.
+const oracle = await vi.hoisted(async () => import("../testing/web-mercator-oracle"));
 
 // A fake google.maps.Map: moveCamera applies at once (as the real one does)
 // and fires the change events the page listens to, so the page's gesture
@@ -93,11 +104,6 @@ const fake = vi.hoisted(() => {
         onRemove(): void {}
     }
     class FakeMap {
-        // A latitude's Mercator y as a fraction of the world's height,
-        // growing north.
-        static mercatorNorth(lat: number): number {
-            return Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
-        }
         static viewport(): { width: number; height: number } {
             return { width: window.innerWidth, height: window.innerHeight };
         }
@@ -188,7 +194,7 @@ const fake = vi.hoisted(() => {
             const east =
                 (((((loc.lng - this.center.lng) % 360) + 540) % 360) - 180) * (worldPx / 360);
             const north =
-                (FakeMap.mercatorNorth(loc.lat) - FakeMap.mercatorNorth(this.center.lat)) * worldPx;
+                (oracle.mercatorNorth(loc.lat) - oracle.mercatorNorth(this.center.lat)) * worldPx;
             return FakeMap.fromRows([
                 [1, 0, 0, east],
                 [0, 1, 0, north],
@@ -239,7 +245,7 @@ const fake = vi.hoisted(() => {
             const east =
                 (((((loc.lng - this.center.lng) % 360) + 540) % 360) - 180) * (worldPx / 360);
             const south =
-                (FakeMap.mercatorNorth(this.center.lat) - FakeMap.mercatorNorth(loc.lat)) * worldPx;
+                (oracle.mercatorNorth(this.center.lat) - oracle.mercatorNorth(loc.lat)) * worldPx;
             const th = ((vector ? this.heading : 0) * Math.PI) / 180;
             const x = Math.cos(th) * east + Math.sin(th) * south;
             const forward = Math.sin(th) * east - Math.cos(th) * south;
@@ -319,34 +325,14 @@ vi.mock("@googlemaps/js-api-loader", () => ({
     })),
 }));
 
-// The head unit's page and the host's default layout: markerPos 70 above a
-// 10% bottom band, right-hand cards over 42.8% of the width.
-const W = 853;
-const H = 512;
-const DROP = markerDrop(70, 0.1);
-const MX = markerXFraction(0.428);
+// The head unit's page and where the host's default layout puts the chevron.
+const W = HEAD_UNIT.width;
+const H = HEAD_UNIT.height;
+const DROP = markerDrop(DEFAULT_LAYOUT.markerPos, DEFAULT_LAYOUT.bottomSafe);
+const MX = markerXFraction(DEFAULT_LAYOUT.rightSafe);
 const FIX = { lat: 35.681, lng: 139.767 };
 
-const reporter = {
-    log: vi.fn<PageReporter["log"]>(),
-    report: vi.fn<PageReporter["report"]>(),
-    reportErrorThrottled: vi.fn<PageReporter["reportErrorThrottled"]>(),
-};
-
-function noPendingCalls(): PendingBridgeCalls {
-    return {
-        updateCamera: null,
-        setStyleUrl: null,
-        setFeatures: null,
-        setRoute: null,
-        setRouteAlternatives: null,
-        setRouteOverview: null,
-        setGoogleMapsOptions: null,
-        setFollow: null,
-        setNorthUp: null,
-        onHostResume: false,
-    };
-}
+const reporter = fakeReporter();
 
 // Where [loc] lands on screen, in px from the viewport centre (x right, y
 // down), through the fake map's perspective camera.
@@ -363,7 +349,7 @@ function offsetBy(
     zoom: number,
 ): { lat: number; lng: number } {
     const worldPx = 256 * 2 ** zoom;
-    const north = fake.FakeMap.mercatorNorth(loc.lat) + northPx / worldPx;
+    const north = mercatorNorth(loc.lat) + northPx / worldPx;
     return {
         lat: (360 / Math.PI) * Math.atan(Math.exp(2 * Math.PI * north)) - 90,
         lng: loc.lng + (eastPx * 360) / worldPx,
@@ -456,7 +442,13 @@ function push(
     win: Window,
     fix: { lat: number; lng: number },
     bearing: number,
-    { tilt = 55, zoom = 16, rightSafe = 0.428, leftSafe = 0, bottomSafe = 0.1 }: PushOptions = {},
+    {
+        tilt = DEFAULT_LAYOUT.tilt,
+        zoom = DEFAULT_LAYOUT.zoom,
+        rightSafe = DEFAULT_LAYOUT.rightSafe,
+        leftSafe = DEFAULT_LAYOUT.leftSafe,
+        bottomSafe = DEFAULT_LAYOUT.bottomSafe,
+    }: PushOptions = {},
 ): void {
     win.updateCamera(
         fix.lat,
@@ -464,11 +456,11 @@ function push(
         bearing,
         zoom,
         tilt,
-        70,
+        DEFAULT_LAYOUT.markerPos,
         bottomSafe,
         rightSafe,
         leftSafe,
-        "#3367d6",
+        DEFAULT_LAYOUT.markerColor,
     );
 }
 
@@ -488,23 +480,9 @@ async function boot(
     { mapId = "map-id", width = W, height = H }: BootOptions = {},
 ) {
     const path = { setAttribute: vi.fn(), getAttribute: () => null };
-    // The chevron's inline style, recording every property written.
-    const styleWrites: string[] = [];
-    const style = {
-        left: "50%",
-        top: "50%",
-        transform: "",
-        transition: "",
-        display: "none",
-        setProperty: vi.fn<(name: string, value: string) => void>(),
-    };
+    const { style, styleWrites } = chevronStyleStub();
     const marker = {
-        style: new Proxy(style, {
-            set(target, property, value) {
-                styleWrites.push(String(property));
-                return Reflect.set(target, property, value);
-            },
-        }),
+        style,
         classList: { remove: vi.fn(), toggle: vi.fn(), contains: () => false },
         querySelector: (selector: string) => (selector === "path" ? path : null),
     };
@@ -536,7 +514,7 @@ async function boot(
         return frames.length;
     });
     vi.stubGlobal("performance", { now: () => Date.now() });
-    await init(reporter, noPendingCalls());
+    await init(reporter, emptyPendingCalls());
     const map = fake.maps[fake.maps.length - 1];
     map.renderingType = renderingType;
     // Advance the clock by [ms], run the animation frames queued so far, then
@@ -565,18 +543,6 @@ function tickingClock(): () => void {
         return base + clock.calls;
     });
     return () => spy.mockRestore();
-}
-
-// A deterministic stand-in for Math.random (mulberry32), so a failure
-// reproduces.
-function seeded(seed: number): () => number {
-    const s = { v: seed >>> 0 };
-    return () => {
-        s.v = (s.v + 0x6d2b79f5) >>> 0;
-        const a = Math.imul(s.v ^ (s.v >>> 15), 1 | s.v);
-        const b = (a + Math.imul(a ^ (a >>> 7), 61 | a)) ^ a;
-        return ((b ^ (b >>> 14)) >>> 0) / 4294967296;
-    };
 }
 
 beforeEach(() => {
@@ -801,10 +767,7 @@ describe("the Google Maps page", () => {
             page.advance(16);
             const worldPx = 256 * 2 ** page.map.zoom;
             const east = (page.map.center.lng - was.lng) * (worldPx / 360);
-            const north =
-                (fake.FakeMap.mercatorNorth(page.map.center.lat) -
-                    fake.FakeMap.mercatorNorth(was.lat)) *
-                worldPx;
+            const north = (mercatorNorth(page.map.center.lat) - mercatorNorth(was.lat)) * worldPx;
             return Math.hypot(east, north);
         });
         // The road alone moves the camera 40 px over the second (0.64 px a

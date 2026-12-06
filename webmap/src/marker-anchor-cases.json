@@ -1,0 +1,63 @@
+{
+  "drop": [
+    {
+      "name": "drop_scales_with_markerPos_inside_the_cap",
+      "markerPos": 70,
+      "bottomSafe": 0,
+      "drop": 0.224
+    },
+    {
+      "name": "drop_reaches_the_cap_at_full_markerPos",
+      "markerPos": 100,
+      "bottomSafe": 0,
+      "drop": 0.32
+    },
+    {
+      "name": "drop_shrinks_the_cap_by_the_bottom_safe_fraction",
+      "markerPos": 70,
+      "bottomSafe": 0.3,
+      "drop": 0.14
+    },
+    { "name": "drop_clamps_markerPos_above_100", "markerPos": 150, "bottomSafe": 0, "drop": 0.32 },
+    { "name": "drop_clamps_markerPos_below_0", "markerPos": -5, "bottomSafe": 0, "drop": 0 },
+    {
+      "name": "drop_is_zero_when_the_overlays_reach_the_middle",
+      "markerPos": 100,
+      "bottomSafe": 0.5,
+      "drop": 0
+    },
+    {
+      "name": "drop_rises_to_the_overlays_top_edge_past_the_middle",
+      "markerPos": 70,
+      "bottomSafe": 0.6,
+      "drop": -0.1
+    },
+    {
+      "name": "drop_ignores_markerPos_past_the_middle",
+      "markerPos": 0,
+      "bottomSafe": 0.6,
+      "drop": -0.1
+    },
+    {
+      "name": "drop_rises_no_higher_than_the_cap",
+      "markerPos": 70,
+      "bottomSafe": 0.95,
+      "drop": -0.3
+    }
+  ],
+  "xShift": [
+    {
+      "name": "xShift_shifts_left_for_a_right_safe_fraction",
+      "leftSafe": 0,
+      "rightSafe": 0.5,
+      "xShift": -0.25
+    },
+    { "name": "xShift_caps_at_0_35", "leftSafe": 0.9, "rightSafe": 0, "xShift": 0.35 },
+    {
+      "name": "xShift_ignores_a_negative_safe_fraction",
+      "leftSafe": -0.2,
+      "rightSafe": 0,
+      "xShift": 0
+    }
+  ]
+}

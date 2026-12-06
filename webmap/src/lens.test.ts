@@ -8,6 +8,7 @@ import {
     lensYawDeg,
     mixLensEffect,
 } from "./lens";
+import { seeded } from "./testing/seeded";
 
 // A pinhole camera looking at the map centre, the model the lens must recover
 // without being told its field of view: focal length [focalPx] in screen px,
@@ -40,18 +41,6 @@ function probe(cam: Pinhole, heightPx: number) {
         aheadUpPx: -project(cam, 0, d).y,
         behindDownPx: project(cam, 0, -d).y,
         viewportHeightPx: heightPx,
-    };
-}
-
-// A deterministic stand-in for Math.random (mulberry32), so a failure
-// reproduces.
-function seeded(seed: number): () => number {
-    const s = { v: seed >>> 0 };
-    return () => {
-        s.v = (s.v + 0x6d2b79f5) >>> 0;
-        const a = Math.imul(s.v ^ (s.v >>> 15), 1 | s.v);
-        const b = (a + Math.imul(a ^ (a >>> 7), 61 | a)) ^ a;
-        return ((b ^ (b >>> 14)) >>> 0) / 4294967296;
     };
 }
 

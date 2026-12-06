@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vp dev",
     "build": "pnpm run check && vp build && node scripts/third-party-notices.mjs",
-    "check": "vp check && tsc --noEmit && vp test run",
+    "check": "vp check && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && vp test run",
     "test": "vp test run",
     "lint": "vp lint",
     "format": "vp fmt"

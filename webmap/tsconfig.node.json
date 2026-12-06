@@ -1,0 +1,10 @@
+{
+  // Type-checks vite.config.ts, which runs in Node (node:path,
+  // import.meta.dirname). Everything else, the strictness and module-syntax
+  // options included, is inherited from tsconfig.json so the two cannot drift.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["vite.config.ts"]
+}

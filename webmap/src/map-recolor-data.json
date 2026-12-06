@@ -2,5 +2,6 @@
   "accentLandLayers": ["landcover", "landuse", "park"],
   "roadMinorKeywords": ["minor", "path", "subtle"],
   "maxMarkerDrop": 0.32,
-  "maxMarkerRise": 0.3
+  "maxMarkerRise": 0.3,
+  "maxMarkerXShift": 0.35
 }
