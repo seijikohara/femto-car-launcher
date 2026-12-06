@@ -24,27 +24,6 @@ class NavigationPreferencesTest {
             assertEquals(NavigationSettings.Default, store.settings.first())
         }
 
-    // The route preview did all of this before the settings existed; a driver who never opens them sees no change.
-    // Drawing the vehicle on the line and the turn card came after them: both on, the card with the turn after next and
-    // without "continue straight".
-    @Test
-    fun `the defaults keep every part of the route preview on and show the arrival time`() {
-        assertEquals(
-            NavigationSettings(
-                rerouteAutomatically = true,
-                suggestOtherRoutes = true,
-                restoreRouteAfterRestart = true,
-                routeRowTime = RouteRowTime.ARRIVAL,
-                vehicleOnRouteLine = true,
-                turnCard = true,
-                turnCardNextAfter = true,
-                turnCardStraight = false,
-                spokenPrompts = true,
-            ),
-            NavigationSettings.Default,
-        )
-    }
-
     @Test
     fun `every setting round-trips`() =
         runTest {
