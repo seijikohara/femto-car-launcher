@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -546,7 +547,7 @@ private fun GlassCircleButton(
             .size(FemtoDimens.MinTouchTarget)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
 ) {
