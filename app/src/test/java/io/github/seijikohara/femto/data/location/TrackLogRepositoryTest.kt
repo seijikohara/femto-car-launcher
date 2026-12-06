@@ -22,9 +22,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// runCurrent (never advanceUntilIdle) throughout: the repository schedules a
+// runCurrent (never advanceUntilIdle) throughout: TrackRetention schedules a
 // daily prune tick, and advancing until "idle" would chase that ticker forever.
-// The same ticker forces [recorderTest]: the repository's scope must be
+// The same ticker forces [recorderTest]: the retention's scope must be
 // cancelled before runTest's own cleanup drains the scheduler, or that drain
 // chases the ticker forever too.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,8 +60,8 @@ class TrackLogRepositoryTest {
             }
         }
 
-    private fun TestScope.buildRepository(): TrackLogRepository =
-        TrackLogRepository(
+    private fun TestScope.buildRecorder(): TrackRecorder =
+        TrackRecorder(
             dao = dao,
             settings = settings,
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)).also { repositoryScope = it },
@@ -69,14 +69,28 @@ class TrackLogRepositoryTest {
             // Batch size 1: every accepted point inserts immediately, so tests
             // assert on the table without exercising batching timing.
             batchMaxPoints = 1,
+        )
+
+    private fun TestScope.buildRetention(): TrackRetention =
+        TrackRetention(
+            dao = dao,
+            settings = settings,
+            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)).also { repositoryScope = it },
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
             nowEpochMs = { NOW_EPOCH_MS },
+        )
+
+    private fun TestScope.buildRepository(): TrackLogRepository =
+        TrackLogRepository(
+            dao = dao,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
 
     @Test
     fun `records an offered fix with the chip's readings`() =
         recorderTest {
-            val repository = buildRepository()
-            repository.offer(
+            val recorder = buildRecorder()
+            recorder.offer(
                 fakeLocation(
                     latitude = 35.5,
                     longitude = 139.25,
@@ -105,8 +119,8 @@ class TrackLogRepositoryTest {
     @Test
     fun `stores absent readings as null`() =
         recorderTest {
-            val repository = buildRepository()
-            repository.offer(fakeLocation(hasSpeed = false, timeMs = NOW_EPOCH_MS), tripId = 0L)
+            val recorder = buildRecorder()
+            recorder.offer(fakeLocation(hasSpeed = false, timeMs = NOW_EPOCH_MS), tripId = 0L)
             runCurrent()
 
             val stored = dao.pageAfter(0L, 10).single()
@@ -118,9 +132,9 @@ class TrackLogRepositoryTest {
     @Test
     fun `samples down to one point per second`() =
         recorderTest {
-            val repository = buildRepository()
+            val recorder = buildRecorder()
             listOf(0L, 250_000_000L, 500_000_000L, 1_000_000_000L).forEach { nanos ->
-                repository.offer(
+                recorder.offer(
                     fakeLocation(
                         speedMps = 11f,
                         timeMs = NOW_EPOCH_MS + nanos / 1_000_000,
@@ -138,14 +152,14 @@ class TrackLogRepositoryTest {
     @Test
     fun `keeps only the first parked point`() =
         recorderTest {
-            val repository = buildRepository()
+            val recorder = buildRecorder()
             listOf(
                 0L to 0.1f,
                 1_000_000_000L to 0.1f,
                 2_000_000_000L to 0.1f,
                 3_000_000_000L to 11f,
             ).forEach { (nanos, speed) ->
-                repository.offer(
+                recorder.offer(
                     fakeLocation(
                         speedMps = speed,
                         timeMs = NOW_EPOCH_MS + nanos / 1_000_000,
@@ -163,12 +177,12 @@ class TrackLogRepositoryTest {
     @Test
     fun `rejects fixes with accuracy worse than the floor`() =
         recorderTest {
-            val repository = buildRepository()
-            repository.offer(
+            val recorder = buildRecorder()
+            recorder.offer(
                 fakeLocation(speedMps = 11f, timeMs = NOW_EPOCH_MS, elapsedRealtimeNanos = 0L, accuracyM = 80f),
                 tripId = 0L,
             )
-            repository.offer(
+            recorder.offer(
                 fakeLocation(
                     speedMps = 11f,
                     timeMs = NOW_EPOCH_MS + 1_000,
@@ -186,10 +200,10 @@ class TrackLogRepositoryTest {
     fun `records nothing while recording is disabled`() =
         recorderTest {
             settings.value = LocationSettings.Default.copy(trackRecordingEnabled = false)
-            val repository = buildRepository()
+            val recorder = buildRecorder()
             runCurrent()
 
-            repository.offer(fakeLocation(speedMps = 11f, timeMs = NOW_EPOCH_MS), tripId = 0L)
+            recorder.offer(fakeLocation(speedMps = 11f, timeMs = NOW_EPOCH_MS), tripId = 0L)
             runCurrent()
 
             assertEquals(0L, dao.count())
@@ -205,7 +219,7 @@ class TrackLogRepositoryTest {
                 ),
             )
 
-            buildRepository() // default retention: 90 days
+            buildRetention() // default retention: 90 days
             runCurrent()
 
             assertEquals(daysAgo(1), dao.pageAfter(0L, 10).single().timeMs)
@@ -215,7 +229,7 @@ class TrackLogRepositoryTest {
     fun `re-prunes immediately when the retention window tightens`() =
         recorderTest {
             dao.insertAll(listOf(fakeTrackPoint(timeMs = daysAgo(60))))
-            buildRepository()
+            buildRetention()
             runCurrent()
             assertEquals(1L, dao.count()) // inside the default 90-day window
 
@@ -233,12 +247,11 @@ class TrackLogRepositoryTest {
             // cutoff far past every row and wipe the history; the guard skips it.
             dao.insertAll(listOf(fakeTrackPoint(timeMs = NOW_EPOCH_MS)))
             val futureNow = NOW_EPOCH_MS + 730L * 24 * 60 * 60 * 1_000
-            TrackLogRepository(
+            TrackRetention(
                 dao = dao,
                 settings = settings,
                 scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)).also { repositoryScope = it },
                 ioDispatcher = UnconfinedTestDispatcher(testScheduler),
-                batchMaxPoints = 1,
                 nowEpochMs = { futureNow },
             )
             runCurrent()
@@ -264,7 +277,7 @@ class TrackLogRepositoryTest {
             dao.insertAll(listOf(fakeTrackPoint(timeMs = daysAgo(1_000))))
             settings.value = LocationSettings.Default.copy(trackRetention = TrackRetentionSetting.UNLIMITED)
 
-            buildRepository()
+            buildRetention()
             runCurrent()
 
             assertEquals(1L, dao.count())

@@ -27,7 +27,7 @@ internal fun UnitsSection(
                     SpeedUnitSetting.KILOMETERS to stringResource(R.string.settings_speed_km),
                     SpeedUnitSetting.MILES to stringResource(R.string.settings_speed_mi),
                 ),
-            selected = uiState.speedUnit,
+            selected = uiState.display.speedUnit,
             onSelect = { onAction(SettingsAction.SetSpeedUnit(it)) },
             shapes = shapes,
         )
@@ -41,7 +41,7 @@ internal fun UnitsSection(
                     TemperatureUnitSetting.CELSIUS to stringResource(R.string.settings_temp_celsius),
                     TemperatureUnitSetting.FAHRENHEIT to stringResource(R.string.settings_temp_fahrenheit),
                 ),
-            selected = uiState.temperatureUnit,
+            selected = uiState.display.temperatureUnit,
             onSelect = { onAction(SettingsAction.SetTemperatureUnit(it)) },
             shapes = shapes,
         )
@@ -55,7 +55,7 @@ internal fun UnitsSection(
                     ClockSetting.TWELVE_HOUR to stringResource(R.string.settings_clock_12),
                     ClockSetting.TWENTY_FOUR_HOUR to stringResource(R.string.settings_clock_24),
                 ),
-            selected = uiState.clock,
+            selected = uiState.display.clock,
             onSelect = { onAction(SettingsAction.SetClock(it)) },
             shapes = shapes,
         )
@@ -63,7 +63,7 @@ internal fun UnitsSection(
     item { shapes ->
         SwitchRow(
             title = stringResource(R.string.settings_group_clock_seconds),
-            checked = uiState.showClockSeconds,
+            checked = uiState.display.showClockSeconds,
             onCheckedChange = { onAction(SettingsAction.SetShowClockSeconds(it)) },
             shapes = shapes,
         )

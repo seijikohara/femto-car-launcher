@@ -14,8 +14,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import io.github.seijikohara.femto.ui.theme.bigNumber
-import io.github.seijikohara.femto.ui.theme.normalWeight
+import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import kotlinx.coroutines.delay
 import java.time.Clock
@@ -93,10 +92,7 @@ internal fun ClockOverlay(
         // singleLineBox clamp plus the CardPaddingCompact inset above keep its
         // ink on the same line as the calendar day and weather temperature
         // (the shared hero-row contract; see CalendarCard.Head / WeatherCard.Head).
-        val style = MaterialTheme.typography.bigNumber(
-            size = FemtoDimens.Text4Xl,
-            weight = MaterialTheme.typography.normalWeight,
-        )
+        val style = MaterialTheme.typography.dashboardHeroNumber()
         Text(
             text = text,
             style = style,

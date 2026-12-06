@@ -18,7 +18,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
  * The launcher keeps the dashboard composed underneath, so the sheet reads as an
  * overlay (slide-up + scrim) the user dismisses by swiping down or tapping the
  * scrim. The sheet height keys off the viewport via
- * [FemtoDimens.DrawerSheetHeightFraction], never a specific device.
+ * [FemtoDimens.CompactSheetHeightFraction], never a specific device.
  * [AssistantRoute] supplies the content — the in-launcher voice surface plus the
  * system-intent delegation fallback.
  *
@@ -35,7 +35,7 @@ internal fun AssistantSheet(
     fullscreen: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val sheetHeight = rememberSheetHeight(FemtoDimens.DrawerSheetHeightFraction)
+    val sheetHeight = rememberSheetHeight(FemtoDimens.CompactSheetHeightFraction)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,

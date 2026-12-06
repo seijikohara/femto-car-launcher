@@ -1,11 +1,11 @@
 package io.github.seijikohara.femto.testfixtures
 
 import io.github.seijikohara.femto.data.map.offline.CatalogRegion
+import io.github.seijikohara.femto.data.map.offline.OfflineRegionsPort
 import io.github.seijikohara.femto.data.map.offline.OfflineRegionsState
 import io.github.seijikohara.femto.data.map.offline.RegionCatalog
 import io.github.seijikohara.femto.data.map.offline.RegionCatalogResult
 import io.github.seijikohara.femto.data.map.offline.RegionOffer
-import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsPort
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 

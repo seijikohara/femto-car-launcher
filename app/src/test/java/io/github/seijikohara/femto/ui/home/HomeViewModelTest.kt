@@ -8,7 +8,10 @@ import android.os.SystemClock
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.common.UI_SUBSCRIPTION_GRACE_MS
+import io.github.seijikohara.femto.data.display.DisplaySettings
+import io.github.seijikohara.femto.data.display.DisplaySettingsStore
 import io.github.seijikohara.femto.data.dock.DockNavId
+import io.github.seijikohara.femto.data.dock.DockSettingsStore
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.location.MAX_GAP_SECONDS
 import io.github.seijikohara.femto.data.location.MIN_MOVING_SPEED_MS
@@ -40,6 +43,8 @@ import io.github.seijikohara.femto.testfixtures.BADGE_NOW
 import io.github.seijikohara.femto.testfixtures.EAST
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FIX_ACCURACY_M
+import io.github.seijikohara.femto.testfixtures.FakeDisplaySettingsStore
+import io.github.seijikohara.femto.testfixtures.FakeDockSettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeUpdateSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.ROUTE_LONGITUDE
@@ -65,6 +70,7 @@ import io.github.seijikohara.femto.testfixtures.liveGpsFixes
 import io.github.seijikohara.femto.testfixtures.movingFix
 import io.github.seijikohara.femto.testfixtures.virtualNowNanos
 import io.github.seijikohara.femto.ui.home.components.AppsBarShortcut
+import io.github.seijikohara.femto.ui.home.components.DockConfig
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,6 +81,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -356,57 +363,98 @@ class HomeViewModelTest {
         }
 
     @Test
-    fun `onAction AdjustMapZoom emits the delta for the host to persist`() =
+    fun `onAction AdjustMapZoom steps the stored zoom by the delta`() =
         runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.AdjustMapZoom(-1),
-                expected = HomeEvent.AdjustMapZoom(-1),
+            val displayStore = FakeDisplaySettingsStore()
+
+            stubViewModel(displayStore = displayStore).onAction(HomeAction.AdjustMapZoom(-1))
+
+            assertEquals(
+                DisplaySettings.Default.copy(mapZoom = DisplaySettings.Default.mapZoom - 1),
+                displayStore.settings.first(),
             )
         }
 
     @Test
-    fun `onAction ToggleMapNorthUp emits ToggleMapNorthUp`() =
+    fun `onAction ToggleMapNorthUp flips the stored north-up`() =
         runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.ToggleMapNorthUp,
-                expected = HomeEvent.ToggleMapNorthUp,
+            val displayStore = FakeDisplaySettingsStore()
+
+            stubViewModel(displayStore = displayStore).onAction(HomeAction.ToggleMapNorthUp)
+
+            assertEquals(
+                DisplaySettings.Default.copy(mapNorthUp = !DisplaySettings.Default.mapNorthUp),
+                displayStore.settings.first(),
             )
         }
 
     @Test
-    fun `onAction HideDockNav emits HideDockNav for the same id`() =
+    fun `SetDockNavOrder writes the same order to the dock store`() =
         runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.HideDockNav(DockNavId.MUSIC),
-                expected = HomeEvent.HideDockNav(DockNavId.MUSIC),
+            val dockStore = FakeDockSettingsStore()
+            val order = DockNavId.entries.reversed()
+
+            stubViewModel(dockStore = dockStore).onAction(HomeAction.SetDockNavOrder(order))
+
+            assertEquals(DockConfig(navOrder = order), dockStore.config())
+        }
+
+    @Test
+    fun `onAction HideDockNav hides the same id in the dock store`() =
+        runTest {
+            val dockStore = FakeDockSettingsStore()
+
+            stubViewModel(dockStore = dockStore).onAction(HomeAction.HideDockNav(DockNavId.MUSIC))
+
+            assertEquals(DockConfig(navHidden = setOf(DockNavId.MUSIC)), dockStore.config())
+        }
+
+    @Test
+    fun `onAction MoveDockStatus moves the same id in the dock store's status order`() =
+        runTest {
+            val dockStore = FakeDockSettingsStore()
+
+            stubViewModel(dockStore = dockStore).onAction(HomeAction.MoveDockStatus(DockStatusId.WIFI, 1))
+
+            assertEquals(
+                DockConfig(
+                    statusOrder =
+                        listOf(
+                            DockStatusId.CELLULAR,
+                            DockStatusId.BLUETOOTH,
+                            DockStatusId.WIFI,
+                            DockStatusId.GPS,
+                            DockStatusId.BATTERY,
+                        ),
+                ),
+                dockStore.config(),
             )
         }
 
     @Test
-    fun `onAction MoveDockStatus emits MoveDockStatus with the same id and direction`() =
+    fun `onAction HideDockStatus hides the same id in the dock store`() =
         runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.MoveDockStatus(DockStatusId.WIFI, 1),
-                expected = HomeEvent.MoveDockStatus(DockStatusId.WIFI, 1),
-            )
+            val dockStore = FakeDockSettingsStore()
+
+            stubViewModel(dockStore = dockStore).onAction(HomeAction.HideDockStatus(DockStatusId.WIFI))
+
+            assertEquals(DockConfig(statusHidden = setOf(DockStatusId.WIFI)), dockStore.config())
         }
 
     @Test
-    fun `onAction HideDockStatus emits HideDockStatus for the same id`() =
+    fun `onAction ResetDock restores the dock store's defaults`() =
         runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.HideDockStatus(DockStatusId.WIFI),
-                expected = HomeEvent.HideDockStatus(DockStatusId.WIFI),
-            )
-        }
+            val dockStore =
+                FakeDockSettingsStore().apply {
+                    setNavOrder(DockNavId.entries.reversed())
+                    toggleNavHidden(DockNavId.MUSIC)
+                    moveStatus(DockStatusId.WIFI, 1)
+                    toggleStatusHidden(DockStatusId.GPS)
+                }
 
-    @Test
-    fun `onAction ResetDock emits ResetDock`() =
-        runTest {
-            stubViewModel().assertEvent(
-                action = HomeAction.ResetDock,
-                expected = HomeEvent.ResetDock,
-            )
+            stubViewModel(dockStore = dockStore).onAction(HomeAction.ResetDock)
+
+            assertEquals(DockConfig(), dockStore.config())
         }
 
     @Test
@@ -2536,6 +2584,8 @@ class HomeViewModelTest {
         resetTrip: () -> Unit = {},
         resolveMusicSourceComponent: (String) -> ComponentName? = { null },
         receivedPlaces: ReceivedPlaceInbox = ReceivedPlaceInbox(),
+        displayStore: DisplaySettingsStore = FakeDisplaySettingsStore(),
+        dockStore: DockSettingsStore = FakeDockSettingsStore(),
     ): HomeViewModel =
         homeViewModel(
             locationFlow = emptyFlow(),
@@ -2545,12 +2595,18 @@ class HomeViewModelTest {
             calendarFlow = emptyFlow(),
             systemStatusFlow = emptyFlow(),
             tripStateFlow = emptyFlow(),
+            displayStore = displayStore,
+            dockStore = dockStore,
             sendMusicCommand = sendMusicCommand,
             resumeLastMusicSession = resumeLastMusicSession,
             resetTrip = resetTrip,
             resolveMusicSourceComponent = resolveMusicSourceComponent,
             receivedPlaces = receivedPlaces,
         )
+
+    // The whole dock layout a store holds, so a test sees a write to the wrong part of it as well as a missing one.
+    private suspend fun DockSettingsStore.config(): DockConfig =
+        DockConfig(navOrder.first(), navHidden.first(), statusOrder.first(), statusHidden.first())
 
     private companion object {
         val UPDATE = fakeUpdateManifest(versionCode = 26092501)

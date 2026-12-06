@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.drawer
 
-import android.content.ComponentName
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -30,39 +29,25 @@ class AppsPanelTest {
     @get:Rule
     val rule = createComposeRule()
 
-    // Render AppsPanel with sensible no-op defaults; each test overrides only the
-    // callback it asserts on (testing.md: no per-test panel-arg boilerplate).
+    // Every action the panel dispatches, in order.
+    private val actions = mutableListOf<AppDrawerAction>()
+
+    // Render AppsPanel with sensible defaults; each test overrides only the
+    // input it varies (testing.md: no per-test panel-arg boilerplate).
     private fun setPanel(
         uiState: AppDrawerUiState,
         layout: DrawerLayout = DrawerLayout.GRID,
-        iconSize: DrawerIconSize = DrawerIconSize.MEDIUM,
         pinned: List<String> = emptyList(),
-        onLaunch: (ComponentName) -> Unit = {},
-        onTogglePin: (ComponentName) -> Unit = {},
-        onOpenAppInfo: (ComponentName) -> Unit = {},
-        onRequestUninstall: (ComponentName) -> Unit = {},
-        onToggleLayout: () -> Unit = {},
-        onSelectIconSize: (DrawerIconSize) -> Unit = {},
-        onReorderPins: (List<String>) -> Unit = {},
-        onRetry: () -> Unit = {},
         onClose: () -> Unit = {},
     ) = rule.setContent {
         FemtoTheme {
             AppsPanel(
-                uiState = uiState,
-                layout = layout,
-                iconSize = iconSize,
-                pinned = pinned,
-                hidden = emptySet(),
-                onLaunch = onLaunch,
-                onTogglePin = onTogglePin,
-                onToggleHide = {},
-                onOpenAppInfo = onOpenAppInfo,
-                onRequestUninstall = onRequestUninstall,
-                onToggleLayout = onToggleLayout,
-                onSelectIconSize = onSelectIconSize,
-                onReorderPins = onReorderPins,
-                onRetry = onRetry,
+                uiState =
+                    AppsPanelUiState(
+                        apps = uiState,
+                        options = DrawerOptions.Default.copy(layout = layout, pinned = pinned),
+                    ),
+                onAction = { actions += it },
                 onClose = onClose,
             )
         }
@@ -103,29 +88,29 @@ class AppsPanelTest {
 
     @Test
     fun content_renders_tiles_and_dispatches_component_name_on_tap() {
-        var launched: ComponentName? = null
-        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)), onLaunch = { launched = it })
+        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)))
         rule.onNodeWithText("Maps").assertIsDisplayed().performClick()
-        assertEquals(maps.componentName, launched)
+        rule.waitForIdle()
+        assertEquals(listOf(AppDrawerAction.Launch(maps.componentName)), actions)
     }
 
     @Test
     fun long_press_dispatches_pin_for_an_unpinned_app() {
-        var pinned: ComponentName? = null
-        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)), onTogglePin = { pinned = it })
+        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)))
         rule.onNodeWithText("Maps").performTouchInput { longClick() }
         rule.onNodeWithText("Pin").assertIsDisplayed().performClick()
-        assertEquals(maps.componentName, pinned)
+        rule.waitForIdle()
+        assertEquals(listOf(AppDrawerAction.TogglePin(maps.componentName)), actions)
     }
 
     @Test
     fun layout_toggle_in_the_display_menu_dispatches() {
-        var toggled = false
-        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)), onToggleLayout = { toggled = true })
+        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)))
         openDisplayOptions()
         // In grid layout the menu offers the list layout.
         rule.onNodeWithText("List layout").performClick()
-        assert(toggled)
+        rule.waitForIdle()
+        assertEquals(listOf(AppDrawerAction.ToggleLayout), actions)
     }
 
     @Test
@@ -153,48 +138,44 @@ class AppsPanelTest {
 
     @Test
     fun pinned_apps_render_in_the_dock_and_launch_on_tap() {
-        var launched: ComponentName? = null
         setPanel(
             uiState = AppDrawerUiState.Content(listOf(maps, music)),
             pinned = listOf(music.componentName.flattenToString()),
-            onLaunch = { launched = it },
         )
         // The pinned app appears twice: once in the grid, once in the dock.
         assertEquals(2, rule.onAllNodesWithText("Music").fetchSemanticsNodes().size)
         rule.onAllNodesWithText("Music").onLast().performClick()
-        assertEquals(music.componentName, launched)
+        rule.waitForIdle()
+        assertEquals(listOf(AppDrawerAction.Launch(music.componentName)), actions)
     }
 
     @Test
     fun error_shows_retry_and_dispatches_on_tap() {
-        var retried = false
-        setPanel(uiState = AppDrawerUiState.Error, onRetry = { retried = true })
+        setPanel(uiState = AppDrawerUiState.Error)
         rule.onNodeWithText("Couldn't load apps").assertIsDisplayed()
         rule.onNodeWithText("Retry").assertIsDisplayed().performClick()
-        assert(retried)
+        rule.waitForIdle()
+        assertEquals(listOf(AppDrawerAction.Refresh), actions)
     }
 
     @Test
     fun icon_size_menu_dispatches_the_selected_preset() {
-        var selected: DrawerIconSize? = null
-        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)), onSelectIconSize = { selected = it })
+        setPanel(uiState = AppDrawerUiState.Content(listOf(maps)))
         openDisplayOptions()
         rule.onNodeWithText("Large").assertIsDisplayed().performClick()
-        assertEquals(DrawerIconSize.LARGE, selected)
+        rule.waitForIdle()
+        assertEquals(listOf(AppDrawerAction.SelectIconSize(DrawerIconSize.LARGE)), actions)
     }
 
     @Test
     fun content_renders_the_recent_row_and_launches_a_recent_on_tap() {
-        var launched: ComponentName? = null
         // The recent app is not in the grid, so its tile is the only "Music" node.
-        setPanel(
-            uiState = AppDrawerUiState.Content(apps = listOf(maps), recentApps = listOf(music)),
-            onLaunch = { launched = it },
-        )
+        setPanel(uiState = AppDrawerUiState.Content(apps = listOf(maps), recentApps = listOf(music)))
         // DrawerSectionHeader upper-cases its label, so match the text in any case.
         rule.onNodeWithText("Recent", ignoreCase = true).assertIsDisplayed()
         rule.onNodeWithText("Music").assertIsDisplayed().performClick()
-        assertEquals(music.componentName, launched)
+        rule.waitForIdle()
+        assertEquals(listOf(AppDrawerAction.Launch(music.componentName)), actions)
     }
 
     @Test

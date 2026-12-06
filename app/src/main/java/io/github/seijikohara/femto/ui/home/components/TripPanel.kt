@@ -61,8 +61,6 @@ import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.location.TripScenePalette
-import io.github.seijikohara.femto.data.location.TripStats
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.fromMetersPerSecond
@@ -73,26 +71,13 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.panelMetric
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import kotlin.math.roundToInt
 
 private const val PLAY_SECONDS = 22f
 
-/**
- * The maximized trip view: a full-bleed sci-fi wireframe flyover of the selected
- * trip (native Vulkan where available, 2D Compose fallback otherwise) with a
- * glass HUD layered on top — collapse control, a horizontal trip selector, the
- * trip's headline stats, and play / replay / scrub. Unlike the calendar and
- * weather maximize panels this is not the shared glass [MaximizePanel]: the
- * renderer *is* the background, so the HUD floats over it instead of inside a
- * blurred sheet.
- *
- * The draw-on playhead is driven here by a frame clock and handed to whichever
- * renderer is active, so both paths animate identically; the camera orbit is
- * self-driven inside each renderer.
- */
+/** Binds [TripPanel] to the trip ViewModel: obtains it, collects its state and sends the panel's actions. */
 @Composable
-internal fun TripPanel(
+internal fun TripPanelRoute(
     onClose: () -> Unit,
     speedUnit: SpeedUnit,
     settled: Boolean,
@@ -111,6 +96,41 @@ internal fun TripPanel(
     // palette to the VM so the wireframe colours are rebuilt when it changes.
     val palette = rememberTripScenePalette()
     LaunchedEffect(palette) { viewModel.onAction(TripVizAction.SetPalette(palette)) }
+
+    TripPanel(
+        uiState = uiState,
+        onAction = viewModel::onAction,
+        onClose = onClose,
+        palette = palette,
+        speedUnit = speedUnit,
+        settled = settled,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The maximized trip view: a full-bleed sci-fi wireframe flyover of the selected
+ * trip (native Vulkan where available, 2D Compose fallback otherwise) with a
+ * glass HUD layered on top — collapse control, a horizontal trip selector, the
+ * trip's headline stats, and play / replay / scrub. Unlike the calendar and
+ * weather maximize panels this is not the shared glass [MaximizePanel]: the
+ * renderer *is* the background, so the HUD floats over it instead of inside a
+ * blurred sheet.
+ *
+ * The draw-on playhead is driven here by a frame clock and handed to whichever
+ * renderer is active, so both paths animate identically; the camera orbit is
+ * self-driven inside each renderer.
+ */
+@Composable
+internal fun TripPanel(
+    uiState: TripVizUiState,
+    onAction: (TripVizAction) -> Unit,
+    onClose: () -> Unit,
+    palette: TripScenePalette,
+    speedUnit: SpeedUnit,
+    settled: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val backdrop = palette.backgroundColor()
 
     val selection = uiState.selection
@@ -185,7 +205,7 @@ internal fun TripPanel(
                     TripSelectorRow(
                         trips = uiState.trips,
                         selectedTripId = uiState.selectedTripId,
-                        onSelect = { viewModel.onAction(TripVizAction.Select(it)) },
+                        onSelect = { onAction(TripVizAction.Select(it)) },
                     )
                 }
                 selection?.let { current ->
@@ -320,7 +340,7 @@ private fun TripChip(
         onClick = onClick,
         label = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = label, style = MaterialTheme.typography.sectionLabel(12), maxLines = 1)
+                Text(text = label, style = MaterialTheme.typography.eyebrow(), maxLines = 1)
                 Text(
                     text =
                         if (trip.isCurrent) {
@@ -340,7 +360,7 @@ private fun TripChip(
         shape = RoundedCornerShape(12.dp),
         colors =
             FilterChipDefaults.filterChipColors(
-                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA),
                 labelColor = MaterialTheme.colorScheme.onSurface,
                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
                 selectedLabelColor = MaterialTheme.colorScheme.primary,
@@ -412,13 +432,7 @@ private fun StatCell(
     unit: String?,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.sectionLabel(12),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+    DimKeyLabel(text = label, overflow = TextOverflow.Ellipsis)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = value,
@@ -531,7 +545,7 @@ private fun GlassCircleButton(
         modifier
             .size(FemtoDimens.MinTouchTarget)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = GLASS_CIRCLE_FILL_ALPHA))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA))
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
@@ -545,7 +559,7 @@ private fun GlassCircleButton(
 }
 
 private val GlassCircleIconSize = 26.dp
-private const val GLASS_CIRCLE_FILL_ALPHA = 0.10f
+private const val HUD_FILL_ALPHA = 0.10f
 
 /**
  * Flyover play / pause as an icon toggle: [GlassCircleButton]'s translucent
@@ -560,7 +574,7 @@ private fun PlayPauseToggle(
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(if (playing) R.string.trip_viz_pause else R.string.trip_viz_play)
-    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = GLASS_CIRCLE_FILL_ALPHA)
+    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA)
     IconToggleButton(
         checked = playing,
         onCheckedChange = { onToggle() },

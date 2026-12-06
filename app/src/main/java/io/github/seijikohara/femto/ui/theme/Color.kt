@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
  * The trip flyover's **dark**-scene backdrop — the near-black the additive neon
  * wireframe glows on. It is the single backdrop SSOT: the native renderer's
  * clear colour and the 2D fallback both take it via [TripScenePalette]
- * [io.github.seijikohara.femto.data.location.TripScenePalette], so this hex and
+ * [io.github.seijikohara.femto.ui.home.components.TripScenePalette], so this hex and
  * the native clear no longer drift. Light scenes use [TripSceneBackgroundLight].
  */
 internal val TripSceneBackground = Color(0xFF050810)

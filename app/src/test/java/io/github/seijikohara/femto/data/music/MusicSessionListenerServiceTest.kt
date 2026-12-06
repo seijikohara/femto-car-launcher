@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.data.music
 
 import android.app.Application
 import android.app.NotificationManager
-import android.content.ComponentName
 import androidx.core.content.getSystemService
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
@@ -88,10 +87,7 @@ class MusicSessionListenerServiceTest {
         }
         grantNotificationListenerAccess(application)
         shadowOf(checkNotNull(application.getSystemService<NotificationManager>()))
-            .setNotificationListenerAccessGranted(
-                ComponentName(application, MusicSessionListenerService::class.java),
-                false,
-            )
+            .setNotificationListenerAccessGranted(musicListenerComponent(application), false)
 
         Robolectric
             .buildService(MusicSessionListenerService::class.java)

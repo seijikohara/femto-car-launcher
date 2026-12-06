@@ -20,9 +20,9 @@ import io.github.seijikohara.femto.testfixtures.FakeRegionFeed
 import io.github.seijikohara.femto.testfixtures.RequestedFileDownload
 import io.github.seijikohara.femto.testfixtures.pendingDownloadRecord
 import io.github.seijikohara.femto.testfixtures.region
+import io.github.seijikohara.femto.testfixtures.regionIndexCache
 import io.github.seijikohara.femto.testfixtures.resizeSparse
 import io.github.seijikohara.femto.testfixtures.sampleRegionCatalog
-import io.github.seijikohara.femto.testfixtures.sampleRegionIndex
 import io.github.seijikohara.femto.testfixtures.sampleShortbreadSizes
 import io.github.seijikohara.femto.testfixtures.savedRegionRecord
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +37,6 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -65,9 +64,8 @@ class OfflineRegionRepositoryTest {
     private var limit = OfflineStorageLimit.NONE
     private var freeBytes = 100_000_000_000L
 
-    // Getters: the rule creates its folder only once each test starts.
+    // A getter: the rule creates its folder only once each test starts.
     private val root: File get() = File(folder.root, "offline_map")
-    private val indexCache: File get() = File(folder.root, "cache/offline_map/index-v1.json")
 
     private fun files(root: File = this.root) = OfflineRegionFiles(root, usableBytes = { freeBytes })
 
@@ -81,8 +79,12 @@ class OfflineRegionRepositoryTest {
             feed = feed,
             check = check,
             limit = { limit },
-            sizes = { sampleShortbreadSizes() },
-            indexCache = indexCache,
+            index = RegionIndexCache(
+                feed,
+                regionIndexCache(folder),
+                { sampleShortbreadSizes() },
+                StandardTestDispatcher(testScheduler),
+            ),
             scope = backgroundScope,
             ioDispatcher = StandardTestDispatcher(testScheduler),
             clock = { NOW },
@@ -888,64 +890,6 @@ class OfflineRegionRepositoryTest {
         }
 
     // --- the catalogue ------------------------------------------------------
-
-    @Test
-    fun `the catalogue falls back to the cached index when the network fails`() =
-        runTest {
-            val repository = repository()
-            assertIs<RegionCatalogResult.Loaded>(repository.catalog(longitude = null, latitude = null))
-            feed.indexAvailable = false
-
-            val result = assertIs<RegionCatalogResult.Loaded>(repository.catalog(longitude = null, latitude = null))
-
-            assertNotNull(result.catalog.regionOrNull("kanto"))
-            assertEquals(2, feed.indexEtags.size)
-        }
-
-    @Test
-    fun `the catalogue is unavailable without a cache and without a network`() =
-        runTest {
-            feed.indexAvailable = false
-
-            assertEquals(RegionCatalogResult.Unavailable, repository().catalog(longitude = null, latitude = null))
-        }
-
-    @Test
-    fun `the cached index is revalidated with its etag only while the file exists`() =
-        runTest {
-            val repository = repository()
-            repository.catalog(longitude = null, latitude = null)
-            repository.catalog(longitude = null, latitude = null)
-            indexCache.delete()
-
-            assertIs<RegionCatalogResult.Loaded>(repository.catalog(longitude = null, latitude = null))
-            assertEquals(listOf(null, FakeRegionFeed.INDEX_ETAG, null), feed.indexEtags)
-        }
-
-    @Test
-    fun `an index without an etag drops the one stored before`() =
-        runTest {
-            val repository = repository()
-            repository.catalog(longitude = null, latitude = null)
-            feed.indexEtag = null
-            repository.catalog(longitude = null, latitude = null)
-
-            repository.catalog(longitude = null, latitude = null)
-
-            assertEquals(listOf(null, FakeRegionFeed.INDEX_ETAG, null), feed.indexEtags)
-        }
-
-    @Test
-    fun `a cached index that does not parse is fetched again without its etag`() =
-        runTest {
-            feed.indexBody = "not an index".toByteArray()
-            val repository = repository()
-            assertEquals(RegionCatalogResult.Unavailable, repository.catalog(longitude = null, latitude = null))
-            feed.indexBody = sampleRegionIndex()
-
-            assertIs<RegionCatalogResult.Loaded>(repository.catalog(longitude = null, latitude = null))
-            assertEquals(listOf<String?>(null, null), feed.indexEtags)
-        }
 
     @Test
     fun `the suggestion is the smallest region with a file around the position`() =

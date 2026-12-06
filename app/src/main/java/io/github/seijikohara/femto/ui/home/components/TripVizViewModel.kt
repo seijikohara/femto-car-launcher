@@ -7,12 +7,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.TrackPointEntity
-import io.github.seijikohara.femto.data.location.TripGeometry
-import io.github.seijikohara.femto.data.location.TripScenePalette
 import io.github.seijikohara.femto.data.location.TripStatePreferences
-import io.github.seijikohara.femto.data.location.TripStats
 import io.github.seijikohara.femto.data.location.TripSummaryRow
-import io.github.seijikohara.femto.data.location.TripWireframe
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,10 +86,6 @@ internal class TripVizViewModel(
     // selection's own geometry (TripSelection.geometry), so there is no separate
     // geometry cache to fall out of sync. Touched only from viewModelScope (main).
     private var palette: TripScenePalette = TripScenePalette.Dark
-
-    init {
-        refresh()
-    }
 
     fun onAction(action: TripVizAction) {
         when (action) {

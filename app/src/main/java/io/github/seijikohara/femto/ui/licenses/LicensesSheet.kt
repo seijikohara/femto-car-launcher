@@ -24,7 +24,7 @@ internal fun LicensesSheet(
     fullscreen: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val sheetHeight = rememberSheetHeight(FemtoDimens.DrawerSheetHeightFraction)
+    val sheetHeight = rememberSheetHeight(FemtoDimens.CompactSheetHeightFraction)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,

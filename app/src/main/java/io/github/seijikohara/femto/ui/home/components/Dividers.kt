@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -9,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
+import io.github.seijikohara.femto.ui.theme.dividerColor
 
 /**
  * Shared hairline-divider recipe for the dashboard's glass chrome: a thin M3
@@ -21,14 +21,14 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
 @Composable
 internal fun FemtoVerticalDivider(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha),
+    color: Color = dividerColor(),
 ) = VerticalDivider(modifier = modifier, color = color)
 
 /** [FemtoVerticalDivider]'s counterpart for a horizontal seam. */
 @Composable
 internal fun FemtoHorizontalDivider(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha),
+    color: Color = dividerColor(),
 ) = HorizontalDivider(modifier = modifier, color = color)
 
 /**

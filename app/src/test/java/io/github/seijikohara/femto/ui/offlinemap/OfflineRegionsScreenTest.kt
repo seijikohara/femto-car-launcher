@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.data.display.DisplaySettings
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.map.offline.OfflineStorageLimit
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadFailure
@@ -525,7 +526,7 @@ class OfflineRegionsScreenTest {
                     MapSection(
                         uiState =
                             SettingsUiState.Initial.copy(
-                                mapBackend = MapBackend.OSM,
+                                display = DisplaySettings.Default.copy(mapBackend = MapBackend.OSM),
                                 offlineRegionsAvailable = offlineRegionsAvailable,
                             ),
                         onAction = {},

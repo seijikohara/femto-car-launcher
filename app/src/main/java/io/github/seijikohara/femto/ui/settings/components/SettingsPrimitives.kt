@@ -76,12 +76,6 @@ import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.Motion
 import kotlin.math.roundToInt
 
-// Shared back-arrow icon size: every BackButton (the settings, diagnostics,
-// licenses and font-picker headers, SettingsCategoryDetail's narrow-mode back
-// arrow, the saved-regions picker) uses it, so the back affordances read as
-// the same control at a glance.
-private val BackIconSize = 28.dp
-
 /**
  * Render the shared screen-header back arrow: a [FemtoDimens.MinTouchTarget]
  * round icon button that morphs to the Material icon button's default pressed
@@ -103,7 +97,7 @@ internal fun BackButton(
         imageVector = Lucide.ArrowLeft,
         contentDescription = description,
         tint = tint,
-        modifier = Modifier.size(BackIconSize),
+        modifier = Modifier.size(FemtoDimens.ControlIconSize),
     )
 }
 

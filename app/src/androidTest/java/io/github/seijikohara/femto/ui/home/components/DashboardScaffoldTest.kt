@@ -15,8 +15,6 @@ import io.github.seijikohara.femto.testfixtures.fakeAddress
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.ui.home.HomeUiState
-import io.github.seijikohara.femto.ui.locale.SpeedUnit
-import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -43,13 +41,7 @@ class DashboardScaffoldTest {
             FemtoTheme {
                 DashboardScaffold(
                     uiState = uiState,
-                    is24Hour = true,
-                    showClockSeconds = true,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(),
-                    glassConfig = GlassConfig(),
+                    settings = PreviewDashboardSettings,
                     onAction = {},
                 )
             }
@@ -73,13 +65,10 @@ class DashboardScaffoldTest {
             FemtoTheme {
                 DashboardScaffold(
                     uiState = uiState,
-                    is24Hour = true,
-                    showClockSeconds = true,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(calendar = false, weather = false, music = false),
-                    glassConfig = GlassConfig(),
+                    settings =
+                        PreviewDashboardSettings.copy(
+                            panels = PanelVisibility(calendar = false, weather = false, music = false),
+                        ),
                     onAction = {},
                 )
             }
@@ -103,13 +92,7 @@ class DashboardScaffoldTest {
             FemtoTheme(motionTier = MotionTier.OFF) {
                 DashboardScaffold(
                     uiState = uiState,
-                    is24Hour = true,
-                    showClockSeconds = true,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(),
-                    glassConfig = GlassConfig(),
+                    settings = PreviewDashboardSettings,
                     onAction = {},
                 )
             }
@@ -137,13 +120,7 @@ class DashboardScaffoldTest {
             FemtoTheme(motionTier = MotionTier.OFF) {
                 DashboardScaffold(
                     uiState = uiState,
-                    is24Hour = true,
-                    showClockSeconds = true,
-                    speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                    temperatureUnit = TemperatureUnit.CELSIUS,
-                    mapConfig = MapConfig(),
-                    panels = PanelVisibility(),
-                    glassConfig = GlassConfig(),
+                    settings = PreviewDashboardSettings,
                     onAction = {},
                 )
             }

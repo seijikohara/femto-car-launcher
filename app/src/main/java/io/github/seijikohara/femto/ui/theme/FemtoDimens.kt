@@ -1,5 +1,9 @@
 package io.github.seijikohara.femto.ui.theme
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -83,6 +87,13 @@ object FemtoDimens {
     val InlineIconSize = 20.dp
 
     /**
+     * Icon size inside the [MinTouchTarget] control icon buttons — the search
+     * bar's buttons, the screen-header back arrow and the glass-panel top-bar
+     * buttons — so these affordances read as the same control at a glance.
+     */
+    val ControlIconSize = 28.dp
+
+    /**
      * Width of the calendar event color bar — the thin rounded vertical line
      * that marks which calendar an event belongs to on the calendar card and
      * panel, shown only when the visible events span more than one calendar.
@@ -105,11 +116,11 @@ object FemtoDimens {
 
     /**
      * Dock thickness: its height as a horizontal bar, its width as a vertical
-     * rail. Set to exactly [MinTouchTarget] (64.dp): the dock holds full-size
-     * nav buttons, so it cannot go lower without breaching the tap-target floor
+     * rail. Set to exactly [MinTouchTarget]: the dock holds full-size nav
+     * buttons, so it cannot go lower without breaching the tap-target floor
      * (AGENTS.md#automotive-overrides).
      */
-    val DockThickness = 64.dp
+    val DockThickness = MinTouchTarget
 
     /** Album art size inside the music card's vertical playing layout. */
     val MusicArtSize = 140.dp
@@ -132,8 +143,8 @@ object FemtoDimens {
      */
     val MusicMetaMinWidth = 150.dp
 
-    /** Skip-previous / skip-next transport button hit area. */
-    val MusicTransportButton = 64.dp
+    /** Skip-previous / skip-next transport button hit area, at the [MinTouchTarget] floor. */
+    val MusicTransportButton = MinTouchTarget
 
     /** Centre play / pause button — slightly wider so it reads as primary. */
     val MusicPlayButton = 72.dp
@@ -233,10 +244,11 @@ object FemtoDimens {
 
     /**
      * Padding / section rhythm shared by the dashboard info cards (calendar,
-     * weather, music) and the clock overlay's vertical inset. Kept a touch tighter
-     * than the full [CardPadding] for the head-unit info pane, but roomy enough
-     * that the content breathes from the card edge rather than crowding it — one
-     * value so every card reads as a consistent set.
+     * weather, music) and the clock overlay's vertical inset. A token of its own
+     * for the head-unit info pane, separate from the full [CardPadding] so either
+     * can move without the other; the two currently hold the same value, roomy
+     * enough that the content breathes from the card edge rather than crowding
+     * it — one value so every card reads as a consistent set.
      */
     val CardPaddingCompact = 14.dp
     val CardSectionGapCompact = 8.dp
@@ -244,12 +256,10 @@ object FemtoDimens {
     /**
      * Shared opacity for the dashboard's content dividers — the dock's nav /
      * status separator, the speed overlay's metric separators and metric /
-     * address rule, and the map-control pill's segment dividers — so every
-     * hairline reads at the same weight over the glass. The dock consumes this
-     * through the shared `FemtoVerticalDivider` / `FemtoHorizontalDivider`
-     * (`ui/home/components/Dividers.kt`); the speed overlay and the map
-     * control pill still build their own divider primitive but reference the
-     * same alpha. A plain `val`, not `const val`: ktlint reserves
+     * address rule, the map-control pill's segment dividers, the calendar
+     * panel's day rules and the opt-in glass border — so every hairline reads at
+     * the same weight over the glass. Every one of them takes its colour from
+     * [dividerColor]. A plain `val`, not `const val`: ktlint reserves
      * SCREAMING_SNAKE_CASE for compile-time constants.
      */
     val DividerAlpha = 0.5f
@@ -262,28 +272,31 @@ object FemtoDimens {
     val DisabledContentAlpha = 0.38f
 
     /**
-     * App-drawer bottom-sheet height as a fraction of the viewport, so the
-     * dashboard stays visible behind the scrim. Keyed off screen height, never a
-     * specific device.
+     * Compact bottom-sheet height (the assistant, diagnostics and licenses
+     * sheets) as a fraction of the viewport, so the dashboard stays visible
+     * behind the scrim. Keyed off screen height, never a specific device.
      */
-    val DrawerSheetHeightFraction = 0.72f
-
-    /**
-     * Font-picker bottom-sheet height as a fraction of the viewport. Taller than
-     * the drawer sheet because the picker is a long, scrollable list of every
-     * Google Fonts family and benefits from the extra rows.
-     */
-    val FontPickerSheetHeightFraction = 0.92f
+    val CompactSheetHeightFraction = 0.72f
 
     /**
      * Settings bottom-sheet height as a fraction of the viewport. Taller than
-     * the drawer sheet (and equal to the font picker's) because the
+     * the compact sheet ([CompactSheetHeightFraction]) because the
      * master-detail layout needs the extra room on both sides: the rail /
      * list wants to show as many of the 7 categories as possible without
      * scrolling, and the detail pane wants to show more than a couple of rows
      * before its own scroll kicks in.
      */
     val SettingsSheetHeightFraction = 0.92f
+
+    /**
+     * Font-picker bottom-sheet height as a fraction of the viewport: the
+     * settings sheet's height, taller than the compact sheet
+     * ([CompactSheetHeightFraction]) because the picker is a long, scrollable
+     * list of every Google Fonts family and benefits from the extra rows.
+     * Declared after [SettingsSheetHeightFraction] because an object's
+     * properties initialise in declaration order.
+     */
+    val FontPickerSheetHeightFraction = SettingsSheetHeightFraction
 
     /**
      * Fraction of the Now-Playing panel's height reserved for the upcoming-queue
@@ -293,3 +306,12 @@ object FemtoDimens {
      */
     val NowPlayingQueueHeightFraction = 0.3f
 }
+
+/**
+ * Return the dashboard hairline colour: `outlineVariant` at
+ * [FemtoDimens.DividerAlpha]. The shared dividers, the speed overlay's metric
+ * separators and the opt-in glass border all read it, so they stay one family.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun dividerColor(): Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha)

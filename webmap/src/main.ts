@@ -1,5 +1,6 @@
 // Entry module of the single map page (index.html) hosted in the launcher's
-// WebView — see WebMapView.kt for the host side of every contract here. The
+// WebView — the host side of every contract here lives in WebMapView.kt,
+// LiveMapBridge.kt, LiveMapWebView.kt and LiveMapScripts.kt. The
 // host selects the backend with index.html?backend=<osm|googlemaps>;
 // this module resolves it, installs the bridge stubs and global error hooks
 // synchronously (so `onPageFinished` on the Kotlin side can push state

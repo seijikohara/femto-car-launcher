@@ -1,5 +1,6 @@
-package io.github.seijikohara.femto.data.location
+package io.github.seijikohara.femto.ui.home.components
 
+import io.github.seijikohara.femto.ui.theme.TripSceneBackground
 import kotlin.math.abs
 
 /**
@@ -20,8 +21,8 @@ import kotlin.math.abs
  * the turbo gradient reads as saturated jewel tones on the light backdrop
  * instead of sinking to near-black.
  *
- * Colours are plain RGB float triples in `[0, 1]` so this type stays free of any
- * UI / Compose dependency (`data/` never imports `ui/`); the UI builds it from
+ * Colours are plain RGB float triples in `[0, 1]`, the form both renderers
+ * consume (the native side takes them as raw floats); the UI builds it from
  * the Material scheme and hands it down.
  */
 internal class TripScenePalette(
@@ -53,17 +54,15 @@ internal class TripScenePalette(
          * Dark-scene default used where no Material scheme is in scope (unit
          * tests, previews). The UI builder replaces [grid] with an accent-derived
          * tint; this keeps the legacy teal floor as a neutral stand-in.
-         * [background] mirrors the Kotlin `TripSceneBackground` (0xFF050810), the
-         * single backdrop SSOT — as the exact 8-bit fractions, not rounded, and
-         * pinned to it by `FlyoverSceneTest`. Note [background] is unused at
-         * runtime by the wireframe build (it reads only [grid] and, on light,
-         * recedes the curtain toward it); the live scene clear comes from the UI
-         * palette via `nativeSetTheme`.
+         * [background] reads [TripSceneBackground], the single backdrop SSOT.
+         * Note [background] is unused at runtime by the wireframe build (it
+         * reads only [grid] and, on light, recedes the curtain toward it); the
+         * live scene clear comes from the UI palette via `nativeSetTheme`.
          */
         val Dark =
             TripScenePalette(
                 isDark = true,
-                background = floatArrayOf(0x05 / 255f, 0x08 / 255f, 0x10 / 255f),
+                background = TripSceneBackground.rgb(),
                 grid = floatArrayOf(0.10f, 0.36f, 0.46f),
                 head = floatArrayOf(1f, 1f, 1f),
             )
@@ -87,7 +86,7 @@ private const val LIGHT_TONE_GREY_EPSILON = 0.05f
 /**
  * Tone one scene colour for the light backdrop: keep the hue, floor the
  * saturation, and clamp the HSV value into the light band (see the constants
- * above). Pure float math so both the wireframe bake (`data/`) and the UI grid
+ * above). Pure float math so both the wireframe bake and the UI grid
  * tint share it.
  */
 internal fun lightSceneLineTone(

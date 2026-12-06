@@ -1,19 +1,11 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.Intent
 import android.location.Location
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import android.view.View
-import android.view.ViewGroup
 import android.webkit.JavascriptInterface
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -55,13 +47,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewClientCompat
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.common.femtoUserAgent
-import io.github.seijikohara.femto.data.display.GoogleMapsRendering
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.map.MapRuntimeSignals
@@ -73,9 +62,6 @@ import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import java.math.RoundingMode
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /**
  * Live map in a WebView — the only path that renders a smooth, animated map
@@ -146,7 +132,6 @@ import kotlin.math.roundToLong
  * nudges the map to re-measure/repaint; the WebView is paused only on ON_STOP (a
  * visible WebView paused on ON_PAUSE can drop its GL context).
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun WebMapView(
     location: Location,
@@ -162,22 +147,12 @@ internal fun WebMapView(
     onBearingChange: (Float) -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     attributionBottomInset: Dp = 0.dp,
-    // The route line, OSM backend only (see the route effect below); null draws none.
-    routeLine: List<RoutePoint>? = null,
-    // The other routes on the choice card, drawn thin and muted under the route
-    // while the card is open; OSM backend only, like the route.
-    alternativeLines: List<List<RoutePoint>> = emptyList(),
-    // The point of the route line the camera centres the vehicle on in place of
-    // the fix's position while it drives along the route, stamped with its fix;
-    // null keeps the fix's (cameraPosition, cameraKey). The heading stays the
-    // fix's course.
-    vehiclePosition: OnLinePoint? = null,
+    // Each field is pushed by its own effect below (the camera, the route, the
+    // alternatives, the overview), keyed on that field alone.
+    route: MapRouteLayer = MapRouteLayer(),
     // A point picked by a long press on the OSM map; null ignores long presses.
     // The Google page never reports one.
     onLongPress: ((RoutePoint) -> Unit)? = null,
-    // The route overview while the choice card is open (see the overview effect
-    // below); null shows none. OSM backend only, like the route.
-    routeOverview: RouteOverviewRequest? = null,
     // Whether the page on screen shows the overview the host asks for now, as
     // the page reports it: true when it comes on screen, false when the page
     // leaves it by itself (the driver pressed locate). What the page says of an
@@ -224,15 +199,6 @@ internal fun WebMapView(
     // bridge object was created.
     val currentStyleUrl by rememberUpdatedState(styleUrl(styleRef))
 
-    // Only the active backend's credential can affect the loaded page, so an edit
-    // to the inactive backend's stored key must not rebuild the WebView — editing a
-    // stored Google Maps key while OSM is active must not reload the OSM page.
-    val effectiveGoogleKey = if (mapConfig.backend == MapBackend.GOOGLEMAPS) mapConfig.googleMapsApiKey else ""
-    val effectiveGoogleMapId = if (mapConfig.backend == MapBackend.GOOGLEMAPS) mapConfig.googleMapsMapId else ""
-    // The Maps JS API fixes raster/vector at construction, so a change has to
-    // rebuild the WebView rather than push into the live page.
-    val effectiveGoogleRendering =
-        if (mapConfig.backend == MapBackend.GOOGLEMAPS) mapConfig.googleMapsRendering else GoogleMapsRendering.AUTO
     // Whether the launcher is on screen (the host lifecycle at STARTED or above).
     // The reloads and rebuilds below wait for it: a reload behind another app
     // rebuilds a WebView no one sees, and on Google every reload after the map
@@ -242,9 +208,10 @@ internal fun WebMapView(
     val started by remember(lifecycleState) {
         derivedStateOf { lifecycleState.value.isAtLeast(Lifecycle.State.STARTED) }
     }
-    // Google's colour scheme is likewise fixed at construction (MapOptions
-    // .colorScheme), so the map follows the light/dark context the way the OSM
-    // backend's style push does only by rebuilding the WebView on a flip. OSM
+    // Google's colour scheme (MapOptions.colorScheme) is fixed at construction
+    // like its rendering (see liveMapPageKey), so the map follows the
+    // light/dark context the way the OSM backend's style push does only by
+    // rebuilding the WebView on a flip. OSM
     // is excluded here so a theme change never reloads the OSM page. The
     // rebuild is a billed map load, so behind another app it waits: the page
     // keeps the context it was built for, and the return rebuilds it once,
@@ -254,27 +221,17 @@ internal fun WebMapView(
     val builtGoogleDark = remember { booleanArrayOf(effectiveGoogleDark) }
     val googleDark = if (started) effectiveGoogleDark else builtGoogleDark[0]
     SideEffect { builtGoogleDark[0] = googleDark }
-    // The tile host is OSM-only state by the same logic: an override typed while
-    // Google Maps is active must not reload the Google page.
-    val effectiveTileHostOverride = if (mapConfig.backend == MapBackend.OSM) mapConfig.tileHostOverride else ""
-    // A dead custom style is corrected in Settings (a new URL, or leaving CUSTOM),
-    // so the failure state below keys on the URL the CUSTOM scheme is actually
-    // loading, exactly like the tile-host override: the correction gets a fresh
-    // page at once instead of waiting out the retry ladder. Blank whenever no
-    // custom style is active, so nothing else is disturbed, and OSM-only like
-    // the override: on Google, a flip onto or off a scheme saved as CUSTOM would
-    // otherwise clear a failure and load a fresh, billed page.
-    val effectiveCustomStyleUrl =
-        if (mapConfig.backend == MapBackend.OSM) {
-            (styleRef as? MapStyleRef.Hosted)?.takeIf { it.custom }?.url.orEmpty()
-        } else {
-            ""
-        }
+    // The page's identity, each field scoped to the active backend: a change of
+    // any of them loads a fresh page (see LiveMapPageKey).
+    val pageKey = liveMapPageKey(mapConfig, googleDark)
+    // The URL the CUSTOM scheme is loading, blank when none is: the failure
+    // state below keys on it too (see activeCustomStyleUrl).
+    val customStyleUrl = activeCustomStyleUrl(mapConfig.backend, styleRef)
     // Keyed on the override alone: the build default cannot change at runtime, and
     // the bridge getter reads the list from a background thread, so it must not be
     // re-allocated on every recomposition (one per location fix).
     val tileHosts =
-        remember(effectiveTileHostOverride) { mapTileHosts(effectiveTileHostOverride, BuildConfig.MAP_TILE_HOST) }
+        remember(pageKey.tileHostOverride) { mapTileHosts(pageKey.tileHostOverride, BuildConfig.MAP_TILE_HOST) }
 
     // Renderer-death containment state (see the KDoc): bumping the generation
     // rebuilds the WebView after the renderer process dies; once deaths repeat
@@ -284,7 +241,7 @@ internal fun WebMapView(
     var rendererGeneration by remember { mutableIntStateOf(0) }
     var rendererGaveUp by remember { mutableStateOf(false) }
     var lastRendererDeath by remember { mutableStateOf<String?>(null) }
-    val rendererDeathsMs = remember { mutableListOf<Long>() }
+    val rendererDeaths = remember { RendererDeathLog() }
     val crashedViews = remember { mutableSetOf<WebView>() }
     // A death's rebuild, due until the launcher is on screen (the renderer
     // effect beside the reload effect).
@@ -295,11 +252,12 @@ internal fun WebMapView(
     // network, so a page opened without data cannot render and cannot recover on its
     // own (a failed fetch is never repeated): both backends report a `fatal`, the OSM
     // page once no tile has arrived within its grace. Bumping this generation tears
-    // down and reloads the WebView — a key of the WebView, pageReady, AND
-    // liveInitFailed remembers below, exactly like rendererGeneration — so the
-    // resources re-fetch and a fatal gets a fresh init. Only the reload effect below
-    // bumps it: on the retry backoff, and at once for an offline->online edge, the
-    // fast path — both only while the launcher is visible.
+    // down and reloads the WebView — part of pageInstance, the key of the WebView
+    // and pageReady remembers below, exactly like rendererGeneration, and a key
+    // of the pageFatal remember — so the resources re-fetch and a fatal gets a
+    // fresh init. Only the reload effect below bumps it: on the retry backoff,
+    // and at once for an offline->online edge, the fast path — both only while
+    // the launcher is visible.
     //
     // The edge detector sits ABOVE the early-return notice branch on purpose: a `fatal`
     // takes that branch, so an effect placed below it would never compose while the
@@ -308,24 +266,14 @@ internal fun WebMapView(
     // recomposition — like bearingHolder above); a normal online start, an
     // online->offline drop, or the initial value never asks for a reload.
     var reloadGeneration by remember { mutableIntStateOf(0) }
-    // Auto-retry attempt count (see the reload effect below the failure
-    // remembers): it steps the backoff, and spends the bounded budget of the
-    // failures that have one. Deliberately NOT keyed on reloadGeneration — each
-    // retry bumps that — so the count survives its own reloads; a
-    // backend/credential change, a connectivity edge, or the page's first tile
-    // (its success signal, see onPageData) resets it.
-    val retryAttempts =
-        remember(
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-            effectiveCustomStyleUrl,
-        ) {
-            mutableIntStateOf(0)
-        }
+    // Auto-retry attempt count (see the reload effect below the pageFatal
+    // remember): it steps the backoff, and spends the bounded budget of the
+    // failures that have one. Keyed on the page key and the custom style URL,
+    // like pageFatal, but deliberately NOT on reloadGeneration — each retry
+    // bumps that — so the count survives its own reloads; a change of the page
+    // key or the custom style URL, a connectivity edge, or the page's first
+    // tile (its success signal, see onPageData) resets it.
+    val retryAttempts = remember(pageKey, customStyleUrl) { mutableIntStateOf(0) }
     // Which of [tileHosts] the next page loads from: `tileHost()` walks the
     // list by it. Its own count, apart from the backoff step, because the two
     // restart at different times: a success signal or a reconnect that reaches
@@ -355,57 +303,28 @@ internal fun WebMapView(
     // current camera / style / feature state is (re)applied as soon as the page is
     // ready — closing the race where an effect fires before the script registers
     // window.updateCamera / setStyleUrl / setFeatures and is silently dropped.
-    // Keyed on the SAME tuple as the WebView below so every rebuild — a backend
-    // switch, a corrected BYO credential, or a renderer-death / connectivity-recovery
-    // generation bump — resets readiness to false; without that the stale `true` would
-    // let an effect fire against a fresh page before its script has registered the bridge.
-    val pageReady =
-        remember(
-            rendererGeneration,
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-        ) { mutableStateOf(false) }
+    // The page instance on screen: its identity plus the two generations that
+    // reload it. The WebView below and pageReady both key on this one value, so
+    // every rebuild — a backend switch, a corrected BYO credential, or a
+    // renderer-death / connectivity-recovery generation bump — renews both.
+    val pageInstance = Triple(rendererGeneration, reloadGeneration, pageKey)
+    // Keyed on pageInstance like the WebView below so every rebuild resets
+    // readiness to false; without that the stale `true` would let an effect fire
+    // against a fresh page before its script has registered the bridge.
+    val pageReady = remember(pageInstance) { mutableStateOf(false) }
 
-    // Set by a `fatal` bridge event (see the KDoc), through onPageFatal: the page
-    // itself determined it can never render, so a blank "working" map would be a
-    // lie. Like the renderer-death notice, this only informs — the persisted
-    // backend is untouched.
-    // Keyed on backend AND the active backend's BYO credentials so a fatal from one
-    // backend does not suppress the other's page, and re-entering a corrected
-    // key / Map ID clears a prior failure. reloadGeneration is a key too, so a
-    // connectivity-recovery reload or a retry clears the fatal of a page opened
-    // without data (both backends report one) and the rebuilt page gets a fresh init.
-    var liveInitFailed by
-        remember(
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-            effectiveCustomStyleUrl,
-        ) {
-            mutableStateOf(false)
-        }
-    var lastFatalDetail by
-        remember(
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-            effectiveCustomStyleUrl,
-        ) {
-            mutableStateOf<String?>(null)
-        }
+    // The detail of a `fatal` bridge event (see the KDoc), set through
+    // onPageFatal, or null while the page has reported none: the page itself
+    // determined it can never render, so a blank "working" map would be a lie.
+    // Like the renderer-death notice, this only informs — the persisted backend
+    // is untouched.
+    // Keyed on the page key so a fatal from one backend does not suppress the
+    // other's page, and re-entering a corrected key / Map ID clears a prior
+    // failure; on the custom style URL so a corrected custom style clears it
+    // too. reloadGeneration is a key too, so a connectivity-recovery reload or a
+    // retry clears the fatal of a page opened without data (both backends report
+    // one) and the rebuilt page gets a fresh init.
+    var pageFatal by remember(reloadGeneration, pageKey, customStyleUrl) { mutableStateOf<String?>(null) }
     // Bridge callbacks arrive on a WebView-managed background thread; Compose
     // state writes must land on the main thread.
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -435,8 +354,8 @@ internal fun WebMapView(
     // (tileHostRotation), so an unreachable override falls back to the default
     // host on the next attempt instead of being reloaded forever.
     val retryDelayMs =
-        lastFatalDetail
-            ?.takeIf { liveInitFailed && !rendererGaveUp && !googleMapsKeyMissing }
+        pageFatal
+            ?.takeIf { !rendererGaveUp && !googleMapsKeyMissing }
             ?.let { liveReloadRetryDelayMsOrNull(it, retryAttempts.intValue, online) }
     // The one place that reloads the page, by [liveReloadStep]: nothing while
     // the launcher is hidden, and the reload that came due meanwhile once, at
@@ -450,7 +369,7 @@ internal fun WebMapView(
                 reconnectPending = reconnectPending,
                 retryDelayMs = retryDelayMs,
                 heldWhileHidden = reloadHeld[0],
-                pageLoading = !liveInitFailed && !pageReady.value,
+                pageLoading = pageFatal == null && !pageReady.value,
             )
         when (step) {
             LiveReloadStep.None -> {
@@ -513,12 +432,10 @@ internal fun WebMapView(
                 rendererGeneration++
             }
 
-            // The last recorded death is the one that tripped the give-up.
-            rendererGaveUp &&
-                SystemClock.elapsedRealtime() - rendererDeathsMs.last() >= RENDERER_GIVE_UP_SETTLE_MS -> {
+            rendererGaveUp && rendererDeaths.canLift(SystemClock.elapsedRealtime()) -> {
                 Log.i(TAG, "LIVE map renderer give-up lifted")
                 rendererGaveUp = false
-                rendererDeathsMs.clear()
+                rendererDeaths.clear()
                 rendererGeneration++
             }
         }
@@ -534,7 +451,7 @@ internal fun WebMapView(
     // ran out a moment before) changes nothing: the notice already stands, and
     // the retry keeps its step and the diagnostics their failure.
     val onPageData by rememberUpdatedState {
-        if (!liveInitFailed) {
+        if (pageFatal == null) {
             Log.i(TAG, "LIVE map data arrived")
             retryAttempts.intValue = 0
             MapRuntimeSignals.recordDataArrived()
@@ -544,7 +461,7 @@ internal fun WebMapView(
     // diagnostics' last failure clears, unless the page has already reported
     // its fatal. The retry state stays: a Google page sends no success signal.
     val onGoogleData by rememberUpdatedState {
-        if (!liveInitFailed) MapRuntimeSignals.recordDataArrived()
+        if (pageFatal == null) MapRuntimeSignals.recordDataArrived()
     }
     // A page's `fatal`: the notice, and the retry the reload effect derives
     // from it. Re-bound on every composition like onPageData, and for the same
@@ -553,15 +470,14 @@ internal fun WebMapView(
     // off a custom scheme), so state captured when the page was built would
     // take the fatal where no one reads it.
     val onPageFatal by rememberUpdatedState { detail: String ->
-        lastFatalDetail = detail
-        liveInitFailed = true
+        pageFatal = detail
     }
 
     // A page that cannot render gives way to the notice. A dead page whose
     // rebuild waits for the launcher (the renderer effect) leaves an empty map
     // region instead: it must leave the composition at once, since any call on
     // it can crash.
-    val noticeShown = rendererGaveUp || liveInitFailed || googleMapsKeyMissing
+    val noticeShown = rendererGaveUp || pageFatal != null || googleMapsKeyMissing
     // Reported from here, above the return below, so the notice and the empty
     // region say it too: the dashboard makes room for an overview only on a map
     // that can show one, and takes the room back when the page goes.
@@ -579,15 +495,15 @@ internal fun WebMapView(
                         rendererGaveUp = rendererGaveUp,
                         googleMapsKeyMissing = googleMapsKeyMissing,
                         googleMapsBackend = googleMapsBackend,
-                        customStyleActive = effectiveCustomStyleUrl.isNotBlank(),
-                        fatalDetail = lastFatalDetail.takeIf { liveInitFailed },
+                        customStyleActive = customStyleUrl.isNotBlank(),
+                        fatalDetail = pageFatal,
                     )
                 ExposedMapRegion(mapConfig = mapConfig) {
                     LiveMapNotice(
                         titleRes = notice.title,
                         hintRes = notice.hint,
                         // Why it failed is debugging detail, not driver-facing content.
-                        reason = (if (rendererGaveUp) lastRendererDeath else lastFatalDetail).takeIf {
+                        reason = (if (rendererGaveUp) lastRendererDeath else pageFatal).takeIf {
                             BuildConfig.DEBUG
                         },
                     )
@@ -598,48 +514,23 @@ internal fun WebMapView(
     }
 
     val webView =
-        // Keyed on the active backend and its BYO credentials so a backend switch or
-        // a corrected key / Map ID tears down the old WebView and loads a
-        // fresh page — without these keys the old page keeps running while the new
-        // bridge effects fire against the wrong DOM. The credentials are backend-
-        // scoped (see above) so editing the inactive backend's key does not rebuild.
-        // rendererGeneration remains a key so renderer-death rebuilds still work;
-        // reloadGeneration reloads the page when connectivity returns.
-        remember(
-            rendererGeneration,
-            reloadGeneration,
-            mapConfig.backend,
-            effectiveGoogleKey,
-            effectiveGoogleMapId,
-            effectiveGoogleRendering,
-            googleDark,
-            effectiveTileHostOverride,
-        ) {
+        // Keyed on pageInstance, as pageReady is: its page key holds the active
+        // backend and its BYO credentials so a backend switch or a corrected key /
+        // Map ID tears down the old WebView and loads a fresh page — without that
+        // the old page keeps running while the new bridge effects fire against the
+        // wrong DOM. The credentials are backend-scoped (see LiveMapPageKey) so
+        // editing the inactive backend's key does not rebuild. rendererGeneration
+        // rebuilds after a renderer death; reloadGeneration reloads the page when
+        // connectivity returns.
+        remember(pageInstance) {
             val assetLoader =
                 WebViewAssetLoader
                     .Builder()
                     .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
                     .build()
-            WebView(context).apply {
-                // The map is the dashboard's Haze blur source, so every frame draws it
-                // once on screen and once more per glass panel. Without a layer each of
-                // those draws re-runs the WebView draw functor, and WebView 153+ under the
-                // Vulkan renderer aborts the process when one functor is drawn several
-                // times before HWUI submits the frame (#456). A hardware layer renders the
-                // page once per frame; the on-screen map and the glass sample its texture.
-                setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                // Keep rasterizing while attached but not yet visible (the Compose
-                // AndroidView attach window) so the GL surface is not evicted —
-                // surface eviction dropped the WebGL context a few seconds in on the
-                // head unit. Costs some memory; fine for the single foreground map.
-                settings.offscreenPreRaster = true
-                // Identify the launcher to the tile hosts the way the weather and
-                // geocoding clients already do — appended to the stock WebView
-                // agent, so hosts that sniff for Chrome keep serving.
-                settings.userAgentString = settings.userAgentString + " " + femtoUserAgent
-                webViewClient =
+            createLiveMapWebView(
+                context = context,
+                client =
                     LiveMapWebViewClient(
                         context = context,
                         assetLoader = assetLoader,
@@ -654,211 +545,67 @@ internal fun WebMapView(
                             // cannot loop: only deaths on screen feed the
                             // crash-loop count.
                             val onScreen = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-                            if (onScreen) {
-                                val now = SystemClock.elapsedRealtime()
-                                rendererDeathsMs.removeAll { now - it > RENDERER_DEATH_WINDOW_MS }
-                                rendererDeathsMs += now
-                            }
-                            if (onScreen && rendererDeathsMs.size >= MAX_RENDERER_DEATHS) {
+                            if (rendererDeaths.record(SystemClock.elapsedRealtime(), onScreen)) {
                                 rendererGaveUp = true
                             } else {
                                 rendererRebuildDue = true
                             }
                         },
-                    )
-                // JS -> Kotlin error channel; registered per WebView instance so a
-                // post-crash rebuild (rendererGeneration bump) re-registers it on
-                // the fresh view. Kept minimal on purpose: one method, primitive
-                // params, and the only page that can call it is our bundled asset
-                // served through the WebViewAssetLoader above.
+                    ),
+                pageUrl = mapPageUrl(mapConfig.backend),
+            ) { page ->
                 // This page's token for the per-page diagnostics (see
                 // MapRuntimeSignals.recordMapPageLoad), taken before the page
                 // loads; the bridge below reports under it, so the previous
                 // WebView's late reports are dropped.
                 val mapPage = MapRuntimeSignals.recordMapPageLoad()
-                addJavascriptInterface(
-                    object {
-                        // Block body: a @JavascriptInterface method must not leak
-                        // a non-primitive return type to the JS side.
+                LiveMapBridge(
+                    tileHosts = tileHosts,
+                    tileHostRotation = tileHostRotation,
+                    currentStyleUrl = { currentStyleUrl },
+                    mapConfig = mapConfig,
+                    googleDark = googleDark,
+                    googleMapsBackend = googleMapsBackend,
+                    mapPage = mapPage,
+                    mainHandler = mainHandler,
+                    // Run on the main thread, posted by the bridge. The
+                    // checks against livePage drop a replaced page's late
+                    // report, read when the reaction runs.
+                    reactions =
+                        object : LiveMapBridge.Reactions {
+                            override fun googleDataArrived() {
+                                if (livePage[0] === page) onGoogleData()
+                            }
 
-                        // Read synchronously by the osm backend module before map
-                        // initialisation: the origin that serves tiles, styles, sprites
-                        // and glyphs — the user's override when set, else the build
-                        // default — walked by the host rotation so a dead host gives
-                        // way to the next on the following reload (tileHostAt).
-                        @JavascriptInterface
-                        fun tileHost(): String = tileHostAt(tileHosts, tileHostRotation.intValue)
+                            override fun pageDataArrived() {
+                                if (livePage[0] === page) onPageData()
+                            }
 
-                        // The raster-DEM TileJSON the page injects while the Terrain
-                        // switch is on; a build-time endpoint (MAP_TERRAIN_TILEJSON_URL).
-                        @JavascriptInterface
-                        fun terrainTileJsonUrl(): String = BuildConfig.MAP_TERRAIN_TILEJSON_URL
+                            override fun pageFailed(detail: String) {
+                                if (livePage[0] === page) onPageFatal(detail)
+                            }
 
-                        // The style the page constructs the map with. Without it the
-                        // page would fetch a hosted style on every cold start only to
-                        // replace it with the bundled one the pushed scheme selects.
-                        @JavascriptInterface
-                        fun initialStyleUrl(): String = currentStyleUrl
+                            override fun followChanged(on: Boolean) {
+                                currentOnFollowChange(on)
+                            }
 
-                        // Read synchronously by the googlemaps backend module before map initialisation
-                        // to authenticate the Maps JavaScript API instance. The key comes
-                        // from MapConfig (user-supplied at runtime via DisplaySettings).
-                        @JavascriptInterface
-                        fun googleMapsApiKey(): String = mapConfig.googleMapsApiKey
-
-                        // Read synchronously by the googlemaps backend module to enable vector
-                        // rendering; empty string means the default raster map is used.
-                        @JavascriptInterface
-                        fun googleMapsMapId(): String = mapConfig.googleMapsMapId
-
-                        // Read synchronously by the googlemaps backend module before map
-                        // initialisation: raster/vector is a construction-time option, and an
-                        // explicit value overrides the Map ID's cloud configuration. AUTO sends
-                        // nothing and leaves that configuration in charge.
-                        @JavascriptInterface
-                        fun googleMapsRendering(): String = mapConfig.googleMapsRendering.name
-
-                        // Read synchronously by the googlemaps backend module before map
-                        // initialisation: the light/dark context as a ColorScheme name.
-                        // Construction-time only, hence googleDark among the WebView
-                        // keys, and the page reads the same held value its key names.
-                        @JavascriptInterface
-                        fun googleMapsColorScheme(): String = if (googleDark) "DARK" else "LIGHT"
-
-                        @JavascriptInterface
-                        fun onMapEvent(
-                            kind: String,
-                            detail: String,
-                        ) {
-                            when (kind) {
-                                // The backend painted its first frame. Recorded for
-                                // the MAP diagnostics section, which otherwise cannot
-                                // tell a working map from one that failed silently —
-                                // onPageFinished only proves the script ran. Google's
-                                // `ready` is its first tilesloaded, so its data is in;
-                                // the OSM page sends `ready` once its style has
-                                // loaded, which a page without data does too (a
-                                // failed TileJSON counts as loaded), so its data is
-                                // `tile`'s to report.
-                                "ready" -> {
-                                    MapRuntimeSignals.recordRendered(detail)
-                                    // Like `tile`: only the page on screen, and only
-                                    // while it has not failed, may clear a failure.
-                                    if (googleMapsBackend) {
-                                        mainHandler.post {
-                                            if (livePage[0] === this@apply) onGoogleData()
-                                        }
-                                    }
-                                }
-
-                                // The OSM page's success signal: the first tile of
-                                // its current style arrived (webmap/src/load-outcome.ts).
-                                // Never `ready`, for the reason above. Honoured from
-                                // the OSM page only: a Google page's tile events can
-                                // fire on a page that then reports a rejected key,
-                                // and a reset there would turn its bounded retries,
-                                // each one a billed map load, into an endless billed
-                                // loop. A replaced page's late signal is dropped
-                                // (livePage).
-                                "tile" -> {
-                                    if (!googleMapsBackend) {
-                                        mainHandler.post {
-                                            if (livePage[0] === this@apply) onPageData()
-                                        }
-                                    }
-                                }
-
-                                // Transient by definition (tile / style / DEM
-                                // fetch): log only. The removed auto-downgrade
-                                // misfired on exactly such ambiguous signals —
-                                // never UI here.
-                                "error" -> {
-                                    Log.w(TAG, "LIVE map transient error: $detail")
-                                }
-
-                                "fatal" -> {
-                                    Log.e(TAG, "LIVE map fatal: $detail")
-                                    // Kept beyond this composable's lifetime so the
-                                    // diagnostics report can state why the map is
-                                    // blank; the log tail alone is bounded and drops
-                                    // the line once enough logging follows it.
-                                    MapRuntimeSignals.recordFailure(detail, SystemClock.elapsedRealtime())
-                                    // Bridge calls arrive on a background thread. A
-                                    // replaced page's late fatal never reaches its
-                                    // successor (livePage).
-                                    mainHandler.post {
-                                        if (livePage[0] === this@apply) onPageFatal(detail)
-                                    }
-                                }
-
-                                // Camera-follow state flips (a user drag detached
-                                // it, the auto-refollow re-attached it) so the
-                                // host's locate button can reflect the mode.
-                                "follow" -> {
-                                    mainHandler.post { currentOnFollowChange(detail.toBoolean()) }
-                                }
-
-                                // The route overview came on screen or left it
-                                // (webmap/src/follow-camera.ts), so the host's zoom
-                                // buttons step the overview only while it shows.
-                                // Only from the page on screen: a replaced page's
-                                // late report says nothing about its successor.
-                                // And not while a clear is pending: the report is
-                                // then about the overview the host has cleared
-                                // (see the overview effect).
-                                OVERVIEW_EVENT_KIND -> {
-                                    mainHandler.post {
-                                        if (livePage[0] === this@apply && overviewClearsPending.intValue == 0) {
-                                            currentOnOverviewChange(detail.toBoolean())
-                                        }
-                                    }
-                                }
-
-                                // A burst of the page's own frame intervals, for the
-                                // MAP diagnostics section (see bridge.ts
-                                // startFrameSampler).
-                                "frames" -> {
-                                    MapRuntimeSignals.recordPageFrames(detail, SystemClock.elapsedRealtime())
-                                }
-
-                                // Whether the Google page measured its tilted map's
-                                // perspective, for the MAP diagnostics section.
-                                "lens" -> {
-                                    MapRuntimeSignals.recordGoogleLens(detail, mapPage)
-                                }
-
-                                // A touch held still on the OSM map
-                                // (webmap/src/long-press.ts): the point it
-                                // picked, for a destination. Only from the page
-                                // on screen, and never from the Google page,
-                                // where no route may be drawn. A press whose
-                                // finger lifted before this post ran was a tap.
-                                "longpress" -> {
-                                    longPressPointOrNull(detail)?.let { point ->
-                                        mainHandler.post {
-                                            val onPick = currentOnLongPress
-                                            val live = livePage[0] === this@apply && !googleMapsBackend
-                                            if (live && onPick != null && pressArbiter.claimLongPress()) onPick(point)
-                                        }
-                                    }
-                                }
-
-                                // Throttled camera bearing for the compass overlay.
-                                "bearing" -> {
-                                    detail.toFloatOrNull()?.let { bearing ->
-                                        mainHandler.post { currentOnBearingChange(bearing) }
-                                    }
-                                }
-
-                                else -> {
-                                    Log.w(TAG, "Unknown map event '$kind': $detail")
+                            override fun overviewChanged(shown: Boolean) {
+                                if (livePage[0] === page && overviewClearsPending.intValue == 0) {
+                                    currentOnOverviewChange(shown)
                                 }
                             }
-                        }
-                    },
-                    "femtoBridge",
+
+                            override fun pointLongPressed(point: RoutePoint) {
+                                val onPick = currentOnLongPress
+                                val live = livePage[0] === page && !googleMapsBackend
+                                if (live && onPick != null && pressArbiter.claimLongPress()) onPick(point)
+                            }
+
+                            override fun bearingChanged(degrees: Float) {
+                                currentOnBearingChange(degrees)
+                            }
+                        },
                 )
-                loadUrl(mapPageUrl(mapConfig.backend))
             }
         }
 
@@ -883,11 +630,11 @@ internal fun WebMapView(
     // stutter every second. The push comes when the follow's point arrives,
     // with that fix's bearing.
     val fix = RoutePoint(location.latitude, location.longitude)
-    val camera = cameraPosition(fix = fix, vehiclePosition = vehiclePosition)
+    val camera = cameraPosition(fix = fix, vehiclePosition = route.vehicle)
     LaunchedEffect(
         webView,
         pageReady.value,
-        cameraKey(fix = fix, vehiclePosition = vehiclePosition),
+        cameraKey(fix = fix, vehiclePosition = route.vehicle),
         mapConfig.zoom,
         mapConfig.tiltDeg,
         mapConfig.markerPos,
@@ -898,13 +645,7 @@ internal fun WebMapView(
     ) {
         if (!pageReady.value) return@LaunchedEffect
         val bearing = location.carriedBearing(bearingHolder)
-        webView.evaluateJavascript(
-            "window.updateCamera && updateCamera(" +
-                "${camera.latitude}, ${camera.longitude}, $bearing, ${mapConfig.zoom}, ${mapConfig.tiltDeg}, " +
-                "${mapConfig.markerPos}, ${mapConfig.bottomSafeFraction}, ${mapConfig.rightSafeFraction}, " +
-                "${mapConfig.leftSafeFraction}, '$markerColor')",
-            null,
-        )
+        webView.evaluateJavascript(updateCameraScript(camera, bearing, mapConfig, markerColor), null)
     }
     // OSM backend: push the MapLibre style URL + optional accent recolor palette.
     // The Google Maps backend picks its style through setGoogleMapsOptions below
@@ -936,7 +677,7 @@ internal fun WebMapView(
         LaunchedEffect(webView, pageReady.value, mapConfig.googleMapsMapType, mapConfig.googleMapsTraffic) {
             if (!pageReady.value) return@LaunchedEffect
             webView.evaluateJavascript(
-                "window.setGoogleMapsOptions && setGoogleMapsOptions('${mapConfig.googleMapsMapType.name}', ${mapConfig.googleMapsTraffic})",
+                setGoogleMapsOptionsScript(mapConfig.googleMapsMapType, mapConfig.googleMapsTraffic),
                 null,
             )
         }
@@ -945,7 +686,7 @@ internal fun WebMapView(
     // compass tap or the settings switch) and re-pushed to a rebuilt page.
     LaunchedEffect(webView, pageReady.value, mapConfig.northUp) {
         if (!pageReady.value) return@LaunchedEffect
-        webView.evaluateJavascript("window.setNorthUp && setNorthUp(${mapConfig.northUp})", null)
+        webView.evaluateJavascript(setNorthUpScript(mapConfig.northUp), null)
     }
     // One-shot recenter: each locate-button tap bumps the nonce and re-attaches
     // the follow camera. Nonce 0 (no tap yet) is skipped — a fresh page already
@@ -954,7 +695,7 @@ internal fun WebMapView(
         if (!pageReady.value) return@LaunchedEffect
         currentOnFollowChange(true)
         if (recenterNonce > 0) {
-            webView.evaluateJavascript("window.setFollow && setFollow(true)", null)
+            webView.evaluateJavascript(SET_FOLLOW_SCRIPT, null)
         }
     }
     // OSM-only feature toggles (3D buildings / terrain) plus the theme-tracked
@@ -973,8 +714,7 @@ internal fun WebMapView(
             // building colour once per frame after a theme change.
             delay(STYLE_PUSH_DEBOUNCE_MS)
             webView.evaluateJavascript(
-                "window.setFeatures && setFeatures(" +
-                    "${mapConfig.buildings3d}, ${mapConfig.terrain}, '${accentColors.building}')",
+                setFeaturesScript(mapConfig.buildings3d, mapConfig.terrain, accentColors.building),
                 null,
             )
         }
@@ -1001,7 +741,7 @@ internal fun WebMapView(
                     // to re-measure / repaint after a possible surface loss.
                     Lifecycle.Event.ON_START -> {
                         webView.onResume()
-                        webView.evaluateJavascript("window.onHostResume && onHostResume()", null)
+                        webView.evaluateJavascript(ON_HOST_RESUME_SCRIPT, null)
                     }
 
                     Lifecycle.Event.ON_STOP -> {
@@ -1025,7 +765,7 @@ internal fun WebMapView(
     // block composes nothing. The page keeps the route through its own style
     // swaps (it re-injects it like the 3D buildings), so only a new route, a
     // colour change, and a (re)loaded page need a push.
-    if (mapConfig.backend == MapBackend.OSM && routeLine != null) {
+    if (mapConfig.backend == MapBackend.OSM && route.line != null) {
         // The primary / onPrimary pair: Material guarantees their contrast, so
         // whichever of the two the map ground is close to — white on the light
         // Standard map, near-black on the dark one, or the other way round when
@@ -1034,12 +774,12 @@ internal fun WebMapView(
         // Primary also matches the self-location chevron that travels it.
         val routeColor = MaterialTheme.colorScheme.primary.toCssHex()
         val routeCasingColor = MaterialTheme.colorScheme.onPrimary.toCssHex()
-        LaunchedEffect(webView, pageReady.value, routeLine, routeColor, routeCasingColor) {
+        LaunchedEffect(webView, pageReady.value, route.line, routeColor, routeCasingColor) {
             if (!pageReady.value) return@LaunchedEffect
             // Same debounce as the style push: the theme cross-fade churns the
             // colours once per frame, and each push re-encodes the whole route.
             delay(STYLE_PUSH_DEBOUNCE_MS)
-            webView.evaluateJavascript(setRouteScript(routeLine, routeColor, routeCasingColor), null)
+            webView.evaluateJavascript(setRouteScript(route.line, routeColor, routeCasingColor), null)
         }
         // The route going away (null, or a backend switch) leaves this block,
         // and the page must drop its line. Declared after the lifecycle effect
@@ -1057,12 +797,12 @@ internal fun WebMapView(
     // The other routes while the choice card is open, under the same terms and
     // lifecycle as the route above. Outline is the theme's muted line colour,
     // so the alternatives read as options next to the primary-coloured route.
-    if (mapConfig.backend == MapBackend.OSM && alternativeLines.isNotEmpty()) {
+    if (mapConfig.backend == MapBackend.OSM && route.alternatives.isNotEmpty()) {
         val alternativesColor = MaterialTheme.colorScheme.outline.toCssHex()
-        LaunchedEffect(webView, pageReady.value, alternativeLines, alternativesColor) {
+        LaunchedEffect(webView, pageReady.value, route.alternatives, alternativesColor) {
             if (!pageReady.value) return@LaunchedEffect
             delay(STYLE_PUSH_DEBOUNCE_MS)
-            webView.evaluateJavascript(setRouteAlternativesScript(alternativeLines, alternativesColor), null)
+            webView.evaluateJavascript(setRouteAlternativesScript(route.alternatives, alternativesColor), null)
         }
         DisposableEffect(webView) {
             onDispose {
@@ -1093,17 +833,17 @@ internal fun WebMapView(
     // result callback runs behind all of them; what arrives after it answers a
     // request sent after it. A page whose renderer dies never calls back, and
     // its successor starts with nothing pending.
-    if (mapConfig.backend == MapBackend.OSM && routeOverview != null) {
-        LaunchedEffect(webView, pageReady.value, routeOverview) {
+    if (mapConfig.backend == MapBackend.OSM && route.overview != null) {
+        LaunchedEffect(webView, pageReady.value, route.overview) {
             if (!pageReady.value) return@LaunchedEffect
             // Waited for here, not keyed on: the clear a new choice sends is
             // counted as this effect's predecessor is disposed, after the
             // composition that would have read the count, and it can be back
             // at 0 by the next one.
             snapshotFlow { overviewClearsPending.intValue }.first { it == 0 }
-            webView.evaluateJavascript(setRouteOverviewScript(routeOverview), null)
+            webView.evaluateJavascript(setRouteOverviewScript(route.overview), null)
         }
-        DisposableEffect(webView, routeOverview.session) {
+        DisposableEffect(webView, route.overview.session) {
             onDispose {
                 if (livePage[0] === webView && webView !in crashedViews) {
                     overviewClearsPending.intValue++
@@ -1156,68 +896,6 @@ internal fun WebMapView(
     }
 }
 
-// The live map page's WebView client. [onPageLoaded] runs once the page script
-// has run (module scripts execute before the load event, so the bridge
-// functions are registered by then); [onRendererDeath] receives a renderer
-// death after the dead view has been detached and destroyed.
-internal class LiveMapWebViewClient(
-    private val context: Context,
-    private val assetLoader: WebViewAssetLoader,
-    private val onPageLoaded: () -> Unit,
-    private val onRendererDeath: (view: WebView, crashed: Boolean) -> Unit,
-) : WebViewClientCompat() {
-    // A tap on an attribution link (MapLibre's control under a custom style,
-    // or Google's in-page credits) must not navigate this WebView off the map
-    // page — it would sit on a web page until the next reload. Anything that
-    // is not the page's own appassets origin goes to the system browser; a
-    // device without one simply ignores the tap.
-    override fun shouldOverrideUrlLoading(
-        view: WebView,
-        request: WebResourceRequest,
-    ): Boolean {
-        if (request.url.host == APPASSETS_HOST) return false
-        // Only a person's tap on a web link in the main frame reaches the
-        // browser; a navigation a page script starts on its own, a subframe,
-        // or any other scheme is dropped.
-        if (request.isForMainFrame && request.hasGesture() && request.url.scheme in BROWSER_SCHEMES) {
-            runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { Log.w(TAG, "No activity for ${request.url.scheme}: link") }
-        }
-        return true
-    }
-
-    override fun shouldInterceptRequest(
-        view: WebView,
-        request: WebResourceRequest,
-    ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
-
-    override fun onPageFinished(
-        view: WebView,
-        url: String,
-    ) = onPageLoaded()
-
-    // Returning true claims the renderer death; the default kills the whole
-    // launcher process.
-    override fun onRenderProcessGone(
-        view: WebView,
-        detail: RenderProcessGoneDetail,
-    ): Boolean = onRendererGone(view, crashed = detail.didCrash())
-
-    // The containment itself, apart from the platform's detail object (which
-    // apps may not construct), so tests can report a death. The dead view must
-    // be detached and destroyed here — any other call on it can crash.
-    internal fun onRendererGone(
-        view: WebView,
-        crashed: Boolean,
-    ): Boolean {
-        (view.parent as? ViewGroup)?.removeView(view)
-        view.destroy()
-        onRendererDeath(view, crashed)
-        return true
-    }
-}
-
 // A failed LIVE-map state (repeated renderer deaths on screen, or a fatal bridge
 // event): a static notice pointing back at the Settings Map section until the
 // map comes back — through a retry, a corrected setting, or, after a renderer
@@ -1267,130 +945,6 @@ private fun LiveMapNotice(
     }
 }
 
-// Single origin literal for the WebViewAssetLoader https scheme. Both the map
-// page base URL and all asset references derive from this constant so the
-// origin string appears in exactly one place.
-private const val APPASSETS_HOST = "appassets.androidplatform.net"
-private val BROWSER_SCHEMES = setOf("http", "https")
-private const val APPASSETS_ORIGIN = "https://$APPASSETS_HOST"
-private const val WEB_BASE = "$APPASSETS_ORIGIN/assets/web/"
-
-// A bundled asset served to the WebView over the WebViewAssetLoader https origin so
-// MapLibre's tile Worker can fetch it (and the asset's OpenFreeMap sources) cross-origin.
-private fun appAssetsUrl(asset: String): String = "$APPASSETS_ORIGIN/assets/$asset"
-
-// The setStyleUrl bridge call for a resolved style: the URL the page loads
-// plus the accent palette (empty = no recolour) and the attribution flag. The
-// URL is quoted as a JS string literal: a custom style URL is user input, and
-// a stray quote in it must not become code.
-internal fun setStyleUrlScript(
-    url: String,
-    accent: AccentMapColors?,
-    pageAttribution: Boolean,
-): String =
-    "window.setStyleUrl && setStyleUrl(${url.toJsStringLiteral()}, " +
-        "'${accent?.background ?: ""}', '${accent?.water ?: ""}', '${accent?.land ?: ""}', " +
-        "'${accent?.roadMajor ?: ""}', '${accent?.roadMinor ?: ""}', '${accent?.roadCasing ?: ""}', " +
-        "'${accent?.building ?: ""}', '${accent?.label ?: ""}', $pageAttribution)"
-
-// The setRoute bridge call for [points]: a flat [lat, lon, lat, lon, …] number
-// array literal, which carries nothing a script could misread, plus the two
-// colours (the theme's own hex, quoted like the style push's palette). A route
-// the page could not draw — fewer than two points, or a coordinate that is not
-// finite or out of range — becomes the clear call: NaN or Infinity would
-// otherwise land in the script as identifiers. The page validates the payload
-// again (webmap/src/route.ts decodeRoute).
-internal fun setRouteScript(
-    points: List<RoutePoint>,
-    lineColor: String,
-    casingColor: String,
-): String =
-    if (points.size < 2 || !points.all { it.isDrawable() }) {
-        CLEAR_ROUTE_SCRIPT
-    } else {
-        buildString {
-            append("window.setRoute && setRoute([")
-            points.forEachIndexed { index, point ->
-                if (index > 0) append(',')
-                appendDegrees(point.latitude).append(',').appendDegrees(point.longitude)
-            }
-            append("], '")
-                .append(lineColor)
-                .append("', '")
-                .append(casingColor)
-                .append("')")
-        }
-    }
-
-internal const val CLEAR_ROUTE_SCRIPT = "window.clearRoute && clearRoute()"
-
-// The setRouteAlternatives bridge call for [lines]: one flat lat, lon array per
-// route, encoded as setRouteScript encodes the route, plus the colour. A route
-// the page could not draw is left out, and with none left the call is the
-// clear call (the page validates the payload again: route.ts
-// decodeRouteAlternatives).
-internal fun setRouteAlternativesScript(
-    lines: List<List<RoutePoint>>,
-    color: String,
-): String =
-    lines
-        .filter { line -> line.size >= 2 && line.all { it.isDrawable() } }
-        .takeIf { it.isNotEmpty() }
-        ?.let { drawable ->
-            buildString {
-                append("window.setRouteAlternatives && setRouteAlternatives([")
-                drawable.forEachIndexed { lineIndex, line ->
-                    if (lineIndex > 0) append(',')
-                    append('[')
-                    line.forEachIndexed { index, point ->
-                        if (index > 0) append(',')
-                        appendDegrees(point.latitude).append(',').appendDegrees(point.longitude)
-                    }
-                    append(']')
-                }
-                append("], '").append(color).append("')")
-            }
-        } ?: CLEAR_ROUTE_ALTERNATIVES_SCRIPT
-
-internal const val CLEAR_ROUTE_ALTERNATIVES_SCRIPT = "window.clearRouteAlternatives && clearRouteAlternatives()"
-
-// The setRouteOverview bridge call for [request]: the four side shares to the
-// thousandth (under a pixel on any map this launcher draws) and the zoom
-// steps. The page validates them again (camera.ts decodeOverviewRequest).
-internal fun setRouteOverviewScript(request: RouteOverviewRequest): String =
-    listOf(request.top, request.right, request.bottom, request.left)
-        .joinToString(separator = ",", postfix = ",${request.zoomSteps})") { it.toShareLiteral() }
-        .let { "window.setRouteOverview && window.setRouteOverview($it" }
-
-internal const val CLEAR_ROUTE_OVERVIEW_SCRIPT = "window.clearRouteOverview && window.clearRouteOverview()"
-
-// The page's event for the overview coming on screen or leaving it, named once
-// for RouteOverviewContractTest, which finds it in webmap/src/bridge.ts.
-internal const val OVERVIEW_EVENT_KIND = "overview"
-
-// [this] share in 0..1 cut off at the thousandth, as the shortest decimal: 0,
-// 0.1, 0.428, 1. Cut, never rounded: a share is what an overlay covers, and one
-// rounded up takes up to a thousandth of the map off the free rectangle, which
-// puts a rectangle of exactly the page's minimum under it (overviewFit refuses
-// that one, and the overview never shows). Cut the other way the routes may
-// reach under an overlay's edge by less than a pixel, inside the page's margin.
-//
-// The cut is made on the float's own decimal (toBigDecimal reads toString, the
-// shortest decimal that names it), so 0.06f goes out as 0.06 although its
-// binary value lies just under. Neither BigDecimal nor toPlainString consults
-// the device locale, and toPlainString writes no exponent.
-//
-// A share that is not a number (a map measured at no size) goes out as 0; such
-// a map has no rectangle to ask for anyway.
-private fun Float.toShareLiteral(): String =
-    (if (isNaN()) 0f else coerceIn(0f, 1f))
-        .toBigDecimal()
-        .setScale(SHARE_DECIMALS, RoundingMode.DOWN)
-        .stripTrailingZeros()
-        .toPlainString()
-
-private const val SHARE_DECIMALS = 3
-
 // The position updateCamera centres the map and the vehicle on: the point of the
 // route line the vehicle drives along ([vehiclePosition], which the dashboard
 // hands over only on a route the map draws, with the setting on and the fix
@@ -1409,98 +963,6 @@ internal fun cameraKey(
     vehiclePosition: OnLinePoint?,
 ): Any = vehiclePosition ?: fix
 
-private fun RoutePoint.isDrawable() =
-    latitude.isFinite() && longitude.isFinite() && abs(latitude) <= 90.0 && abs(longitude) <= 180.0
-
-// [degrees] at six decimals (about 0.1 m), built from the rounded integer
-// micro-degrees rather than String.format or Double.toString: the format
-// follows the device locale (a decimal comma would split one number into two
-// array elements), and toString switches to exponent notation for small values.
-private fun StringBuilder.appendDegrees(degrees: Double): StringBuilder {
-    val micros = (degrees * MICROS_PER_DEGREE).roundToLong()
-    val whole = abs(micros) / MICROS_PER_DEGREE.toLong()
-    val fraction = (abs(micros) % MICROS_PER_DEGREE.toLong()).toString().padStart(6, '0')
-    return append(if (micros < 0) "-" else "").append(whole).append('.').append(fraction)
-}
-
-private const val MICROS_PER_DEGREE = 1_000_000.0
-
-// [this] as a double-quoted JS string literal. Only the URL needs it (the
-// palette values are the theme's own hex), so this covers exactly what a URL
-// can carry: the backslash, the quote, control characters, and the two Unicode
-// line terminators a JS source may not contain unescaped on the WebView floor.
-// Hand-rolled rather than org.json: the JVM unit tests run against the Android
-// stubs, where JSONObject.quote is a no-op returning null.
-internal fun String.toJsStringLiteral(): String =
-    map { ch ->
-        when {
-            ch == '\\' -> "\\\\"
-            ch == '"' -> "\\\""
-            ch < ' ' || ch == '\u2028' || ch == '\u2029' -> "\\u%04x".format(ch.code)
-            else -> ch.toString()
-        }
-    }.joinToString(separator = "", prefix = "\"", postfix = "\"")
-
-// A scheme's style ref as a URL the page can load: hosted directly, or the
-// bundled base served over appassets. The page re-points the upstream tile
-// origin inside either at the configured host (see tileHost()).
-private fun styleUrl(styleRef: MapStyleRef): String =
-    when (styleRef) {
-        is MapStyleRef.Hosted -> styleRef.url
-        is MapStyleRef.Bundled -> appAssetsUrl(styleRef.asset)
-        is MapStyleRef.Accent -> appAssetsUrl(styleRef.baseAsset)
-    }
-
-// The tile hosts the OSM page may load from, in preference order: the user's
-// override (Settings → Map → Tile host) when set, then the build-time default.
-// Trailing slashes are dropped so the page's prefix rewrite lines up, and an
-// override that merely repeats the default collapses to one entry — otherwise
-// half the retry budget would reload the same dead host.
-internal fun mapTileHosts(
-    override: String,
-    default: String,
-): List<String> =
-    listOf(override.trim().trimEnd('/'), default.trimEnd('/'))
-        .filter { it.isNotBlank() }
-        .distinct()
-
-// The host the page loads with at a given point of WebMapView's host rotation:
-// the list is walked round-robin, so an unreachable override gives way to the
-// default on the next reload and a reconnect's reload starts over at the
-// override. Empty (a build that blanked MAP_TILE_HOST with no override set)
-// yields no host, and the page falls back to the upstream origin its styles are
-// written against.
-internal fun tileHostAt(
-    hosts: List<String>,
-    rotation: Int,
-): String = if (hosts.isEmpty()) "" else hosts[rotation % hosts.size]
-
-// Page URL for the active map backend: one entry page, selected by the
-// ?backend= query parameter (the value set mirrors webmap/src/backend-name.ts,
-// a compatibility contract). Distinct URLs per backend keep a backend switch a
-// full page load.
-internal fun mapPageUrl(backend: MapBackend) =
-    WEB_BASE + "index.html?backend=" + when (backend) {
-        MapBackend.GOOGLEMAPS -> "googlemaps"
-        MapBackend.OSM -> "osm"
-    }
-
-// Whether the host draws the native tile-credit overlay ([Attribution]) for this
-// backend and style. Only the OSM backend on the default provider's styles hides
-// its web-side attribution (index.html's CSS + the OSM module's
-// `attributionControl: false`) and leans on the host for the OpenStreetMap /
-// OpenMapTiles / OpenFreeMap credit. Google Maps renders its own ToS-mandated
-// attribution INSIDE the WebView (backends/googlemaps.ts keeps Google's logo +
-// credit), so a native overlay there would both duplicate that credit and — by
-// naming OpenMapTiles / OpenFreeMap — misattribute tiles that backend never
-// serves. A user-supplied custom style is the same case in the OSM backend: the
-// host cannot know what it draws on, so the page shows MapLibre's attribution
-// control, which reads the credits the style's sources declare.
-internal fun showsNativeAttribution(
-    backend: MapBackend,
-    styleRef: MapStyleRef,
-) = backend == MapBackend.OSM && !(styleRef is MapStyleRef.Hosted && styleRef.custom)
-
 @PreviewLightDark
 @Composable
 private fun LiveMapNoticePreview() {
@@ -1513,190 +975,9 @@ private fun LiveMapNoticePreview() {
     }
 }
 
-private const val TAG = "WebMapView"
-
-// Auto-retry backoff for failed live pages: 5 s, 10 s, 20 s, 40 s, then the
-// cap for every later attempt. The cap bounds how long a driver waits for the
-// map once data is back but no offline->online edge reloads it at once.
-internal fun liveReloadRetryDelayMs(attempt: Int): Long =
-    (LIVE_RELOAD_RETRY_BASE_MS shl attempt.coerceAtMost(LIVE_RELOAD_RETRY_MAX_SHIFT))
-        .coerceAtMost(LIVE_RELOAD_RETRY_MAX_DELAY_MS)
-
-// The delay before reloading a page that reported [failureDetail] after
-// [attempt] earlier retries, or null to stop retrying. A network failure
-// retries for as long as it lasts, online or not: data can die and return
-// while the network stays VALIDATED (a hotspot that lost its upstream, a unit
-// with validation disabled), so no offline->online edge ever reloads the page,
-// and a reload costs nothing while no data flows. Every other failure keeps
-// the bounded budget and waits for a validated network: a rejected BYO key
-// must not hammer the provider (repeated reloads have tripped gm_authFailure
-// before), a URL the server refused does not heal by itself, and on Google
-// every reload after the map object exists is a billed map load.
-internal fun liveReloadRetryDelayMsOrNull(
-    failureDetail: String,
-    attempt: Int,
-    online: Boolean,
-): Long? =
-    liveReloadRetryDelayMs(attempt).takeIf {
-        isNetworkFailure(failureDetail) || (online && attempt < MAX_LIVE_RELOAD_RETRIES)
-    }
-
-// What WebMapView's reload effect does next.
-internal sealed interface LiveReloadStep {
-    // Nothing is due.
-    data object None : LiveReloadStep
-
-    // A reload came due while the launcher is hidden; it waits for the return.
-    data object Held : LiveReloadStep
-
-    // Reload for an offline->online edge, at once, restarting the backoff.
-    data object Reconnect : LiveReloadStep
-
-    // An offline->online edge that reaches a page still loading: restart the
-    // backoff, reload nothing.
-    data object CoveredReconnect : LiveReloadStep
-
-    // Retry the failed page after [delayMs]; [onReturn] for the reload that
-    // runs at once when the launcher comes back on screen.
-    data class Retry(
-        val delayMs: Long,
-        val onReturn: Boolean,
-    ) : LiveReloadStep
-}
-
-// The next reload step, given what is due: a reconnect ([reconnectPending],
-// an offline->online edge) or a retry of a failed page ([retryDelayMs], from
-// [liveReloadRetryDelayMsOrNull]; null when none is due). Nothing reloads
-// while the launcher is hidden ([started] false); what came due meanwhile is
-// held, and the return reloads once, at once ([heldWhileHidden]), after which
-// the backoff resumes from the next attempt. A reconnect wins over a retry:
-// it reloads just the same and also restarts the backoff.
-//
-// An edge that reaches a page still loading ([pageLoading]: neither failed nor
-// past onPageFinished) reloads nothing: that page's fetches already go out on
-// the network as it is now. This covers a page built at the launcher's return
-// (a return reload, a rebuild held while hidden) however late the reading
-// that brings the edge arrives, and since it asks only about the page on
-// screen now, no state can outlive the page it describes. The accepted cost:
-// an edge inside the loading window of a page built while truly offline is
-// skipped; that page recovers through its own fatal and the backoff's first
-// step.
-internal fun liveReloadStep(
-    started: Boolean,
-    reconnectPending: Boolean,
-    retryDelayMs: Long?,
-    heldWhileHidden: Boolean,
-    pageLoading: Boolean,
-): LiveReloadStep =
-    when {
-        reconnectPending && !started -> LiveReloadStep.Held
-        reconnectPending && pageLoading -> LiveReloadStep.CoveredReconnect
-        reconnectPending -> LiveReloadStep.Reconnect
-        retryDelayMs == null -> LiveReloadStep.None
-        !started -> LiveReloadStep.Held
-        heldWhileHidden -> LiveReloadStep.Retry(delayMs = 0L, onReturn = true)
-        else -> LiveReloadStep.Retry(delayMs = retryDelayMs, onReturn = false)
-    }
-
-// Whether a page `fatal` says the page's map data could not be reached — its
-// style, its tile host, or its backend's script got no response, a server
-// error or a throttle — rather than a failure a reload cannot fix: a request
-// the server refused (style-load-rejected, tile-host-rejected) or an
-// exception thrown once the map library loaded (map-init-exception). Read
-// from the detail's leading kind, which webmap/src/load-outcome.ts assigns;
-// the kinds are a compatibility contract with the page, which
-// FailureKindContractTest guards.
-internal fun isNetworkFailure(failureDetail: String): Boolean = failureKind(failureDetail) in NetworkFailureKinds
-
-// Whether a page `fatal` says the map server answered the OSM page and
-// refused its requests (a 4xx): a tile host or a hosted style that only a
-// setting or the provider can change.
-internal fun isRefusedFailure(failureDetail: String): Boolean = failureKind(failureDetail) in RefusedFailureKinds
-
-private fun failureKind(failureDetail: String): String = failureDetail.substringBefore(':').trim()
-
-// The host's mirror of the kinds webmap/src/load-outcome.ts reports: the
-// network kinds (the true side of each of its classifying ternaries) and the
-// refused-request kinds (the false side of its two outcome gates).
-internal val NetworkFailureKinds = setOf("tile-host-unreachable", "style-load-failed", "backend-load-failed")
-internal val RefusedFailureKinds = setOf("tile-host-rejected", "style-load-rejected")
-
-// The failure notice's title and hint.
-internal data class LiveMapNoticeText(
-    @StringRes val title: Int,
-    @StringRes val hint: Int,
-)
-
-// Which notice replaces a failed live page. [fatalDetail] is the page's
-// `fatal`, or null when the page reported none (a renderer give-up, a
-// missing key).
-internal fun liveMapNoticeText(
-    rendererGaveUp: Boolean,
-    googleMapsKeyMissing: Boolean,
-    googleMapsBackend: Boolean,
-    customStyleActive: Boolean,
-    fatalDetail: String?,
-): LiveMapNoticeText =
-    when {
-        rendererGaveUp -> {
-            LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint)
-        }
-
-        // Before the fatal: a blank key also makes the page report one, so both
-        // hold at once.
-        googleMapsKeyMissing -> {
-            LiveMapNoticeText(R.string.map_googlemaps_no_key, R.string.map_googlemaps_no_key_hint)
-        }
-
-        googleMapsBackend -> {
-            LiveMapNoticeText(R.string.map_googlemaps_failed, R.string.map_googlemaps_failed_hint)
-        }
-
-        // A custom style that never loaded is a Settings problem under
-        // Appearance, not a provider problem.
-        customStyleActive -> {
-            LiveMapNoticeText(R.string.map_custom_style_failed, R.string.map_custom_style_failed_hint)
-        }
-
-        // The retry recovers unreachable data by itself, so the notice says so
-        // instead of sending the driver to Settings.
-        fatalDetail?.let(::isNetworkFailure) == true -> {
-            LiveMapNoticeText(R.string.map_live_data_unavailable, R.string.map_live_data_unavailable_hint)
-        }
-
-        fatalDetail?.let(::isRefusedFailure) == true -> {
-            LiveMapNoticeText(R.string.map_live_data_refused, R.string.map_live_data_refused_hint)
-        }
-
-        else -> {
-            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint)
-        }
-    }
-
-private const val LIVE_RELOAD_RETRY_BASE_MS = 5_000L
-private const val LIVE_RELOAD_RETRY_MAX_DELAY_MS = 60_000L
-
-// coerceAtMost on the shift keeps the Long shift well-defined for any attempt.
-private const val LIVE_RELOAD_RETRY_MAX_SHIFT = 5
-internal const val MAX_LIVE_RELOAD_RETRIES = 6
+internal const val TAG = "WebMapView"
 
 // Settle window for style pushes: longer than one animation frame (so a churning
 // theme fade keeps cancelling the push) but short enough to feel immediate once
 // the colours stop moving.
 private const val STYLE_PUSH_DEBOUNCE_MS = 150L
-
-// One renderer death rebuilds the WebView silently (a lone death is usually the
-// system reclaiming memory, not a fault in the map); a second death on screen
-// inside this window means a crash loop, so the rebuild stops and the notice
-// shows instead. A death while the launcher is hidden is never counted.
-private const val RENDERER_DEATH_WINDOW_MS = 5 * 60_000L
-private const val MAX_RENDERER_DEATHS = 2
-
-// How long the renderer give-up holds before a return to the launcher may lift
-// it: the crash-loop window itself, so the deaths that tripped it have aged out
-// of the window and the crash-loop rule judges afresh. A map that still crashes
-// then needs two new deaths inside the window to give up again, so a genuine
-// crash loop costs at most two rebuilds per return, while a give-up tripped by
-// an unlucky pair of kills on screen does not outlast the next return after the
-// window.
-internal const val RENDERER_GIVE_UP_SETTLE_MS = RENDERER_DEATH_WINDOW_MS

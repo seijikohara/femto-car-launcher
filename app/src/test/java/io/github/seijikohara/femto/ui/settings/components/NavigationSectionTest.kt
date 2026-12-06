@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.seijikohara.femto.data.routing.NavigationSettings
 import io.github.seijikohara.femto.data.routing.RouteRowTime
 import io.github.seijikohara.femto.data.voice.SpeechAvailability
 import io.github.seijikohara.femto.ui.settings.NavigationSettingsUi
@@ -72,15 +73,17 @@ class NavigationSectionTest {
     fun `the rows follow the stored settings`() {
         setSection(
             NavigationSettingsUi(
-                rerouteAutomatically = false,
-                suggestOtherRoutes = false,
-                restoreRouteAfterRestart = false,
-                routeRowTime = RouteRowTime.REMAINING,
-                vehicleOnRouteLine = false,
-                turnCard = true,
-                turnCardNextAfter = false,
-                turnCardStraight = true,
-                spokenPrompts = false,
+                NavigationSettings(
+                    rerouteAutomatically = false,
+                    suggestOtherRoutes = false,
+                    restoreRouteAfterRestart = false,
+                    routeRowTime = RouteRowTime.REMAINING,
+                    vehicleOnRouteLine = false,
+                    turnCard = true,
+                    turnCardNextAfter = false,
+                    turnCardStraight = true,
+                    spokenPrompts = false,
+                ),
             ),
         )
 
@@ -129,7 +132,7 @@ class NavigationSectionTest {
     // The two refine the card, so with it off there is nothing for them to change.
     @Test
     fun `the turn card's refinements and the spoken prompts show only while the card is on`() {
-        setSection(NavigationSettingsUi.Initial.copy(turnCard = false))
+        setSection(NavigationSettingsUi(NavigationSettings.Default.copy(turnCard = false)))
 
         rule.onNodeWithText(TURN_CARD).assertIsOff()
         rule.onAllNodesWithText(NEXT_AFTER).assertCountEquals(0)

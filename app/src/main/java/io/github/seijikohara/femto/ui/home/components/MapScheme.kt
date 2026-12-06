@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapColorScheme
 
 // "#rrggbb" for a map style / CSS, dropping the alpha (style colours are opaque).
@@ -101,6 +102,22 @@ internal fun mapStyleRefFor(
                 ?: mapStyleRefFor(MapColorScheme.STANDARD, isDark)
         }
     }
+
+// Whether the host draws the native tile-credit overlay ([Attribution]) for this
+// backend and style. Only the OSM backend on the default provider's styles hides
+// its web-side attribution (index.html's CSS + the OSM module's
+// `attributionControl: false`) and leans on the host for the OpenStreetMap /
+// OpenMapTiles / OpenFreeMap credit. Google Maps renders its own ToS-mandated
+// attribution INSIDE the WebView (backends/googlemaps.ts keeps Google's logo +
+// credit), so a native overlay there would both duplicate that credit and — by
+// naming OpenMapTiles / OpenFreeMap — misattribute tiles that backend never
+// serves. A user-supplied custom style is the same case in the OSM backend: the
+// host cannot know what it draws on, so the page shows MapLibre's attribution
+// control, which reads the credits the style's sources declare.
+internal fun showsNativeAttribution(
+    backend: MapBackend,
+    styleRef: MapStyleRef,
+) = backend == MapBackend.OSM && !(styleRef is MapStyleRef.Hosted && styleRef.custom)
 
 /**
  * The Material colours the ACCENT scheme paints onto the map, as "#rrggbb" hex.

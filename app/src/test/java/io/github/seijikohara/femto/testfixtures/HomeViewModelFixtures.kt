@@ -7,6 +7,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
+import io.github.seijikohara.femto.data.display.DisplaySettingsStore
+import io.github.seijikohara.femto.data.dock.DockSettingsStore
 import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.data.music.MusicCardState
@@ -20,7 +22,11 @@ import io.github.seijikohara.femto.data.update.UpdateSettings
 import io.github.seijikohara.femto.data.update.UpdateState
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.ui.home.HomeViewModel
+import io.github.seijikohara.femto.ui.home.MusicPort
+import io.github.seijikohara.femto.ui.home.RoutePort
 import io.github.seijikohara.femto.ui.home.TurnPrompt
+import io.github.seijikohara.femto.ui.home.TurnVoicePort
+import io.github.seijikohara.femto.ui.home.UpdatePort
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,8 +54,12 @@ internal const val FIX_ACCURACY_M = 5f
 internal const val TEST_PROVIDER = "test"
 
 /**
- * Build a [HomeViewModel] on the sources and callbacks most tests use: every source emits one fake value, and every
- * other dependency is the view model's own default. A test passes only what it stages or reads back.
+ * Build a [HomeViewModel] on the sources and callbacks most tests use: every source emits one fake value, the two
+ * settings stores are in-memory fakes, and every port field is inert: callbacks do nothing, so no test that leaves
+ * them reaches an updater, a player, the rerouter or a speech engine, and the flows show no update, no route and a
+ * speaker that can speak. The network reads online, the trip reset does nothing, and received places go to an inbox
+ * of the test's own, so a test receives none. Neither the ports nor the view model's wired parameters declare
+ * defaults, so this builder holds the only ones. A test passes only what it stages or reads back.
  *
  * [routeDispatcher] defaults to a test dispatcher rather than the view model's Dispatchers.Default. A worker thread
  * of that pool can still be handing a value to Dispatchers.Main when MainDispatcherRule resets it, which the test
@@ -64,6 +74,8 @@ internal fun homeViewModel(
     calendarFlow: Flow<CalendarSnapshot?> = flowOf(fakeCalendarSnapshot()),
     systemStatusFlow: Flow<SystemStatus> = flowOf(fakeSystemStatus()),
     tripStateFlow: Flow<TripState> = flowOf(fakeTripState()),
+    displayStore: DisplaySettingsStore = FakeDisplaySettingsStore(),
+    dockStore: DockSettingsStore = FakeDockSettingsStore(),
     onlineFlow: Flow<Boolean> = flowOf(true),
     updateStateFlow: Flow<UpdateState> = flowOf(UpdateState.Disabled),
     updateSettingsFlow: Flow<UpdateSettings> = flowOf(UpdateSettings.Default),
@@ -103,36 +115,50 @@ internal fun homeViewModel(
         calendarFlow = calendarFlow,
         systemStatusFlow = systemStatusFlow,
         tripStateFlow = tripStateFlow,
+        displayStore = displayStore,
+        dockStore = dockStore,
         onlineFlow = onlineFlow,
-        updateStateFlow = updateStateFlow,
-        updateSettingsFlow = updateSettingsFlow,
-        recordUpdatePrompted = recordUpdatePrompted,
+        updatePort =
+            UpdatePort(
+                state = updateStateFlow,
+                settings = updateSettingsFlow,
+                record = recordUpdatePrompted,
+            ),
         nowElapsedRealtimeNanos = nowElapsedRealtimeNanos,
-        sendMusicCommand = sendMusicCommand,
-        resumeLastMusicSession = resumeLastMusicSession,
-        resumeLastPlayed = resumeLastPlayed,
+        musicPort =
+            MusicPort(
+                send = sendMusicCommand,
+                resumeLastSession = resumeLastMusicSession,
+                resumeLastPlayed = resumeLastPlayed,
+                resolveSource = resolveMusicSourceComponent,
+                spectrumEnabled = spectrumEnabledFlow,
+                spectrumBandsFor = spectrumBandsFor,
+            ),
         resetTrip = resetTrip,
-        resolveMusicSourceComponent = resolveMusicSourceComponent,
-        spectrumEnabledFlow = spectrumEnabledFlow,
-        spectrumBandsFor = spectrumBandsFor,
-        activeRouteFlow = activeRouteFlow,
-        routingAvailable = routingAvailable,
-        clearRoute = clearRoute,
-        onLeftRoute = onLeftRoute,
-        onBackOnRoute = onBackOnRoute,
-        selectRouteCandidate = selectRouteCandidate,
-        closeRouteChoice = closeRouteChoice,
+        routePort =
+            RoutePort(
+                active = activeRouteFlow,
+                available = routingAvailable,
+                clear = clearRoute,
+                onLeftRoute = onLeftRoute,
+                onBackOnRoute = onBackOnRoute,
+                select = selectRouteCandidate,
+                closeChoice = closeRouteChoice,
+                onGpsFix = onGpsFix,
+                navigationSettings = navigationSettingsFlow,
+                setSpokenPrompts = setSpokenPrompts,
+                voiceUnavailable = voiceUnavailableFlow,
+            ),
         routeDispatcher = routeDispatcher,
-        onGpsFix = onGpsFix,
         receivedPlaces = receivedPlaces,
-        navigationSettingsFlow = navigationSettingsFlow,
-        speedUnitFlow = speedUnitFlow,
-        turnPromptText = turnPromptText,
-        openTurnVoice = openTurnVoice,
-        speakTurnPrompt = speakTurnPrompt,
-        closeTurnVoice = closeTurnVoice,
-        voiceUnavailableFlow = voiceUnavailableFlow,
-        setSpokenPrompts = setSpokenPrompts,
+        turnVoicePort =
+            TurnVoicePort(
+                text = turnPromptText,
+                open = openTurnVoice,
+                speak = speakTurnPrompt,
+                close = closeTurnVoice,
+                speedUnit = speedUnitFlow,
+            ),
     )
 
 /**

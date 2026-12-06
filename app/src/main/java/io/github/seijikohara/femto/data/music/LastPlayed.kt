@@ -66,8 +66,11 @@ internal fun musicCardStateOf(
     reading: SessionsReading,
     offer: MusicCardState.LastPlayed?,
 ): MusicCardState =
-    musicCardStateOf(reading.hasPermission) { reading.nowPlaying }.let { state ->
-        offer?.takeIf { state == MusicCardState.NoActiveSession && !reading.sessionLive } ?: state
+    when {
+        !reading.hasPermission -> MusicCardState.NeedsPermission
+        reading.nowPlaying != null -> MusicCardState.Playing(reading.nowPlaying)
+        offer != null && !reading.sessionLive -> offer
+        else -> MusicCardState.NoActiveSession
     }
 
 /**

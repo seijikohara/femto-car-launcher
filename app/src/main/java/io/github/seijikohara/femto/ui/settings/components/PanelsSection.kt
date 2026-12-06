@@ -56,21 +56,21 @@ internal fun PanelsSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_group_panel_calendar),
-                checked = uiState.showCalendar,
+                checked = uiState.display.showCalendar,
                 onCheckedChange = { onAction(SettingsAction.SetShowCalendar(it)) },
                 shapes = shapes,
             )
         }
-        animatedItem(visible = uiState.showCalendar) { shapes ->
+        animatedItem(visible = uiState.display.showCalendar) { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_group_panel_calendar_date_only),
-                checked = uiState.calendarDateOnly,
+                checked = uiState.display.calendarDateOnly,
                 onCheckedChange = { onAction(SettingsAction.SetCalendarDateOnly(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_panel_calendar_date_only_desc),
             )
         }
-        animatedItem(visible = uiState.showCalendar) { shapes ->
+        animatedItem(visible = uiState.display.showCalendar) { shapes ->
             MultiSelectRow(
                 title = stringResource(R.string.settings_visible_calendars),
                 summary = visibleCalendarsSummary(
@@ -89,7 +89,7 @@ internal fun PanelsSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_group_panel_weather),
-                checked = uiState.showWeather,
+                checked = uiState.display.showWeather,
                 onCheckedChange = { onAction(SettingsAction.SetShowWeather(it)) },
                 shapes = shapes,
             )
@@ -97,7 +97,7 @@ internal fun PanelsSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_group_panel_music),
-                checked = uiState.showMusic,
+                checked = uiState.display.showMusic,
                 onCheckedChange = { onAction(SettingsAction.SetShowMusic(it)) },
                 shapes = shapes,
             )
@@ -105,7 +105,7 @@ internal fun PanelsSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_group_panel_music_spectrum),
-                checked = uiState.musicSpectrum,
+                checked = uiState.display.musicSpectrum,
                 onCheckedChange = { onAction(SettingsAction.SetMusicSpectrum(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_panel_music_spectrum_desc),
@@ -114,7 +114,7 @@ internal fun PanelsSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_group_panel_music_album),
-                checked = uiState.musicShowAlbum,
+                checked = uiState.display.musicShowAlbum,
                 onCheckedChange = { onAction(SettingsAction.SetMusicShowAlbum(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_panel_music_album_desc),
@@ -123,7 +123,7 @@ internal fun PanelsSection(
         item { shapes ->
             SwitchRow(
                 title = stringResource(R.string.settings_group_panel_music_art),
-                checked = uiState.musicShowArt,
+                checked = uiState.display.musicShowArt,
                 onCheckedChange = { onAction(SettingsAction.SetMusicShowArt(it)) },
                 shapes = shapes,
                 summary = stringResource(R.string.settings_panel_music_art_desc),

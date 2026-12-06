@@ -8,7 +8,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.ui.common.ImmersiveSheetEffect
 import io.github.seijikohara.femto.ui.common.rememberModalSheetState
 import io.github.seijikohara.femto.ui.common.rememberSheetHeight
@@ -30,14 +29,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
  */
 @Composable
 internal fun SettingsSheet(
-    onOpenNotificationAccess: () -> Unit,
-    onOpenSystemSettings: () -> Unit,
-    onOpenFontPicker: (FontSlot) -> Unit,
-    onOpenOfflineRegions: () -> Unit,
-    onOpenRoutingData: () -> Unit,
-    onOpenDiagnostics: () -> Unit,
-    onOpenLicenses: () -> Unit,
-    onOpenDocument: (SettingsDocument) -> Unit,
+    destinations: SettingsDestinations,
     onDismiss: () -> Unit,
     fullscreen: Boolean,
     modifier: Modifier = Modifier,
@@ -52,14 +44,7 @@ internal fun SettingsSheet(
 ) {
     SettingsRoute(
         onBack = onDismiss,
-        onOpenNotificationAccess = onOpenNotificationAccess,
-        onOpenSystemSettings = onOpenSystemSettings,
-        onOpenFontPicker = onOpenFontPicker,
-        onOpenOfflineRegions = onOpenOfflineRegions,
-        onOpenRoutingData = onOpenRoutingData,
-        onOpenDiagnostics = onOpenDiagnostics,
-        onOpenLicenses = onOpenLicenses,
-        onOpenDocument = onOpenDocument,
+        destinations = destinations,
         startUpdate = startUpdate,
     )
 }

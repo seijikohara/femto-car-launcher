@@ -42,7 +42,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.WeatherDataColors
-import io.github.seijikohara.femto.ui.theme.sectionLabel
+import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.weatherDataColors
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import java.time.Duration
@@ -98,8 +98,8 @@ internal fun WeatherTempCurve(
     val geometry = remember(hourly) { tempCurveGeometry(hourly) } ?: return
     val dataColors = weatherDataColors()
     val glyphs = weatherGlyphs()
-    val labelStyle: TextStyle = MaterialTheme.typography.sectionLabel(12)
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+    val labelStyle: TextStyle = MaterialTheme.typography.eyebrow()
+    val labelColor = dimKeyColor()
     val textMeasurer = rememberTextMeasurer()
     val nowLabel = stringResource(R.string.weather_curve_now)
     // The chart is pure Canvas — invisible to TalkBack — so a summary carries

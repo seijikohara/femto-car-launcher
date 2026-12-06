@@ -148,11 +148,11 @@ class SettingsViewModelTest {
             val vm = viewModel()
             backgroundScope.launch { vm.uiState.collect { } }
             advanceUntilIdle()
-            assertEquals(false, vm.uiState.value.calendarDateOnly)
+            assertEquals(false, vm.uiState.value.display.calendarDateOnly)
 
             store.setCalendarDateOnly(true)
             advanceUntilIdle()
-            assertEquals(true, vm.uiState.value.calendarDateOnly)
+            assertEquals(true, vm.uiState.value.display.calendarDateOnly)
         }
 
     @Test
@@ -200,7 +200,7 @@ class SettingsViewModelTest {
             backgroundScope.launch { vm.uiState.collect { } }
             advanceUntilIdle()
             assertNull(vm.uiState.value.routingData)
-            assertEquals(store.settings.first().mapBackend, vm.uiState.value.mapBackend)
+            assertEquals(store.settings.first().mapBackend, vm.uiState.value.display.mapBackend)
         }
 
     @Test
@@ -701,14 +701,16 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                NavigationSettingsUi.Initial.copy(
-                    suggestOtherRoutes = false,
-                    routeRowTime = RouteRowTime.REMAINING,
-                    vehicleOnRouteLine = false,
-                    turnCard = false,
-                    turnCardNextAfter = false,
-                    turnCardStraight = true,
-                    spokenPrompts = false,
+                NavigationSettingsUi(
+                    NavigationSettings.Default.copy(
+                        suggestOtherRoutes = false,
+                        routeRowTime = RouteRowTime.REMAINING,
+                        vehicleOnRouteLine = false,
+                        turnCard = false,
+                        turnCardNextAfter = false,
+                        turnCardStraight = true,
+                        spokenPrompts = false,
+                    ),
                 ),
                 vm.uiState.value.navigation,
             )
@@ -750,8 +752,8 @@ class SettingsViewModelTest {
     fun `glass defaults and setters write to the store`() =
         runTest(dispatcher) {
             val vm = viewModel()
-            assertEquals(16, vm.uiState.value.glassBlurRadius)
-            assertEquals(50, vm.uiState.value.glassTintScale)
+            assertEquals(16, vm.uiState.value.display.glassBlurRadius)
+            assertEquals(50, vm.uiState.value.display.glassTintScale)
             vm.onAction(SettingsAction.SetGlassBlurRadius(12))
             vm.onAction(SettingsAction.SetGlassTintScale(60))
             advanceUntilIdle()
@@ -923,12 +925,12 @@ class SettingsViewModelTest {
 
             vm.onAction(SettingsAction.SaveGoogleMapsKey("AIza-test-key"))
             advanceUntilIdle()
-            assertEquals("AIza-test-key", vm.uiState.value.googleMapsApiKey)
-            assertEquals(MapBackend.GOOGLEMAPS, vm.uiState.value.mapBackend)
+            assertEquals("AIza-test-key", vm.uiState.value.display.googleMapsApiKey)
+            assertEquals(MapBackend.GOOGLEMAPS, vm.uiState.value.display.mapBackend)
 
             vm.onAction(SettingsAction.ClearGoogleMapsKey)
             advanceUntilIdle()
-            assertEquals("", vm.uiState.value.googleMapsApiKey)
+            assertEquals("", vm.uiState.value.display.googleMapsApiKey)
         }
 
     @Test
@@ -941,8 +943,8 @@ class SettingsViewModelTest {
             vm.onAction(SettingsAction.SetGoogleMapsMapType(GoogleMapType.SATELLITE))
             vm.onAction(SettingsAction.SetGoogleMapsTraffic(true))
             advanceUntilIdle()
-            assertEquals(GoogleMapType.SATELLITE, vm.uiState.value.googleMapsMapType)
-            assertEquals(true, vm.uiState.value.googleMapsTraffic)
+            assertEquals(GoogleMapType.SATELLITE, vm.uiState.value.display.googleMapsMapType)
+            assertEquals(true, vm.uiState.value.display.googleMapsTraffic)
         }
 
     @Test
@@ -962,7 +964,7 @@ class SettingsViewModelTest {
 
             vm.onAction(SettingsAction.SetTripAutoReset(TripAutoResetSetting.HOURS_12))
             advanceUntilIdle()
-            assertEquals(TripAutoResetSetting.HOURS_12, vm.uiState.value.tripAutoReset)
+            assertEquals(TripAutoResetSetting.HOURS_12, vm.uiState.value.location.tripAutoReset)
         }
 
     @Test
@@ -1260,7 +1262,7 @@ class SettingsViewModelTest {
             backgroundScope.launch { vm.uiState.collect { } }
             advanceUntilIdle()
 
-            assertEquals(false, vm.uiState.value.showMusic)
+            assertEquals(false, vm.uiState.value.display.showMusic)
             assertEquals(UpdatesUiState.Initial, vm.uiState.value.updates)
         }
 
@@ -1275,7 +1277,7 @@ class SettingsViewModelTest {
             backgroundScope.launch { vm.uiState.collect { } }
             advanceUntilIdle()
 
-            assertEquals(false, vm.uiState.value.showMusic)
+            assertEquals(false, vm.uiState.value.display.showMusic)
             assertEquals(UpdatesUiState.Initial, vm.uiState.value.updates)
         }
 

@@ -44,14 +44,13 @@ import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
-import io.github.seijikohara.femto.ui.theme.bigNumber
 import io.github.seijikohara.femto.ui.theme.calendarWeekday
+import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
+import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.eyebrowTight
 import io.github.seijikohara.femto.ui.theme.glanceBody
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.glanceMetric
-import io.github.seijikohara.femto.ui.theme.normalWeight
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import java.time.LocalDate
 import java.time.LocalTime
@@ -281,10 +280,7 @@ private fun Head(head: CalendarHead) =
         // Clamped like the weather temperature: platform font padding otherwise
         // inflates the measured box well past the nominal line box and drops the
         // ink below the shared hero line.
-        val dayStyle = MaterialTheme.typography.bigNumber(
-            size = FemtoDimens.Text4Xl,
-            weight = MaterialTheme.typography.normalWeight,
-        )
+        val dayStyle = MaterialTheme.typography.dashboardHeroNumber()
         Text(
             text = "${head.day}",
             style = dayStyle,
@@ -362,7 +358,7 @@ private fun DayRow(
             // two letters; FitText shrinks the rare longer form (e.g. "LUN.")
             // into the narrow gutter instead.
             text = day.weekdayLetter.uppercase(),
-            style = MaterialTheme.typography.sectionLabel(12),
+            style = MaterialTheme.typography.eyebrow(),
             color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             minFontSize = FemtoDimens.TextXs,
         )

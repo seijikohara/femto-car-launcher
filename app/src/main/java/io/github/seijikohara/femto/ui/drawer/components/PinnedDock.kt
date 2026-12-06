@@ -64,8 +64,8 @@ private val DockVerticalPadding = 8.dp
  *
  * Reordering and unpinning live behind one explicit **edit mode** — the shared
  * interaction the dashboard dock uses too — rather than overloading the tap.
- * Long-press any tile enters edit mode: from that same gesture the held tile
- * drags to reorder (it follows the finger and swaps as it crosses neighbours,
+ * Long-press any tile enters edit mode: there a plain press-drag on a tile
+ * reorders it (it follows the finger and swaps as it crosses neighbours,
  * committing through [onReorder] on lift), each tile shows a remove (×) badge
  * that unpins via [onUnpin], and a "Done" control exits. A normal tap launches
  * only while NOT editing. App info / uninstall are reached from the app grid's

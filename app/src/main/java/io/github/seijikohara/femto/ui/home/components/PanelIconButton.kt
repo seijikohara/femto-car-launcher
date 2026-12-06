@@ -31,8 +31,6 @@ internal val PanelIconButtonShape = RoundedCornerShape(14.dp)
 internal val TextButtonTouchTarget: Modifier =
     Modifier.sizeIn(minWidth = FemtoDimens.MinTouchTarget, minHeight = FemtoDimens.MinTouchTarget)
 
-private val PanelIconSize = 28.dp
-
 /**
  * The shared 64 dp glass-panel top-bar icon button used by every maximize panel
  * (MaximizePanel, NowPlayingPanel, AppsPanel): a [FemtoDimens.MinTouchTarget]
@@ -62,7 +60,7 @@ internal fun PanelIconButton(
         imageVector = icon,
         contentDescription = null,
         tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint,
-        modifier = Modifier.size(PanelIconSize),
+        modifier = Modifier.size(FemtoDimens.ControlIconSize),
     )
 }
 
@@ -102,5 +100,5 @@ internal fun PanelIconToggleButton(
             checkedContentColor = MaterialTheme.colorScheme.primary,
         ),
 ) {
-    FemtoIcon(imageVector = icon, contentDescription = null, modifier = Modifier.size(PanelIconSize))
+    FemtoIcon(imageVector = icon, contentDescription = null, modifier = Modifier.size(FemtoDimens.ControlIconSize))
 }

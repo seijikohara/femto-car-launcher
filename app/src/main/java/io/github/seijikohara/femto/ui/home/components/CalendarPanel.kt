@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +36,6 @@ import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 import io.github.seijikohara.femto.ui.theme.calendarWeekday
 import io.github.seijikohara.femto.ui.theme.cardMeta
 import io.github.seijikohara.femto.ui.theme.eyebrow
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -206,7 +204,7 @@ private fun AgendaDay(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!isFirst) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = FemtoDimens.DividerAlpha))
+            FemtoHorizontalDivider()
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -224,7 +222,7 @@ private fun AgendaDay(
                     // The full locale short form; FitText shrinks the rare longer
                     // form instead of truncating it to three letters.
                     text = current.weekdayLetter.uppercase(),
-                    style = MaterialTheme.typography.sectionLabel(12),
+                    style = MaterialTheme.typography.eyebrow(),
                     color = weekdayColor,
                     minFontSize = FemtoDimens.TextXs,
                 )

@@ -18,9 +18,13 @@ import io.github.seijikohara.femto.data.display.MapColorScheme
 import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.map.MapRuntimeSignals
 import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
+import io.github.seijikohara.femto.testfixtures.FIRST_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.FakeLifecycleOwner
 import io.github.seijikohara.femto.testfixtures.NetworkFailureDetails
+import io.github.seijikohara.femto.testfixtures.OVERRIDE_TILE_HOST
+import io.github.seijikohara.femto.testfixtures.SECOND_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.TEST_FRAME_MS
+import io.github.seijikohara.femto.testfixtures.customStyleConfig
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.styleLoadRejectedDetail
@@ -354,7 +358,7 @@ class WebMapViewReloadTest {
     }
 
     // Why the page needs the layer is documented at the setLayerType call in
-    // WebMapView (#456); a rebuilt page comes from the same factory and must keep it.
+    // createLiveMapWebView (#456); a rebuilt page comes from the same factory and must keep it.
     @Test fun `every page, a rebuilt one included, draws through its own hardware layer`() {
         showMap()
         val first = page()
@@ -705,19 +709,6 @@ private val NetworkFailure = NetworkFailureDetails.first()
 // A rejected Google key: a bounded failure, retried only within the budget.
 private val GoogleAuthFailure = BoundedFailureDetails.first()
 private val GoogleMapsConfig = MapConfig(backend = MapBackend.GOOGLEMAPS, googleMapsApiKey = "test-key")
-private const val OVERRIDE_TILE_HOST = "https://tiles.example.test"
-
-// Both schemes on the user's hosted style, in the light context.
-private fun customStyleConfig(url: String) =
-    MapConfig(
-        style = MapStyleSetting.LIGHT,
-        schemeLight = MapColorScheme.CUSTOM,
-        schemeDark = MapColorScheme.CUSTOM,
-        customStyleUrl = url,
-    )
-
-private const val FIRST_STYLE_URL = "https://styles.example.test/first/style.json"
-private const val SECOND_STYLE_URL = "https://styles.example.test/second/style.json"
 
 // Enough failed pages in a row to put the backoff at its cap.
 private const val OUTAGE_STEPS = 5

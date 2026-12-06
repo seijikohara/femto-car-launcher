@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.AccentColor
+import io.github.seijikohara.femto.data.display.DisplaySettings
 import io.github.seijikohara.femto.data.display.FullscreenSetting
 import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.display.MapBackend
@@ -95,7 +96,7 @@ class SettingsScreenTest {
     fun toggling_fullscreen_dispatches_set_fullscreen_off() {
         val actions = mutableListOf<SettingsAction>()
         setScreen(onAction = { actions += it }, category = R.string.settings_section_screen)
-        // Initial.fullscreen is now ON (the revised default), so tapping flips it off.
+        // Initial.display.fullscreen is now ON (the revised default), so tapping flips it off.
         rule.onNodeWithText(fullscreenLabel).performScrollTo().performClick()
         assertEquals(listOf(SettingsAction.SetFullscreen(FullscreenSetting.OFF)), actions)
     }
@@ -104,7 +105,7 @@ class SettingsScreenTest {
     fun toggling_show_seconds_dispatches_set_show_clock_seconds_on() {
         val actions = mutableListOf<SettingsAction>()
         setScreen(onAction = { actions += it }, category = R.string.settings_section_units)
-        // Initial.showClockSeconds is now false (the revised default), so tapping
+        // Initial.display.showClockSeconds is now false (the revised default), so tapping
         // the row flips the switch on.
         rule.onNodeWithText(showSecondsLabel).performScrollTo().performClick()
         assertEquals(listOf(SettingsAction.SetShowClockSeconds(true)), actions)
@@ -187,7 +188,10 @@ class SettingsScreenTest {
     fun auto_map_style_shows_both_scheme_rows() {
         // AUTO can use either scheme (the system theme decides), so both rows show.
         setScreen(
-            uiState = SettingsUiState.Initial.copy(mapStyle = MapStyleSetting.AUTO),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(mapStyle = MapStyleSetting.AUTO),
+                ),
             category = R.string.settings_section_appearance,
         )
         rule.onNodeWithText(lightSchemeLabel).performScrollTo().assertIsDisplayed()
@@ -198,7 +202,10 @@ class SettingsScreenTest {
     fun light_map_style_hides_the_dark_scheme_row() {
         // A fixed LIGHT style never uses the dark scheme, so that row is hidden.
         setScreen(
-            uiState = SettingsUiState.Initial.copy(mapStyle = MapStyleSetting.LIGHT),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(mapStyle = MapStyleSetting.LIGHT),
+                ),
             category = R.string.settings_section_appearance,
         )
         rule.onNodeWithText(lightSchemeLabel).performScrollTo().assertIsDisplayed()
@@ -209,7 +216,10 @@ class SettingsScreenTest {
     fun dark_map_style_hides_the_light_scheme_row() {
         // A fixed DARK style never uses the light scheme, so that row is hidden.
         setScreen(
-            uiState = SettingsUiState.Initial.copy(mapStyle = MapStyleSetting.DARK),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(mapStyle = MapStyleSetting.DARK),
+                ),
             category = R.string.settings_section_appearance,
         )
         rule.onNodeWithText(darkSchemeLabel).performScrollTo().assertIsDisplayed()
@@ -221,7 +231,10 @@ class SettingsScreenTest {
         // mapStyle == AUTO means "match app theme" is on, so the override
         // Light/Dark choice row must not be present.
         setScreen(
-            uiState = SettingsUiState.Initial.copy(mapStyle = MapStyleSetting.AUTO),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(mapStyle = MapStyleSetting.AUTO),
+                ),
             category = R.string.settings_section_appearance,
         )
         rule.onNodeWithText(mapStyleLabel).assertDoesNotExist()
@@ -231,7 +244,10 @@ class SettingsScreenTest {
     fun map_style_override_choice_shown_and_dispatches_when_overridden() {
         val actions = mutableListOf<SettingsAction>()
         setScreen(
-            uiState = SettingsUiState.Initial.copy(mapStyle = MapStyleSetting.LIGHT),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(mapStyle = MapStyleSetting.LIGHT),
+                ),
             onAction = { actions += it },
             category = R.string.settings_section_appearance,
         )
@@ -245,7 +261,7 @@ class SettingsScreenTest {
     fun turning_off_match_app_theme_dispatches_set_map_style_dark_when_app_is_dark() {
         val actions = mutableListOf<SettingsAction>()
         setScreen(darkTheme = true, onAction = { actions += it }, category = R.string.settings_section_appearance)
-        // Initial.mapStyle is AUTO, so the toggle starts checked; tapping unchecks it.
+        // Initial.display.mapStyle is AUTO, so the toggle starts checked; tapping unchecks it.
         rule.onNodeWithText(matchAppThemeLabel).performScrollTo().performClick()
         assertEquals(listOf(SettingsAction.SetMapStyle(MapStyleSetting.DARK)), actions)
     }
@@ -262,7 +278,10 @@ class SettingsScreenTest {
     fun turning_on_match_app_theme_dispatches_set_map_style_auto() {
         val actions = mutableListOf<SettingsAction>()
         setScreen(
-            uiState = SettingsUiState.Initial.copy(mapStyle = MapStyleSetting.DARK),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(mapStyle = MapStyleSetting.DARK),
+                ),
             onAction = { actions += it },
             category = R.string.settings_section_appearance,
         )
@@ -277,8 +296,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -293,8 +315,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -311,8 +336,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -326,7 +354,10 @@ class SettingsScreenTest {
         // (so the map area shows the missing-key notice) AND open the entry dialog.
         val actions = mutableListOf<SettingsAction>()
         setScreen(
-            uiState = SettingsUiState.Initial.copy(googleMapsApiKey = ""),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(googleMapsApiKey = ""),
+                ),
             onAction = { actions += it },
             category = R.string.settings_section_map,
         )
@@ -342,8 +373,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -356,8 +390,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -371,7 +408,10 @@ class SettingsScreenTest {
         // (which also atomically persists the backend in the ViewModel).
         val actions = mutableListOf<SettingsAction>()
         setScreen(
-            uiState = SettingsUiState.Initial.copy(googleMapsApiKey = ""),
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(googleMapsApiKey = ""),
+                ),
             onAction = { actions += it },
             category = R.string.settings_section_map,
         )
@@ -392,8 +432,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaOld",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaOld",
+                        ),
                 ),
             onAction = { actions += it },
             category = R.string.settings_section_map,
@@ -409,8 +452,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                        ),
                 ),
             onAction = { actions += it },
             category = R.string.settings_section_map,
@@ -428,8 +474,11 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -443,9 +492,12 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
-                    googleMapsMapId = "",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                            googleMapsMapId = "",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -458,9 +510,12 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
-                    googleMapsMapId = "MAP_ID_42",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                            googleMapsMapId = "MAP_ID_42",
+                        ),
                 ),
             category = R.string.settings_section_map,
         )
@@ -475,9 +530,12 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
-                    googleMapsMapId = "",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                            googleMapsMapId = "",
+                        ),
                 ),
             onAction = { actions += it },
             category = R.string.settings_section_map,
@@ -497,9 +555,12 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    mapBackend = MapBackend.GOOGLEMAPS,
-                    googleMapsApiKey = "AIzaTestKey",
-                    googleMapsMapId = "MAP_ID_OLD",
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                            googleMapsMapId = "MAP_ID_OLD",
+                        ),
                 ),
             onAction = { actions += it },
             category = R.string.settings_section_map,
@@ -515,7 +576,7 @@ class SettingsScreenTest {
         setScreen(
             uiState =
                 SettingsUiState.Initial.copy(
-                    showCalendar = true,
+                    display = DisplaySettings.Default.copy(showCalendar = true),
                     hasCalendarAccess = true,
                     availableCalendars = listOf(fakeCalendarInfo(id = 1L, displayName = "Personal")),
                     hiddenCalendarIds = emptySet(),
@@ -560,14 +621,7 @@ class SettingsScreenTest {
                     uiState = uiState,
                     onAction = onAction,
                     onBack = {},
-                    onOpenNotificationAccess = {},
-                    onOpenSystemSettings = {},
-                    onOpenFontPicker = {},
-                    onOpenDiagnostics = {},
-                    onOpenLicenses = {},
-                    onOpenOfflineRegions = {},
-                    onOpenRoutingData = {},
-                    onOpenDocument = { onOpenDocument(it) },
+                    destinations = SettingsDestinations.None.copy(openDocument = { onOpenDocument(it) }),
                 )
             }
         }

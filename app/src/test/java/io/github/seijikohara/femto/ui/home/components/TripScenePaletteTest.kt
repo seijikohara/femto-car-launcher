@@ -1,4 +1,4 @@
-package io.github.seijikohara.femto.data.location
+package io.github.seijikohara.femto.ui.home.components
 
 import org.junit.Test
 import kotlin.test.assertEquals

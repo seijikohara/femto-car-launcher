@@ -65,6 +65,7 @@ import io.github.seijikohara.femto.ui.common.ModalSheetHost
 import io.github.seijikohara.femto.ui.common.hideSystemBarsTransiently
 import io.github.seijikohara.femto.ui.diagnostics.DiagnosticsSheet
 import io.github.seijikohara.femto.ui.fontpicker.FontPickerSheet
+import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.home.HomeEvent
 import io.github.seijikohara.femto.ui.home.HomeRoute
 import io.github.seijikohara.femto.ui.home.components.DockConfig
@@ -75,6 +76,7 @@ import io.github.seijikohara.femto.ui.licenses.LicensesSheet
 import io.github.seijikohara.femto.ui.locale.resolved
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsSheet
 import io.github.seijikohara.femto.ui.routingdata.RoutingDataSheet
+import io.github.seijikohara.femto.ui.settings.SettingsDestinations
 import io.github.seijikohara.femto.ui.settings.SettingsDocument
 import io.github.seijikohara.femto.ui.settings.SettingsSheet
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -246,7 +248,7 @@ class MainActivity : ComponentActivity() {
                 // fullscreen choice so each re-applies it to its window (see
                 // ImmersiveSheetEffect). The app launcher is no longer a sheet — it
                 // is a maximize panel inside the dashboard (see DashboardOverlays /
-                // AppDrawerPanelHost).
+                // AppsPanelRoute).
                 val fullscreen = settings.fullscreen == FullscreenSetting.ON
                 // The font picker opens over settings for one slot at a time; null = closed.
                 var fontPickerSlot by rememberSaveable { mutableStateOf<FontSlot?>(null) }
@@ -258,52 +260,72 @@ class MainActivity : ComponentActivity() {
                 var showDiagnostics by rememberSaveable { mutableStateOf(false) }
                 // The open-source licenses sheet opens over settings, like diagnostics.
                 var showLicenses by rememberSaveable { mutableStateOf(false) }
+                // No keys: the lambdas capture only the state holders above, which
+                // live as long as this remember, and this activity's own methods.
+                val settingsDestinations =
+                    remember {
+                        SettingsDestinations(
+                            openNotificationAccess = ::openNotificationListenerSettings,
+                            openSystemSettings = ::openSystemSettings,
+                            openFontPicker = { fontPickerSlot = it },
+                            openOfflineRegions = { showOfflineRegions = true },
+                            openRoutingData = { showRoutingData = true },
+                            openDiagnostics = { showDiagnostics = true },
+                            openLicenses = { showLicenses = true },
+                            openDocument = ::openSettingsDocument,
+                        )
+                    }
                 HomeRoute(
-                    is24Hour = resolveIs24Hour(settings.clock),
-                    showClockSeconds = settings.showClockSeconds,
-                    dockPosition = settings.dockPosition,
-                    dockWidth = settings.dockWidth,
-                    dockConfig = dock,
-                    driverSide = settings.driverSide,
-                    speedUnit = settings.speedUnit.resolved(),
-                    temperatureUnit = settings.temperatureUnit.resolved(),
-                    mapConfig =
-                        MapConfig(
-                            style = settings.mapStyle,
-                            schemeLight = settings.mapSchemeLight,
-                            schemeDark = settings.mapSchemeDark,
-                            tiltDeg = settings.mapTiltDeg,
-                            zoom = settings.mapZoom,
-                            northUp = settings.mapNorthUp,
-                            markerPos = settings.mapMarkerPos,
-                            buildings3d = settings.map3dBuildings,
-                            terrain = settings.mapTerrain,
-                            backend = settings.mapBackend,
-                            googleMapsApiKey = settings.googleMapsApiKey,
-                            googleMapsMapId = settings.googleMapsMapId,
-                            googleMapsRendering = settings.googleMapsRendering,
-                            googleMapsMapType = settings.googleMapsMapType,
-                            googleMapsTraffic = settings.googleMapsTraffic,
-                            tileHostOverride = settings.mapTileHost,
-                            customStyleUrl = settings.mapCustomStyleUrl,
-                        ),
-                    panels =
-                        PanelVisibility(
-                            calendar = settings.showCalendar,
-                            weather = settings.showWeather,
-                            music = settings.showMusic,
-                        ),
-                    calendarDateOnly = settings.calendarDateOnly,
-                    musicShowAlbum = settings.musicShowAlbum,
-                    musicShowArt = settings.musicShowArt,
-                    glassConfig =
-                        GlassConfig(
-                            blurRadius = settings.glassBlurRadius.dp,
-                            tintScale = settings.glassTintScale,
-                            showBorder = settings.glassShowBorder,
-                            shadowEnabled = settings.glassShadowEnabled,
-                            shadowIntensity = settings.glassShadowIntensity,
-                            shadowSize = settings.glassShadowSizeDp.dp,
+                    // Built each composition, not remembered (see DashboardSettings).
+                    settings =
+                        DashboardSettings(
+                            is24Hour = resolveIs24Hour(settings.clock),
+                            showClockSeconds = settings.showClockSeconds,
+                            dockPosition = settings.dockPosition,
+                            dockWidth = settings.dockWidth,
+                            dock = dock,
+                            driverSide = settings.driverSide,
+                            speedUnit = settings.speedUnit.resolved(),
+                            temperatureUnit = settings.temperatureUnit.resolved(),
+                            map =
+                                MapConfig(
+                                    style = settings.mapStyle,
+                                    schemeLight = settings.mapSchemeLight,
+                                    schemeDark = settings.mapSchemeDark,
+                                    tiltDeg = settings.mapTiltDeg,
+                                    zoom = settings.mapZoom,
+                                    northUp = settings.mapNorthUp,
+                                    markerPos = settings.mapMarkerPos,
+                                    buildings3d = settings.map3dBuildings,
+                                    terrain = settings.mapTerrain,
+                                    backend = settings.mapBackend,
+                                    googleMapsApiKey = settings.googleMapsApiKey,
+                                    googleMapsMapId = settings.googleMapsMapId,
+                                    googleMapsRendering = settings.googleMapsRendering,
+                                    googleMapsMapType = settings.googleMapsMapType,
+                                    googleMapsTraffic = settings.googleMapsTraffic,
+                                    tileHostOverride = settings.mapTileHost,
+                                    customStyleUrl = settings.mapCustomStyleUrl,
+                                ),
+                            panels =
+                                PanelVisibility(
+                                    calendar = settings.showCalendar,
+                                    weather = settings.showWeather,
+                                    music = settings.showMusic,
+                                ),
+                            calendarDateOnly = settings.calendarDateOnly,
+                            musicShowAlbum = settings.musicShowAlbum,
+                            musicShowArt = settings.musicShowArt,
+                            glass =
+                                GlassConfig(
+                                    blurRadius = settings.glassBlurRadius.dp,
+                                    tintScale = settings.glassTintScale,
+                                    showBorder = settings.glassShowBorder,
+                                    shadowEnabled = settings.glassShadowEnabled,
+                                    shadowIntensity = settings.glassShadowIntensity,
+                                    shadowSize = settings.glassShadowSizeDp.dp,
+                                ),
+                            fullscreen = fullscreen,
                         ),
                     onEvent = { event ->
                         handleHomeEvent(
@@ -336,7 +358,6 @@ class MainActivity : ComponentActivity() {
                             showRoutingData ||
                             showDiagnostics ||
                             showLicenses,
-                    fullscreen = fullscreen,
                 )
                 // Every sheet is hosted at the platform density so adjusting UI scale
                 // or font size cannot rebuild the open sheet's window — see
@@ -358,14 +379,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (showSettings) {
                         SettingsSheet(
-                            onOpenNotificationAccess = ::openNotificationListenerSettings,
-                            onOpenSystemSettings = ::openSystemSettings,
-                            onOpenFontPicker = { fontPickerSlot = it },
-                            onOpenOfflineRegions = { showOfflineRegions = true },
-                            onOpenRoutingData = { showRoutingData = true },
-                            onOpenDiagnostics = { showDiagnostics = true },
-                            onOpenLicenses = { showLicenses = true },
-                            onOpenDocument = ::openSettingsDocument,
+                            destinations = settingsDestinations,
                             onDismiss = { showSettings = false },
                             fullscreen = fullscreen,
                             startUpdate = settingsStartsUpdate,
@@ -500,16 +514,6 @@ class MainActivity : ComponentActivity() {
                 launchDestination(event.target, event.label)
             }
 
-            is HomeEvent.AdjustMapZoom -> {
-                // Atomic in the store: rapid taps must not recompute from the
-                // composition's display snapshot and lose steps.
-                lifecycleScope.launch { displayPreferences.adjustMapZoom(event.delta) }
-            }
-
-            HomeEvent.ToggleMapNorthUp -> {
-                lifecycleScope.launch { displayPreferences.toggleMapNorthUp() }
-            }
-
             HomeEvent.OpenNotificationListenerSettings -> {
                 openNotificationListenerSettings()
             }
@@ -530,26 +534,6 @@ class MainActivity : ComponentActivity() {
                 if (display.assistantLaunch != AssistantLaunchSetting.SYSTEM || !launchSystemAssistant()) {
                     setShowAssistant(true)
                 }
-            }
-
-            is HomeEvent.SetDockNavOrder -> {
-                lifecycleScope.launch { dockPreferences.setNavOrder(event.order) }
-            }
-
-            is HomeEvent.HideDockNav -> {
-                lifecycleScope.launch { dockPreferences.toggleNavHidden(event.id) }
-            }
-
-            is HomeEvent.MoveDockStatus -> {
-                lifecycleScope.launch { dockPreferences.moveStatus(event.id, event.direction) }
-            }
-
-            is HomeEvent.HideDockStatus -> {
-                lifecycleScope.launch { dockPreferences.toggleStatusHidden(event.id) }
-            }
-
-            HomeEvent.ResetDock -> {
-                lifecycleScope.launch { dockPreferences.resetToDefaults() }
             }
         }
     }

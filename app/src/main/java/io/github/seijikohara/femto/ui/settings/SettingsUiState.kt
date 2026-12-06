@@ -33,16 +33,7 @@ import io.github.seijikohara.femto.data.voice.SpeechAvailability
 
 /** State for the in-app settings screen: the persisted display + font choices. */
 internal data class SettingsUiState(
-    val themeMode: ThemeMode,
-    val accentColor: AccentColor,
-    val uiScale: UiScale,
-    val speedUnit: SpeedUnitSetting,
-    val temperatureUnit: TemperatureUnitSetting,
-    val clock: ClockSetting,
-    val showClockSeconds: Boolean,
-    val fullscreen: FullscreenSetting,
-    val dockPosition: DockPosition,
-    val dockWidth: DockWidth,
+    val display: DisplaySettings,
     // Whether the dock's status cluster shows any indicator. Derived from the dock
     // store's hidden set rather than persisted here, so the Screen switch and the
     // dock's own long-press Hide can never disagree; the write flips the whole set
@@ -56,55 +47,11 @@ internal data class SettingsUiState(
     // dock store's read path, which resolves an absent hidden set to "nothing
     // hidden", so the row reads correctly before the first dock emission.
     val dockStatusVisible: Boolean = true,
-    val driverSide: DriverSide,
-    val motionTier: MotionTier,
-    val orientation: OrientationSetting,
-    val keepScreenOn: Boolean,
-    val assistantLaunch: AssistantLaunchSetting,
-    val mapStyle: MapStyleSetting,
-    val mapSchemeLight: MapColorScheme,
-    val mapSchemeDark: MapColorScheme,
-    val mapTiltDeg: Int,
-    val mapZoom: Int,
-    val mapNorthUp: Boolean,
-    val mapMarkerPos: Int,
-    val map3dBuildings: Boolean,
-    val mapTerrain: Boolean,
-    val glassBlurRadius: Int,
-    val glassTintScale: Int,
-    val glassShowBorder: Boolean,
-    val glassShadowEnabled: Boolean,
-    val glassShadowIntensity: Int,
-    val glassShadowSizeDp: Int,
-    val fontBaseSizeSp: Int,
-    val fontWeightStep: Int,
-    val fontLetterSpacingCentiEm: Int,
-    val showCalendar: Boolean,
-    val showWeather: Boolean,
-    val showMusic: Boolean,
-    val calendarDateOnly: Boolean,
-    val musicSpectrum: Boolean,
-    val musicShowAlbum: Boolean,
-    val musicShowArt: Boolean,
     // The chosen Google Fonts families per slot; null means the system font.
     val latinFont: String?,
     val cjkFont: String?,
-    val locationQuality: LocationQualitySetting,
-    val locationIntervalMillis: Long,
-    val locationMinDistanceMeters: Int,
-    val backgroundRangingEnabled: Boolean,
-    val tripAutoReset: TripAutoResetSetting,
-    val trackRecordingEnabled: Boolean,
-    val trackRetention: TrackRetentionSetting,
+    val location: LocationSettings,
     val trackExport: TrackExportState = TrackExportState.Idle,
-    val mapBackend: MapBackend = DisplaySettings.Default.mapBackend,
-    val googleMapsApiKey: String = "",
-    val googleMapsMapId: String = "",
-    val googleMapsRendering: GoogleMapsRendering = DisplaySettings.Default.googleMapsRendering,
-    val googleMapsMapType: GoogleMapType = DisplaySettings.Default.googleMapsMapType,
-    val googleMapsTraffic: Boolean = DisplaySettings.Default.googleMapsTraffic,
-    val mapTileHost: String = DisplaySettings.Default.mapTileHost,
-    val mapCustomStyleUrl: String = DisplaySettings.Default.mapCustomStyleUrl,
     val availableCalendars: List<CalendarInfo> = emptyList(),
     val hiddenCalendarIds: Set<Long> = emptySet(),
     // Defaults false so a not-yet-loaded selector never falsely claims "no
@@ -132,66 +79,14 @@ internal data class SettingsUiState(
 ) {
     companion object {
         // Seeded from the persistence defaults so the default values live in one
-        // place (DisplaySettings.Default + the system-font default for both slots).
+        // place (DisplaySettings.Default, LocationSettings.Default + the
+        // system-font default for both slots).
         val Initial =
             SettingsUiState(
-                themeMode = DisplaySettings.Default.themeMode,
-                accentColor = DisplaySettings.Default.accentColor,
-                uiScale = DisplaySettings.Default.uiScale,
-                speedUnit = DisplaySettings.Default.speedUnit,
-                temperatureUnit = DisplaySettings.Default.temperatureUnit,
-                clock = DisplaySettings.Default.clock,
-                showClockSeconds = DisplaySettings.Default.showClockSeconds,
-                fullscreen = DisplaySettings.Default.fullscreen,
-                dockPosition = DisplaySettings.Default.dockPosition,
-                dockWidth = DisplaySettings.Default.dockWidth,
-                driverSide = DisplaySettings.Default.driverSide,
-                motionTier = DisplaySettings.Default.motionTier,
-                orientation = DisplaySettings.Default.orientation,
-                keepScreenOn = DisplaySettings.Default.keepScreenOn,
-                assistantLaunch = DisplaySettings.Default.assistantLaunch,
-                mapStyle = DisplaySettings.Default.mapStyle,
-                mapSchemeLight = DisplaySettings.Default.mapSchemeLight,
-                mapSchemeDark = DisplaySettings.Default.mapSchemeDark,
-                mapTiltDeg = DisplaySettings.Default.mapTiltDeg,
-                mapZoom = DisplaySettings.Default.mapZoom,
-                mapNorthUp = DisplaySettings.Default.mapNorthUp,
-                mapMarkerPos = DisplaySettings.Default.mapMarkerPos,
-                map3dBuildings = DisplaySettings.Default.map3dBuildings,
-                mapTerrain = DisplaySettings.Default.mapTerrain,
-                glassBlurRadius = DisplaySettings.Default.glassBlurRadius,
-                glassTintScale = DisplaySettings.Default.glassTintScale,
-                glassShowBorder = DisplaySettings.Default.glassShowBorder,
-                glassShadowEnabled = DisplaySettings.Default.glassShadowEnabled,
-                glassShadowIntensity = DisplaySettings.Default.glassShadowIntensity,
-                glassShadowSizeDp = DisplaySettings.Default.glassShadowSizeDp,
-                fontBaseSizeSp = DisplaySettings.Default.fontBaseSizeSp,
-                fontWeightStep = DisplaySettings.Default.fontWeightStep,
-                fontLetterSpacingCentiEm = DisplaySettings.Default.fontLetterSpacingCentiEm,
-                showCalendar = DisplaySettings.Default.showCalendar,
-                showWeather = DisplaySettings.Default.showWeather,
-                showMusic = DisplaySettings.Default.showMusic,
-                calendarDateOnly = DisplaySettings.Default.calendarDateOnly,
-                musicSpectrum = DisplaySettings.Default.musicSpectrum,
-                musicShowAlbum = DisplaySettings.Default.musicShowAlbum,
-                musicShowArt = DisplaySettings.Default.musicShowArt,
+                display = DisplaySettings.Default,
                 latinFont = null,
                 cjkFont = null,
-                locationQuality = LocationSettings.Default.quality,
-                locationIntervalMillis = LocationSettings.Default.intervalMillis,
-                locationMinDistanceMeters = LocationSettings.Default.minUpdateDistanceMeters,
-                backgroundRangingEnabled = LocationSettings.Default.backgroundRangingEnabled,
-                tripAutoReset = LocationSettings.Default.tripAutoReset,
-                trackRecordingEnabled = LocationSettings.Default.trackRecordingEnabled,
-                trackRetention = LocationSettings.Default.trackRetention,
-                mapBackend = DisplaySettings.Default.mapBackend,
-                googleMapsApiKey = DisplaySettings.Default.googleMapsApiKey,
-                googleMapsMapId = DisplaySettings.Default.googleMapsMapId,
-                googleMapsRendering = DisplaySettings.Default.googleMapsRendering,
-                googleMapsMapType = DisplaySettings.Default.googleMapsMapType,
-                googleMapsTraffic = DisplaySettings.Default.googleMapsTraffic,
-                mapTileHost = DisplaySettings.Default.mapTileHost,
-                mapCustomStyleUrl = DisplaySettings.Default.mapCustomStyleUrl,
+                location = LocationSettings.Default,
             )
     }
 }
@@ -219,15 +114,7 @@ internal data class VideoSettingsUi(
  * card over the map shows, and how the map draws the vehicle along it.
  */
 internal data class NavigationSettingsUi(
-    val rerouteAutomatically: Boolean,
-    val suggestOtherRoutes: Boolean,
-    val restoreRouteAfterRestart: Boolean,
-    val routeRowTime: RouteRowTime,
-    val vehicleOnRouteLine: Boolean,
-    val turnCard: Boolean,
-    val turnCardNextAfter: Boolean,
-    val turnCardStraight: Boolean,
-    val spokenPrompts: Boolean,
+    val settings: NavigationSettings,
     /**
      * What the device's text-to-speech engines said about English; null until they have been asked, and a switch
      * that works until then. Without a usable voice the Spoken prompts row is disabled and shows off.
@@ -235,18 +122,7 @@ internal data class NavigationSettingsUi(
     val speech: SpeechAvailability? = null,
 ) {
     companion object {
-        val Initial =
-            NavigationSettingsUi(
-                rerouteAutomatically = NavigationSettings.Default.rerouteAutomatically,
-                suggestOtherRoutes = NavigationSettings.Default.suggestOtherRoutes,
-                restoreRouteAfterRestart = NavigationSettings.Default.restoreRouteAfterRestart,
-                routeRowTime = NavigationSettings.Default.routeRowTime,
-                vehicleOnRouteLine = NavigationSettings.Default.vehicleOnRouteLine,
-                turnCard = NavigationSettings.Default.turnCard,
-                turnCardNextAfter = NavigationSettings.Default.turnCardNextAfter,
-                turnCardStraight = NavigationSettings.Default.turnCardStraight,
-                spokenPrompts = NavigationSettings.Default.spokenPrompts,
-            )
+        val Initial = NavigationSettingsUi(NavigationSettings.Default)
     }
 }
 

@@ -57,12 +57,11 @@ import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import io.github.seijikohara.femto.ui.theme.bigNumber
 import io.github.seijikohara.femto.ui.theme.cardMeta
+import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
+import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.lineBoxHeight
-import io.github.seijikohara.femto.ui.theme.normalWeight
-import io.github.seijikohara.femto.ui.theme.sectionLabel
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import kotlinx.coroutines.delay
@@ -272,17 +271,14 @@ private fun Head(
 ) {
     val tempLabel = "${temperatureUnit.fromCelsius(snapshot.tempC).roundToInt()}"
     val glyphs = weatherGlyphs()
-    val tempStyle = MaterialTheme.typography.bigNumber(
-        size = FemtoDimens.Text4Xl,
-        weight = MaterialTheme.typography.normalWeight,
-    )
+    val tempStyle = MaterialTheme.typography.dashboardHeroNumber()
     Column(modifier = Modifier.fillMaxWidth()) {
         // Stale-data eyebrow: only present once the snapshot ages past the
         // staleness threshold, so fresh readings carry no extra chrome.
         if (asOfLabel != null) {
             Text(
                 text = asOfLabel,
-                style = MaterialTheme.typography.sectionLabel(12, fontWeight = FontWeight.Normal),
+                style = MaterialTheme.typography.eyebrow(fontWeight = FontWeight.Normal),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
@@ -496,7 +492,7 @@ private fun ForecastChip(
             // (widest as the 12-hour "12 PM" form, or under a raised font
             // scale) instead of letting the centered text clip at both edges.
             text = forecastHourLabel(forecast.time, is24Hour),
-            style = MaterialTheme.typography.sectionLabel(12, fontWeight = FontWeight.Normal),
+            style = MaterialTheme.typography.eyebrow(fontWeight = FontWeight.Normal),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             minFontSize = FemtoDimens.TextXs,
         )

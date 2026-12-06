@@ -3,10 +3,7 @@ package io.github.seijikohara.femto.data.location
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -36,32 +33,16 @@ class TrackLogTripReadsTest {
             .setTransactionExecutor(directExecutor)
             .build()
     private val dao = database.trackPointDao()
-    private var repositoryScope: CoroutineScope? = null
 
     @After
     fun tearDown() {
         database.close()
     }
 
-    // The repository's prune ticker never idles; cancel its scope before
-    // runTest's cleanup drains the scheduler (same pattern as
-    // TrackLogRepositoryTest).
-    private fun readerTest(testBody: suspend TestScope.() -> Unit) =
-        runTest {
-            try {
-                testBody()
-            } finally {
-                repositoryScope?.cancel()
-            }
-        }
-
     private fun TestScope.buildRepository(): TrackLogRepository =
         TrackLogRepository(
             dao = dao,
-            settings = MutableStateFlow(LocationSettings.Default),
-            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)).also { repositoryScope = it },
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
-            nowEpochMs = { NOW_EPOCH_MS },
         )
 
     @Test
@@ -166,7 +147,7 @@ class TrackLogTripReadsTest {
 
     @Test
     fun `repository tripSummaries surfaces the recorded trips`() =
-        readerTest {
+        runTest {
             dao.insertAll(
                 listOf(
                     fakeTrackPoint(tripId = 0L, timeMs = NOW_EPOCH_MS),
@@ -180,7 +161,7 @@ class TrackLogTripReadsTest {
 
     @Test
     fun `repository pointsForTrip surfaces the trip's points chronologically`() =
-        readerTest {
+        runTest {
             dao.insertAll(
                 listOf(
                     fakeTrackPoint(tripId = 2L, timeMs = NOW_EPOCH_MS + 1_000),
@@ -197,8 +178,6 @@ class TrackLogTripReadsTest {
         }
 
     private companion object {
-        // Recent wall-clock base so the repository's startup prune (90-day
-        // default window) retains every inserted point.
         const val NOW_EPOCH_MS = 1_752_710_400_000L // 2025-07-17T00:00:00Z
     }
 }

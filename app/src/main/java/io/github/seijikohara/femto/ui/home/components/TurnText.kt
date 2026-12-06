@@ -143,7 +143,7 @@ private fun turnTextSpec(maneuver: TurnManeuver): TurnTextSpec =
         maneuver is TurnManeuver.Turn && maneuver.kind.roundabout && maneuver.exitNumber > 0 -> {
             TurnTextSpec(
                 R.string.turn_card_roundabout_exit,
-                listOf(cardNumber(maneuver.exitNumber.toDouble(), decimals = 0)),
+                listOf(exitNumberText(maneuver.exitNumber)),
             )
         }
 
@@ -151,6 +151,12 @@ private fun turnTextSpec(maneuver: TurnManeuver): TurnTextSpec =
             TurnTextSpec(turnTextRes(maneuver), emptyList())
         }
     }
+
+/**
+ * Return a roundabout's [exitNumber] as the card writes it, a whole [cardNumber]: one form for the ring's label and the
+ * line of text ("Take exit 2"), so the two always show the same digits.
+ */
+internal fun exitNumberText(exitNumber: Int): String = cardNumber(exitNumber.toDouble(), decimals = 0)
 
 private val TurnKind.roundabout: Boolean
     get() = this == TurnKind.ROUNDABOUT_COUNTERCLOCKWISE || this == TurnKind.ROUNDABOUT_CLOCKWISE

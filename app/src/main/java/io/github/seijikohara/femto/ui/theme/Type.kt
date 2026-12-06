@@ -12,6 +12,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -240,10 +241,8 @@ internal val TabularFigures = "tnum"
  * dashboards run their large numerals at (Rivian / Polestar / CarPlay), the
  * lightest of the three weight tiers; AAOS guidance likewise advises against Bold
  * at this size. The maximize panel keeps this default; the compact dashboard cards
- * (calendar day, weather temperature) pass the normal tier ([normalWeight]) at
- * [FemtoDimens.Text4Xl] for a heavier, more legible glance. [size] defaults to the
- * [FemtoDimens.BigNumberFontSize] anchor (the Text6Xl scale step, 56sp) and drives
- * the same 0.92 leading ratio.
+ * use [dashboardHeroNumber]. [size] defaults to the [FemtoDimens.BigNumberFontSize]
+ * anchor (the Text6Xl scale step, 56sp) and drives the same 0.92 leading ratio.
  */
 internal fun Typography.bigNumber(
     size: TextUnit = FemtoDimens.BigNumberFontSize,
@@ -255,6 +254,15 @@ internal fun Typography.bigNumber(
         lineHeight = (size.value * 0.92f).sp,
         fontFeatureSettings = TabularFigures,
     )
+
+/**
+ * Return the dashboard's shared hero numeral style — the calendar day, the weather
+ * temperature and the clock overlay, which share one hero band (#320). [bigNumber]
+ * at [FemtoDimens.Text4Xl] with the normal tier ([normalWeight]) for a heavier, more
+ * legible glance than the panel's light default; one definition so a size change
+ * moves all three together.
+ */
+internal fun Typography.dashboardHeroNumber(): TextStyle = bigNumber(size = FemtoDimens.Text4Xl, weight = normalWeight)
 
 /**
  * Return the glass-overlay hero numeral style (the clock readout, the speed
@@ -326,10 +334,12 @@ internal fun Typography.panelMetric(): TextStyle = titleLarge.copy(fontWeight = 
 internal fun Typography.glanceBody(): TextStyle =
     bodyMedium.copy(
         fontSize = FemtoDimens.GlanceTextSize,
-        // Caption leading for the 12sp GlanceTextSize (was 18sp, tied to the old
-        // 13sp glance size); a ~1.33 ratio keeps the dense metadata line readable.
-        lineHeight = 16.sp,
+        lineHeight = GlanceLineHeight,
     )
+
+// Caption leading for the 12sp GlanceTextSize: a ~1.33 ratio keeps the dense
+// metadata line readable.
+private val GlanceLineHeight = 16.sp
 
 /**
  * Return the shared [FemtoDimens.GlanceTextSize] glance-caption style for the
@@ -386,33 +396,33 @@ internal fun Typography.monoReference(): TextStyle =
     )
 
 /**
- * Return an uppercase eyebrow / section-label style derived from
- * [Typography.labelSmall]. Callers pass the explicit size the design SSOT
- * specifies for each strip, so the small sub-floor label sizes stay
- * parameterised rather than hardcoded per card; callers snap [sizeSp] to a scale
- * step — 12 for [FemtoDimens.TextSm], or 8 for [FemtoDimens.TextXs] where a label
- * must stay tiny. Carries tabular figures so labels that embed a number (e.g. the
- * "09h" forecast hour) keep a fixed digit advance; the feature is a no-op on
- * letter-only labels.
+ * Return the uppercase eyebrow / section-label base derived from
+ * [Typography.labelSmall], at [size] — the [FemtoDimens.TextSm] scale step, so a
+ * re-based type scale moves the labels with it. Carries tabular figures so labels
+ * that embed a number (e.g. the "09h" forecast hour) keep a fixed digit advance;
+ * the feature is a no-op on letter-only labels. Private: callers use [eyebrow] or
+ * [eyebrowTight].
  */
-internal fun Typography.sectionLabel(
-    sizeSp: Int,
+private fun Typography.sectionLabel(
+    size: TextUnit = FemtoDimens.TextSm,
     fontWeight: FontWeight = strongWeight,
     // Defaults to the inherited labelSmall leading; a caller packing a label into a
     // fixed band passes the font size to drop the extra leading (see [eyebrowTight]).
     lineHeight: TextUnit = labelSmall.lineHeight,
 ): TextStyle =
     labelSmall.copy(
-        fontSize = sizeSp.sp,
+        fontSize = size,
         fontWeight = fontWeight,
         fontFeatureSettings = TabularFigures,
         lineHeight = lineHeight,
     )
 
-// Uppercase section eyebrow (e.g. the music source, the calendar month) at one
-// shared size, so every eyebrow reads identically. Built on [sectionLabel] so
-// it inherits the labelSmall + tabular base.
-internal fun Typography.eyebrow(): TextStyle = sectionLabel(EYEBROW_SIZE_SP)
+// Uppercase section eyebrow (e.g. the music source, the calendar month, the
+// dashboard's metric keys) at one shared size, so every eyebrow reads
+// identically. Built on [sectionLabel] so it inherits the labelSmall + tabular
+// base; [fontWeight] defaults to the strong tier.
+internal fun Typography.eyebrow(fontWeight: FontWeight = strongWeight): TextStyle =
+    sectionLabel(fontWeight = fontWeight)
 
 /**
  * Return the [eyebrow] with its leading tightened to its own font size, for a
@@ -421,10 +431,7 @@ internal fun Typography.eyebrow(): TextStyle = sectionLabel(EYEBROW_SIZE_SP)
  * [eyebrow] so the size / leading equality lives in one place rather than being
  * reassembled from two tokens at the call site.
  */
-internal fun Typography.eyebrowTight(): TextStyle = sectionLabel(EYEBROW_SIZE_SP, lineHeight = EYEBROW_SIZE_SP.sp)
-
-// The one eyebrow size, snapped to the FemtoDimens.TextSm scale step.
-private const val EYEBROW_SIZE_SP = 12
+internal fun Typography.eyebrowTight(): TextStyle = sectionLabel(lineHeight = FemtoDimens.TextSm)
 
 // The calendar head's weekday name: titleLarge tightened a notch for the head
 // unit. Rendered through [FitText] so a long localized weekday ("Wednesday",
@@ -478,20 +485,18 @@ internal fun Typography.cardTitle(): TextStyle =
 
 /**
  * Return the dashboard-card secondary metadata line style (artist / album
- * rows). 12sp glance metadata — the [FemtoDimens.TextSm] scale step, one of the
- * sanctioned card relaxations of the [FemtoDimens.MinBodyTextSize] body floor
- * (AGENTS.md#automotive-overrides). Normal weight so it sits a clear step below
- * the SemiBold [cardTitle] above it (premium media cards subordinate the
- * artist / album through weight + dimmer colour, not just size). Fixed line box
- * as in [cardTitle], with the same caveat: height stability across font
- * fallbacks comes from the caller's [singleLineBox] clamp, not from the style
- * alone.
+ * rows): [glanceBody] — 12sp glance metadata at [FemtoDimens.GlanceTextSize], one
+ * of the sanctioned card relaxations of the [FemtoDimens.MinBodyTextSize] body
+ * floor (AGENTS.md#automotive-overrides) — on a fixed line box. Normal weight so
+ * it sits a clear step below the SemiBold [cardTitle] above it (premium media
+ * cards subordinate the artist / album through weight + dimmer colour, not just
+ * size). Fixed line box as in [cardTitle], with the same caveat: height
+ * stability across font fallbacks comes from the caller's [singleLineBox] clamp,
+ * not from the style alone.
  */
 internal fun Typography.cardMeta(): TextStyle =
-    bodyMedium.copy(
-        fontSize = FemtoDimens.TextSm,
+    glanceBody().copy(
         fontWeight = normalWeight,
-        lineHeight = 16.sp,
         lineHeightStyle = FixedLineBox,
         platformStyle = NoFontPadding,
     )
@@ -584,11 +589,21 @@ internal fun Modifier.singleLineBox(style: TextStyle): Modifier =
  * line box so it tracks the user's font-size setting).
  */
 @Composable
-internal fun lineBoxHeight(style: TextStyle): Dp {
+internal fun lineBoxHeight(style: TextStyle): Dp = lineBoxHeight(style, LocalDensity.current)
+
+/**
+ * Return [style]'s nominal single-line box height in dp under [density]: the
+ * conversion of the composable [lineBoxHeight], for code that measures outside
+ * composition (the turn card's form sizes).
+ */
+internal fun lineBoxHeight(
+    style: TextStyle,
+    density: Density,
+): Dp {
     // toDp() would throw a unitless IllegalStateException for em/unspecified;
     // fail fast with the actual contract instead.
     require(style.lineHeight.isSp) {
         "lineBoxHeight needs a style with an sp lineHeight, got ${style.lineHeight}"
     }
-    return with(LocalDensity.current) { style.lineHeight.toDp() }
+    return with(density) { style.lineHeight.toDp() }
 }
