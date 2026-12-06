@@ -10,6 +10,14 @@ The dashboard goldens render the real UI, but not the real map: the map is a Web
 
 Recapture only when the map's own appearance changes (a style or backend default). Draw the app's map page in the theme you are recapturing, either on a device (`adb shell cmd uimode night yes|no`, then a screenshot cropped clear of every overlay) or in a headless browser with the overlays hidden, at a large landscape-ish size. The backdrop image is scaled with `ContentScale.Crop`, so it must stay big enough for the widest golden (currently 2000 px) and square-ish enough for the portrait ones.
 
+## `generator-manifest.json` — the screenshot catalog manifest both sides test against
+
+One small catalog manifest in the shape `CatalogMatrix.kt` writes as `manifest.json` (`CatalogManifest`, encoded by `CatalogJson`) and the docs site's importer reads (`docs/scripts/import-catalog.ts`): two axes and two entries. Two tests read it. `CatalogMatrixTest` compares it, parsed as a JSON tree, with the encoding of the same manifest built in Kotlin, so formatting the file never breaks the test. `docs/scripts/import-catalog.test.ts` runs `isGeneratorManifest` and `importCatalog` over it, against the two images its `beforeEach` writes. A manifest field renamed or retyped on one side alone fails one of the two tests.
+
+**Provenance.** Written by hand to match the generator's output for two entries, not rendered. It lives here rather than under `docs/` so that Gradle sees it as an input of the unit-test task.
+
+Change it together with the manifest shape on both sides, and with the ids and images the TypeScript test expects.
+
 ## `offlinemap/` — vector tiles for the offline-map converter tests
 
 Seven tiles in two forms each, named `<region>-<z>-<x>-<y>` in XYZ numbering:
