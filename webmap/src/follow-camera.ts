@@ -15,6 +15,7 @@ import {
     type CameraMotion,
     decodeOverviewRequest,
     DETACHED_ZOOM_STEP_MOTION,
+    type FollowFix,
     type FollowOrientation,
     followMotion,
     followOrientation,
@@ -118,10 +119,27 @@ export interface FollowEngine {
     onHostResume: () => void;
 }
 
-// A whole camera, as a detached map is remembered and restored.
+// A whole camera: where the follow takes the map, or a detached map as it is
+// remembered and restored.
 type CameraView = Required<
     Pick<FollowCameraOpts, "center" | "zoom" | "bearing" | "pitch" | "padding">
 >;
+
+// Whether two follow cameras are the same, value for value: a push that
+// changes any of them, however little, is a real move and eases as before.
+function sameCameraView(a: CameraView, b: CameraView): boolean {
+    return (
+        a.center[0] === b.center[0] &&
+        a.center[1] === b.center[1] &&
+        a.bearing === b.bearing &&
+        a.zoom === b.zoom &&
+        a.pitch === b.pitch &&
+        a.padding.top === b.padding.top &&
+        a.padding.bottom === b.padding.bottom &&
+        a.padding.left === b.padding.left &&
+        a.padding.right === b.padding.right
+    );
+}
 
 // The camera a shown overview returns to on its clear: the follow, or the
 // detached camera as the overview found it.
@@ -186,6 +204,11 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // camera halfway home. Dropped when the user moves the map, which
         // ends the ease where the user leaves it.
         overviewReturning: null as { camera: CameraView; untilMs: number } | null,
+        // The follow ease in flight, and when it lands: a push for the same
+        // camera leaves it running (sameCameraView). The host pushes every
+        // fix, a vehicle at rest on a route included, and a restart would
+        // re-aim the ease from wherever it is, on a new duration and curve.
+        followEase: null as { target: CameraView; untilMs: number } | null,
     };
 
     // Grey the chevron (and the detached-mode clone) when fixes stop arriving.
@@ -240,19 +263,34 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         };
     }
 
-    function easeHome(motion: CameraMotion): void {
-        const fix = fixIntake.lastFix();
-        if (!fix) return;
-        map.easeTo({
+    // The follow camera for [fix]: where the per-fix push and the re-follow
+    // both take the map.
+    function followTarget(fix: FollowFix): CameraView {
+        return {
             center: [fix.lon, fix.lat],
             bearing: orientationFor(fix.heading).mapBearing,
             zoom: fix.zoom,
             pitch: fix.tilt,
             padding: followPadding(fix),
+        };
+    }
+
+    // Ease to the follow camera [target], remembered as the follow ease in
+    // flight until it lands.
+    function easeFollow(target: CameraView, motion: CameraMotion): void {
+        state.followEase = { target, untilMs: Date.now() + motion.durationMs };
+        map.easeTo({
+            ...target,
             duration: motion.durationMs,
             easing: motion.easing,
             essential: true,
         });
+    }
+
+    function easeHome(motion: CameraMotion): void {
+        const fix = fixIntake.lastFix();
+        if (!fix) return;
+        easeFollow(followTarget(fix), motion);
     }
 
     // Every phase change goes through here, so the host hears exactly once
@@ -285,6 +323,8 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             // easing resumes from the next push.
             easeHome(REFOLLOW_MOTION);
         } else {
+            // The map is the user's: no follow ease is left to keep.
+            state.followEase = null;
             // The screen-fixed chevron points at arbitrary map while
             // detached; the geo-anchored clone tracks the real position
             // instead.
@@ -491,22 +531,17 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             const orientation = orientationFor(fix.heading);
             syncChevron(fix.tilt, orientation.chevronTurn);
             setChevronStyle(markerEl, "display", "block");
-            const opts: FollowCameraOpts = {
-                center: [fix.lon, fix.lat],
-                bearing: orientation.mapBearing,
-                zoom: fix.zoom,
-                pitch: fix.tilt,
-                padding: followPadding(fix),
-            };
+            const target = followTarget(fix);
+            const running = state.followEase;
             if (motion === null) {
-                map.jumpTo(opts);
-            } else {
-                map.easeTo({
-                    ...opts,
-                    duration: motion.durationMs,
-                    easing: motion.easing,
-                    essential: true,
-                });
+                state.followEase = null;
+                map.jumpTo(target);
+            } else if (
+                running === null ||
+                Date.now() >= running.untilMs ||
+                !sameCameraView(running.target, target)
+            ) {
+                easeFollow(target, motion);
             }
         },
         setFollow(follow): void {
@@ -514,6 +549,8 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         },
         setNorthUp(enabled): void {
             state.northUp = enabled;
+            // The flip's ease below cuts short any follow ease.
+            state.followEase = null;
             // Re-orient immediately while following; a detached camera keeps
             // the user's rotation until re-attach. The chevron flips with the
             // camera — waiting for the next fix would leave it pointing wrong

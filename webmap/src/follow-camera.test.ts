@@ -231,6 +231,40 @@ describe("the OSM follow engine", () => {
         expect(page.map.eases.at(-1)?.padding).toEqual(padding);
     });
 
+    it("leaves the re-follow ease running on a push for the same camera", () => {
+        // A vehicle at rest on a route: the host still pushes every fix.
+        const page = setup();
+        page.push(FIX);
+        page.gesture("dragstart");
+        page.engine.setFollow(true);
+        const eases = page.map.eases.length;
+        vi.advanceTimersByTime(REFOLLOW_MOTION.durationMs / 2);
+        page.push(FIX);
+        expect(page.map.eases.length).toBe(eases);
+    });
+
+    it("starts one ease for two pushes of the same camera during it", () => {
+        const page = setup();
+        page.push(FIX);
+        vi.advanceTimersByTime(1_000);
+        const moved = { lat: FIX.lat + 1e-4, lon: FIX.lon };
+        page.push(moved);
+        const eases = page.map.eases.length;
+        vi.advanceTimersByTime(500);
+        page.push(moved);
+        expect(page.map.eases.length).toBe(eases);
+    });
+
+    it("aims the running ease at a fix that moved", () => {
+        const page = setup();
+        page.push(FIX);
+        page.gesture("dragstart");
+        page.engine.setFollow(true);
+        vi.advanceTimersByTime(REFOLLOW_MOTION.durationMs / 2);
+        page.push({ lat: FIX.lat + 1e-4, lon: FIX.lon });
+        expect(page.map.eases.at(-1)?.center).toEqual([FIX.lon, FIX.lat + 1e-4]);
+    });
+
     it("zooms a detached map about the padded centre, where the chevron was", () => {
         // MapLibre keeps the camera padding the follow eases set, and a zoom
         // with no centre zooms about the padded centre: the Google page's
