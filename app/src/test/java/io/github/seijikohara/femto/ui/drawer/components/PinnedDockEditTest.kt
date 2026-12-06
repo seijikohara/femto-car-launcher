@@ -3,6 +3,12 @@ package io.github.seijikohara.femto.ui.drawer.components
 import android.content.ComponentName
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -44,6 +50,7 @@ class PinnedDockEditTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val removeLabel = context.getString(R.string.drawer_remove_pin)
     private val doneLabel = context.getString(R.string.edit_done)
+    private val editLabel = context.getString(R.string.dock_edit)
 
     private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
     private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
@@ -81,6 +88,22 @@ class PinnedDockEditTest {
 
         rule.onNodeWithText(doneLabel).assertExists()
         rule.onAllNodesWithContentDescription(removeLabel).assertCountEquals(3)
+    }
+
+    // TalkBack announces a tile as a button and names what its long press does,
+    // as it does on the dashboard dock.
+    @Test
+    fun a_tile_is_a_button_whose_long_press_is_named() {
+        setDock()
+
+        rule
+            .onNodeWithContentDescription("Maps")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(
+                SemanticsMatcher("long press labelled \"$editLabel\"") {
+                    it.config.getOrNull(SemanticsActions.OnLongClick)?.label == editLabel
+                },
+            )
     }
 
     @Test

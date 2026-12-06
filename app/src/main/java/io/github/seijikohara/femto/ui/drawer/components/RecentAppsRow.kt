@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
@@ -126,6 +127,8 @@ private fun RecentTile(
                     // tile like any other, so it carries the same long-press
                     // management menu as the grid, list, and dock surfaces.
                     .combinedClickable(
+                        role = Role.Button,
+                        onLongClickLabel = stringResource(R.string.drawer_open_app_menu),
                         onClick = { actions.launch(entry.componentName) },
                         onLongClick = { menuOpen = true },
                     ),
