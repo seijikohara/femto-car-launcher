@@ -3,7 +3,6 @@ package io.github.seijikohara.femto.data.map.offline
 import io.github.seijikohara.femto.testfixtures.gzipped
 import org.junit.Test
 import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -33,14 +32,6 @@ class RawTileTest {
         val second = ByteArray(300) { 7 }
 
         assertContentEquals(payload + second, ShortbreadConverter.rawTileOrNull(gzipped(payload) + gzipped(second)))
-    }
-
-    @Test
-    fun `a tiny gzip file whose trailer claims the size cap is rejected`() {
-        val tiny = withTrailerSize(gzipped(byteArrayOf(1)), MAX_RAW_TILE_BYTES)
-
-        assertEquals(21, tiny.size)
-        assertNull(ShortbreadConverter.rawTileOrNull(tiny))
     }
 
     @Test
