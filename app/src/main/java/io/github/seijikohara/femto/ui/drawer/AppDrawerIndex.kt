@@ -33,7 +33,8 @@ internal fun <T> sectionStartIndices(
 ): Map<String, Int> {
     val indices = LinkedHashMap<String, Int>()
     items.forEachIndexed { index, item ->
-        indices.getOrPut(sectionKeyOf(labelOf(item))) { index }
+        val key = sectionKeyOf(labelOf(item))
+        if (key !in indices) indices[key] = index
     }
     return indices
 }

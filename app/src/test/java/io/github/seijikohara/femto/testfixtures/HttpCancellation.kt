@@ -91,7 +91,7 @@ internal class StalledBodyServer(
         HttpUrl
             .Builder()
             .scheme("http")
-            .host(serverSocket.inetAddress.hostAddress)
+            .host(checkNotNull(serverSocket.inetAddress.hostAddress))
             .port(serverSocket.localPort)
             .encodedPath(path)
             .build()
@@ -99,7 +99,7 @@ internal class StalledBodyServer(
 
     // A socket error ends the thread quietly: it comes from close(), or from a client that hung up.
     private fun serve() {
-        runCatching {
+        val _ = runCatching {
             serverSocket.accept().also(connection::set).use { socket ->
                 val input = socket.getInputStream()
                 input.skipRequestHead()
@@ -109,7 +109,7 @@ internal class StalledBodyServer(
                     flush()
                 }
                 // Held until the client hangs up or close() ends it.
-                while (input.read() != -1) Unit
+                while (input.read() != -1) continue
             }
         }
     }

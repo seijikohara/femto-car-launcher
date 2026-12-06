@@ -1,9 +1,12 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher below.
+
 package io.github.seijikohara.femto.ui.assistant
 
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.voice.VoiceState
 import io.github.seijikohara.femto.testfixtures.FakeSpeechInput
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule

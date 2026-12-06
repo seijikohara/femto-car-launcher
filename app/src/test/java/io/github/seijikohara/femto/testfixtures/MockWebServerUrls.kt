@@ -17,7 +17,7 @@ internal fun MockWebServer.loopbackHttpUrl(path: String): HttpUrl =
     url(path)
         .newBuilder()
         // The proxy address is the socket address the server bound, not a proxy setting.
-        .host((toProxyAddress().address() as InetSocketAddress).address.hostAddress)
+        .host(checkNotNull((toProxyAddress().address() as InetSocketAddress).address.hostAddress))
         .build()
 
 /** Return [loopbackHttpUrl] as a string, for the call sites that take the URL as text. */

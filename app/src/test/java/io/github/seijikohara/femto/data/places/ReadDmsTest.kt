@@ -44,7 +44,7 @@ internal class ReadDmsTest(
                         abs(point.longitude - expected.longitude) < TOLERANCE,
                     "$case: $read",
                 )
-                assertEquals(expected.label, (read as ReceivedPlace.Found).label, case)
+                assertEquals(expected.label, read.label, case)
             }
 
             NotAPoint -> {

@@ -226,9 +226,7 @@ class SettingRangesDocsTest {
                         inSettingsTable = false
                     }
 
-                    !inSettingsTable || text == SEPARATOR -> {
-                        Unit
-                    }
+                    !inSettingsTable || text == SEPARATOR -> {}
 
                     else -> {
                         val cells = text

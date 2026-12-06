@@ -140,7 +140,7 @@ internal fun HomeUiState.withChoice(choice: RouteChoiceState?): HomeUiState =
 
 /** This state with the choice card's session set, which a new choice changes; the rest of the card stays. */
 internal fun HomeUiState.withChoiceSession(session: Long): HomeUiState =
-    copy(activeRoute = activeRoute?.copy(choice = activeRoute?.choice?.copy(session = session)))
+    copy(activeRoute = activeRoute?.copy(choice = activeRoute.choice?.copy(session = session)))
 
 /** This state with the route's turn card set, or removed with null; a state with no route stays as it is. */
 internal fun HomeUiState.withTurnCard(turnCard: TurnCardState?): HomeUiState =

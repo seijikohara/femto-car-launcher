@@ -171,9 +171,9 @@ class PlatformCurrentFixSourceTest {
         }
 
     // How many requests each provider still holds, in LocationProviders' order: the shadow keeps a request for the
-    // current location among a provider's listeners until it is answered or cancelled.
+    // current location among a provider's requests until it is answered or cancelled.
     private fun pendingRequests(): List<Int> =
-        LocationProviders.map { shadowOf(locationManager).getLocationUpdateListeners(it).size }
+        LocationProviders.map { shadowOf(locationManager).getLocationRequests(it).size }
 
     private fun simulateFix(
         provider: String,

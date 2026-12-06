@@ -1,8 +1,11 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // runCurrent below.
+
 package io.github.seijikohara.femto.data.routing
 
 import io.github.seijikohara.femto.testfixtures.fakeRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent

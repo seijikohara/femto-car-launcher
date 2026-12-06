@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // runCurrent and advanceTimeBy below.
+
 package io.github.seijikohara.femto.data.routing
 
 import io.github.seijikohara.femto.testfixtures.FakeRouteAnswers
@@ -7,6 +9,7 @@ import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
 import io.github.seijikohara.femto.testfixtures.fakeRoute
 import io.github.seijikohara.femto.testfixtures.fakeRouteFix
 import io.github.seijikohara.femto.testfixtures.withoutChoice
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -674,7 +677,7 @@ class RerouterTest {
             lateinit var rerouter: Rerouter
             val setting =
                 flow {
-                    runCatching { emit(true) }
+                    val _ = runCatching { emit(true) }
                     rerouter.cancel()
                 }
             rerouter = rerouter(enabled = setting)

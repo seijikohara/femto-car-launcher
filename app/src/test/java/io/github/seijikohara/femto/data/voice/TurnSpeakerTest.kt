@@ -1,8 +1,11 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // runCurrent and advanceTimeBy below.
+
 package io.github.seijikohara.femto.data.voice
 
 import io.github.seijikohara.femto.testfixtures.FakeSpeechEnginePort
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent

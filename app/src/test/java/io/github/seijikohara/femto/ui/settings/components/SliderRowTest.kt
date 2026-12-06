@@ -80,7 +80,7 @@ class SliderRowTest {
     fun `a requested value is reported as the nearest whole step`() {
         setRow()
 
-        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(4.4f) }
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(4.4f) }
 
         assertEquals(listOf(4), reported)
         rule.waitForIdle()
@@ -90,7 +90,7 @@ class SliderRowTest {
     fun `the thumb stays at the stored setting until the store takes a requested value`() {
         setRow()
 
-        slider().performSemanticsAction(SemanticsActions.SetProgress) { it(4.4f) }
+        slider().performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(4.4f) }
 
         slider().assert(at(3))
     }

@@ -166,7 +166,7 @@ class InfoCardStateDissolveTest {
     private fun scrollDown() {
         rule.mainClock.autoAdvance = true
         rule.onNode(scrollRegion, useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) {
-            it(0f, SCROLL_PX)
+            val _ = it(0f, SCROLL_PX)
         }
         rule.settleAndHoldClock()
     }
