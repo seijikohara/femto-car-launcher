@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.ui.destination
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,14 +24,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.places.MAX_PLACE_NAME_LENGTH
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
+import io.github.seijikohara.femto.data.routing.RouteConditions
 import io.github.seijikohara.femto.data.voice.VoiceState
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.DestinationPanelUnderTest
 import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
+import io.github.seijikohara.femto.testfixtures.destinationState
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -80,31 +84,29 @@ class DestinationPanelTest {
         pickedPoint: PlaceTarget.Point? = null,
         places: List<SavedPlace> = listOf(office, home),
         renaming: RenameDraft? = null,
+        conditions: RouteConditions = DestinationUiState.Initial.conditions,
     ) = rule.setContent {
         FemtoTheme {
-            DestinationPanel(
+            DestinationPanelUnderTest(
                 uiState =
-                    DestinationUiState(
-                        query = query,
-                        voice = VoiceState.Idle,
-                        places = places,
+                    destinationState(
                         motion = if (stationary) VehicleMotion.PARKED else VehicleMotion.MOVING,
+                        query = query,
+                        places = places,
                         handOffAvailable = handOffAvailable,
                         routeAvailable = routeAvailable,
                         geocoderAvailable = geocoderAvailable,
                         route = route,
                         pickedPoint = pickedPoint,
+                        conditions = conditions,
                         renaming = renaming,
                     ),
                 lastFix = lastFix,
                 currentAddress = "1-9-1 Marunouchi",
-                visible = true,
                 onAction = { actions += it },
                 onMicTap = { micTaps++ },
                 onNavigate = { target, label -> handoffs += target to label },
                 onOpenMaps = { mapsOpens++ },
-                onClose = {},
-                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -119,14 +121,29 @@ class DestinationPanelTest {
         assertEquals("Open Office in maps app", onClick.label)
     }
 
-    // A tap on a chip types nothing, so it works while moving, as a saved place does.
+    // A tap on a chip types nothing, so it works while moving, as a saved place does. Each chip asks for the other
+    // state than the one it shows, and each asks for its own condition.
     @Test
     fun moving_a_tap_on_a_condition_chip_turns_it_on() {
         setPanel(stationary = false, routeAvailable = true)
 
+        rule.onNodeWithText("Avoid motorways").performScrollTo().performClick()
         rule.onNodeWithText("Avoid tolls").performScrollTo().performClick()
 
-        assertEquals(listOf<DestinationAction>(DestinationAction.SetAvoidTolls(on = true)), actions)
+        assertEquals(
+            listOf(DestinationAction.SetAvoidMotorways(on = true), DestinationAction.SetAvoidTolls(on = true)),
+            actions,
+        )
+        rule.waitForIdle()
+
+        rule.activityRule.scenario.recreate()
+        // The rule does not set the content again for the new activity; the host would.
+        setPanel(stationary = false, routeAvailable = true, conditions = RouteConditions(avoidTolls = true))
+        actions.clear()
+
+        rule.onNodeWithText("Avoid tolls").performScrollTo().performClick()
+
+        assertEquals(listOf<DestinationAction>(DestinationAction.SetAvoidTolls(on = false)), actions)
         rule.waitForIdle()
     }
 
@@ -328,24 +345,14 @@ class DestinationPanelTest {
         rule.setContent {
             FemtoTheme {
                 Box(Modifier.requiredSize(width, 480.dp)) {
-                    DestinationPanel(
+                    DestinationPanelUnderTest(
                         uiState =
-                            DestinationUiState(
-                                query = "",
-                                voice = VoiceState.Idle,
+                            destinationState(
                                 places = listOf(office, home),
-                                motion = VehicleMotion.PARKED,
                                 renaming = RenameDraft(office.id, ""),
                             ),
                         lastFix = FIX,
-                        currentAddress = "",
-                        visible = true,
                         onAction = { actions += it },
-                        onMicTap = {},
-                        onNavigate = { _, _ -> },
-                        onOpenMaps = {},
-                        onClose = {},
-                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
@@ -529,23 +536,13 @@ class DestinationPanelTest {
         rule.setContent {
             FemtoTheme {
                 if (shown) {
-                    DestinationPanel(
+                    DestinationPanelUnderTest(
                         uiState =
-                            DestinationUiState(
-                                query = "",
-                                voice = VoiceState.Listening(partial = "Cen"),
-                                places = emptyList(),
+                            destinationState(
                                 motion = VehicleMotion.MOVING,
+                                voice = VoiceState.Listening(partial = "Cen"),
                             ),
-                        lastFix = null,
-                        currentAddress = "",
-                        visible = true,
                         onAction = { actions += it },
-                        onMicTap = {},
-                        onNavigate = { _, _ -> },
-                        onOpenMaps = {},
-                        onClose = {},
-                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
@@ -567,23 +564,15 @@ class DestinationPanelTest {
         val order = mutableListOf<String>()
         rule.setContent {
             FemtoTheme {
-                DestinationPanel(
+                DestinationPanelUnderTest(
                     uiState =
-                        DestinationUiState(
-                            query = "",
+                        destinationState(
+                            motion = VehicleMotion.MOVING,
                             voice = VoiceState.Listening(partial = "Cen"),
                             places = listOf(home),
-                            motion = VehicleMotion.MOVING,
                         ),
-                    lastFix = null,
-                    currentAddress = "",
-                    visible = true,
                     onAction = { order += it.toString() },
-                    onMicTap = {},
                     onNavigate = { _, label -> order += "navigate $label" },
-                    onOpenMaps = {},
-                    onClose = {},
-                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -692,6 +681,32 @@ class DestinationPanelTest {
         rule.onNodeWithText("OK").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.DismissRoute), actions)
         rule.waitForIdle()
+    }
+
+    // Each failure has its own sentence: the table names the string of each from strings.xml, apart from the panel's
+    // own mapping, so a swapped or copied string in that mapping shows as the wrong or a repeated sentence.
+    @Test
+    fun every_route_failure_says_its_own_sentence() {
+        var failure by mutableStateOf(RouteFailure.entries.first())
+        rule.setContent {
+            FemtoTheme {
+                DestinationPanelUnderTest(
+                    uiState = destinationState(routeAvailable = true, route = RouteStep.Failed(failure)),
+                )
+            }
+        }
+        assertEquals(RouteFailure.entries.toSet(), FAILURE_SENTENCES.keys, "a failure without a sentence in the table")
+
+        val shown =
+            RouteFailure.entries.map { entry ->
+                failure = entry
+                rule.waitForIdle()
+                val sentence = stringRes(FAILURE_SENTENCES.getValue(entry))
+                rule.onNodeWithText(sentence).assertIsDisplayed()
+                sentence
+            }
+
+        assertEquals(shown.distinct(), shown, "two failures share a sentence")
     }
 
     @Test
@@ -863,24 +878,10 @@ class DestinationPanelTest {
         var visible by mutableStateOf(true)
         rule.setContent {
             FemtoTheme {
-                DestinationPanel(
-                    uiState =
-                        DestinationUiState(
-                            query = "",
-                            voice = VoiceState.Idle,
-                            places = emptyList(),
-                            motion = VehicleMotion.PARKED,
-                            pickedPoint = PICKED,
-                        ),
-                    lastFix = null,
-                    currentAddress = "",
+                DestinationPanelUnderTest(
+                    uiState = destinationState(pickedPoint = PICKED),
                     visible = visible,
                     onAction = { actions += it },
-                    onMicTap = {},
-                    onNavigate = { _, _ -> },
-                    onOpenMaps = {},
-                    onClose = {},
-                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
@@ -894,25 +895,14 @@ class DestinationPanelTest {
 
     @Composable
     private fun RouteUnderWayPanel(visible: Boolean = true) =
-        DestinationPanel(
+        DestinationPanelUnderTest(
             uiState =
-                DestinationUiState(
-                    query = "",
-                    voice = VoiceState.Idle,
-                    places = emptyList(),
-                    motion = VehicleMotion.PARKED,
+                destinationState(
                     routeAvailable = true,
                     route = RouteStep.Downloading(receivedBytes = 1_000L, totalBytes = 2_000L),
                 ),
-            lastFix = null,
-            currentAddress = "",
             visible = visible,
             onAction = { actions += it },
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
         )
 }
 
@@ -921,6 +911,22 @@ private val FIX = LastFix(PlaceTarget.Point(1.0, 2.0), elapsedRealtimeNanos = 0L
 
 // A point a long press on the map picked.
 private val PICKED = PlaceTarget.Point(35.658581, 139.745433)
+
+private val FAILURE_SENTENCES =
+    mapOf(
+        RouteFailure.NO_FIX to R.string.destination_route_no_fix,
+        RouteFailure.NO_LOCATION_PERMISSION to R.string.destination_route_no_permission,
+        RouteFailure.PLACE_NOT_FOUND to R.string.destination_route_failed_place_not_found,
+        RouteFailure.LOOKUP_FAILED to R.string.destination_route_failed_lookup,
+        RouteFailure.NO_ROAD_DATA to R.string.destination_route_failed_no_road_data,
+        RouteFailure.NO_SPACE to R.string.destination_route_failed_no_space,
+        RouteFailure.TIMED_OUT to R.string.destination_route_failed_timed_out,
+        RouteFailure.TIMED_OUT_UNDER_CONDITIONS to R.string.destination_route_timed_out_conditions,
+        RouteFailure.DATA_VERSION_MISMATCH to R.string.destination_route_failed_data_version,
+        RouteFailure.DOWNLOAD_FAILED to R.string.destination_route_failed_download,
+        RouteFailure.NO_ROUTE to R.string.destination_route_failed,
+        RouteFailure.NO_ROUTE_UNDER_CONDITIONS to R.string.destination_route_failed_conditions,
+    )
 
 private const val NO_HANDLER_LINE =
     "No app on this device can open a destination. Install a maps or navigation app."

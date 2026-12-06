@@ -16,19 +16,17 @@ import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
-import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.routing.RouteConditions
-import io.github.seijikohara.femto.data.voice.VoiceState
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.DestinationPanelUnderTest
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.destinationState
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.goldenPath
-import io.github.seijikohara.femto.ui.destination.DestinationPanel
-import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.LastFix
 import io.github.seijikohara.femto.ui.destination.RenameDraft
 import io.github.seijikohara.femto.ui.destination.RouteStep
@@ -272,13 +270,11 @@ class PanelScreenshotTest {
         query: String = "Central Station",
         receivedUnreadable: Boolean = false,
     ) {
-        DestinationPanel(
+        DestinationPanelUnderTest(
             uiState =
-                DestinationUiState(
+                destinationState(
                     query = query,
-                    voice = VoiceState.Idle,
                     places = places,
-                    motion = VehicleMotion.PARKED,
                     routeAvailable = true,
                     geocoderAvailable = true,
                     route = route,
@@ -290,13 +286,6 @@ class PanelScreenshotTest {
                 ),
             lastFix = LastFix(PlaceTarget.Point(35.681236, 139.767125), elapsedRealtimeNanos = 0L),
             currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
         )
     }
 

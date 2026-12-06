@@ -13,6 +13,8 @@ import io.github.seijikohara.femto.data.map.offline.SavedRegion
 import io.github.seijikohara.femto.data.map.offline.SavedRegionRecord
 import io.github.seijikohara.femto.data.map.offline.regionCatalogOrNull
 import io.github.seijikohara.femto.data.map.offline.shortbreadSizesOrNull
+import io.github.seijikohara.femto.ui.offlinemap.RegionPickerUiState
+import io.github.seijikohara.femto.ui.offlinemap.RegionRow
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Locale
@@ -123,5 +125,23 @@ internal fun regionDownload(
         phase = phase,
         failure = failure,
     )
+
+/** Build a picker row as the sheet lists it. */
+internal fun regionRow(
+    id: String,
+    name: String,
+    approxBytes: Long? = null,
+    hasChildren: Boolean = false,
+    saved: Boolean = false,
+    whole: Boolean = false,
+): RegionRow = RegionRow(id, name, approxBytes, hasChildren, saved, whole)
+
+/** Build one level of the picker; the root has no [parentName]. */
+internal fun pickerLevel(
+    rows: List<RegionRow>,
+    suggestion: RegionRow? = null,
+    parentName: String? = null,
+    pendingId: String? = null,
+): RegionPickerUiState.Level = RegionPickerUiState.Level(parentName, suggestion, rows, pendingId)
 
 private const val SAVED_AT_EPOCH_MS = 1_763_500_000_000L

@@ -25,7 +25,9 @@ import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.map.offline.OfflineStorageLimit
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadFailure
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadPhase
+import io.github.seijikohara.femto.testfixtures.pickerLevel
 import io.github.seijikohara.femto.testfixtures.regionDownload
+import io.github.seijikohara.femto.testfixtures.regionRow
 import io.github.seijikohara.femto.testfixtures.savedRegion
 import io.github.seijikohara.femto.ui.offlinemap.components.REGION_PICKER_CHEVRON_TAG
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
@@ -269,15 +271,13 @@ class OfflineRegionsScreenTest {
             OfflineRegionsUiState(
                 loaded = true,
                 picker =
-                    RegionPickerUiState.Level(
-                        parentName = null,
-                        suggestion = RegionRow("bayern", "Bayern", BAYERN_BYTES, hasChildren = false, saved = false),
+                    pickerLevel(
+                        suggestion = regionRow("bayern", "Bayern", BAYERN_BYTES),
                         rows =
                             listOf(
-                                RegionRow("asia", "Asia", null, hasChildren = true, saved = false),
-                                RegionRow("europe", "Europe", null, hasChildren = true, saved = false),
+                                regionRow("asia", "Asia", hasChildren = true),
+                                regionRow("europe", "Europe", hasChildren = true),
                             ),
-                        pendingId = null,
                     ),
             ),
         )
@@ -300,22 +300,13 @@ class OfflineRegionsScreenTest {
             OfflineRegionsUiState(
                 loaded = true,
                 picker =
-                    RegionPickerUiState.Level(
+                    pickerLevel(
                         parentName = "Germany",
-                        suggestion = null,
                         rows =
                             listOf(
-                                RegionRow(
-                                    "germany",
-                                    "Germany",
-                                    GERMANY_BYTES,
-                                    hasChildren = false,
-                                    saved = false,
-                                    whole = true,
-                                ),
-                                RegionRow("berlin", "Berlin", BERLIN_BYTES, hasChildren = false, saved = true),
+                                regionRow("germany", "Germany", GERMANY_BYTES, whole = true),
+                                regionRow("berlin", "Berlin", BERLIN_BYTES, saved = true),
                             ),
-                        pendingId = null,
                     ),
             ),
         )
@@ -338,15 +329,13 @@ class OfflineRegionsScreenTest {
             OfflineRegionsUiState(
                 loaded = true,
                 picker =
-                    RegionPickerUiState.Level(
+                    pickerLevel(
                         parentName = "Europe",
-                        suggestion = null,
                         rows =
                             listOf(
-                                RegionRow("germany", "Germany", GERMANY_BYTES, hasChildren = true, saved = true),
-                                RegionRow("poland", "Poland", null, hasChildren = true, saved = false),
+                                regionRow("germany", "Germany", GERMANY_BYTES, hasChildren = true, saved = true),
+                                regionRow("poland", "Poland", hasChildren = true),
                             ),
-                        pendingId = null,
                     ),
             ),
         )
@@ -366,13 +355,11 @@ class OfflineRegionsScreenTest {
             OfflineRegionsUiState(
                 loaded = true,
                 picker =
-                    RegionPickerUiState.Level(
-                        parentName = null,
-                        suggestion = null,
+                    pickerLevel(
                         rows =
                             listOf(
-                                RegionRow("cyprus", "Cyprus", CYPRUS_BYTES, hasChildren = false, saved = false),
-                                RegionRow("monaco", "Monaco", MONACO_BYTES, hasChildren = false, saved = false),
+                                regionRow("cyprus", "Cyprus", CYPRUS_BYTES),
+                                regionRow("monaco", "Monaco", MONACO_BYTES),
                             ),
                         pendingId = "cyprus",
                     ),
