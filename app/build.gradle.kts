@@ -276,7 +276,13 @@ android {
             // The screenshot-catalog generator (DashboardCatalogTest) renders
             // the full matrix (CatalogMatrix.kt); it belongs to the generateCatalog
             // task below, never to `test` / verifyRoborazziStableDebug.
-            all { it.useJUnit { excludeCategories(catalogCategory) } }
+            all {
+                it.useJUnit { excludeCategories(catalogCategory) }
+                // SettingRangesDocsTest reads the website's settings page; as a
+                // declared input, an edit to the page alone re-runs the tests
+                // instead of leaving the task up to date or served from cache.
+                it.inputs.file("../docs/src/content/pages/settings.mdx")
+            }
         }
     }
     lint {

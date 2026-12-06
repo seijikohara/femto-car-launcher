@@ -36,30 +36,25 @@ import io.github.seijikohara.femto.data.display.ThemeMode
 import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_FONT_SIZE
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_FONT_SPACING
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_FONT_WEIGHT_STEP
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_GLASS_BLUR
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_GLASS_OPACITY
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_GLASS_SHADOW_INTENSITY
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_GLASS_SHADOW_SIZE
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_FONT_SIZE
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_FONT_SPACING
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_FONT_WEIGHT_STEP
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_GLASS_BLUR
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_GLASS_OPACITY
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_GLASS_SHADOW_INTENSITY
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_GLASS_SHADOW_SIZE
 import io.github.seijikohara.femto.ui.theme.DynamicAccentSweep
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoWeights
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
 import io.github.seijikohara.femto.ui.theme.accentSeedColor
-
-private const val MIN_GLASS_BLUR = 0
-private const val MAX_GLASS_BLUR = 40
-private const val MIN_GLASS_OPACITY = 0
-private const val MAX_GLASS_OPACITY = 100
-private const val MIN_GLASS_SHADOW_INTENSITY = 0
-private const val MAX_GLASS_SHADOW_INTENSITY = 100
-private const val MIN_GLASS_SHADOW_SIZE = 0
-private const val MAX_GLASS_SHADOW_SIZE = 24
-
-// Font-adjustment slider bounds. Size in sp; weight as a tier step (each step
-// shifts the three Bold Minimal weight tiers by 100); letter spacing in
-// hundredths of an em (-2 = -0.02em, 10 = 0.10em).
-private const val MIN_FONT_SIZE = 14
-private const val MAX_FONT_SIZE = 20
-private const val MIN_FONT_WEIGHT_STEP = -2
-private const val MAX_FONT_WEIGHT_STEP = 2
-private const val MIN_FONT_SPACING = -2
-private const val MAX_FONT_SPACING = 10
 
 // Denominator that converts the persisted centi-em letter-spacing step into the
 // em value shown on the row (e.g. 8 -> 0.08 em).

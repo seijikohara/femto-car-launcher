@@ -22,11 +22,10 @@ import io.github.seijikohara.femto.ui.settings.RoutingDataSummary
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsDocument
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
-
-private const val MIN_MAP_TILT = 0
-private const val MAX_MAP_TILT = 60
-private const val MIN_MAP_MARKER_POS = 0
-private const val MAX_MAP_MARKER_POS = 100
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_MAP_MARKER_POS
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_MAP_TILT
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_MAP_MARKER_POS
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_MAP_TILT
 
 // The saved-regions row joins the Rendering group only in a build that carries
 // the sheet, so it is registered under a key of its own.
