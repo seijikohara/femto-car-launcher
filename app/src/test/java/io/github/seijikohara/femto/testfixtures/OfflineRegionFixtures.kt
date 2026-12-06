@@ -9,6 +9,7 @@ import io.github.seijikohara.femto.data.map.offline.RegionDownload
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadFailure
 import io.github.seijikohara.femto.data.map.offline.RegionDownloadPhase
 import io.github.seijikohara.femto.data.map.offline.RegionPolygon
+import io.github.seijikohara.femto.data.map.offline.SHORTBREAD_SUFFIX
 import io.github.seijikohara.femto.data.map.offline.SavedRegion
 import io.github.seijikohara.femto.data.map.offline.SavedRegionRecord
 import io.github.seijikohara.femto.data.map.offline.regionCatalogOrNull
@@ -89,7 +90,7 @@ internal fun catalogRegion(
         id = id,
         parentId = parentId,
         name = name,
-        fileUrl = "$REGION_HOST_PREFIX$id-shortbread-1.0.mbtiles",
+        fileUrl = "$REGION_HOST_PREFIX$id$SHORTBREAD_SUFFIX",
         approxBytes = approxBytes,
         polygon = RegionPolygon(emptyList()),
     )

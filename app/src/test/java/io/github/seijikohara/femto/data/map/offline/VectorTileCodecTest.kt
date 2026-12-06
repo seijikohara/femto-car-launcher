@@ -1,6 +1,6 @@
 package io.github.seijikohara.femto.data.map.offline
 
-import io.github.seijikohara.femto.testfixtures.OfflineTileFixtureNames
+import io.github.seijikohara.femto.testfixtures.OfflineTileFixtures
 import io.github.seijikohara.femto.testfixtures.ResolvedFeature
 import io.github.seijikohara.femto.testfixtures.gunzipped
 import io.github.seijikohara.femto.testfixtures.offlineTileResource
@@ -357,14 +357,8 @@ class VectorTileCodecFixtureTest(
     }
 
     companion object {
-        // In the order of OfflineTileFixtureNames.
-        private val FeatureCounts = listOf(611, 627, 1105, 1129, 150, 516, 260)
-
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun cases(): List<Array<Any>> =
-            OfflineTileFixtureNames
-                .also { require(it.size == FeatureCounts.size) { "one feature count per fixture" } }
-                .zip(FeatureCounts) { name, count -> arrayOf(name, count) }
+        fun cases(): List<Array<Any>> = OfflineTileFixtures.map { arrayOf(it.name, it.featureCount) }
     }
 }

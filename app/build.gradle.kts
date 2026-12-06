@@ -282,6 +282,11 @@ android {
                 // declared input, an edit to the page alone re-runs the tests
                 // instead of leaving the task up to date or served from cache.
                 it.inputs.file("../docs/src/content/pages/settings.mdx")
+                // MapSignalDetailContractTest and ShortbreadSnapshotContractTest read
+                // these sources as text, so an edit to one of them alone re-runs the tests.
+                it.inputs.file("../webmap/src/bridge.ts")
+                it.inputs.file("../webmap/src/backends/googlemaps.ts")
+                it.inputs.file("../scripts/update-shortbread-regions.mjs")
             }
         }
     }

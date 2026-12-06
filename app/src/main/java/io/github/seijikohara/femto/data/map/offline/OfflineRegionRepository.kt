@@ -45,7 +45,7 @@ private const val TAG = "OfflineRegionRepository"
 
 private const val ROOT_DIR = "offline_map"
 private const val INDEX_CACHE_PATH = "offline_map/index-v1.json"
-private const val SIZE_SNAPSHOT_ASSET = "map/offline/shortbread-regions.json"
+internal const val SIZE_SNAPSHOT_ASSET = "map/offline/shortbread-regions.json"
 
 private val SavedRegionOrder = compareBy<SavedRegion, String>(String.CASE_INSENSITIVE_ORDER) {
     it.name

@@ -1,6 +1,6 @@
 package io.github.seijikohara.femto.data.map.offline
 
-import io.github.seijikohara.femto.testfixtures.OfflineTileFixtureNames
+import io.github.seijikohara.femto.testfixtures.OfflineTileFixtures
 import io.github.seijikohara.femto.testfixtures.gunzipped
 import io.github.seijikohara.femto.testfixtures.offlineTileResource
 import io.github.seijikohara.femto.testfixtures.resolved
@@ -16,11 +16,10 @@ import kotlin.test.fail
 @RunWith(Parameterized::class)
 class ShortbreadConverterGoldenTest(
     private val name: String,
+    private val zoom: Int,
 ) {
     @Test
     fun `the converted tile equals the reference conversion`() {
-        // `<region>-<z>-<x>-<y>`: the zoom is the first number after the region.
-        val zoom = name.split('-')[1].toInt()
         val converted = checkNotNull(ShortbreadConverter.convertOrNull(zoom, offlineTileResource("$name.sb.mvt.gz")))
 
         if (System.getenv("FEMTO_UPDATE_GOLDENS") == "1") {
@@ -41,6 +40,6 @@ class ShortbreadConverterGoldenTest(
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun names(): List<String> = OfflineTileFixtureNames
+        fun cases(): List<Array<Any>> = OfflineTileFixtures.map { arrayOf(it.name, it.zoom) }
     }
 }
