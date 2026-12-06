@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.data.display.MotionTier
+import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,7 +40,10 @@ internal class WavyProgressTest(
     private val expectedAmplitudeScale: Float,
     private val travels: Boolean,
 ) {
-    @get:Rule
+    @get:Rule(order = 0)
+    val mainLooperDrain = MainLooperDrainRule()
+
+    @get:Rule(order = 1)
     val rule = createComposeRule()
 
     // The wavelengths the overloads pass, so a speed that ignored the wavelength (a
