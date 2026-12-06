@@ -15,6 +15,7 @@ import { siteManifest, value } from "../src/catalog/fixtures.ts";
 import { isSiteManifest } from "../src/catalog/schema.ts";
 import {
     importCatalog,
+    isGeneratorManifest,
     missingImages,
     parseArgs,
     toSiteEntry,
@@ -163,6 +164,39 @@ describe("importCatalog", () => {
         await expect(importCatalog(input, output)).rejects.toThrow(
             /does not match the generator manifest shape/,
         );
+    });
+});
+
+// The Kotlin generator's test encodes its manifest against this same file
+// (CatalogMatrixTest), so a manifest field renamed or retyped on one side
+// alone fails one of the two tests instead of the docs deploy. Its entries
+// are the two images beforeEach writes.
+const generatorFixture = readFileSync(
+    new URL(
+        "../../app/src/test/resources/generator-manifest.json",
+        import.meta.url,
+    ),
+    "utf8",
+);
+
+describe("the generator's manifest fixture", () => {
+    it("has the shape the importer accepts", () => {
+        const parsed: unknown = JSON.parse(generatorFixture);
+        expect(isGeneratorManifest(parsed)).toBe(true);
+    });
+
+    it("imports into a site manifest", async () => {
+        writeFileSync(join(input, "manifest.json"), generatorFixture);
+        expect(await importCatalog(input, output)).toBe("imported");
+        const site: unknown = JSON.parse(
+            readFileSync(join(output, "manifest.json"), "utf8"),
+        );
+        assert(isSiteManifest(site), "the written manifest is a site manifest");
+        expect(site.gitSha).toBe("abc1234");
+        expect(site.entries.map((entry) => entry.id)).toEqual([
+            "floor-800x480__small",
+            "floor-800x480__medium",
+        ]);
     });
 });
 

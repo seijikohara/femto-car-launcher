@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-20T12:00:00Z",
+  "gitSha": "abc1234",
+  "axes": [
+    {
+      "id": "geometry",
+      "label": "Geometry",
+      "values": [
+        { "id": "floor-800x480", "label": "Floor 800×480" }
+      ]
+    },
+    {
+      "id": "scale",
+      "label": "Display size",
+      "values": [
+        { "id": "small", "label": "Small" },
+        { "id": "medium", "label": "Medium" }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "id": "floor-800x480__small",
+      "file": "img/floor-800x480__small.png",
+      "widthDp": 800,
+      "heightDp": 480,
+      "values": { "geometry": "floor-800x480", "scale": "small" }
+    },
+    {
+      "id": "floor-800x480__medium",
+      "file": "img/floor-800x480__medium.png",
+      "widthDp": 800,
+      "heightDp": 480,
+      "values": { "geometry": "floor-800x480", "scale": "medium" }
+    }
+  ]
+}

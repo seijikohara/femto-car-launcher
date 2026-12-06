@@ -85,7 +85,9 @@ const isGeneratorEntry = (value: unknown): value is GeneratorEntry =>
     isNumber(value.heightDp) &&
     isStringRecord(value.values);
 
-const isGeneratorManifest = (value: unknown): value is GeneratorManifest =>
+export const isGeneratorManifest = (
+    value: unknown,
+): value is GeneratorManifest =>
     isRecord(value) &&
     isNumber(value.schemaVersion) &&
     isString(value.generatedAt) &&
