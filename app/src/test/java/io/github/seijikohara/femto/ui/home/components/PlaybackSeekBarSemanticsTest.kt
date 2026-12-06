@@ -7,12 +7,22 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
+import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class PlaybackSeekBarSemanticsTest {
     @get:Rule
     val rule = createComposeRule()
@@ -36,7 +46,7 @@ class PlaybackSeekBarSemanticsTest {
             }
         }
         rule
-            .onNodeWithContentDescription("Seek")
+            .onNodeWithContentDescription(stringRes(R.string.music_seek))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
     }
@@ -64,8 +74,9 @@ class PlaybackSeekBarSemanticsTest {
             }
         }
         rule
-            .onNodeWithContentDescription("Seek")
+            .onNodeWithContentDescription(stringRes(R.string.music_seek))
             .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(0.5f) }
+        rule.waitForIdle()
         assertEquals(100_000L, seekedToMs)
     }
 
@@ -93,8 +104,9 @@ class PlaybackSeekBarSemanticsTest {
         }
         var handled = true
         rule
-            .onNodeWithContentDescription("Seek")
+            .onNodeWithContentDescription(stringRes(R.string.music_seek))
             .performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> handled = setProgress(0.5f) }
+        rule.waitForIdle()
         assertFalse(handled)
         assertFalse(seekCalled)
     }
