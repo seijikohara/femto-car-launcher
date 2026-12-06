@@ -89,7 +89,7 @@ Every `<uses-permission>` follows the procedure in `.claude/rules/permissions.md
 
 ### Suppression policy <a id="no-suppress"></a>
 
-Fix warnings, deprecations, and lint findings at the source (migrate the API, fix the code). Kotlin compiler warnings fail the build in every `:app` compilation, test sources included (`allWarningsAsErrors` in `app/build.gradle.kts`). Never `@Suppress` to silence them, never baseline entries, never Spotless `suppressLintsFor`. The two `@SuppressLint("SetJavaScriptEnabled")` annotations, on the map `WebView` and on the debug MapLibre activity, are sanctioned because the map page needs JavaScript and no fix at the source exists.
+Fix warnings, deprecations, and lint findings at the source (migrate the API, fix the code). Kotlin compiler warnings fail the build in every `:app` compilation, test sources included (`allWarningsAsErrors` in `app/build.gradle.kts`). Never `@Suppress` to silence them, never baseline entries, never Spotless `suppressLintsFor`. The lint checks `OldTargetApi`, `AndroidGradlePluginVersion` and `NewerVersionAvailable` are informational in `app/build.gradle.kts`: they stay in the report and never fail the build, because `targetSdk` stays 36 by decision and the two version notices return with every release and are cleared by the dependency updates. The two `@SuppressLint("SetJavaScriptEnabled")` annotations, on the map `WebView` and on the debug MapLibre activity, are sanctioned because the map page needs JavaScript and no fix at the source exists.
 
 ### SSOT / DRY <a id="ssot-dry"></a>
 
