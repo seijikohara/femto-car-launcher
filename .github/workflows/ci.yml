@@ -164,23 +164,13 @@ jobs:
           cache: write
 
       - name: Verify signing secrets are present
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          # Fail fast (and clearly) if any signing secret is missing, so the job
-          # never reaches Gradle half-configured and never publishes an unsigned APK.
-          missing=""
-          [ -z "$RELEASE_KEYSTORE_BASE64" ] && missing="$missing RELEASE_KEYSTORE_BASE64"
-          [ -z "$RELEASE_KEYSTORE_PASSWORD" ] && missing="$missing RELEASE_KEYSTORE_PASSWORD"
-          [ -z "$RELEASE_KEY_ALIAS" ] && missing="$missing RELEASE_KEY_ALIAS"
-          [ -z "$RELEASE_KEY_PASSWORD" ] && missing="$missing RELEASE_KEY_PASSWORD"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing signing secret(s):$missing. Add all four (RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD) so the nightly APK can be release-signed. Refusing to publish an unsigned APK."
-            exit 1
-          fi
+        uses: ./.github/actions/check-signing-secrets
+        with:
+          keystore-base64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.RELEASE_KEY_ALIAS }}
+          key-password: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          channel: nightly
 
       # Publish only an APK that differs from the current nightly: a push that
       # leaves the app untouched (docs, CI, tests) would otherwise replace the
@@ -195,11 +185,9 @@ jobs:
 
       - name: Decode keystore
         if: steps.apk.outputs.unchanged != 'true'
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          # Write outside the checked-out tree; $RUNNER_TEMP is auto-cleaned.
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+        uses: ./.github/actions/decode-keystore
+        with:
+          keystore-base64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
 
       - name: Compute version
         id: version
@@ -365,23 +353,13 @@ jobs:
           cache: none
 
       - name: Verify signing secrets are present
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          # Fail fast (and clearly) if any signing secret is missing, so the job
-          # never reaches Gradle half-configured and never publishes an unsigned APK.
-          missing=""
-          [ -z "$RELEASE_KEYSTORE_BASE64" ] && missing="$missing RELEASE_KEYSTORE_BASE64"
-          [ -z "$RELEASE_KEYSTORE_PASSWORD" ] && missing="$missing RELEASE_KEYSTORE_PASSWORD"
-          [ -z "$RELEASE_KEY_ALIAS" ] && missing="$missing RELEASE_KEY_ALIAS"
-          [ -z "$RELEASE_KEY_PASSWORD" ] && missing="$missing RELEASE_KEY_PASSWORD"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing signing secret(s):$missing. Add all four (RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD) so the stable APK can be release-signed. Refusing to publish an unsigned APK."
-            exit 1
-          fi
+        uses: ./.github/actions/check-signing-secrets
+        with:
+          keystore-base64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.RELEASE_KEY_ALIAS }}
+          key-password: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          channel: stable
 
       # A v* tag already on HEAD comes from an earlier run of this commit that
       # decided to publish and tagged it. That decision is not made again:
@@ -403,11 +381,9 @@ jobs:
 
       - name: Decode keystore
         if: steps.apk.outputs.unchanged != 'true'
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          # Write outside the checked-out tree; $RUNNER_TEMP is auto-cleaned.
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+        uses: ./.github/actions/decode-keystore
+        with:
+          keystore-base64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
 
       - name: Compute version
         id: version
