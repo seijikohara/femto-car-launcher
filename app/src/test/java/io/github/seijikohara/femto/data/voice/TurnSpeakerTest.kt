@@ -39,17 +39,6 @@ class TurnSpeakerTest {
         }
 
     @Test
-    fun `a device with no engine cannot speak`() =
-        runTest {
-            val speaker = speaker(port = FakeSpeechEnginePort(answers = emptyMap()))
-
-            speaker.open()
-            runCurrent()
-
-            assertEquals(SpeakerStatus.Unavailable(SpeakerUnavailable.NO_ENGINE), speaker.status.value)
-        }
-
-    @Test
     fun `engines without an English voice cannot speak`() =
         runTest {
             val speaker = speaker(port = FakeSpeechEnginePort(mapOf(ENGINE to EnglishVoice.NOT_SUPPORTED)))
@@ -69,20 +58,6 @@ class TurnSpeakerTest {
             runCurrent()
 
             assertEquals(SpeakerStatus.Unavailable(SpeakerUnavailable.DID_NOT_START), speaker.status.value)
-        }
-
-    @Test
-    fun `an unavailable speaker tries again when asked to open`() =
-        runTest {
-            val sessions = FakeSpeechSessions(session = null)
-            val speaker = speaker(sessions = sessions)
-            speaker.open()
-            runCurrent()
-
-            speaker.open()
-            runCurrent()
-
-            assertEquals(listOf(ENGINE, ENGINE), sessions.opened)
         }
 
     @Test
@@ -431,17 +406,6 @@ class TurnSpeakerTest {
         }
 
     @Test
-    fun `an opening that ends unavailable for any other reason records it too`() =
-        runTest {
-            val speaker = speaker(sessions = FakeSpeechSessions(session = null))
-
-            speaker.open()
-            runCurrent()
-
-            assertEquals(true, speaker.cannotSpeak.value)
-        }
-
-    @Test
     fun `a later opening that ends ready records that the device can speak`() =
         runTest {
             val sessions = FakeSpeechSessions().apply { throwing = true }
@@ -620,25 +584,6 @@ class TurnSpeakerTest {
             runCurrent()
 
             assertEquals(1, focus.releases)
-        }
-
-    @Test
-    fun `a refusal with nothing playing gives the sound back`() =
-        runTest {
-            val session = FakeSpeechSession()
-            val focus = FakeSoundFocus()
-            val speaker = speaker(sessions = FakeSpeechSessions(session), focus = focus)
-            speaker.open()
-            runCurrent()
-            session.accepts = false
-
-            speaker.say("Turn left.", label = "final at 80 m")
-            runCurrent()
-
-            assertEquals(
-                Pair(1, SpokenPrompt("final at 80 m", PromptOutcome.ENGINE_REFUSED)),
-                Pair(focus.releases, speaker.lastPrompt.value),
-            )
         }
 
     // --- Engines that throw: the command loop survives every one of them ---

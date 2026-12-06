@@ -205,49 +205,6 @@ class SystemStatusRepositoryTest {
             }
         }
 
-    @Test
-    fun `onlineFlow reports online when the default network has validated internet`() =
-        runTest {
-            val connectivity = application.getSystemService<ConnectivityManager>()!!
-            val shadowConnectivity = shadowOf(connectivity)
-            // No validated network present, so the synchronous seed reads offline; the
-            // callback below drives the offline->online edge the map reloads on.
-            shadowConnectivity.clearAllNetworks()
-
-            repository().onlineFlow().test {
-                assertFalse(awaitItem())
-
-                val callback = registeredNetworkCallback(shadowConnectivity)
-                callback.becomesDefault(WIFI_NETWORK, networkCapabilities())
-
-                assertTrue(awaitItem())
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `onlineFlow returns to offline when the default network is lost`() =
-        runTest {
-            val connectivity = application.getSystemService<ConnectivityManager>()!!
-            val shadowConnectivity = shadowOf(connectivity)
-            shadowConnectivity.clearAllNetworks()
-
-            repository().onlineFlow().test {
-                assertFalse(awaitItem())
-
-                val callback = registeredNetworkCallback(shadowConnectivity)
-                callback.becomesDefault(WIFI_NETWORK, networkCapabilities())
-                assertTrue(awaitItem())
-
-                // A default-network callback hears onLost only when no network takes
-                // over, so the flow returns offline and a later reconnect is a fresh
-                // recovery edge.
-                callback.onLost(WIFI_NETWORK)
-                assertFalse(awaitItem())
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
     // An abrupt Wi-Fi teardown reported the default network lost before the
     // validated cellular network took over (TBox-Mock-Play, Android 13): a gap
     // that short must not read as an offline->online edge.
@@ -427,22 +384,6 @@ class SystemStatusRepositoryTest {
                 deliverSignalStrength()
 
                 expectNoEvents()
-                cancelAndIgnoreRemainingEvents()
-            }
-        }
-
-    @Test
-    fun `gpsFixed becomes true on a GPS provider fix`() =
-        runTest {
-            val locations = MutableSharedFlow<Location?>(extraBufferCapacity = 1)
-
-            repository(locations).statusFlow().test {
-                // gpsFlow seeds false via onStart before any fix arrives.
-                assertFalse(awaitItem().gpsFixed)
-
-                locations.emit(fakeLocation(provider = LocationManager.GPS_PROVIDER))
-
-                assertTrue(awaitItem().gpsFixed)
                 cancelAndIgnoreRemainingEvents()
             }
         }

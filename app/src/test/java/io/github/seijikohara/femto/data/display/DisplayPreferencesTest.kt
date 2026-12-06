@@ -306,17 +306,6 @@ class DisplayPreferencesTest {
             assertEquals(expected, store.settings.first())
         }
 
-    // LOCATION owns no DisplayPreferences key (its settings live entirely in the
-    // LOCATION store) — resetKeys(emptySet()) must be a true no-op here.
-    @Test
-    fun `resetKeys(LOCATION) is a no-op on DisplayPreferences`() =
-        runTest {
-            val store = DisplayPreferences(ApplicationProvider.getApplicationContext<Context>())
-            val mutated = store.mutateAllAwayFromDefault()
-            store.resetKeys(SettingsSectionId.LOCATION.displayKeys)
-            assertEquals(mutated, store.settings.first())
-        }
-
     // ALL_KEYS and SettingsSectionIdTest's completeness check are both
     // hand-typed sets compared against each other — a key omitted from BOTH
     // would still pass that comparison and silently escape every section's

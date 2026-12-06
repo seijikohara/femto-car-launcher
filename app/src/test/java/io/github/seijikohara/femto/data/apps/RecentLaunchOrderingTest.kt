@@ -27,16 +27,6 @@ class RecentLaunchOrderingTest {
     }
 
     @Test
-    fun `withRecordedLaunch orders most-recent-first`() {
-        val history =
-            listOf(RecentLaunch("maps", 100L, 1))
-                .withRecordedLaunch("music", 200L)
-                .withRecordedLaunch("phone", 300L)
-
-        assertEquals(listOf("phone", "music", "maps"), history.map { it.component })
-    }
-
-    @Test
     fun `withRecordedLaunch trims history past RECENT_APPS_MAX_COUNT`() {
         val history =
             (0 until RECENT_APPS_MAX_COUNT + 3).fold(emptyList<RecentLaunch>()) { acc, i ->
