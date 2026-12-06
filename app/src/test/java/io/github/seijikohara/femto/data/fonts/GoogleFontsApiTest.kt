@@ -6,6 +6,7 @@ import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
 import io.github.seijikohara.femto.testfixtures.StalledBodyServer
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
 import io.github.seijikohara.femto.testfixtures.digitBytes
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -111,7 +112,7 @@ class GoogleFontsApiTest {
             server.enqueue(MockResponse().setBody(FONT_BYTES))
             val target = File(tempFolder.root, "roboto/variable.ttf")
 
-            assertTrue(newApi().downloadTo(server.url("/vf.ttf").toString(), target))
+            assertTrue(newApi().downloadTo(server.loopbackUrl("/vf.ttf"), target))
 
             assertEquals(FONT_BYTES, target.readText())
             assertFalse(File(target.parentFile, "variable.ttf.part").exists())
@@ -123,7 +124,7 @@ class GoogleFontsApiTest {
             server.enqueue(MockResponse().setResponseCode(500))
             val target = File(tempFolder.root, "roboto/variable.ttf")
 
-            assertFalse(newApi().downloadTo(server.url("/vf.ttf").toString(), target))
+            assertFalse(newApi().downloadTo(server.loopbackUrl("/vf.ttf"), target))
 
             assertEquals(
                 emptyList(),
@@ -159,7 +160,7 @@ class GoogleFontsApiTest {
     private fun TestScope.newApi(): GoogleFontsApi =
         GoogleFontsApi(
             client,
-            metadataBaseUrl = server.url("/").toString(),
+            metadataBaseUrl = server.loopbackUrl("/"),
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 

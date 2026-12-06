@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.testfixtures
 
+import okhttp3.HttpUrl
 import okhttp3.mockwebserver.MockWebServer
 import java.net.InetSocketAddress
 
@@ -12,10 +13,12 @@ import java.net.InetSocketAddress
  * there: the call then reaches that process and fails with a read timeout. An IP-literal host skips the lookup, so a
  * call only ever reaches this server.
  */
-internal fun MockWebServer.loopbackUrl(path: String): String =
+internal fun MockWebServer.loopbackHttpUrl(path: String): HttpUrl =
     url(path)
         .newBuilder()
         // The proxy address is the socket address the server bound, not a proxy setting.
         .host((toProxyAddress().address() as InetSocketAddress).address.hostAddress)
         .build()
-        .toString()
+
+/** Return [loopbackHttpUrl] as a string, for the call sites that take the URL as text. */
+internal fun MockWebServer.loopbackUrl(path: String): String = loopbackHttpUrl(path).toString()

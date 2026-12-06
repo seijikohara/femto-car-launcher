@@ -12,6 +12,7 @@ import io.github.seijikohara.femto.testfixtures.FakeRemoteFileFeed
 import io.github.seijikohara.femto.testfixtures.TEST_EPOCH_MS
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.digitBytes
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -704,7 +705,7 @@ class RoutingTileStoreTest {
             }
         }
 
-    private fun hostPrefix(): String = server.url("/").toString()
+    private fun hostPrefix(): String = server.loopbackUrl("/")
 
     private suspend fun TestScope.installed(): RoutingTileStore {
         server.enqueue(headResponse(TILE_BYTES.size))

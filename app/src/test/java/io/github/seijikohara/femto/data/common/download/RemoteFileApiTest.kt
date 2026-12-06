@@ -7,6 +7,7 @@ import io.github.seijikohara.femto.testfixtures.StalledBodyServer
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
 import io.github.seijikohara.femto.testfixtures.digitBytes
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -670,7 +671,7 @@ class RemoteFileApiTest {
         RemoteFileApi(
             client = HttpClients.download,
             userAgent = TEST_USER_AGENT,
-            hostPrefix = server.url("/").toString(),
+            hostPrefix = server.loopbackUrl("/"),
         )
 
     private suspend fun downloadInto(
@@ -680,7 +681,7 @@ class RemoteFileApiTest {
         onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): TransferResult = newApi().download(fileUrl(), part, expected, onRestart, onProgress)
 
-    private fun fileUrl(): String = server.url("/europe/monaco-shortbread-1.0.mbtiles").toString()
+    private fun fileUrl(): String = server.loopbackUrl("/europe/monaco-shortbread-1.0.mbtiles")
 
     private fun part(): File = File(tempFolder.root, "regions/monaco.mbtiles.part")
 
