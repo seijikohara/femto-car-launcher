@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.places.ReceivedPlace
@@ -118,8 +120,9 @@ internal fun DashboardOverlays(
 
     BoxWithConstraints(modifier = modifier) {
         // Map controls render only when the map does (a fix exists). The compass pins
-        // to the top corner opposite the cards; the control column to the mid edge
-        // opposite the cards — both flip with the driver side. They fade in with
+        // to the top corner opposite the cards; the control column to the edge opposite
+        // the cards, centred in what the other overlays leave of it — both flip with
+        // the driver side. They fade in with
         // the first fix through Presence, and report to the route overview from
         // the node it fades, outside its scale, only while they show: controls
         // that leave cover nothing.
@@ -146,14 +149,25 @@ internal fun DashboardOverlays(
                 modifier = Modifier.testTag(DashboardTags.COMPASS),
             )
         }
+        // The speed readout's top edge, which bounds the control column below and the
+        // route cards (routeCardSpeedTop).
+        val speedBottomInset = speedOverlayBottomInset(layout.bottomCards, layout.cardGap, bottomCardExtent)
+        val speedTop = with(LocalDensity.current) { speedReadoutTop(maxHeight, speedBottomInset, speedHeightPx.toDp()) }
+        // The column centres in the stretch of the edge the overlays leave it
+        // (mapControlsStretch), and starts at the stretch's top where it is taller than
+        // the stretch. The stretch's box is outside the animated node, which keeps the
+        // column's own bounds for its scale and its route overview report.
+        val controlsStretch = mapControlsStretch(maxHeight, layout, speedTop)
         Motion.Presence(
             visible = mapShown,
             modifier =
                 Modifier
-                    .align(if (mirror) Alignment.CenterEnd else Alignment.CenterStart)
+                    .align(oppositeTopCorner(mirror))
                     .padding(
-                        if (mirror) PaddingValues(end = layout.outerPad) else PaddingValues(start = layout.outerPad),
-                    ).routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.MAP_CONTROLS),
+                        cornerInsets(mirror = mirror, start = layout.outerPad, top = controlsStretch.start),
+                    ).height((controlsStretch.endInclusive - controlsStretch.start).coerceAtLeast(0.dp))
+                    .wrapContentHeight(align = CentredOrTop, unbounded = true)
+                    .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.MAP_CONTROLS),
         ) {
             MapControlColumn(
                 showLocate = true,
@@ -196,7 +210,6 @@ internal fun DashboardOverlays(
         // the card column (landscape, on the driver's side) or the bottom card band
         // (portrait) by reserving their footprint so it centres in the visible map
         // strip. The horizontal reserve flips to the start edge on a LEFT driver side.
-        val speedBottomInset = speedOverlayBottomInset(layout.bottomCards, layout.cardGap, bottomCardExtent)
         Box(
             modifier =
                 Modifier
@@ -344,9 +357,7 @@ internal fun DashboardOverlays(
                     row = cornerRow,
                     speedTop =
                         routeCardSpeedTop(
-                            overlayHeight = maxHeight,
-                            speedBottomInset = speedBottomInset,
-                            speedHeight = speedHeightPx.toDp(),
+                            speedTop = speedTop,
                             markerMiddle = layout.markerMiddle,
                             chevronReach = chevronReach,
                             gap = layout.cardGap,
@@ -563,3 +574,9 @@ private fun Modifier.infoCardsOverviewPart(
     overviewBounds: RouteOverviewBounds?,
     infoCardsAside: Boolean,
 ): Modifier = routeOverviewPart(overviewBounds.takeIf { !infoCardsAside }, RouteOverviewPart.INFO_CARDS)
+
+// Centred in the space when the content fits it, as Alignment.CenterVertically
+// rounds, and at its top when the content is taller: an unbounded wrapContentHeight
+// hands the alignment a negative space then, which would centre the overflow.
+private val CentredOrTop =
+    Alignment.Vertical { size, space -> Alignment.CenterVertically.align(size, space).coerceAtLeast(0) }

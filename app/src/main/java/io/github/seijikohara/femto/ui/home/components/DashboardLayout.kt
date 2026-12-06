@@ -251,7 +251,16 @@ internal fun Density.bottomSafeFraction(
         }
     }
 
-// The lowest line a route card may end at, in the overlay box's frame. The chevron's
+// The speed readout's top edge, in the overlay box's frame: it ends [speedBottomInset]
+// above the box's bottom edge (speedOverlayBottomInset) and is [speedHeight] tall.
+internal fun speedReadoutTop(
+    overlayHeight: Dp,
+    speedBottomInset: Dp,
+    speedHeight: Dp,
+): Dp = overlayHeight - speedBottomInset - speedHeight
+
+// The lowest line a route card may end at, in the overlay box's frame, from the speed
+// readout's top edge (speedReadoutTop). The chevron's
 // centre never sits above the higher of two lines: the bottom overlays' top edge,
 // where the map raises the marker once they pass the middle, and the middle, below
 // which Marker position drops it. So the cards end a gap above the readout, or at the
@@ -259,14 +268,29 @@ internal fun Density.bottomSafeFraction(
 // chevron gets no gap of its own. Past the page's rise cap the marker stops lower,
 // under the overlays, so there the bound is a little generous.
 internal fun routeCardSpeedTop(
-    overlayHeight: Dp,
-    speedBottomInset: Dp,
-    speedHeight: Dp,
+    speedTop: Dp,
     markerMiddle: Dp,
     chevronReach: Dp,
     gap: Dp,
-): Dp =
-    (overlayHeight - speedBottomInset - speedHeight).let { speedTop ->
-        val chevronTop = minOf(speedTop - MarkerOverlayClearance, markerMiddle) - chevronReach
-        minOf(speedTop, chevronTop + gap)
+): Dp {
+    val chevronTop = minOf(speedTop - MarkerOverlayClearance, markerMiddle) - chevronReach
+    return minOf(speedTop, chevronTop + gap)
+}
+
+// The stretch of the overlay box's height, from its top, that the map control column
+// centres in. Over portrait's bottom card band, the full height would centre the column
+// under the cards, so the stretch runs from a gap below the compass, which shares the
+// column's edge, to a gap above the speed readout's top edge ([speedTop]), which rides
+// the band. Elsewhere the column has the whole height, where nothing covers its middle.
+// The stretch can come out shorter than the column, or even empty, on a short portrait
+// screen; the column then starts at its top (DashboardOverlays).
+internal fun mapControlsStretch(
+    overlayHeight: Dp,
+    layout: DashboardLayout,
+    speedTop: Dp,
+): ClosedRange<Dp> =
+    if (layout.bottomCards) {
+        layout.outerPad + MapCompassSize + layout.cardGap..speedTop - layout.cardGap
+    } else {
+        0.dp..overlayHeight
     }
