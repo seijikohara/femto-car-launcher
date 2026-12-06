@@ -34,13 +34,12 @@ import io.github.seijikohara.femto.testfixtures.FakeLocationSettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeNavigationSettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeUpdateSettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeVideoSettingsStore
+import io.github.seijikohara.femto.testfixtures.SettingsForCapture
 import io.github.seijikohara.femto.testfixtures.fakeSettingsViewModel
 import io.github.seijikohara.femto.testfixtures.mutateAllAwayFromDefault
 import io.github.seijikohara.femto.testfixtures.routingOfferedSettingsState
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
-import io.github.seijikohara.femto.ui.settings.SettingsDestinations
-import io.github.seijikohara.femto.ui.settings.SettingsScreen
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.visibleSettingsCategories
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -205,15 +204,11 @@ class ResetSettingsDialogTest {
     fun `the System row's dialog follows the categories Settings lists`() {
         var uiState by mutableStateOf(SettingsUiState.Initial)
         rule.setContent {
-            FemtoTheme {
-                SettingsScreen(
-                    uiState = uiState,
-                    onAction = { actions += it },
-                    onBack = {},
-                    destinations = SettingsDestinations.None,
-                    initialCategory = SettingsCategoryId.SYSTEM,
-                )
-            }
+            SettingsForCapture(
+                initialCategory = SettingsCategoryId.SYSTEM,
+                uiState = uiState,
+                onAction = { actions += it },
+            )
         }
 
         rule.onNodeWithText(RESET_TO_DEFAULTS).performClick()

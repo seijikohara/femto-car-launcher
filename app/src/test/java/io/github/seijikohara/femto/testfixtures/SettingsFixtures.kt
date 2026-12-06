@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.seijikohara.femto.ui.settings.RoutingDataSummary
+import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
 import io.github.seijikohara.femto.ui.settings.SettingsDestinations
 import io.github.seijikohara.femto.ui.settings.SettingsScreen
@@ -17,16 +18,20 @@ import io.github.seijikohara.femto.ui.theme.FemtoTheme
 internal fun routingOfferedSettingsState(): SettingsUiState =
     SettingsUiState.Initial.copy(routingData = RoutingDataSummary(tileCount = 0, totalBytes = 0L))
 
-/** Render the whole Settings screen for a screenshot, opened on [initialCategory], every callback a no-op. */
+/**
+ * Render the whole Settings screen opened on [initialCategory], for a screenshot or a test, every callback but
+ * [onAction] a no-op.
+ */
 @Composable
 internal fun SettingsForCapture(
     initialCategory: SettingsCategoryId?,
     darkTheme: Boolean = false,
     uiState: SettingsUiState = SettingsUiState.Initial,
+    onAction: (SettingsAction) -> Unit = {},
 ) = FemtoTheme(darkTheme = darkTheme) {
     SettingsScreen(
         uiState = uiState,
-        onAction = {},
+        onAction = onAction,
         onBack = {},
         destinations = SettingsDestinations.None,
         modifier = Modifier.fillMaxSize(),

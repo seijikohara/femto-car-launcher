@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeSettingsViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -72,13 +73,21 @@ class SettingsViewModelTrackLogTest {
             assertEquals(TrackExportState.Failed, exported.trackExport)
         }
 
+    // A summary of an export from before the clear would misdescribe the now-empty history.
     @Test
     fun `clear history delegates to the port`() =
         runTest {
+            trackLog.exportResult = 1_234L
             val vm = viewModel()
+            backgroundScope.launch { vm.uiState.collect { } }
+            vm.onAction(SettingsAction.ExportTrackLog(Uri.parse("content://test/track.gpx")))
+            advanceUntilIdle()
+            assertEquals(TrackExportState.Done(1_234L), vm.uiState.value.trackExport)
+
             vm.onAction(SettingsAction.ClearTrackHistory)
             advanceUntilIdle()
 
             assertEquals(1, trackLog.clearCalls)
+            assertEquals(TrackExportState.Idle, vm.uiState.value.trackExport)
         }
 }
