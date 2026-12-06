@@ -3,17 +3,32 @@ package io.github.seijikohara.femto.ui.home.components
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.testfixtures.RequestedWindowSizeRule
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 // DockEditMenu belongs to the status cluster alone (StatusCluster, its only
 // caller); nav buttons long-press into DockNavEditStrip instead. These tests pin
 // its orientation-aware move labels directly, without needing a long-press
 // gesture to open it first.
+@RunWith(RobolectricTestRunner::class)
 class DockEditMenuTest {
-    @get:Rule
+    // The menu opens in a popup window.
+    @get:Rule(order = 0)
+    val requestedWindowSizeRule = RequestedWindowSizeRule()
+
+    @get:Rule(order = 1)
     val rule = createComposeRule()
+
+    private val moveUpLabel = stringRes(R.string.dock_move_up)
+    private val moveDownLabel = stringRes(R.string.dock_move_down)
+    private val moveLeftLabel = stringRes(R.string.drawer_move_left)
+    private val moveRightLabel = stringRes(R.string.drawer_move_right)
 
     @Test
     fun vertical_menu_shows_move_up_and_move_down_labels() {
@@ -32,12 +47,12 @@ class DockEditMenuTest {
                 )
             }
         }
-        rule.onNodeWithText("Move up").assertIsDisplayed()
-        rule.onNodeWithText("Move down").assertIsDisplayed()
+        rule.onNodeWithText(moveUpLabel).assertIsDisplayed()
+        rule.onNodeWithText(moveDownLabel).assertIsDisplayed()
         // The horizontal labels must not leak into the vertical rail's menu — a
         // left/right arrow and label would point the wrong way on a rail dock.
-        rule.onNodeWithText("Move left").assertDoesNotExist()
-        rule.onNodeWithText("Move right").assertDoesNotExist()
+        rule.onNodeWithText(moveLeftLabel).assertDoesNotExist()
+        rule.onNodeWithText(moveRightLabel).assertDoesNotExist()
     }
 
     @Test
@@ -59,9 +74,9 @@ class DockEditMenuTest {
                 )
             }
         }
-        rule.onNodeWithText("Move left").assertIsDisplayed()
-        rule.onNodeWithText("Move right").assertIsDisplayed()
-        rule.onNodeWithText("Move up").assertDoesNotExist()
-        rule.onNodeWithText("Move down").assertDoesNotExist()
+        rule.onNodeWithText(moveLeftLabel).assertIsDisplayed()
+        rule.onNodeWithText(moveRightLabel).assertIsDisplayed()
+        rule.onNodeWithText(moveUpLabel).assertDoesNotExist()
+        rule.onNodeWithText(moveDownLabel).assertDoesNotExist()
     }
 }
