@@ -40,8 +40,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.composables.icons.lucide.Bluetooth
@@ -815,8 +819,9 @@ private fun DockNavEditTile(
 }
 
 // The edit-mode toolbar (Reset + Done) as a Popup anchored to the dock: above the
-// horizontal bar, beside the [vertical] rail, so it never widens the dock or
-// shifts the buttons. focusable=false so the drag / badges below keep receiving
+// horizontal bar, beside the [vertical] rail on the map's side
+// (RailToolbarPosition), so it never widens the dock, shifts the buttons or
+// covers a slot. focusable=false so the drag / badges below keep receiving
 // input; the back gesture also exits.
 @Composable
 private fun DockEditToolbarPopup(
@@ -824,21 +829,49 @@ private fun DockEditToolbarPopup(
     onReset: () -> Unit,
     onDone: () -> Unit,
 ) {
-    val offset =
-        with(LocalDensity.current) {
-            if (vertical) {
-                IntOffset(FemtoDimens.MinTouchTarget.roundToPx(), 0)
-            } else {
-                IntOffset(0, -(FemtoDimens.MinTouchTarget + 24.dp).roundToPx())
-            }
-        }
-    Popup(
-        alignment = if (vertical) Alignment.CenterEnd else Alignment.TopCenter,
-        offset = offset,
-        properties = PopupProperties(focusable = false),
-    ) {
-        DockEditToolbar(onReset = onReset, onDone = onDone)
+    val density = LocalDensity.current
+    val properties = PopupProperties(focusable = false)
+    val toolbar: @Composable () -> Unit = { DockEditToolbar(onReset = onReset, onDone = onDone) }
+    if (vertical) {
+        val railPosition = remember(density) { RailToolbarPosition(gap = with(density) { RailToolbarGap.roundToPx() }) }
+        Popup(popupPositionProvider = railPosition, properties = properties, content = toolbar)
+    } else {
+        Popup(
+            alignment = Alignment.TopCenter,
+            offset = IntOffset(0, -with(density) { (FemtoDimens.MinTouchTarget + 24.dp).roundToPx() }),
+            properties = properties,
+            content = toolbar,
+        )
     }
+}
+
+// The room between the rail and its edit toolbar: about what the bar's toolbar
+// keeps above the bar, so the toolbar reads as the rail's own.
+private val RailToolbarGap: Dp = 12.dp
+
+/**
+ * Place the rail's edit toolbar [gap] px off the rail's outer edge on the map's side, centred on the rail's height.
+ * The anchor is the rail, and the map lies toward the window's middle from a rail on either edge, which also holds in a
+ * right-to-left layout, where the start rail sits on the right.
+ */
+private class RailToolbarPosition(
+    private val gap: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset =
+        IntOffset(
+            x =
+                if (anchorBounds.center.x < windowSize.width / 2) {
+                    anchorBounds.right + gap
+                } else {
+                    anchorBounds.left - gap - popupContentSize.width
+                },
+            y = anchorBounds.center.y - popupContentSize.height / 2,
+        )
 }
 
 // Floating edit-mode toolbar, shown as a Popup just outside the dock so it never
