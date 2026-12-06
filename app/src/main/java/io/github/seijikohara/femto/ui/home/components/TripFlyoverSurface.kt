@@ -33,6 +33,10 @@ internal class TripFlyoverController {
     // after the theme was pushed still clears/blends with the right palette.
     private var theme: TripScenePalette? = null
 
+    // The progress push runs every frame, so a failing call would log every
+    // frame; the first failure per instance is the one worth recording.
+    private var progressFailureLogged = false
+
     var vulkanUsable: Boolean = false
         private set
 
@@ -92,7 +96,15 @@ internal class TripFlyoverController {
     }
 
     fun setProgress(progress: Float) {
-        if (handle != 0L) runCatching { TripFlyoverNative.nativeSetProgress(handle, progress) }
+        if (handle != 0L) {
+            runCatching { TripFlyoverNative.nativeSetProgress(handle, progress) }
+                .onFailure {
+                    if (!progressFailureLogged) {
+                        Log.w(FLYOVER_LOG_TAG, "flyover progress update failed", it)
+                        progressFailureLogged = true
+                    }
+                }
+        }
     }
 
     fun setTheme(palette: TripScenePalette) {
