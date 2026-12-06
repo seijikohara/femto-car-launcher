@@ -283,12 +283,16 @@ internal fun Typography.heroNumeral(weight: FontWeight = strongWeight): TextStyl
  * Return the glance metric-value style (speed-overlay trip metrics, the calendar
  * day-gutter numeral), sized at [FemtoDimens.GlanceMetricSize] (16sp — the TextMd
  * scale step, which sits on the [FemtoDimens.MinBodyTextSize] body floor) with
- * tabular figures so ticking values keep a fixed digit advance.
+ * tabular figures so ticking values keep a fixed digit advance. [lineHeight]
+ * defaults to [Typography.titleSmall]'s own; a row that shares its leading with
+ * a neighbour (the calendar gutter numeral beside the first event time) passes
+ * that leading.
  */
-internal fun Typography.glanceMetric(): TextStyle =
+internal fun Typography.glanceMetric(lineHeight: TextUnit = titleSmall.lineHeight): TextStyle =
     titleSmall.copy(
         fontSize = FemtoDimens.GlanceMetricSize,
         fontWeight = strongWeight,
+        lineHeight = lineHeight,
         fontFeatureSettings = TabularFigures,
     )
 

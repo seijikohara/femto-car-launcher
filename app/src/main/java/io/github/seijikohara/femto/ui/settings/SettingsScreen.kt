@@ -20,8 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.ScreenHeader
 import io.github.seijikohara.femto.ui.settings.components.AppearanceSection
-import io.github.seijikohara.femto.ui.settings.components.Header
 import io.github.seijikohara.femto.ui.settings.components.LocationSection
 import io.github.seijikohara.femto.ui.settings.components.MapSection
 import io.github.seijikohara.femto.ui.settings.components.NavigationSection
@@ -80,7 +81,7 @@ internal fun SettingsScreen(
                 .padding(FemtoDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Header(onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.settings_title), onBack = onBack, titleGap = 12.dp)
 
         val categories = visibleSettingsCategories(uiState)
         val entries =

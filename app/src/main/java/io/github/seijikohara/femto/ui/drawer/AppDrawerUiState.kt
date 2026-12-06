@@ -2,6 +2,8 @@ package io.github.seijikohara.femto.ui.drawer
 
 import android.content.ComponentName
 import io.github.seijikohara.femto.data.apps.AppEntry
+import io.github.seijikohara.femto.data.apps.DEFAULT_DRAWER_ICON_SIZE
+import io.github.seijikohara.femto.data.apps.DEFAULT_DRAWER_LAYOUT
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.data.apps.DrawerSettingsStore
@@ -29,8 +31,8 @@ internal data class DrawerOptions(
          */
         val Default =
             DrawerOptions(
-                layout = DrawerLayout.GRID,
-                iconSize = DrawerIconSize.MEDIUM,
+                layout = DEFAULT_DRAWER_LAYOUT,
+                iconSize = DEFAULT_DRAWER_ICON_SIZE,
                 pinned = emptyList(),
                 hidden = emptySet(),
             )

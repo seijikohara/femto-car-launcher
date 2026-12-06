@@ -15,6 +15,12 @@ import io.github.seijikohara.femto.ui.theme.unitLabel
 // suffix and the inline span, so the two treatments cannot drift apart.
 private const val UNIT_SUFFIX_ALPHA = 0.7f
 
+/** The em dash every dashboard reading shows in place of a value it does not have. */
+internal const val MISSING_VALUE = "—"
+
+/** Return this text, or [MISSING_VALUE] when it is null or blank. */
+internal fun String?.orMissing(): String = this?.takeUnless { it.isBlank() } ?: MISSING_VALUE
+
 /**
  * Dimmed, small, trailing unit glyph shared by the dashboard's measured values
  * (speed, distance, average, altitude, temperature scale, wind). Rendered in the

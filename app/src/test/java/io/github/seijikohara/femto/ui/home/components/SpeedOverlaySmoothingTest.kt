@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.ui.home.components
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class SpeedOverlaySmoothingTest {
     @Test
@@ -72,5 +73,44 @@ class SpeedOverlaySmoothingTest {
             }
         val single = speedSmoothingStep(previous = 0f, sampleMs = 30f, dtMillis = 1_000L)
         assertEquals(single, chunked, 0.01f)
+    }
+
+    // Replay [fixes] (each a fix's elapsedRealtimeNanos, or null for no fix, and its speed) through one holder, and
+    // return each displayed estimate to four decimals.
+    private fun replay(vararg fixes: Pair<Long?, Float>): List<String?> =
+        SpeedSmoothState().let { smoother ->
+            fixes.map { (nanos, sampleMs) -> smoother.advance(nanos, sampleMs)?.let { "%.4f".format(Locale.ROOT, it) } }
+        }
+
+    @Test
+    fun `a replayed older fix is skipped and the next fix counts from the newest basis`() {
+        // 350 ms is one time constant, so each such step closes 1 - 1/e of the gap to the sample. The 1.1 s fix is
+        // replayed from behind the 1.35 s basis, and the repeated 1.7 s fix has a zero dt: both hold the estimate. Had
+        // the replay re-anchored the basis, the 1.7 s fix would count 600 ms and show 19.3375.
+        assertEquals(
+            listOf("10.0000", "16.3212", "16.3212", "18.6466", "18.6466"),
+            replay(
+                1_000_000_000L to 10f,
+                1_350_000_000L to 20f,
+                1_100_000_000L to 30f,
+                1_700_000_000L to 20f,
+                1_700_000_000L to 30f,
+            ),
+        )
+    }
+
+    @Test
+    fun `no fix resets the estimate and the next fix seeds it whatever its timestamp`() {
+        // The fix after the reset sits behind the old basis, yet it seeds the estimate with its own speed and becomes
+        // the basis: the fix one time constant later closes 1 - 1/e of the gap from 20 to 10.
+        assertEquals(
+            listOf("10.0000", null, "20.0000", "13.6788"),
+            replay(
+                1_000_000_000L to 10f,
+                null to 25f,
+                500_000_000L to 20f,
+                850_000_000L to 10f,
+            ),
+        )
     }
 }

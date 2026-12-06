@@ -12,8 +12,6 @@ private const val FORECAST_DAYS = 7
 private const val HOURLY_SLICE_LENGTH = 24
 private const val NOON_HOUR = 12
 
-private const val MS_TO_KMH = 3.6
-
 /**
  * Map this Locationforecast response to the weather card's snapshot, or return
  * null when the first entry or its air temperature is missing. [zone] groups the
@@ -33,7 +31,7 @@ internal fun MetForecast.toSnapshot(
     return WeatherSnapshot(
         tempC = temp,
         code = WeatherCode.fromMetSymbol(symbol),
-        windKmh = (instant.windSpeed ?: 0.0) * MS_TO_KMH,
+        windMs = instant.windSpeed ?: 0.0,
         windDirectionDeg = instant.windFromDirection,
         humidityPercent = instant.relativeHumidity?.roundToInt(),
         precipitationProbabilityPercent = first.data.oneHourProbability(),

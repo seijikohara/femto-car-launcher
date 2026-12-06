@@ -4,10 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,15 +26,16 @@ import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.ScreenHeader
+import io.github.seijikohara.femto.ui.common.SettingRow
+import io.github.seijikohara.femto.ui.common.SettingsSubheader
 import io.github.seijikohara.femto.ui.common.SheetCard
+import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.common.fileSize
 import io.github.seijikohara.femto.ui.offlinemap.OfflineRegionsAction
 import io.github.seijikohara.femto.ui.offlinemap.RegionPickerUiState
 import io.github.seijikohara.femto.ui.offlinemap.RegionRow
-import io.github.seijikohara.femto.ui.settings.components.BackButton
-import io.github.seijikohara.femto.ui.settings.components.SettingRow
-import io.github.seijikohara.femto.ui.settings.components.SettingsSubheader
-import io.github.seijikohara.femto.ui.settings.components.TrailingIcon
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -60,11 +58,15 @@ internal fun RegionPicker(
     modifier: Modifier = Modifier,
 ) = Column(
     modifier = modifier.fillMaxSize(),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    verticalArrangement = Arrangement.spacedBy(FemtoDimens.SheetGap),
 ) {
-    PickerHeader(
+    // A long region name ends in an ellipsis inside the width the back arrow leaves, instead of being clipped.
+    ScreenHeader(
         title = (picker as? RegionPickerUiState.Level)?.parentName ?: stringResource(R.string.offline_regions_add),
         onBack = { onAction(OfflineRegionsAction.Back) },
+        titleGap = 12.dp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
     SheetCard(modifier = Modifier.weight(1f)) {
         when (picker) {
@@ -76,10 +78,10 @@ internal fun RegionPicker(
 
             RegionPickerUiState.Unavailable -> {
                 Status(text = stringResource(R.string.offline_regions_picker_unavailable)) {
-                    TextButton(
+                    DialogButton(
+                        label = stringResource(R.string.offline_regions_picker_retry),
                         onClick = { onAction(OfflineRegionsAction.RetryCatalog) },
-                        modifier = Modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-                    ) { Text(text = stringResource(R.string.offline_regions_picker_retry)) }
+                    )
                 }
             }
 
@@ -88,28 +90,6 @@ internal fun RegionPicker(
             }
         }
     }
-}
-
-@Composable
-private fun PickerHeader(
-    title: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) = Row(
-    modifier = modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    BackButton(onClick = onBack)
-    // A long region name ends in an ellipsis inside the width the back arrow leaves, instead of being clipped.
-    Text(
-        text = title,
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f),
-    )
 }
 
 // The suggestion can be a row of the same level too (a root region with a file), so each key names its role.

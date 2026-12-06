@@ -1,7 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import io.github.seijikohara.femto.data.weather.HourlyForecast
-import io.github.seijikohara.femto.data.weather.WeatherCode
 import java.time.LocalTime
 
 // Ignore trace amounts: MET reports 0.0 for dry hours and hundredths for
@@ -45,4 +44,4 @@ internal fun precipOutlookOrNull(hourly: List<HourlyForecast>): PrecipOutlook? {
 
 private fun HourlyForecast.isWet(): Boolean = (precipitationMm ?: 0.0) >= PRECIP_ONSET_MM
 
-private fun HourlyForecast.isSnow(): Boolean = code == WeatherCode.SNOW || code == WeatherCode.SNOW_SHOWERS
+private fun HourlyForecast.isSnow(): Boolean = code.isSnowfall

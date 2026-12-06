@@ -1,16 +1,14 @@
 package io.github.seijikohara.femto.ui.common
 
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.seijikohara.femto.ui.theme.FemtoDimens
 
 /**
- * A plain message with one or two actions, as the sheets over settings ask their confirmations (the Saved map regions
- * and Routing data sheets); [dismissLabel] null leaves the confirm action alone.
+ * A plain message with one or two actions, as settings and the sheets over it (Saved map regions, Routing data) ask
+ * their confirmations; [dismissLabel] null leaves the confirm action alone.
  */
 @Composable
 internal fun MessageDialog(
@@ -28,14 +26,20 @@ internal fun MessageDialog(
     dismissButton = dismissLabel?.let { { DialogButton(label = it, onClick = onDismiss) } },
 )
 
+/**
+ * A text action of a dialog or sheet, on [TextButtonTouchTarget] so the automotive touch floor holds both ways wherever
+ * a dialog offers one, a short label such as "OK" included.
+ */
 @Composable
-private fun DialogButton(
+internal fun DialogButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) = TextButton(
     onClick = onClick,
-    modifier = modifier.heightIn(min = FemtoDimens.MinTouchTarget),
+    modifier = modifier.then(TextButtonTouchTarget),
+    enabled = enabled,
 ) {
     Text(text = label)
 }

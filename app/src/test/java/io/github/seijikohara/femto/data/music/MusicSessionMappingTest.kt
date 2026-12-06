@@ -1,7 +1,10 @@
 package io.github.seijikohara.femto.data.music
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.media.session.PlaybackState
+import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.fakeMediaMetadata
 import io.github.seijikohara.femto.testfixtures.fakePlaybackState
 import org.junit.Test
@@ -38,6 +41,8 @@ private fun reconcile(
 
 @RunWith(RobolectricTestRunner::class)
 class MusicSessionMappingTest {
+    private val fallback = ApplicationProvider.getApplicationContext<Context>().getString(R.string.music_now_playing)
+
     // -- selectPrimarySession ------------------------------------------------
 
     @Test
@@ -177,7 +182,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights", displayTitle = "Display"),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertEquals("Headlights", result.title)
@@ -190,7 +195,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = " ", displayTitle = "Display"),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertEquals("Display", result.title)
@@ -203,16 +208,17 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "", displayTitle = " "),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
-        assertEquals(FALLBACK, result.title)
+        assertEquals(fallback, result.title)
     }
 
     @Test
     fun `nowPlayingOf resolves the fallback label only when needed`() {
-        // sourceLabel touches PackageManager in production, so it must stay
-        // unevaluated while a usable title exists.
+        // The fallback only matches the package name and reads a string
+        // resource (no PackageManager query); the contract still holds: it
+        // stays unevaluated while a usable title exists.
         nowPlayingOf(
             metadata = fakeMediaMetadata(title = "Headlights"),
             playbackState = null,
@@ -228,7 +234,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights"),
                 playbackState = fakePlaybackState(state),
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             ).isPlaying
 
         assertTrue(isPlayingFor(PlaybackState.STATE_PLAYING))
@@ -249,7 +255,7 @@ class MusicSessionMappingTest {
                         updateTimeMs = 42_000L,
                     ),
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertEquals(5_000L, result.positionMs)
@@ -264,7 +270,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights"),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertFalse(result.isPlaying)
@@ -286,7 +292,7 @@ class MusicSessionMappingTest {
                     ),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertEquals("The Static Drive", result.artist)
@@ -304,7 +310,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights", albumArt = art),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             ).albumArt,
         )
         assertNull(
@@ -312,7 +318,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights"),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             ).albumArt,
         )
     }
@@ -328,7 +334,7 @@ class MusicSessionMappingTest {
                         actions = PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM,
                     ),
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertTrue(result.canSeek)
@@ -349,7 +355,7 @@ class MusicSessionMappingTest {
                     actions = PlaybackState.ACTION_PLAY_PAUSE,
                 ),
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertFalse(result.canSeek)
@@ -365,7 +371,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights"),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertFalse(result.canSeek)
@@ -384,7 +390,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights", albumArt = thumb, art = full),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
             )
 
         assertEquals(4, result.albumArt?.width)
@@ -399,7 +405,7 @@ class MusicSessionMappingTest {
                 metadata = fakeMediaMetadata(title = "Headlights"),
                 playbackState = null,
                 packageName = PACKAGE,
-                fallbackTitle = { FALLBACK },
+                fallbackTitle = { fallback },
                 canShuffle = true,
                 canRepeat = true,
                 shuffleOn = true,
@@ -416,7 +422,6 @@ class MusicSessionMappingTest {
 
     private companion object {
         const val PACKAGE = "com.example.music"
-        const val FALLBACK = "Now playing"
     }
 }
 

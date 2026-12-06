@@ -36,7 +36,7 @@ import io.github.seijikohara.femto.data.fonts.FontSource
 import io.github.seijikohara.femto.data.fonts.GoogleFontFamily
 import io.github.seijikohara.femto.data.fonts.SystemFontFamily
 import io.github.seijikohara.femto.ui.common.ExpandedSearch
-import io.github.seijikohara.femto.ui.settings.components.BackButton
+import io.github.seijikohara.femto.ui.common.ScreenHeader
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -90,7 +90,7 @@ internal fun FontPickerScreen(
                 .padding(FemtoDimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Header(slot = uiState.slot, onBack = onBack)
+        ScreenHeader(title = titleFor(uiState.slot), onBack = onBack, titleGap = 12.dp)
         ExpandedSearch(
             searchBarState = searchBarState,
             textFieldState = query,
@@ -174,24 +174,6 @@ private fun SectionLabel(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = modifier.padding(horizontal = 4.dp, vertical = 4.dp),
 )
-
-@Composable
-private fun Header(
-    slot: FontSlot,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) = Row(
-    modifier = modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    BackButton(onClick = onBack)
-    Text(
-        text = titleFor(slot),
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-}
 
 @Composable
 private fun SystemRow(

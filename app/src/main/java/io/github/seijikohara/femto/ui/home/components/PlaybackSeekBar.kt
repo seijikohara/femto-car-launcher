@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +29,8 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
-import io.github.seijikohara.femto.ui.theme.progressCaption
+
+private val SeekTrackHeight = 6.dp
 
 /**
  * Draggable playback progress for the Now Playing panel, keeping the music
@@ -46,31 +46,19 @@ import io.github.seijikohara.femto.ui.theme.progressCaption
  */
 @Composable
 internal fun PlaybackSeekBar(
-    positionMs: Long,
-    durationMs: Long,
-    positionUpdateTimeMs: Long,
-    isPlaying: Boolean,
-    playbackSpeed: Float,
+    timeline: PlaybackTimeline,
     canSeek: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val livePosition by
-        rememberInterpolatedPositionMs(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            positionUpdateTimeMs = positionUpdateTimeMs,
-            isPlaying = isPlaying,
-            playbackSpeed = playbackSpeed,
-        )
+    val livePosition by rememberInterpolatedPositionMs(timeline)
+    val durationMs = timeline.durationMs
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     // A track auto-advancing mid-scrub restarts the pointerInput and cancels the
     // gesture without onDragEnd/onDragCancel; drop the stale scrub so the bar
     // resumes tracking the live position instead of freezing.
     LaunchedEffect(durationMs) { dragFraction = null }
-    val fraction =
-        dragFraction
-            ?: if (durationMs > 0L) (livePosition.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val fraction = dragFraction ?: playbackFraction(livePosition, durationMs)
     val shownMs = dragFraction?.let { seekTargetMs(it, durationMs) } ?: livePosition
     val seekLabel = stringResource(R.string.music_seek)
     val gestureModifier =
@@ -94,15 +82,15 @@ internal fun PlaybackSeekBar(
                     }
                 }.pointerInput(durationMs) {
                     detectTapGestures { offset ->
-                        onSeek(seekTargetMs(offset.x / size.width, durationMs))
+                        onSeek(seekTargetMs(fractionAt(offset.x), durationMs))
                     }
                 }.pointerInput(durationMs) {
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
-                            dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                            dragFraction = fractionAt(offset.x)
                         },
                         onHorizontalDrag = { change, _ ->
-                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                            dragFraction = fractionAt(change.position.x)
                             change.consume()
                         },
                         onDragEnd = {
@@ -120,12 +108,7 @@ internal fun PlaybackSeekBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = formatMillis(shownMs),
-            style = MaterialTheme.typography.progressCaption(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        PlaybackTimeLabel(shownMs)
         // The gesture surface is a full MinTouchTarget tall; the 6 dp visual
         // track centres inside it so the automotive tap floor holds without a
         // visually heavy bar.
@@ -137,21 +120,11 @@ internal fun PlaybackSeekBar(
                     .then(gestureModifier),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-            )
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+            ThinProgressTrack(
+                fraction = fraction,
+                height = SeekTrackHeight,
+                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                fillColor = MaterialTheme.colorScheme.primary,
             )
             if (canSeek) {
                 Box(
@@ -168,12 +141,7 @@ internal fun PlaybackSeekBar(
                 }
             }
         }
-        Text(
-            text = formatMillis(durationMs),
-            style = MaterialTheme.typography.progressCaption(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        PlaybackTimeLabel(durationMs)
     }
 }
 

@@ -1,32 +1,24 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,9 +34,12 @@ import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.data.weather.isStale
+import io.github.seijikohara.femto.ui.common.GlassConfig
+import io.github.seijikohara.femto.ui.common.GlassSurface
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.locale.fromCelsius
+import io.github.seijikohara.femto.ui.locale.degreesLabel
+import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.locale.precipitationDryThresholdMm
 import io.github.seijikohara.femto.ui.locale.precipitationUnitLabel
@@ -62,14 +57,14 @@ import io.github.seijikohara.femto.ui.theme.dashboardHeroNumber
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.lineBoxHeight
+import io.github.seijikohara.femto.ui.theme.normalWeight
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
+import java.util.Locale
 
 // The card's surface, whatever its state: the layout tests measure what the
 // state dissolve's layer hands the content against it.
@@ -101,14 +96,13 @@ internal fun WeatherCard(
     modifier: Modifier = Modifier,
     hazeState: HazeState = rememberHazeState(),
     glassConfig: GlassConfig = GlassConfig(),
-) = Surface(
+) = GlassSurface(
+    hazeState = hazeState,
+    glassConfig = glassConfig,
     // glassChrome clips to the rounded shape (keeping the ripple inside) and
     // paints the frosted-glass backdrop over the map; the maximize tap lives on
     // the whole populated card (see the Column modifier below).
-    modifier = modifier.testTag(WEATHER_CARD_TAG).glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-    shape = MaterialTheme.shapes.large,
-    color = Color.Transparent,
-    contentColor = MaterialTheme.colorScheme.onSurface,
+    modifier = modifier.testTag(WEATHER_CARD_TAG),
 ) {
     // The card dissolves between its data and its empty state, and only then: a
     // refresh stays in the data layer, whose head and metrics dissolve on their
@@ -127,59 +121,35 @@ internal fun WeatherCard(
                 if (rememberWeatherFresh(shown)) {
                     null
                 } else {
-                    stringResource(R.string.weather_as_of, asOfTimeLabel(shown.fetchedAt, is24Hour))
+                    stringResource(
+                        R.string.weather_as_of,
+                        asOfTimeLabel(shown.fetchedAt, is24Hour, LocalLocale.current.platformLocale),
+                    )
                 }
-            // clickable + an explicit contentDescription (the AlbumArt idiom in
-            // MusicCardMeta): onClickLabel alone sets only the OnClick action label, not
-            // the node's content description, so the maximize entry stays discoverable.
-            // Hoisted out of the semantics lambda, which is not @Composable. Applied to
-            // the whole card (not just the head) so tapping anywhere opens the full-screen
-            // panel; the forecast below has no other clickable children, so Compose routes
-            // a tap to this maximize click and a vertical drag to the forecast scroll.
-            val weatherExpandLabel = stringResource(R.string.weather_expand)
-            // Remembered in the data layer, which the card's dissolve keys on there
-            // being data, not on the snapshot: a refresh keeps the user's forecast
-            // scroll position, and only a pass through the empty state resets it.
-            val forecastScroll = rememberScrollState()
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight()
-                        .clickable { onExpand() }
-                        .semantics { contentDescription = weatherExpandLabel }
-                        // Compact padding/gap so head + metrics + forecast pack into the
-                        // short head-unit info-pane card.
-                        .padding(FemtoDimens.CardPaddingCompact),
-                verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
-            ) {
-                // Head and Metrics each dissolve independently on a data refresh
-                // (keyed on the whole snapshot, so a genuinely new fetch — not a
-                // per-frame value — drives the fade); kept as two separate Crossfade
-                // nodes rather than one wrapping both. Keyed on the data, they stop
-                // above the scrolling forecast, which they would otherwise recreate on
-                // every refresh (see Motion.ContentCrossfade).
-                Motion.ContentCrossfade(targetState = shown, label = "weatherHead") { current ->
-                    Head(current, temperatureUnit, asOf)
-                }
-                Motion.ContentCrossfade(targetState = shown, label = "weatherMetrics") { current ->
-                    Metrics(current, temperatureUnit, speedUnit)
-                }
-                // The hourly forecast scrolls beneath the fixed hero: weight(1f) bounds
-                // this Column to the card's leftover height so verticalScroll has a real
-                // viewport, and every hour renders — overflow scrolls rather than being
-                // dropped whole (contrast FitWholeRows, still used by the maximize panels).
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(forecastScroll),
-                    verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
-                ) {
-                    shown.hourly.chunked(FORECAST_COLUMNS).forEach { rowHours ->
-                        ForecastRow(rowHours, shown.sunrise, shown.sunset, temperatureUnit, is24Hour)
+            // In the data layer, which the card's dissolve keys on there being data,
+            // not on the snapshot: a refresh keeps the user's forecast scroll
+            // position, and only a pass through the empty state resets it.
+            ExpandableCardBody(
+                expandLabel = stringResource(R.string.weather_expand),
+                onExpand = onExpand,
+                head = {
+                    // Head and Metrics each dissolve independently on a data refresh
+                    // (keyed on the whole snapshot, so a genuinely new fetch — not a
+                    // per-frame value — drives the fade); kept as two separate Crossfade
+                    // nodes rather than one wrapping both. Keyed on the data, they stop
+                    // above the scrolling forecast, which they would otherwise recreate on
+                    // every refresh (see Motion.ContentCrossfade).
+                    Motion.ContentCrossfade(targetState = shown, label = "weatherHead") { current ->
+                        Head(current, temperatureUnit, asOf)
                     }
+                    Motion.ContentCrossfade(targetState = shown, label = "weatherMetrics") { current ->
+                        Metrics(current, temperatureUnit, speedUnit)
+                    }
+                },
+            ) {
+                // The hourly forecast scrolls beneath the fixed hero.
+                shown.hourly.chunked(FORECAST_COLUMNS).forEach { rowHours ->
+                    ForecastRow(rowHours, shown.sunrise, shown.sunset, temperatureUnit, is24Hour)
                 }
             }
         } else {
@@ -250,18 +220,17 @@ internal fun precipReading(
     return if (mm < precipitationDryThresholdMm(speedUnit)) PrecipReading.Dry else PrecipReading.Amount(mm)
 }
 
-private val AsOfFormatter12: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
-
-// "as of" needs minute precision, so it cannot reuse the forecast's hour-only
-// 12h formatter; the 24h "HH:mm" formatter already carries minutes.
+// "as of" needs minute precision, so it takes the clock's formatter rather than
+// the forecast's hour-only one.
 private fun asOfTimeLabel(
     fetchedAt: Instant,
     is24Hour: Boolean,
+    locale: Locale,
 ): String =
     fetchedAt
         .atZone(ZoneId.systemDefault())
         .toLocalTime()
-        .format(if (is24Hour) ForecastHourFormatter24 else AsOfFormatter12)
+        .format(clockTimeFormatter(is24Hour, locale))
 
 @Composable
 private fun Head(
@@ -269,7 +238,7 @@ private fun Head(
     temperatureUnit: TemperatureUnit,
     asOfLabel: String?,
 ) {
-    val tempLabel = "${temperatureUnit.fromCelsius(snapshot.tempC).roundToInt()}"
+    val tempLabel = "${temperatureUnit.displayDegrees(snapshot.tempC)}"
     val glyphs = weatherGlyphs()
     val tempStyle = MaterialTheme.typography.dashboardHeroNumber()
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -278,7 +247,7 @@ private fun Head(
         if (asOfLabel != null) {
             Text(
                 text = asOfLabel,
-                style = MaterialTheme.typography.eyebrow(fontWeight = FontWeight.Normal),
+                style = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
@@ -336,7 +305,7 @@ private fun Metrics(
     temperatureUnit: TemperatureUnit,
     speedUnit: SpeedUnit,
 ) {
-    val humidityLabel = snapshot.humidityPercent?.let { "$it%" } ?: "—"
+    val humidityLabel = snapshot.humidityPercent?.let { "$it%" } ?: MISSING_VALUE
     // Precipitation for the hour ahead. This slot used to show a "feels like"
     // temperature, but MET publishes no apparent temperature and the card simply
     // repeated the air temperature — a second reading that could never differ from
@@ -355,7 +324,7 @@ private fun Metrics(
             is PrecipReading.Chance -> "${precip.percent}%"
             is PrecipReading.Amount -> precipitationValueLabel(precip.mm, speedUnit)
             PrecipReading.Dry -> stringResource(R.string.weather_precip_none)
-            PrecipReading.Unknown -> "—"
+            PrecipReading.Unknown -> MISSING_VALUE
         }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -373,7 +342,7 @@ private fun Metrics(
         Metric(
             icon = Lucide.Wind,
             label = stringResource(R.string.weather_metric_wind),
-            value = "${windValue(snapshot.windKmh, speedUnit)}",
+            value = "${windValue(snapshot.windMs, speedUnit)}",
             modifier = Modifier.weight(1f),
             unit = windUnitLabel(speedUnit),
         )
@@ -420,7 +389,7 @@ private fun Metric(
         style =
             MaterialTheme.typography.glanceCaption(
                 base = MaterialTheme.typography.cardMeta(),
-                fontWeight = FontWeight.Normal,
+                fontWeight = MaterialTheme.typography.normalWeight,
             ),
         color = MaterialTheme.colorScheme.onSurface,
         // Glance metadata already sits below the body floor by design
@@ -491,8 +460,8 @@ private fun ForecastChip(
             // A chip gets a third of the narrow card; shrink the hour label
             // (widest as the 12-hour "12 PM" form, or under a raised font
             // scale) instead of letting the centered text clip at both edges.
-            text = forecastHourLabel(forecast.time, is24Hour),
-            style = MaterialTheme.typography.eyebrow(fontWeight = FontWeight.Normal),
+            text = forecastHourLabel(forecast.time, is24Hour, LocalLocale.current.platformLocale),
+            style = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             minFontSize = FemtoDimens.TextXs,
         )
@@ -506,11 +475,11 @@ private fun ForecastChip(
             modifier = Modifier.size(FemtoDimens.WeatherGlyphSmall),
         )
         Text(
-            text = "${temperatureUnit.fromCelsius(forecast.tempC).roundToInt()}°",
+            text = temperatureUnit.degreesLabel(forecast.tempC),
             style =
                 MaterialTheme.typography.glanceCaption(
                     base = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Normal,
+                    fontWeight = MaterialTheme.typography.normalWeight,
                     lineHeight = 15.sp,
                 ),
             color = MaterialTheme.colorScheme.onSurface,
@@ -549,7 +518,7 @@ private fun WeatherCardPreview() {
                 WeatherSnapshot(
                     tempC = 13.0,
                     code = WeatherCode.CLOUDY,
-                    windKmh = 11.0,
+                    windMs = 3.0556,
                     humidityPercent = 58,
                     uvIndex = 3.0,
                     isDay = true,

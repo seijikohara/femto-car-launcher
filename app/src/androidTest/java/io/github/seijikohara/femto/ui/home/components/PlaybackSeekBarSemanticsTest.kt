@@ -22,11 +22,14 @@ class PlaybackSeekBarSemanticsTest {
         rule.setContent {
             FemtoTheme {
                 PlaybackSeekBar(
-                    positionMs = 50_000L,
-                    durationMs = 200_000L,
-                    positionUpdateTimeMs = 0L,
-                    isPlaying = false,
-                    playbackSpeed = 1f,
+                    timeline =
+                        PlaybackTimeline(
+                            positionMs = 50_000L,
+                            durationMs = 200_000L,
+                            positionUpdateTimeMs = 0L,
+                            isPlaying = false,
+                            playbackSpeed = 1f,
+                        ),
                     canSeek = true,
                     onSeek = {},
                 )
@@ -47,11 +50,14 @@ class PlaybackSeekBarSemanticsTest {
         rule.setContent {
             FemtoTheme {
                 PlaybackSeekBar(
-                    positionMs = 0L,
-                    durationMs = 200_000L,
-                    positionUpdateTimeMs = 0L,
-                    isPlaying = false,
-                    playbackSpeed = 1f,
+                    timeline =
+                        PlaybackTimeline(
+                            positionMs = 0L,
+                            durationMs = 200_000L,
+                            positionUpdateTimeMs = 0L,
+                            isPlaying = false,
+                            playbackSpeed = 1f,
+                        ),
                     canSeek = true,
                     onSeek = { seekedToMs = it },
                 )
@@ -72,11 +78,14 @@ class PlaybackSeekBarSemanticsTest {
         rule.setContent {
             FemtoTheme {
                 PlaybackSeekBar(
-                    positionMs = 0L,
-                    durationMs = 0L,
-                    positionUpdateTimeMs = 0L,
-                    isPlaying = false,
-                    playbackSpeed = 1f,
+                    timeline =
+                        PlaybackTimeline(
+                            positionMs = 0L,
+                            durationMs = 0L,
+                            positionUpdateTimeMs = 0L,
+                            isPlaying = false,
+                            playbackSpeed = 1f,
+                        ),
                     canSeek = true,
                     onSeek = { seekCalled = true },
                 )

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.ui.settings.components.BackButton
+import io.github.seijikohara.femto.ui.common.ScreenHeader
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -74,10 +74,18 @@ private fun LicensesList(
     modifier =
         modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(FemtoDimens.SheetListPadding),
+    verticalArrangement = Arrangement.spacedBy(FemtoDimens.SheetListGap),
 ) {
-    item { Header(title = stringResource(R.string.licenses_title), onBack = onBack) }
+    item {
+        // Bounded like the detail view's header, so the two headers read alike.
+        ScreenHeader(
+            title = stringResource(R.string.licenses_title),
+            onBack = onBack,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
     item { SectionTitle(stringResource(R.string.licenses_section_libraries)) }
     when {
         uiState.libraries.isNotEmpty() -> {
@@ -121,10 +129,12 @@ private fun LicenseDetail(
         modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(FemtoDimens.SheetListPadding),
+    verticalArrangement = Arrangement.spacedBy(FemtoDimens.SheetListGap),
 ) {
-    Header(title = item.name, onBack = onBack)
+    // The library name is the title here, so a long artifact id must bound to the row instead of wrapping to 3-4
+    // lines.
+    ScreenHeader(title = item.name, onBack = onBack, maxLines = 2, overflow = TextOverflow.Ellipsis)
     item.licenseName?.let { name ->
         Text(
             text = name,
@@ -154,24 +164,6 @@ private fun LicenseDetail(
         // monospace relaxation the diagnostics log tail uses.
         style = MaterialTheme.typography.monoReference(),
         color = MaterialTheme.colorScheme.onSurface,
-    )
-}
-
-@Composable
-private fun Header(
-    title: String,
-    onBack: () -> Unit,
-) = Row(verticalAlignment = Alignment.CenterVertically) {
-    BackButton(onClick = onBack)
-    Text(
-        text = title,
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        // The detail view reuses this Header with the library name as the title, so
-        // a long artifact id must bound to the row instead of wrapping to 3-4 lines.
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f),
     )
 }
 

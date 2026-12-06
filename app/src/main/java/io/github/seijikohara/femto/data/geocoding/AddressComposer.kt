@@ -32,7 +32,7 @@ internal object AddressComposer {
                 address.province,
                 address.region,
                 address.stateDistrict,
-            ) ?: jpPrefecture(address.isoLvl4)?.also { used += it }
+            ) ?: jpPrefectureOrNull(address.isoLvl4)?.also { used += it }
         val municipality =
             firstUnused(
                 used,
@@ -95,7 +95,7 @@ internal object AddressComposer {
                 address.municipality,
             )
         val state =
-            isoSuffix(address.isoLvl4)?.also { used += it }
+            isoSuffixOrNull(address.isoLvl4)?.also { used += it }
                 ?: firstUnused(used, address.state, address.province, address.region)
 
         // Nothing meaningful to show when neither a city nor a state resolves.
@@ -119,10 +119,10 @@ internal object AddressComposer {
             .firstOrNull { !it.isNullOrBlank() && it !in used }
             ?.also { used += it }
 
-    private fun jpPrefecture(isoLvl4: String?): String? = JP_PREFECTURES[isoLvl4]
+    private fun jpPrefectureOrNull(isoLvl4: String?): String? = JP_PREFECTURES[isoLvl4]
 
     // "US-CA" -> "CA"; null when the code carries no "-" suffix.
-    private fun isoSuffix(isoLvl4: String?): String? =
+    private fun isoSuffixOrNull(isoLvl4: String?): String? =
         isoLvl4
             ?.substringAfter('-', "")
             ?.takeIf { it.isNotBlank() }

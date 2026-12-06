@@ -2,8 +2,7 @@ package io.github.seijikohara.femto.data.location
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
+import io.github.seijikohara.femto.data.common.isGranted
 
 /**
  * Lightweight checks for the runtime-grant permissions the launcher requests.
@@ -14,22 +13,14 @@ import androidx.core.content.ContextCompat
  * `ActivityResultContracts.RequestPermission()` and consult these helpers
  * before invoking the underlying API.
  */
-internal fun Context.hasFineLocationPermission(): Boolean =
-    ContextCompat.checkSelfPermission(
-        this,
-        Manifest.permission.ACCESS_FINE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
+internal fun Context.hasFineLocationPermission(): Boolean = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
 
 /**
  * A coarse-only grant (the system "Approximate" toggle) lets the launcher
  * serve location at degraded precision via the network provider, honoring the
  * manifest's `ACCESS_COARSE_LOCATION` contract when the user withholds fine.
  */
-internal fun Context.hasCoarseLocationPermission(): Boolean =
-    ContextCompat.checkSelfPermission(
-        this,
-        Manifest.permission.ACCESS_COARSE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
+internal fun Context.hasCoarseLocationPermission(): Boolean = isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
 
 /** Either grant: a coarse-only one still delivers fixes (see [hasCoarseLocationPermission]). */
 internal fun Context.hasLocationPermission(): Boolean = hasFineLocationPermission() || hasCoarseLocationPermission()

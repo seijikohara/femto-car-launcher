@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,7 +38,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
-import io.github.seijikohara.femto.ui.locale.fromCelsius
+import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -102,14 +103,15 @@ internal fun WeatherTempCurve(
     val labelColor = dimKeyColor()
     val textMeasurer = rememberTextMeasurer()
     val nowLabel = stringResource(R.string.weather_curve_now)
+    val locale = LocalLocale.current.platformLocale
     // The chart is pure Canvas — invisible to TalkBack — so a summary carries
     // its gist (the per-hour detail has no accessible equivalent by design; the
     // hero nowcast and the daily list cover the actionable facts).
     val curveSummary =
         stringResource(
             R.string.weather_curve_summary,
-            temperatureUnit.fromCelsius(geometry.tempsC.min().toDouble()).roundToInt(),
-            temperatureUnit.fromCelsius(geometry.tempsC.max().toDouble()).roundToInt(),
+            temperatureUnit.displayDegrees(geometry.tempsC.min().toDouble()),
+            temperatureUnit.displayDegrees(geometry.tempsC.max().toDouble()),
         )
 
     // One finite reveal per snapshot; anything below the STANDARD tier snaps —
@@ -247,7 +249,7 @@ internal fun WeatherTempCurve(
             // Hour labels: "Now" on the first point, then every 6 h.
             hourly.forEachIndexed { i, hour ->
                 if (i != 0 && i % LABEL_EVERY_HOURS != 0) return@forEachIndexed
-                val text = if (i == 0) nowLabel else forecastHourLabel(hour.time, is24Hour)
+                val text = if (i == 0) nowLabel else forecastHourLabel(hour.time, is24Hour, locale)
                 val measured = textMeasurer.measure(text, labelStyle)
                 // The upper clamp bound can go negative on a degenerately narrow
                 // canvas; floor it so coerceIn never sees an empty range.

@@ -8,7 +8,7 @@ import java.time.LocalTime
 internal data class WeatherSnapshot(
     val tempC: Double,
     val code: WeatherCode,
-    val windKmh: Double,
+    val windMs: Double,
     // Meteorological "from" direction in degrees (0 = from north, clockwise);
     // null when MET omits it.
     val windDirectionDeg: Double? = null,

@@ -205,6 +205,8 @@
     <string name="music_skip_previous">Skip previous</string>
     <string name="music_play_pause">Play / pause</string>
     <string name="music_skip_next">Skip next</string>
+    <!-- Name of a playing app the card does not recognise: the card's and the full-screen player's header, the title of a track without one, and %1$s of music_open_source. -->
+    <string name="music_now_playing">Now playing</string>
     <string name="music_open_source">Open %1$s</string>
     <string name="music_expand_player">Open full-screen player</string>
     <string name="music_expand_player_header">Open the full-screen player</string>

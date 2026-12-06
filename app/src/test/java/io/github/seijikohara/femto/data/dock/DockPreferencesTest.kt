@@ -210,6 +210,56 @@ class MoveWithinVisibleTest {
         assertEquals(listOf("c", "b", "a", "d"), moveWithinVisible(order, setOf("b"), "a", 1))
 }
 
+// The drag-commit counterpart of MoveWithinVisibleTest: a whole reordered visible
+// list merged back into the stored order.
+class MergeVisibleOrderTest {
+    @Test
+    fun `takes the reordered list as the order when nothing is hidden`() =
+        assertEquals(
+            listOf(DockNavId.MUSIC, DockNavId.PHONE, DockNavId.APPS),
+            mergeVisibleOrder(
+                fullOrder = listOf(DockNavId.PHONE, DockNavId.APPS, DockNavId.MUSIC),
+                hidden = emptySet(),
+                reorderedVisible = listOf(DockNavId.MUSIC, DockNavId.PHONE, DockNavId.APPS),
+            ),
+        )
+
+    @Test
+    fun `hidden ids keep their stored places while the visible ids take the new order`() =
+        assertEquals(
+            listOf(DockNavId.BROWSER, DockNavId.APPS, DockNavId.MUSIC, DockNavId.NAVIGATION, DockNavId.PHONE),
+            mergeVisibleOrder(
+                fullOrder = listOf(
+                    DockNavId.PHONE,
+                    DockNavId.APPS,
+                    DockNavId.MUSIC,
+                    DockNavId.NAVIGATION,
+                    DockNavId.BROWSER,
+                ),
+                hidden = setOf(DockNavId.APPS, DockNavId.NAVIGATION),
+                reorderedVisible = listOf(DockNavId.BROWSER, DockNavId.MUSIC, DockNavId.PHONE),
+            ),
+        )
+
+    @Test
+    fun `a hidden id missing from the stored order takes no slot`() =
+        assertEquals(
+            listOf(DockNavId.MUSIC, DockNavId.APPS, DockNavId.PHONE),
+            mergeVisibleOrder(
+                fullOrder = listOf(DockNavId.PHONE, DockNavId.APPS, DockNavId.MUSIC),
+                hidden = setOf(DockNavId.APPS, DockNavId.SETTINGS),
+                reorderedVisible = listOf(DockNavId.MUSIC, DockNavId.PHONE),
+            ),
+        )
+
+    @Test
+    fun `an empty order merges to an empty order`() =
+        assertEquals(
+            emptyList(),
+            mergeVisibleOrder(fullOrder = emptyList(), hidden = emptySet(), reorderedVisible = emptyList()),
+        )
+}
+
 class ResolveDockOrderTest {
     @Test
     fun `returns every enum entry in its declared order when nothing is persisted`() =

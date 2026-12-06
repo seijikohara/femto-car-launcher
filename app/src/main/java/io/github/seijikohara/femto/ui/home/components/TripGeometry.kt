@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.ui.home.components
 
 import io.github.seijikohara.femto.data.location.MAX_GAP_SECONDS
 import io.github.seijikohara.femto.data.location.TrackPointEntity
+import io.github.seijikohara.femto.data.location.isTrackGap
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -176,11 +177,10 @@ internal class TripGeometry private constructor(
         // Split into continuous strips wherever the wall-clock gap exceeds the
         // trip math's gap window (the same threshold GpxWriter splits <trkseg> on).
         private fun segmentsOf(points: List<TrackPointEntity>): List<IntRange> {
-            val gapMs = (MAX_GAP_SECONDS * 1_000).toLong()
             val ranges = mutableListOf<IntRange>()
             var start = 0
             for (i in 1 until points.size) {
-                if (points[i].timeMs - points[i - 1].timeMs > gapMs) {
+                if (isTrackGap(points[i - 1].timeMs, points[i].timeMs)) {
                     if (i - 1 > start) ranges += start..(i - 1)
                     start = i
                 }

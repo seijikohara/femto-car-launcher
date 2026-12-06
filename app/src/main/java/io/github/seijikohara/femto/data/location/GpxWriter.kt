@@ -4,10 +4,6 @@ import java.io.Writer
 import java.math.BigDecimal
 import java.time.Instant
 
-// The exporter reuses the trip math's gap window: a drought longer than this
-// splits a <trkseg> (the track verifiably has a hole there).
-private val SegmentGapMs = (MAX_GAP_SECONDS * 1_000).toLong()
-
 /**
  * Streaming GPX 1.0 serializer for recorded track points.
  *
@@ -69,7 +65,7 @@ internal class GpxWriter(
         out.write("    </trkseg>\n    <trkseg>\n")
     }
 
-    private fun exceedsSegmentGap(timeMs: Long): Boolean = lastTimeMs?.let { timeMs - it > SegmentGapMs } ?: false
+    private fun exceedsSegmentGap(timeMs: Long): Boolean = lastTimeMs?.let { isTrackGap(it, timeMs) } ?: false
 
     private fun closeTrackIfOpen() {
         if (openTripId == null) return

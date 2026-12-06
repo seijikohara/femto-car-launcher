@@ -1,8 +1,56 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+
+/**
+ * The top row beside the clock and the line below it, on the side opposite the cards, in the overlay box's frame: the
+ * one description both the video window and the route cards are placed in, so the turn card and the window are decided
+ * ([turnCardAndWindow]) against the same row. [start] clears the compass and control column, [topRowRoom] is the top
+ * row's width beside the clock before an element's own cap, and [belowClockRoom] is the map area's width past [start].
+ */
+internal data class MapCornerRow(
+    val start: Dp,
+    val topRowRoom: Dp,
+    val topRowTop: Dp,
+    val belowClockTop: Dp,
+    val belowClockRoom: Dp,
+    val mapAreaWidth: Dp,
+)
+
+// Each expression keeps its operand order: Dp arithmetic is floating point, and
+// a reordered sum can round differently and flip a `<=` decision by a pixel.
+internal fun mapCornerRow(
+    overlayWidth: Dp,
+    mapAreaWidth: Dp,
+    outerPad: Dp,
+    gap: Dp,
+    clockInset: Dp,
+    clockSize: DpSize,
+): MapCornerRow {
+    val start = mapControlsClearance(outerPad, gap)
+    return MapCornerRow(
+        start = start,
+        topRowRoom = overlayWidth - clockInset - clockSize.width - gap - start,
+        topRowTop = outerPad,
+        belowClockTop = outerPad + maxOf(clockSize.height, MapCompassSize) + gap,
+        belowClockRoom = mapAreaWidth - start - outerPad,
+        mapAreaWidth = mapAreaWidth,
+    )
+}
+
+/** Return the top corner on the side opposite the cards, where the compass, the video window and the route cards sit. */
+internal fun oppositeTopCorner(mirror: Boolean): Alignment = if (mirror) Alignment.TopEnd else Alignment.TopStart
+
+/** Return [start] and [top] as insets from [oppositeTopCorner]. */
+internal fun cornerInsets(
+    mirror: Boolean,
+    start: Dp,
+    top: Dp,
+): PaddingValues = if (mirror) PaddingValues(end = start, top = top) else PaddingValues(start = start, top = top)
 
 // Where the video window sits, as insets from the top corner on the side
 // opposite the cards, and how wide it is.
@@ -10,7 +58,9 @@ internal data class VideoWindowPlacement(
     val start: Dp,
     val top: Dp,
     val width: Dp,
-)
+) {
+    fun insets(mirror: Boolean): PaddingValues = cornerInsets(mirror, start, top)
+}
 
 // The window clears the outer column the compass and the map control column
 // share, so neither is covered whatever the height. It is about a third of the
@@ -23,23 +73,13 @@ internal data class VideoWindowPlacement(
 // bottom and of the self-marker, which the map places below centre or, where
 // the bottom overlays pass the middle, just above the readout
 // (VideoWindowLayoutTest checks it on every geometry).
-internal fun videoWindowPlacement(
-    overlayWidth: Dp,
-    mapAreaWidth: Dp,
-    outerPad: Dp,
-    gap: Dp,
-    clockInset: Dp,
-    clockWidth: Dp,
-    clockHeight: Dp,
-): VideoWindowPlacement {
-    val start = mapControlsClearance(outerPad, gap)
+internal fun videoWindowPlacement(row: MapCornerRow): VideoWindowPlacement {
     val width =
-        (mapAreaWidth * VIDEO_WINDOW_WIDTH_FRACTION)
+        (row.mapAreaWidth * VIDEO_WINDOW_WIDTH_FRACTION)
             .coerceIn(VideoWindowMinWidth, VideoWindowMaxWidth)
-            .coerceAtMost(mapAreaWidth - start - outerPad)
-    val topRowRoom = overlayWidth - clockInset - clockWidth - gap - start
-    val top = if (width <= topRowRoom) outerPad else outerPad + maxOf(clockHeight, MapCompassSize) + gap
-    return VideoWindowPlacement(start = start, top = top, width = width)
+            .coerceAtMost(row.belowClockRoom)
+    val top = if (width <= row.topRowRoom) row.topRowTop else row.belowClockTop
+    return VideoWindowPlacement(start = row.start, top = top, width = width)
 }
 
 // The video window's width as a share of the map area, and its bounds.
@@ -64,8 +104,7 @@ internal data class RouteCardPlacement(
     val width: Dp,
     val maxHeight: Dp,
 ) {
-    fun insets(mirror: Boolean): PaddingValues =
-        if (mirror) PaddingValues(end = start, top = top) else PaddingValues(start = start, top = top)
+    fun insets(mirror: Boolean): PaddingValues = cornerInsets(mirror, start, top)
 }
 
 // The two places a route card may take, both starting past the compass and
@@ -92,33 +131,24 @@ internal data class RouteCardSlots(
 // [speedTop] is the speed readout's top edge, from the top of the overlay box;
 // each slot is [cardMaxWidth] wide at most.
 internal fun routeCardSlots(
-    overlayWidth: Dp,
-    mapAreaWidth: Dp,
-    outerPad: Dp,
-    gap: Dp,
-    clockInset: Dp,
-    clockWidth: Dp,
-    clockHeight: Dp,
+    row: MapCornerRow,
     speedTop: Dp,
+    gap: Dp,
     cardMaxWidth: Dp,
 ): RouteCardSlots {
-    val start = mapControlsClearance(outerPad, gap)
-    val topRowRoom = overlayWidth - clockInset - clockWidth - gap - start
-
     fun slot(
         top: Dp,
         room: Dp,
     ) = RouteCardPlacement(
-        start = start,
+        start = row.start,
         top = top,
         width = room.coerceIn(0.dp, cardMaxWidth),
         maxHeight = (speedTop - gap - top).coerceAtLeast(0.dp),
     )
     return RouteCardSlots(
-        topRow = slot(top = outerPad, room = topRowRoom),
-        belowClock =
-            slot(top = outerPad + maxOf(clockHeight, MapCompassSize) + gap, room = mapAreaWidth - start - outerPad),
-        topRowRoom = topRowRoom,
+        topRow = slot(top = row.topRowTop, room = row.topRowRoom),
+        belowClock = slot(top = row.belowClockTop, room = row.belowClockRoom),
+        topRowRoom = row.topRowRoom,
     )
 }
 

@@ -369,7 +369,7 @@ internal class FakeDisplaySettingsStore(
             }
 
             else -> {
-                this
+                error("FakeDisplaySettingsStore has no reset mapping for $key")
             }
         }
 }

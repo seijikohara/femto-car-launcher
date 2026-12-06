@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButtonDefaults
@@ -61,11 +59,14 @@ import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.common.dateTimeText
+import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.distanceLabel
-import io.github.seijikohara.femto.ui.locale.fromMetersPerSecond
 import io.github.seijikohara.femto.ui.locale.label
-import io.github.seijikohara.femto.ui.locale.tripDistanceFromMeters
+import io.github.seijikohara.femto.ui.locale.odometerText
+import io.github.seijikohara.femto.ui.locale.speedValue
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.eyebrow
@@ -166,7 +167,7 @@ internal fun TripPanel(
     // maximize panel's Surface root.
     Surface(
         modifier = modifier.fillMaxSize(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         color = Color.Transparent,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -325,14 +326,7 @@ private fun TripChip(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val label =
-        remember(trip.startMs) {
-            DateUtils.formatDateTime(
-                context,
-                trip.startMs,
-                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
-            )
-        }
+    val label = remember(trip.startMs) { dateTimeText(context, trip.startMs) }
     // Translucent fills and no border or elevation: nothing opaque over the
     // flyover (issue #427).
     FilterChip(
@@ -357,7 +351,7 @@ private fun TripChip(
         // Hold the automotive tap floor even though the chip's content is
         // shorter (AGENTS.md#automotive-overrides).
         modifier = modifier.heightIn(min = FemtoDimens.MinTouchTarget),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         colors =
             FilterChipDefaults.filterChipColors(
                 containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = HUD_FILL_ALPHA),
@@ -381,7 +375,7 @@ private fun TripStatsRow(
 ) {
     StatCell(
         label = stringResource(R.string.speed_metric_distance),
-        value = "%.1f".format(speedUnit.tripDistanceFromMeters(stats.distanceMeters)),
+        value = speedUnit.odometerText(stats.distanceMeters),
         unit = speedUnit.distanceLabel(),
     )
     StatCell(
@@ -391,7 +385,7 @@ private fun TripStatsRow(
     )
     StatCell(
         label = stringResource(R.string.trip_viz_max_speed),
-        value = "${speedUnit.fromMetersPerSecond(stats.maxSpeedMps).roundToInt()}",
+        value = "${speedUnit.speedValue(stats.maxSpeedMps)}",
         unit = speedUnit.label(),
     )
     if (stats.hasAltitude) {
@@ -406,18 +400,32 @@ private fun TripStatsRow(
                     stats.minAltitudeM.roundToInt(),
                     stats.maxAltitudeM.roundToInt(),
                 ),
-            unit = "m",
+            unit = ALTITUDE_UNIT,
         )
     }
+}
+
+/** A trip's length split into whole hours, minutes and seconds, as the duration cell reads it. */
+internal data class TripDuration(
+    val hours: Int,
+    val minutes: Int,
+    val seconds: Int,
+)
+
+/** Split [millis] into a [TripDuration], dropping the leftover milliseconds; a negative length reads as zero. */
+internal fun tripDurationOf(millis: Long): TripDuration {
+    val totalSeconds = (millis / 1000).coerceAtLeast(0)
+    return TripDuration(
+        hours = (totalSeconds / 3600).toInt(),
+        minutes = ((totalSeconds % 3600) / 60).toInt(),
+        seconds = (totalSeconds % 60).toInt(),
+    )
 }
 
 // Locale-aware duration through string resources rather than baked-in "h/m/s".
 @Composable
 private fun formatDuration(millis: Long): String {
-    val totalSeconds = (millis / 1000).coerceAtLeast(0)
-    val hours = (totalSeconds / 3600).toInt()
-    val minutes = ((totalSeconds % 3600) / 60).toInt()
-    val seconds = (totalSeconds % 60).toInt()
+    val (hours, minutes, seconds) = tripDurationOf(millis)
     return when {
         hours > 0 -> stringResource(R.string.trip_viz_duration_hm, hours, minutes)
         minutes > 0 -> stringResource(R.string.trip_viz_duration_ms, minutes, seconds)
@@ -499,12 +507,12 @@ private fun FlyoverScrubBar(
                         true
                     }
                 }.pointerInput(Unit) {
-                    detectTapGestures { offset -> onScrub((offset.x / size.width).coerceIn(0f, 1f)) }
+                    detectTapGestures { offset -> onScrub(fractionAt(offset.x)) }
                 }.pointerInput(Unit) {
                     detectHorizontalDragGestures(
-                        onDragStart = { offset -> drag = (offset.x / size.width).coerceIn(0f, 1f) },
+                        onDragStart = { offset -> drag = fractionAt(offset.x) },
                         onHorizontalDrag = { change, _ ->
-                            val f = (change.position.x / size.width).coerceIn(0f, 1f)
+                            val f = fractionAt(change.position.x)
                             drag = f
                             onScrub(f)
                             change.consume()
@@ -515,24 +523,16 @@ private fun FlyoverScrubBar(
                 },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth(shown)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+        ThinProgressTrack(
+            fraction = shown,
+            height = ScrubTrackHeight,
+            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+            fillColor = MaterialTheme.colorScheme.primary,
         )
     }
 }
+
+private val ScrubTrackHeight = 4.dp
 
 @Composable
 private fun GlassCircleButton(

@@ -7,18 +7,13 @@ import android.os.SystemClock
 import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,8 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,19 +40,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.webkit.WebViewAssetLoader
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.BuildConfig
-import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.map.MapRuntimeSignals
 import io.github.seijikohara.femto.data.routing.OnLinePoint
 import io.github.seijikohara.femto.data.routing.RoutePoint
-import io.github.seijikohara.femto.ui.theme.FemtoIcon
-import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.LocalFemtoDarkTheme
-import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -498,8 +485,16 @@ internal fun WebMapView(
                         customStyleActive = customStyleUrl.isNotBlank(),
                         fatalDetail = pageFatal,
                     )
+                // A failed LIVE-map state (repeated renderer deaths on screen, or a fatal
+                // bridge event): a static notice pointing back at the Settings Map section
+                // until the map comes back — through a retry, a corrected setting, or,
+                // after a renderer give-up, a return to the launcher once its settle
+                // period has passed. Deliberately NOT an automatic fallback to another
+                // backend — an earlier auto-downgrade misfired on healthy devices and
+                // silently overrode the user's chosen backend, so the user stays in
+                // control here.
                 ExposedMapRegion(mapConfig = mapConfig) {
-                    LiveMapNotice(
+                    MapNotice(
                         titleRes = notice.title,
                         hintRes = notice.hint,
                         // Why it failed is debugging detail, not driver-facing content.
@@ -896,55 +891,6 @@ internal fun WebMapView(
     }
 }
 
-// A failed LIVE-map state (repeated renderer deaths on screen, or a fatal bridge
-// event): a static notice pointing back at the Settings Map section until the
-// map comes back — through a retry, a corrected setting, or, after a renderer
-// give-up, a return to the launcher once its settle period has passed.
-// Deliberately NOT an automatic fallback to another backend — an earlier
-// auto-downgrade misfired on healthy devices and silently overrode the user's
-// chosen backend, so the user stays in control here.
-@Composable
-private fun LiveMapNotice(
-    @StringRes titleRes: Int,
-    @StringRes hintRes: Int,
-    reason: String?,
-    modifier: Modifier = Modifier,
-) = Column(
-    modifier = modifier.padding(32.dp),
-    verticalArrangement = Arrangement.Center,
-    horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    FemtoIcon(
-        imageVector = Lucide.MapPinOff,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(40.dp),
-    )
-    Text(
-        text = stringResource(titleRes),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-    Text(
-        text = stringResource(hintRes),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(top = 4.dp),
-    )
-    if (reason != null) {
-        Text(
-            text = reason,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-}
-
 // The position updateCamera centres the map and the vehicle on: the point of the
 // route line the vehicle drives along ([vehiclePosition], which the dashboard
 // hands over only on a route the map draws, with the setting on and the fix
@@ -962,18 +908,6 @@ internal fun cameraKey(
     fix: RoutePoint,
     vehiclePosition: OnLinePoint?,
 ): Any = vehiclePosition ?: fix
-
-@PreviewLightDark
-@Composable
-private fun LiveMapNoticePreview() {
-    FemtoTheme {
-        LiveMapNotice(
-            titleRes = R.string.map_live_renderer_gone,
-            hintRes = R.string.map_live_renderer_gone_hint,
-            reason = "renderer crashed",
-        )
-    }
-}
 
 internal const val TAG = "WebMapView"
 

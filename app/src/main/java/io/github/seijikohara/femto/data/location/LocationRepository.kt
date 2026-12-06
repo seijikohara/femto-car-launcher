@@ -2,13 +2,15 @@
 
 package io.github.seijikohara.femto.data.location
 
-import android.annotation.SuppressLint
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
@@ -19,7 +21,6 @@ import io.github.seijikohara.femto.data.system.SystemStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
@@ -43,9 +44,10 @@ internal class LocationRepository(
     // User-tunable request parameters (see [LocationSettings]); a change while
     // collectors are live tears down and re-registers the platform listener.
     private val settings: Flow<LocationSettings>,
-    // Repository-scoped scope owns the single shared GPS subscription. The default keeps
-    // production wiring trivial; tests inject their own scope to drive shareIn deterministically.
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    // Owns the single shared GPS subscription. LocationGraph passes its own process-lifetime
+    // scope, so the whole location pipeline runs in one scope; tests inject theirs to drive
+    // shareIn deterministically.
+    private val scope: CoroutineScope,
     // Boot clock the recency baseline is judged against, injected for the same reason as the
     // scope: Robolectric's SystemClock starts at zero, so tests would otherwise be unable to
     // place a fix's stamp on either side of "now".
@@ -77,9 +79,23 @@ internal class LocationRepository(
     // so a location source that stays silent until the first live fix starves the whole
     // dashboard into its Initial state — no cards, music stuck on the connect CTA, map
     // unavailable (reproduced on-device against 6cc0bf71).
-    @SuppressLint("MissingPermission") // Caller checks fine or coarse location before subscribing.
     private fun rawLocationFlow(settings: LocationSettings): Flow<Location?> =
         callbackFlow {
+            // Callers subscribe without a grant check, so the flow holds its own. The check
+            // stays inline (not hasLocationPermission()) because Android Lint's
+            // MissingPermission only sees a checkSelfPermission in the same function. With no
+            // grant the flow sends the no-fix signal and idles; a grant landing later fires
+            // SystemPermissionSignals.refreshes, which re-runs this flow.
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                Log.w(TAG, "location updates skipped: neither fine nor coarse location granted")
+                trySend(null)
+                awaitClose { }
+                return@callbackFlow
+            }
             // One listener shared across both registrations; each fix is forwarded verbatim.
             val listener = LocationListenerCompat { location -> trySend(location) }
             var seeded = false
@@ -155,9 +171,11 @@ internal class LocationRepository(
     //
     // combine adds [SystemPermissionSignals.refreshes] as a second trigger: a location
     // grant landing while the launcher stays foreground fires it (MainActivity's
-    // permission-launcher callback feeds it), re-running rawLocationFlow so the
-    // per-provider registration that a denied-at-start SecurityException killed is
-    // retried. onStart(Unit) seeds the first registration; the pair is deliberately
+    // permission-launcher callback feeds it), re-running rawLocationFlow so a flow that
+    // started without a grant registers now. With no grant, rawLocationFlow checks first,
+    // logs one warn line and emits the no-fix signal; the per-provider runCatching stays
+    // for a provider that throws, such as GPS under a coarse-only grant. onStart(Unit)
+    // seeds the first registration; the pair is deliberately
     // not distinctUntilChanged'd so a same-settings refresh still re-registers.
     private val shared: SharedFlow<Location?> =
         combine(

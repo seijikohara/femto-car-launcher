@@ -35,11 +35,13 @@ import com.composables.icons.lucide.Search
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.voice.VoiceState
+import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.destination.DESTINATION_QUERY_TEST_TAG
 import io.github.seijikohara.femto.ui.destination.DestinationAction
 import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.LastFix
-import io.github.seijikohara.femto.ui.home.components.PanelIconButton
+import io.github.seijikohara.femto.ui.destination.StatusMessage
+import io.github.seijikohara.femto.ui.destination.statusMessageOrNull
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.drawerBody
@@ -98,31 +100,14 @@ internal fun DestinationEntry(
             MicButton(listening = uiState.voice is VoiceState.Listening, onClick = onMicTap)
         }
     }
-    StatusLine(
-        voice = uiState.voice,
-        typingAllowed = uiState.typingAllowed,
-        handOffAvailable = uiState.handOffAvailable,
-        receivedUnreadable = uiState.receivedUnreadable,
-    )
+    StatusLine(message = uiState.statusMessageOrNull())
     val queryTarget = PlaceTarget.Query(query)
     // One action to a row: side by side, half a row cuts "Open in maps app" at
     // the body text floor on a head unit and on a phone.
-    Button(
-        onClick = navigate,
-        enabled = canNavigate,
-        modifier = Modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
-    ) {
-        ButtonLabel(icon = Lucide.ExternalLink, text = stringResource(R.string.destination_navigate))
-    }
+    HandOffButton(enabled = canNavigate, onClick = navigate)
     // Needs no app to hand off to: the route is drawn on the launcher's own map.
     if (uiState.canRoute(queryTarget)) {
-        FilledTonalButton(
-            onClick = { onRoute(queryTarget) },
-            enabled = query.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
-        ) {
-            ButtonLabel(icon = Lucide.Route, text = stringResource(R.string.destination_route))
-        }
+        RouteButton(onClick = { onRoute(queryTarget) }, enabled = query.isNotEmpty())
     }
     // Shown wherever routing is, not only under Show route: without a geocoder the
     // saved points still route, under these conditions.
@@ -150,45 +135,37 @@ internal fun DestinationEntry(
     }
 }
 
-// One line under the field: the voice step (live transcript or failure), else
-// a received place that could not be read, else the missing hand-off app, else
-// the motion gate's explanation while moving; nothing when idle. The unreadable
-// place answers what the driver just did in another app, so it comes first. The
-// missing app outranks the motion line, whose promise that saved places work now
-// would not hold.
+// The line under the field that statusMessageOrNull picks; nothing when idle.
 @Composable
-private fun StatusLine(
-    voice: VoiceState,
-    typingAllowed: Boolean,
-    handOffAvailable: Boolean,
-    receivedUnreadable: Boolean,
+internal fun StatusLine(
+    message: StatusMessage?,
     modifier: Modifier = Modifier,
 ) {
     val text =
-        when {
-            voice is VoiceState.Listening -> {
-                listOf(stringResource(R.string.assistant_voice_listening), voice.partial)
+        when (message) {
+            is StatusMessage.Voice -> {
+                listOf(stringResource(R.string.assistant_voice_listening), message.partial)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
             }
 
-            voice is VoiceState.Failed -> {
-                stringResource(voice.messageRes)
+            is StatusMessage.VoiceFailed -> {
+                stringResource(message.messageRes)
             }
 
-            receivedUnreadable -> {
+            StatusMessage.ReceivedUnreadable -> {
                 stringResource(R.string.destination_received_unreadable)
             }
 
-            !handOffAvailable -> {
+            StatusMessage.NoHandler -> {
                 stringResource(R.string.destination_no_handler)
             }
 
-            !typingAllowed -> {
+            StatusMessage.MovingHint -> {
                 stringResource(R.string.destination_moving_hint)
             }
 
-            else -> {
+            null -> {
                 null
             }
         }
@@ -200,6 +177,34 @@ private fun StatusLine(
             modifier = modifier,
         )
     }
+}
+
+// Open in maps app across the entry's width, for the search entry and the picked point alike.
+@Composable
+internal fun HandOffButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = Button(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
+) {
+    ButtonLabel(icon = Lucide.ExternalLink, text = stringResource(R.string.destination_navigate))
+}
+
+// Show route under Open in maps app. The picked point's is always enabled: a point needs no text to route to.
+@Composable
+internal fun RouteButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) = FilledTonalButton(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
+) {
+    ButtonLabel(icon = Lucide.Route, text = stringResource(R.string.destination_route))
 }
 
 @Composable

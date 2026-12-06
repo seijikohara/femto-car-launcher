@@ -22,12 +22,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import dev.chrisbanes.haze.HazeState
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.places.ReceivedPlace
-import io.github.seijikohara.femto.data.routing.RerouteStatus
-import io.github.seijikohara.femto.data.routing.RouteRowTime
+import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -128,7 +128,7 @@ internal fun DashboardOverlays(
             visible = mapShown,
             modifier =
                 Modifier
-                    .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
+                    .align(oppositeTopCorner(mirror))
                     .padding(layout.outerPad)
                     .routeOverviewPart(overviewBounds.takeIf { mapShown }, RouteOverviewPart.COMPASS),
         ) {
@@ -234,11 +234,9 @@ internal fun DashboardOverlays(
                 hazeState = hazeState,
                 glassConfig = glassConfig,
                 onExpand = { panelsState.open(DashboardPanel.TRIP) },
-                route = uiState.activeRoute?.progress,
-                reroute = uiState.activeRoute?.reroute ?: RerouteStatus.NONE,
+                route = uiState.activeRoute,
                 onClearRoute = { onAction(HomeAction.ClearRoute) },
                 clock = clock,
-                routeTime = uiState.activeRoute?.rowTime ?: RouteRowTime.ARRIVAL,
                 modifier =
                     Modifier
                         .onSizeChanged { onSpeedHeightChange(it.height) }
@@ -249,7 +247,9 @@ internal fun DashboardOverlays(
 
         // The info cards step aside for the route overview (infoCardsAside)
         // through Presence, which takes away their drawing and, once they have
-        // faded, their nodes, so they take no touch while they are away. Nothing
+        // faded, their nodes, so they take no touch once they are away; during
+        // the fade their controls still act, as every leaving element's do but
+        // the speed readout's route group (consumePointerInput). Nothing
         // placed relative to them moves: the clock, the speed readout, the route
         // cards and the map's safe area all read landscapeCards, bottomCards and
         // the sizes DashboardScaffold computes, never whether the cards are
@@ -325,17 +325,22 @@ internal fun DashboardOverlays(
         // Where a route card goes between [cardMinWidth] and [cardMaxWidth]
         // (routeCardPlacement), from the overlays it keeps clear of.
         val density = LocalDensity.current
-
-        fun routeCardSlots(cardMaxWidth: Dp): RouteCardSlots =
+        val cornerRow =
             with(density) {
-                routeCardSlots(
+                mapCornerRow(
                     overlayWidth = maxWidth,
                     mapAreaWidth = if (layout.landscapeCards) maxWidth - layout.floatingCardWidth else maxWidth,
                     outerPad = layout.outerPad,
                     gap = layout.cardGap,
                     clockInset = layout.clockInset,
-                    clockWidth = clockSize.width.toDp(),
-                    clockHeight = clockSize.height.toDp(),
+                    clockSize = DpSize(clockSize.width.toDp(), clockSize.height.toDp()),
+                )
+            }
+
+        fun routeCardSlots(cardMaxWidth: Dp): RouteCardSlots =
+            with(density) {
+                routeCardSlots(
+                    row = cornerRow,
                     speedTop =
                         routeCardSpeedTop(
                             overlayHeight = maxHeight,
@@ -345,6 +350,7 @@ internal fun DashboardOverlays(
                             chevronReach = chevronReach,
                             gap = layout.cardGap,
                         ),
+                    gap = layout.cardGap,
                     cardMaxWidth = cardMaxWidth,
                 )
             }
@@ -360,17 +366,7 @@ internal fun DashboardOverlays(
         // draws the picture.
         val videoPlacement =
             if (video.state.windowEnabled && !panelsState.isOpen(DashboardPanel.VIDEO)) {
-                with(density) {
-                    videoWindowPlacement(
-                        overlayWidth = maxWidth,
-                        mapAreaWidth = if (layout.landscapeCards) maxWidth - layout.floatingCardWidth else maxWidth,
-                        outerPad = layout.outerPad,
-                        gap = layout.cardGap,
-                        clockInset = layout.clockInset,
-                        clockWidth = clockSize.width.toDp(),
-                        clockHeight = clockSize.height.toDp(),
-                    )
-                }
+                videoWindowPlacement(cornerRow)
             } else {
                 null
             }
@@ -413,28 +409,21 @@ internal fun DashboardOverlays(
         // its exit ends, so it is then out of the semantics tree and takes no
         // taps.
         val shownWindow = videoPlacement?.takeIf { turnLayout.windowShown }
-        val lastWindow = Motion.rememberLastNonNull(shownWindow)
         if (turnLayoutDecided) {
-            Motion.Presence(
-                visible = shownWindow != null,
-                modifier =
-                    lastWindow?.let { placement ->
-                        Modifier
-                            .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                            .padding(
-                                if (mirror) {
-                                    PaddingValues(end = placement.start, top = placement.top)
-                                } else {
-                                    PaddingValues(start = placement.start, top = placement.top)
-                                },
-                            ).width(placement.width)
-                            // Outside the fade's scale, and only while the window
-                            // shows: a leaving window covers nothing.
-                            .routeOverviewPart(
-                                overviewBounds.takeIf { shownWindow != null },
-                                RouteOverviewPart.VIDEO_WINDOW,
-                            )
-                    } ?: Modifier,
+            Motion.PresenceOf(
+                value = shownWindow,
+                placement = { window, leaving ->
+                    Modifier
+                        .align(oppositeTopCorner(mirror))
+                        .padding(window.insets(mirror))
+                        .width(window.width)
+                        // Outside the fade's scale, and only while the window
+                        // shows: a leaving window covers nothing.
+                        .routeOverviewPart(
+                            overviewBounds.takeIf { !leaving },
+                            RouteOverviewPart.VIDEO_WINDOW,
+                        )
+                },
             ) {
                 VideoWindow(
                     state = lastVideo,
@@ -457,60 +446,52 @@ internal fun DashboardOverlays(
             uiState.activeRoute?.choice?.let { choice ->
                 choice to routeCardPlacementFor(RouteChoiceCardMinWidth, RouteChoiceCardMaxWidth)
             }
-        val lastChoice = Motion.rememberLastNonNull(shownChoice)
-        Motion.Presence(
-            visible = shownChoice != null,
-            modifier =
-                lastChoice?.let { (_, placement) ->
-                    Modifier
-                        .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                        .padding(placement.insets(mirror))
-                        .width(placement.width)
-                        .heightIn(max = placement.maxHeight)
-                        // Outside the fade's scale, so the card's settled place.
-                        .routeOverviewPart(
-                            overviewBounds.takeIf { shownChoice != null },
-                            RouteOverviewPart.ROUTE_CHOICE,
-                        )
-                } ?: Modifier,
-        ) {
-            lastChoice?.let { (choice, _) ->
-                RouteChoiceCard(
-                    choice = choice,
-                    speedUnit = speedUnit,
-                    onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
-                    onClose = { onAction(HomeAction.CloseRouteChoice) },
-                    hazeState = hazeState,
-                    glassConfig = glassConfig,
-                    modifier = Modifier.testTag(DashboardTags.ROUTE_CHOICE),
-                )
-            }
+        Motion.PresenceOf(
+            value = shownChoice,
+            placement = { (_, placement), leaving ->
+                Modifier
+                    .align(oppositeTopCorner(mirror))
+                    .padding(placement.insets(mirror))
+                    .width(placement.width)
+                    .heightIn(max = placement.maxHeight)
+                    // Outside the fade's scale, so the card's settled place.
+                    .routeOverviewPart(
+                        overviewBounds.takeIf { !leaving },
+                        RouteOverviewPart.ROUTE_CHOICE,
+                    )
+            },
+        ) { (choice, _) ->
+            RouteChoiceCard(
+                choice = choice,
+                speedUnit = speedUnit,
+                onSelect = { index -> onAction(HomeAction.SelectRouteCandidate(index)) },
+                onClose = { onAction(HomeAction.CloseRouteChoice) },
+                hazeState = hazeState,
+                glassConfig = glassConfig,
+                modifier = Modifier.testTag(DashboardTags.ROUTE_CHOICE),
+            )
         }
 
         val shownTurn = turn?.let { state -> turnLayout.card?.let { place -> state to place } }
-        val lastTurn = Motion.rememberLastNonNull(shownTurn)
         if (turnLayoutDecided) {
-            Motion.Presence(
-                visible = shownTurn != null,
-                modifier =
-                    lastTurn?.let { (_, place) ->
-                        Modifier
-                            .align(if (mirror) Alignment.TopEnd else Alignment.TopStart)
-                            .padding(place.placement.insets(mirror))
-                            .width(place.placement.width)
-                    } ?: Modifier,
-            ) {
-                lastTurn?.let { (state, place) ->
-                    TurnCard(
-                        state = state,
-                        speedUnit = speedUnit,
-                        form = place.form,
-                        hazeState = hazeState,
-                        glassConfig = glassConfig,
-                        onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
-                        modifier = Modifier.testTag(DashboardTags.TURN_CARD),
-                    )
-                }
+            Motion.PresenceOf(
+                value = shownTurn,
+                placement = { (_, place), _ ->
+                    Modifier
+                        .align(oppositeTopCorner(mirror))
+                        .padding(place.placement.insets(mirror))
+                        .width(place.placement.width)
+                },
+            ) { (state, place) ->
+                TurnCard(
+                    state = state,
+                    speedUnit = speedUnit,
+                    form = place.form,
+                    hazeState = hazeState,
+                    glassConfig = glassConfig,
+                    onToggleVoice = { onAction(HomeAction.ToggleSpokenPrompts) },
+                    modifier = Modifier.testTag(DashboardTags.TURN_CARD),
+                )
             }
         }
 

@@ -63,8 +63,17 @@ internal fun canAnchorRecency(
 private const val MAX_LATITUDE_DEG = 90.0
 private const val MAX_LONGITUDE_DEG = 180.0
 
-private fun Location.hasRealCoordinates(): Boolean =
+/**
+ * Whether [latitude] and [longitude] name a point on the earth: finite and within the WGS84 bounds, edges included.
+ * Exactly 0, 0 passes. The one rule every consumer of a coordinate from outside the app shares.
+ */
+internal fun isRealCoordinate(
+    latitude: Double,
+    longitude: Double,
+): Boolean =
     latitude.isFinite() &&
         longitude.isFinite() &&
         abs(latitude) <= MAX_LATITUDE_DEG &&
         abs(longitude) <= MAX_LONGITUDE_DEG
+
+private fun Location.hasRealCoordinates(): Boolean = isRealCoordinate(latitude, longitude)

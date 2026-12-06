@@ -22,3 +22,14 @@ internal data class AppEntry(
     val icon: Bitmap,
     val isSystem: Boolean = false,
 )
+
+/**
+ * The string the drawer stores for an app: the pinned and hidden sets, the
+ * recent list and the launch record all hold it, so its spelling is frozen. A
+ * different form (`flattenToShortString()`, `toString()`) would orphan every
+ * stored entry.
+ */
+internal val ComponentName.appKey: String get() = flattenToString()
+
+/** The stored key of this app; see [appKey]. */
+internal val AppEntry.key: String get() = componentName.appKey

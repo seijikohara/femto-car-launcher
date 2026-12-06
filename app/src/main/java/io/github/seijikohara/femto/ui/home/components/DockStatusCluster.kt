@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Battery
 import com.composables.icons.lucide.BatteryCharging
@@ -49,6 +50,11 @@ import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.glanceCaption
+
+// Every indicator's icon size and the gap between indicators. DashboardDock's
+// DockStatusSideReserve is derived from both, so a change here re-derives it.
+private val StatusIconSize: Dp = 20.dp
+private val StatusIndicatorGap: Dp = 18.dp
 
 @Composable
 internal fun StatusCluster(
@@ -84,7 +90,7 @@ internal fun StatusCluster(
         Column(
             modifier = modifier,
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(StatusIndicatorGap),
         ) {
             indicators()
         }
@@ -92,7 +98,7 @@ internal fun StatusCluster(
         Row(
             modifier = modifier.fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(StatusIndicatorGap),
         ) {
             indicators()
         }
@@ -304,7 +310,7 @@ private fun StatusIcon(
         imageVector = glyph,
         contentDescription = description,
         tint = if (lit) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-        modifier = Modifier.size(20.dp),
+        modifier = Modifier.size(StatusIconSize),
     )
 }
 
@@ -335,7 +341,7 @@ private fun GpsIndicator(
                     if (isFixed) R.string.status_gps_fixed else R.string.status_gps_searching,
                 ),
             tint = tint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(StatusIconSize),
         )
         Text(
             text = stringResource(R.string.status_gps_satellites, count),
@@ -368,12 +374,12 @@ private fun BatteryIndicator(
             imageVector = batteryIconForLevel(percent = pct, charging = isCharging),
             contentDescription = stringResource(R.string.status_battery),
             tint = if (isCharging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(StatusIconSize),
         )
         Text(
             // Render an em-dash while the percent is unknown (cold start / battery-less
             // unit) so the cluster never reads as a dead 0% battery.
-            text = if (pct == null) "—" else stringResource(R.string.battery_percent, pct),
+            text = if (pct == null) MISSING_VALUE else stringResource(R.string.battery_percent, pct),
             style = MaterialTheme.typography.glanceCaption(),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
