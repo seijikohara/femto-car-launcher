@@ -8,8 +8,8 @@ inputs:
   cache:
     description: >-
       Gradle User Home cache access: 'write' (save on main and develop,
-      restore only elsewhere), 'read' (restore only) or 'none' (no cache at
-      all, for a job under cache-mode: none)
+      restore only elsewhere) or 'none' (no cache at all, for a job under
+      cache-mode: none)
     required: true
 
 runs:
@@ -24,8 +24,8 @@ runs:
         CACHE: ${{ inputs.cache }}
       run: |
         case "$CACHE" in
-          write|read|none) ;;
-          *) echo "::error::cache must be write, read or none (got '$CACHE')"; exit 1 ;;
+          write|none) ;;
+          *) echo "::error::cache must be write or none (got '$CACHE')"; exit 1 ;;
         esac
 
     - name: Set up JDK 25
@@ -36,8 +36,8 @@ runs:
 
     # One setup-gradle step per mode, each passing only the input its mode
     # names: the default of cache-read-only depends on the branch, so a single
-    # step that always passed both inputs would change what the other modes
-    # get today.
+    # step that always passed both inputs would change what the other mode
+    # gets today.
     - name: Set up Gradle
       if: inputs.cache == 'write'
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
@@ -46,12 +46,6 @@ runs:
         # cache written on its own branch or its base. PRs now mostly target develop,
         # so develop needs write access too, or its PRs would never see a warm cache.
         cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
-
-    - name: Set up Gradle
-      if: inputs.cache == 'read'
-      uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
-      with:
-        cache-read-only: true
 
     - name: Set up Gradle
       if: inputs.cache == 'none'
