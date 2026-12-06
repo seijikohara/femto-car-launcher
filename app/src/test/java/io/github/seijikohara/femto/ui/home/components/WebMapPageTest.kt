@@ -3,7 +3,16 @@ package io.github.seijikohara.femto.ui.home.components
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
+import io.github.seijikohara.femto.testfixtures.CustomStyleUrl
+import io.github.seijikohara.femto.testfixtures.GoogleAuthFailureDetail
+import io.github.seijikohara.femto.testfixtures.GoogleLoadFailedDetail
 import io.github.seijikohara.femto.testfixtures.NetworkFailureDetails
+import io.github.seijikohara.femto.testfixtures.NoWebglDetail
+import io.github.seijikohara.femto.testfixtures.OpenFreeMapStyleUrl
+import io.github.seijikohara.femto.testfixtures.TileHostRejectedDetail
+import io.github.seijikohara.femto.testfixtures.TileHostUnreachableDetail
+import io.github.seijikohara.femto.testfixtures.styleLoadFailedDetail
+import io.github.seijikohara.femto.testfixtures.styleLoadRejectedDetail
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -217,8 +226,8 @@ class WebMapPageTest {
     @Test fun `an OSM tile host or hosted style that refused the map gets its own notice`() {
         // Not the provider-switch advice: the page is already on OpenStreetMap.
         listOf(
-            "tile-host-rejected: AJAXError: Forbidden (403): https://tiles.example.test/planet",
-            "style-load-rejected: AJAXError: Not Found (404): https://tiles.openfreemap.org/styles/positron",
+            TileHostRejectedDetail,
+            styleLoadRejectedDetail(OpenFreeMapStyleUrl),
         ).forEach { detail ->
             assertEquals(
                 LiveMapNoticeText(R.string.map_live_data_refused, R.string.map_live_data_refused_hint),
@@ -231,14 +240,14 @@ class WebMapPageTest {
     @Test fun `unreachable OSM data gets the notice that it reloads by itself`() {
         assertEquals(
             LiveMapNoticeText(R.string.map_live_data_unavailable, R.string.map_live_data_unavailable_hint),
-            osmNotice(fatalDetail = NetworkFailureDetails.first()),
+            osmNotice(fatalDetail = TileHostUnreachableDetail),
         )
     }
 
     @Test fun `a custom style keeps its own notice, refused or not`() {
         listOf(
-            "style-load-rejected: AJAXError: Not Found (404): https://styles.example.test/basic/style.json",
-            "style-load-failed: AJAXError: Failed to fetch (0): https://styles.example.test/basic/style.json",
+            styleLoadRejectedDetail(CustomStyleUrl),
+            styleLoadFailedDetail(CustomStyleUrl),
         ).forEach { detail ->
             assertEquals(
                 LiveMapNoticeText(R.string.map_custom_style_failed, R.string.map_custom_style_failed_hint),
@@ -251,7 +260,7 @@ class WebMapPageTest {
     @Test fun `other OSM failures keep the generic notice`() {
         assertEquals(
             LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint),
-            osmNotice(fatalDetail = "no-webgl-context"),
+            osmNotice(fatalDetail = NoWebglDetail),
         )
     }
 
@@ -270,9 +279,9 @@ class WebMapPageTest {
     // give-up wins over everything, and a missing key wins over the fatal the
     // blank key makes the Google page report.
     @Test fun `the notice follows the precedence of its inputs`() {
-        val unreachable = "tile-host-unreachable: AJAXError: Failed to fetch (0): https://tiles.openfreemap.org/planet"
-        val googleUnreachable = "backend-load-failed: The Google Maps JavaScript API could not load."
-        val refused = "tile-host-rejected: AJAXError: Forbidden (403): https://tiles.example.test/planet"
+        val unreachable = TileHostUnreachableDetail
+        val googleUnreachable = GoogleLoadFailedDetail
+        val refused = TileHostRejectedDetail
         val rendererGone = LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint)
         val noKey = LiveMapNoticeText(R.string.map_googlemaps_no_key, R.string.map_googlemaps_no_key_hint)
         val googleFailed = LiveMapNoticeText(R.string.map_googlemaps_failed, R.string.map_googlemaps_failed_hint)
@@ -287,7 +296,7 @@ class WebMapPageTest {
                 rendererGone,
             NoticeRow(keyMissing = true, google = true, fatal = null) to noKey,
             NoticeRow(keyMissing = true, google = true, fatal = googleUnreachable) to noKey,
-            NoticeRow(keyMissing = true, google = true, custom = true, fatal = "google-maps-auth") to noKey,
+            NoticeRow(keyMissing = true, google = true, custom = true, fatal = GoogleAuthFailureDetail) to noKey,
             NoticeRow(google = true, fatal = null) to googleFailed,
             NoticeRow(google = true, fatal = googleUnreachable) to googleFailed,
             NoticeRow(google = true, custom = true, fatal = unreachable) to googleFailed,
@@ -295,7 +304,7 @@ class WebMapPageTest {
             NoticeRow(custom = true, fatal = refused) to customStyle,
             NoticeRow(fatal = unreachable) to unavailable,
             NoticeRow(fatal = refused) to dataRefused,
-            NoticeRow(fatal = "no-webgl-context") to initFailed,
+            NoticeRow(fatal = NoWebglDetail) to initFailed,
             NoticeRow(fatal = null) to initFailed,
         ).forEach { (row, expected) ->
             assertEquals(

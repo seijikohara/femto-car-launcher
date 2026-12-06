@@ -17,6 +17,7 @@ import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TestDashboard
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.home.components.CALENDAR_CARD_TAG
 import io.github.seijikohara.femto.ui.home.components.WEATHER_CARD_TAG
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -73,7 +74,7 @@ class InfoCardScrollLayoutTest {
         cardTag: String,
         expandLabel: Int,
     ): CardParts {
-        val content = hasContentDescription(context.getString(expandLabel))
+        val content = hasContentDescription(stringRes(expandLabel))
         val region =
             SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyAncestor(content)
         return CardParts(bounds(hasTestTag(cardTag)), bounds(content), bounds(region))

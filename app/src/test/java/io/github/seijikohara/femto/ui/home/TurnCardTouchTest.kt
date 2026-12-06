@@ -19,6 +19,7 @@ import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
+import io.github.seijikohara.femto.testfixtures.withTurnCard
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoUiState
@@ -95,14 +96,9 @@ class TurnCardTouchTest {
     ) {
         val geometry = DashboardGeometries.all.first { it.id == geometryId }
         val state =
-            DashboardFixtures.routeTurnThenState.let { state ->
-                state.copy(
-                    activeRoute =
-                        state.activeRoute?.copy(
-                            turnCard = TurnCardFixtures.withVoice(TurnCardFixtures.turnThen, on = true),
-                        ),
-                )
-            }
+            DashboardFixtures.routeTurnThenState.withTurnCard(
+                TurnCardFixtures.withVoice(TurnCardFixtures.turnThen, on = true),
+            )
         rule.setContent {
             Box(modifier = Modifier.size(geometry.widthDp.dp, geometry.heightDp.dp)) {
                 FemtoTheme(uiScale = scale) {

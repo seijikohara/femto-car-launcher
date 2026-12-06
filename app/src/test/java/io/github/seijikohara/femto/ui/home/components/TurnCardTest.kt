@@ -21,9 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -53,6 +51,7 @@ import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
 import io.github.seijikohara.femto.testfixtures.countOf
+import io.github.seijikohara.femto.testfixtures.textLayout
 import io.github.seijikohara.femto.ui.home.TurnCardState
 import io.github.seijikohara.femto.ui.home.TurnManeuver
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -65,7 +64,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 
 // Native graphics, so text measures with real font metrics: the line of text must fit the card's narrowest width.
 @RunWith(RobolectricTestRunner::class)
@@ -871,18 +869,7 @@ class TurnCardTest {
     }
 
     private fun textLayout(text: String): TextLayoutResult =
-        assertNotNull(
-            mutableListOf<TextLayoutResult>()
-                .also {
-                    rule
-                        .onNodeWithText(text, useUnmergedTree = true)
-                        .fetchSemanticsNode()
-                        .config
-                        .getOrNull(SemanticsActions.GetTextLayoutResult)
-                        ?.action
-                        ?.invoke(it)
-                }.firstOrNull(),
-        )
+        rule.onNodeWithText(text, useUnmergedTree = true).textLayout()
 
     private data class LongDistance(
         val meters: Double,

@@ -2,18 +2,16 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.textLayoutOrNull
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -93,16 +91,9 @@ class WeatherCardWeightTest {
 
     // The weight the text was laid out with, read from its layout input as
     // `WeatherMetricFitTest` reads its overflow.
-    private fun fontWeightOf(node: SemanticsNodeInteraction): FontWeight? {
-        val layouts = mutableListOf<TextLayoutResult>()
-        node
-            .fetchSemanticsNode()
-            .config
-            .getOrNull(SemanticsActions.GetTextLayoutResult)
-            ?.action
-            ?.invoke(layouts)
-        return assertNotNull(layouts.firstOrNull(), "the text exposed no layout").layoutInput.style.fontWeight
-    }
+    private fun fontWeightOf(node: SemanticsNodeInteraction): FontWeight? =
+        assertNotNull(node.fetchSemanticsNode().textLayoutOrNull(), "the text exposed no layout")
+            .layoutInput.style.fontWeight
 
     private companion object {
         // A top-row card on the head unit (see the WeatherCard preview).

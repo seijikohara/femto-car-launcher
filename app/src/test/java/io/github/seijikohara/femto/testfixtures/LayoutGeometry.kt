@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.testfixtures
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,7 +9,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -68,14 +66,7 @@ internal fun SemanticsNodeInteractionsProvider.cutLines(
     ).fetchSemanticsNodes()
         .mapNotNull { node ->
             val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
-            val layout =
-                mutableListOf<TextLayoutResult>()
-                    .also {
-                        node.config
-                            .getOrNull(SemanticsActions.GetTextLayoutResult)
-                            ?.action
-                            ?.invoke(it)
-                    }.firstOrNull()
+            val layout = node.textLayoutOrNull()
             val box =
                 with(node.layoutInfo.density) {
                     val origin = node.positionInRoot

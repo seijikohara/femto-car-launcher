@@ -6,7 +6,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebView
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.ui.home.components.LiveMapWebViewClient
+import io.github.seijikohara.femto.ui.home.components.MapConfig
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -83,3 +87,28 @@ internal fun WebView.sendMapEvent(
 /** The page script has run (onPageFinished), which Robolectric's WebView never reports by itself. */
 internal fun WebView.reportPageLoaded() =
     (shadowOf(this).webViewClient as LiveMapWebViewClient).onPageFinished(this, shadowOf(this).lastLoadedUrl)
+
+/** Every map page on screen in this activity: one, or none while a notice stands in its place. */
+internal fun ComponentActivity.mapPages(): List<WebView> = window.decorView.webViews()
+
+/**
+ * The frames [settleMapPage] runs: one to recompose on the new state, one for the effects that recomposition starts,
+ * and one for the state those effects write.
+ */
+internal const val MAP_PAGE_SETTLE_FRAMES = 3
+
+/** Run the bridge's main-thread posts and [frames] frames of the test clock, as the map page needs after an event. */
+internal fun ComposeTestRule.settleMapPage(frames: Int = MAP_PAGE_SETTLE_FRAMES) {
+    repeat(frames) {
+        shadowOf(Looper.getMainLooper()).idle()
+        mainClock.advanceTimeByFrame()
+    }
+    shadowOf(Looper.getMainLooper()).idle()
+}
+
+/** The route overview calls among everything the host evaluated on this page: requests and clears, in order. */
+internal val WebView.overviewScripts: List<String>
+    get() = evaluatedScripts.filter { "RouteOverview" in it }
+
+/** A Google Maps backend config with a placeholder key, for tests that need the Google page. */
+internal val GoogleMapsTestConfig = MapConfig(backend = MapBackend.GOOGLEMAPS, googleMapsApiKey = "test-key")

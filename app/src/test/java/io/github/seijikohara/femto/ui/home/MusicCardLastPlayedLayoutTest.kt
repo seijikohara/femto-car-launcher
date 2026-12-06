@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.UiScale
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
@@ -30,6 +31,7 @@ import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.home.components.MUSIC_ART_TAG
 import io.github.seijikohara.femto.ui.home.components.MUSIC_CARD_TAG
 import io.github.seijikohara.femto.ui.home.components.MUSIC_META_TAG
@@ -270,12 +272,14 @@ class MusicCardLastPlayedLayoutTest {
     private companion object {
         const val EM_DASH = "—"
 
-        // The caption the last played card shows in the progress row's space.
-        const val LAST_PLAYED = "Last played"
+        // The caption the last played card shows in the progress row's space. The strings are read on each use: the
+        // app context exists only once Robolectric has set up the test.
+        val LAST_PLAYED get() = stringRes(R.string.music_last_played)
 
-        // The content descriptions of the transport row's play / pause and of the resume button.
-        const val PLAY_PAUSE = "Play / pause"
-        const val RESUME = "Resume "
+        // The content descriptions of the transport row's play / pause and of the resume button (the prefix before
+        // the track title).
+        val PLAY_PAUSE get() = stringRes(R.string.music_play_pause)
+        val RESUME get() = stringRes(R.string.music_resume, "")
 
         // The progress row's elapsed and total time for a track with no position.
         const val ZERO_TIME = "0:00"
