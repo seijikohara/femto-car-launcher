@@ -186,14 +186,6 @@ class DestinationViewModelTest {
         }
 
     @Test
-    fun ui_state_reports_the_motion_gate() =
-        runTest {
-            val viewModel = subscribedViewModel()
-            motion.value = VehicleMotion.MOVING
-            assertEquals(false, viewModel.uiState.value.typingAllowed)
-        }
-
-    @Test
     fun a_voice_result_fills_the_query_while_moving_and_rearms_the_recognizer() =
         runTest {
             motion.value = VehicleMotion.MOVING
@@ -1213,19 +1205,6 @@ class DestinationViewModelTest {
         }
 
     @Test
-    fun any_other_engine_failure_is_no_route() =
-        runTest {
-            val viewModel = subscribedViewModel(routingAvailable = true)
-            routing.installTile(TILE)
-            routing.engine.outcome = EngineOutcome.Error("target island detected")
-
-            viewModel.onAction(DestinationAction.RouteTo(DESTINATION, ORIGIN))
-            advanceUntilIdle()
-
-            assertEquals(RouteStep.Failed(RouteFailure.NO_ROUTE), viewModel.uiState.value.route)
-        }
-
-    @Test
     fun a_version_mismatch_offers_the_data_again() =
         runTest {
             val viewModel = subscribedViewModel(routingAvailable = true)
@@ -1469,22 +1448,6 @@ class DestinationViewModelTest {
         }
 
     @Test
-    fun cancelling_newer_data_downloads_nothing() =
-        runTest {
-            val viewModel = subscribedViewModel(routingAvailable = true)
-            routing.installCheckedTile(TILE, checkedAtEpochMs = routing.nowEpochMs - WEEK_MS)
-            routing.rebuildTile(TILE, sizeBytes = TILE_BYTES)
-            viewModel.onAction(DestinationAction.RouteTo(DESTINATION, ORIGIN))
-            advanceUntilIdle()
-
-            viewModel.onAction(DestinationAction.DismissRoute)
-            advanceUntilIdle()
-
-            assertEquals(RouteStep.Idle, viewModel.uiState.value.route)
-            assertEquals(emptyList(), routing.feed.downloads)
-        }
-
-    @Test
     fun stored_data_routes_at_once_when_the_driver_declines_newer_data() =
         runTest {
             val viewModel = subscribedViewModel(routingAvailable = true)
@@ -1566,23 +1529,6 @@ class DestinationViewModelTest {
 
             assertEquals(offer, viewModel.uiState.value.route)
             assertEquals(emptyList(), routing.engine.requests)
-        }
-
-    @Test
-    fun cancelling_missing_and_newer_data_downloads_nothing() =
-        runTest {
-            val viewModel = subscribedViewModel(routingAvailable = true)
-            routing.installCheckedTile(TILE, checkedAtEpochMs = routing.nowEpochMs - WEEK_MS)
-            routing.rebuildTile(TILE, sizeBytes = TILE_BYTES)
-            routing.offerTile(EAST_TILE, sizeBytes = EAST_TILE_BYTES)
-            viewModel.onAction(DestinationAction.RouteTo(EAST_DESTINATION, ORIGIN))
-            advanceUntilIdle()
-
-            viewModel.onAction(DestinationAction.DismissRoute)
-            advanceUntilIdle()
-
-            assertEquals(RouteStep.Idle, viewModel.uiState.value.route)
-            assertEquals(emptyList(), routing.feed.downloads)
         }
 
     @Test

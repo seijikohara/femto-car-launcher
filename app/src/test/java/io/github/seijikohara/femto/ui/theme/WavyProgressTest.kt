@@ -66,11 +66,6 @@ internal class WavyProgressTest(
         wavelengths.forEach { assertEquals(if (travels) it else 0.dp, waveSpec(tier, it).speed) }
     }
 
-    @Test
-    fun `the scheme FemtoTheme installs for the tier reads back as that tier`() {
-        assertEquals(tier, Motion.tier(Motion.scheme(tier)))
-    }
-
     // The composables derive the tier from the theme, never from a parameter, so the
     // theme's installed scheme must resolve back to the tier FemtoTheme was given.
     @Test

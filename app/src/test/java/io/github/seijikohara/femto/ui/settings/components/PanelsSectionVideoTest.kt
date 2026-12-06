@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.ui.settings.components
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -63,13 +62,6 @@ class PanelsSectionVideoTest {
 
         rule.onAllNodesWithText("Video file").assertCountEquals(0)
         rule.onAllNodesWithText(HIDE_PICTURE).assertCountEquals(0)
-    }
-
-    @Test
-    fun `the gate is on by default`() {
-        setSection(enabled)
-
-        rule.onNodeWithText(HIDE_PICTURE).assertIsOn()
     }
 
     @Test

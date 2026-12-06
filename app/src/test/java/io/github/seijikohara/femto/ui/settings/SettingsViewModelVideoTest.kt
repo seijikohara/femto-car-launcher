@@ -132,19 +132,6 @@ class SettingsViewModelVideoTest {
         }
 
     @Test
-    fun `ResetSection(PANELS) restores the video switches and keeps the file`() =
-        runTest(dispatcher) {
-            videoStore.setWindowEnabled(true)
-            videoStore.setHidePictureWhileDriving(false)
-            videoStore.setSourceUri(FILE)
-
-            viewModel().onAction(SettingsAction.ResetSection(SettingsSectionId.PANELS))
-            advanceUntilIdle()
-
-            assertEquals(VideoSettings.Default.copy(sourceUri = FILE), videoStore.current)
-        }
-
-    @Test
     fun `a reset with Panels ticked restores the video switches and keeps the file`() =
         runTest(dispatcher) {
             videoStore.setWindowEnabled(true)
