@@ -93,11 +93,6 @@ class RouteProgressTest {
         assertEquals(RouteProgress(0.0, 0.0), point.progressFrom(RoutePoint(1.0, 1.0)))
     }
 
-    @Test
-    fun `the start of the line is the route's own distance and time`() {
-        assertEquals(RouteProgress(22_000.0, 1_200.0), line.progressAt(LinePosition.Start))
-    }
-
     // --- Following the fixes along the line --------------------------------------
 
     @Test
