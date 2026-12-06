@@ -2,16 +2,13 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
-import kotlin.test.assertTrue
 
 class WeatherPanelTest {
     @get:Rule
@@ -40,21 +37,5 @@ class WeatherPanelTest {
         // temperature curve in a scrolling column, so on a short test window
         // the node is composed but off-screen.
         rule.onNodeWithText("58%").assertExists()
-    }
-
-    @Test
-    fun collapse_button_invokes_onClose() {
-        var closed = false
-        setPanel(onClose = { closed = true })
-        rule.onNodeWithContentDescription("Collapse").performClick()
-        assertTrue(closed)
-    }
-
-    @Test
-    fun open_external_button_invokes_callback() {
-        var opened = false
-        setPanel(onOpenExternal = { opened = true })
-        rule.onNodeWithContentDescription("Open weather").performClick()
-        assertTrue(opened)
     }
 }

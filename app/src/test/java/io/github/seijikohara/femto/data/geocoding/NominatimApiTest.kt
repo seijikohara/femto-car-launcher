@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.geocoding
 
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -65,7 +66,7 @@ class NominatimApiTest {
 
             NominatimApi(
                 client = client,
-                baseUrl = server.url("/").toString(),
+                baseUrl = server.loopbackUrl("/"),
                 userAgent = TEST_USER_AGENT,
                 languageProvider = { "en" },
             ).reverse(LAT, LON)
@@ -104,7 +105,7 @@ class NominatimApiTest {
     private fun newApi(): NominatimApi =
         NominatimApi(
             client = client,
-            baseUrl = server.url("/").toString(),
+            baseUrl = server.loopbackUrl("/"),
             userAgent = TEST_USER_AGENT,
             // Fixed provider: the production default follows the JVM locale, which
             // would make the accept-language assertion machine-dependent.

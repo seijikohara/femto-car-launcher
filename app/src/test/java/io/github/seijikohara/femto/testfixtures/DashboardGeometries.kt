@@ -77,4 +77,17 @@ internal object DashboardGeometries {
                 CAR_PORTRAIT_TALL_1200X1920,
             ),
         )
+
+    // Small displays from the dashboard's previews. No golden or catalog entry renders them, so they stay out of [all];
+    // DashboardResponsiveTest composes the dashboard at each.
+    const val SMALL_LANDSCAPE_640X360 = "w640dp-h360dp-mdpi"
+    const val SMALL_ULTRAWIDE_640X240 = "w640dp-h240dp-mdpi"
+    const val SMALL_PORTRAIT_360X640 = "w360dp-h640dp-mdpi"
+
+    val smallLandscape: DashboardGeometry =
+        DashboardGeometry("small-landscape-640x360", "Small landscape 640×360", 640, 360, SMALL_LANDSCAPE_640X360)
+    val smallUltrawide: DashboardGeometry =
+        DashboardGeometry("small-ultrawide-640x240", "Small ultrawide 640×240", 640, 240, SMALL_ULTRAWIDE_640X240)
+    val smallPortrait: DashboardGeometry =
+        DashboardGeometry("small-portrait-360x640", "Small portrait 360×640", 360, 640, SMALL_PORTRAIT_360X640)
 }

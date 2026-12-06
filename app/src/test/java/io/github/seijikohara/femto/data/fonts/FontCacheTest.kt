@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.fonts
 
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -125,13 +126,13 @@ class FontCacheTest {
     private fun cacheOn(ioDispatcher: CoroutineDispatcher): FontCache =
         FontCache(
             root,
-            GoogleFontsApi(OkHttpClient(), metadataBaseUrl = server.url("/").toString(), ioDispatcher = ioDispatcher),
+            GoogleFontsApi(OkHttpClient(), metadataBaseUrl = server.loopbackUrl("/"), ioDispatcher = ioDispatcher),
             ioDispatcher,
         )
 
     private fun manifest(vararg files: Pair<String, String>): String =
         files.joinToString(prefix = """{"manifest": {"fileRefs": [""", postfix = "]}}") { (name, path) ->
-            """{"filename": "$name", "url": "${server.url(path)}"}"""
+            """{"filename": "$name", "url": "${server.loopbackUrl(path)}"}"""
         }
 
     private fun routes(vararg responses: Pair<String, MockResponse>): Dispatcher {

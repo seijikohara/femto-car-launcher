@@ -20,20 +20,21 @@ internal fun routingOfferedSettingsState(): SettingsUiState =
 
 /**
  * Render the whole Settings screen opened on [initialCategory], for a screenshot or a test, every callback but
- * [onAction] a no-op.
+ * [onAction] and the [destinations] a test passes a no-op.
  */
 @Composable
 internal fun SettingsForCapture(
     initialCategory: SettingsCategoryId?,
     darkTheme: Boolean = false,
     uiState: SettingsUiState = SettingsUiState.Initial,
+    destinations: SettingsDestinations = SettingsDestinations.None,
     onAction: (SettingsAction) -> Unit = {},
 ) = FemtoTheme(darkTheme = darkTheme) {
     SettingsScreen(
         uiState = uiState,
         onAction = onAction,
         onBack = {},
-        destinations = SettingsDestinations.None,
+        destinations = destinations,
         modifier = Modifier.fillMaxSize(),
         initialCategory = initialCategory,
     )

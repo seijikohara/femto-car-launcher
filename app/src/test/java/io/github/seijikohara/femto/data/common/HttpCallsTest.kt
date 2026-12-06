@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.common
 import io.github.seijikohara.femto.testfixtures.CANCEL_WAIT_MS
 import io.github.seijikohara.femto.testfixtures.CallRecorder
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
+import io.github.seijikohara.femto.testfixtures.loopbackHttpUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +82,7 @@ class HttpCallsTest {
         assertTrue(closed.get())
     }
 
-    private fun request(): Request = Request.Builder().url(server.url("/forecast")).build()
+    private fun request(): Request = Request.Builder().url(server.loopbackHttpUrl("/forecast")).build()
 
     private class CloseRecordingBody(
         private val delegate: ResponseBody,

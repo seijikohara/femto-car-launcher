@@ -4,6 +4,7 @@ import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -31,7 +32,7 @@ class RegionFeedApiTest {
             server.enqueue(MockResponse().setBody("{}"))
             val api = newApi()
 
-            val probe = api.probe(server.url("/europe/monaco-shortbread-1.0.mbtiles").toString())
+            val probe = api.probe(server.loopbackUrl("/europe/monaco-shortbread-1.0.mbtiles"))
             api.index(indexTarget(), etag = null)
 
             assertEquals(ProbeResult.Found(RemoteFile(10, etag = null, lastModifiedEpochMs = null)), probe)
@@ -170,11 +171,11 @@ class RegionFeedApiTest {
             assertEquals("old", target.readText())
         }
 
-    private fun newApi(indexUrl: String = server.url("/index-v1.json").toString()): RegionFeedApi =
+    private fun newApi(indexUrl: String = server.loopbackUrl("/index-v1.json")): RegionFeedApi =
         RegionFeedApi(
             client = HttpClients.download,
             userAgent = TEST_USER_AGENT,
-            hostPrefix = server.url("/").toString(),
+            hostPrefix = server.loopbackUrl("/"),
             indexUrl = indexUrl,
         )
 

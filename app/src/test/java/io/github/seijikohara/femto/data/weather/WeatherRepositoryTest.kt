@@ -9,6 +9,7 @@ import io.github.seijikohara.femto.testfixtures.MET_OUT_OF_RANGE_TIME_BODY
 import io.github.seijikohara.femto.testfixtures.MET_THREE_DAY_BODY
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.fakeLocation
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
@@ -56,7 +57,7 @@ class WeatherRepositoryTest {
     private fun newApi(): MetNorwayApi =
         MetNorwayApi(
             client = client,
-            baseUrl = server.url("/").toString(),
+            baseUrl = server.loopbackUrl("/"),
             userAgent = TEST_USER_AGENT,
             ioDispatcher = io,
         )

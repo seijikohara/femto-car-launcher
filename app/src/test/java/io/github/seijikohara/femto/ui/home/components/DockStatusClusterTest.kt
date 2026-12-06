@@ -8,14 +8,24 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockStatusId
+import io.github.seijikohara.femto.testfixtures.RequestedWindowSizeRule
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class DockStatusClusterTest {
-    @get:Rule
+    // The long click opens the edit menu in a popup window.
+    @get:Rule(order = 0)
+    val requestedWindowSizeRule = RequestedWindowSizeRule()
+
+    @get:Rule(order = 1)
     val rule = createComposeRule()
 
     // Before this fix, the long press lived only in a raw pointerInput
@@ -38,11 +48,11 @@ class DockStatusClusterTest {
             }
         }
         rule
-            .onNodeWithContentDescription("Wi-Fi connected")
+            .onNodeWithContentDescription(stringRes(R.string.status_wifi_connected))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
             .performSemanticsAction(SemanticsActions.OnLongClick)
         // Reset dock has no canMoveLeft/canMoveRight guard, so it always
         // renders once expanded — proof the menu actually opened.
-        rule.onNodeWithText("Reset dock").assertIsDisplayed()
+        rule.onNodeWithText(stringRes(R.string.settings_reset_dock)).assertIsDisplayed()
     }
 }

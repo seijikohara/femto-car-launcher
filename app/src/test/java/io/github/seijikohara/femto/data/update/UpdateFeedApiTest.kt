@@ -6,6 +6,7 @@ import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
 import io.github.seijikohara.femto.testfixtures.StalledBodyServer
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -414,13 +415,13 @@ class UpdateFeedApiTest {
     private fun TestScope.newApi(nowMs: () -> Long = { 0L }): UpdateFeedApi =
         UpdateFeedApi(
             client = client,
-            feedBase = server.url("/releases").toString(),
+            feedBase = server.loopbackUrl("/releases"),
             userAgent = TEST_USER_AGENT,
             nowMs = nowMs,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
 
-    private fun apkUrl(): String = server.url("/releases/download/nightly/app.apk").toString()
+    private fun apkUrl(): String = server.loopbackUrl("/releases/download/nightly/app.apk")
 
     private fun target(): File = File(tempFolder.root, "update/update.apk")
 

@@ -4,6 +4,7 @@ import io.github.seijikohara.femto.testfixtures.CANCEL_WAIT_MS
 import io.github.seijikohara.femto.testfixtures.FakeFontFaceStore
 import io.github.seijikohara.femto.testfixtures.FakeFontSelectionStore
 import io.github.seijikohara.femto.testfixtures.fontRepository
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -418,7 +419,7 @@ class FontRepositoryTest {
                     when (request.path) {
                         "/download/list?family=Inter" -> {
                             planRequests.incrementAndGet()
-                            MockResponse().setBody(variableManifest(server.url("/vf.ttf").toString()))
+                            MockResponse().setBody(variableManifest(server.loopbackUrl("/vf.ttf")))
                         }
 
                         "/vf.ttf" -> {
@@ -437,7 +438,7 @@ class FontRepositoryTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val scan = CompletableDeferred<List<SystemFontFamily>>()
-            val api = GoogleFontsApi(OkHttpClient(), server.url("/").toString(), ioDispatcher = Dispatchers.IO)
+            val api = GoogleFontsApi(OkHttpClient(), server.loopbackUrl("/"), ioDispatcher = Dispatchers.IO)
             val repository =
                 FontRepository(
                     api = FontCatalogSource { null },

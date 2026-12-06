@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.weather
 
 import io.github.seijikohara.femto.testfixtures.MET_SINGLE_ENTRY_BODY
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
+import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -198,7 +199,7 @@ class MetNorwayApiTest {
     private fun TestScope.newApi(nowMs: () -> Long = System::currentTimeMillis): MetNorwayApi =
         MetNorwayApi(
             client = client,
-            baseUrl = server.url("/").toString(),
+            baseUrl = server.loopbackUrl("/"),
             userAgent = TEST_USER_AGENT,
             nowMs = nowMs,
             ioDispatcher = StandardTestDispatcher(testScheduler),
