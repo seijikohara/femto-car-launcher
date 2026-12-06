@@ -183,12 +183,9 @@ jobs:
       # The importer skips silently when no manifest exists (that is the PR-build
       # path); the deploy must never publish an empty or partial catalog.
       - name: Check the stable catalog render
-        working-directory: .
-        run: |
-          manifest=app/build/outputs/catalog/manifest.json
-          jq -e --arg sha "$GITHUB_SHA" \
-            '.schemaVersion == 1 and .gitSha == $sha and (.entries | length) > 0' "$manifest"
-          test "$(ls app/build/outputs/catalog/img | wc -l)" -eq "$(jq '.entries | length' "$manifest")"
+        uses: ./.github/actions/check-catalog
+        with:
+          sha: ${{ github.sha }}
 
       # No pnpm cache: the job runs with cache-mode: none, so the store is
       # fetched from the registry against the frozen lockfile instead.

@@ -70,12 +70,18 @@ jobs:
 
       - name: Check the catalog smoke render
         if: matrix.name == 'unit-tests'
+        uses: ./.github/actions/check-catalog
+        with:
+          sha: ${{ github.sha }}
+          entries: 1
+
+      # Beyond the shared check, the smoke render also proves its image is not
+      # empty; the full docs renders check the counts only.
+      - name: Check the smoke render's image is not empty
+        if: matrix.name == 'unit-tests'
         run: |
           manifest=app/build/outputs/catalog/manifest.json
-          jq -e --arg sha "$GITHUB_SHA" \
-            '.schemaVersion == 1 and .gitSha == $sha and (.entries | length) == 1' "$manifest"
           test -s "app/build/outputs/catalog/$(jq -r '.entries[0].file' "$manifest")"
-          test "$(ls app/build/outputs/catalog/img | wc -l)" -eq 1
 
   # The project website (docs/) is not part of the Gradle build, so it gets its
   # own leg: type-check, format, lint, unit tests, and a full static build
