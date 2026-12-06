@@ -34,6 +34,7 @@ import io.github.seijikohara.femto.data.voice.VoiceState
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DestinationPanelUnderTest
 import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.destinationState
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.testfixtures.stringRes
@@ -71,7 +72,7 @@ class DestinationPanelTest {
     private var mapsOpens = 0
 
     private val office = fakeSavedPlace(id = 1L, label = "Office")
-    private val home = fakeSavedPlace(id = 2L, label = "Home", target = PlaceTarget.Point(35.681236, 139.767125))
+    private val home = fakeSavedPlace(id = 2L, label = "Home", target = TokyoStation)
 
     private fun setPanel(
         stationary: Boolean,

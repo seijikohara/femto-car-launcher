@@ -44,6 +44,8 @@ class GpxWriterTest {
                 altitudeM = 47.0,
             ),
         )
+        // Near the prime meridian: below 1e-3 toString writes an exponent, which GPX's decimals forbid.
+        gpx.point(fakeTrackPoint(latitude = 35.5, longitude = 0.0004, timeMs = 1_000L, bearingDeg = 0.0001f))
         gpx.end()
 
         val xml = out.toString()
@@ -53,6 +55,13 @@ class GpxWriterTest {
         assertTrue(xml.contains("<time>1970-01-01T00:00:00Z</time>"))
         assertTrue(xml.contains("<course>270.0</course>"))
         assertTrue(xml.contains("<speed>12.5</speed>"))
+        assertTrue(xml.contains("<trkpt lat=\"35.5\" lon=\"0.00040\">"))
+        val values = DECIMAL_VALUES
+            .findAll(xml)
+            .flatMap { it.groupValues.drop(1) }
+            .filter { it.isNotEmpty() }
+            .toList()
+        assertTrue(values.none { 'E' in it }, "an exponent in $values")
     }
 
     @Test
@@ -67,5 +76,10 @@ class GpxWriterTest {
         assertFalse(xml.contains("<ele>"))
         assertFalse(xml.contains("<course>"))
         assertFalse(xml.contains("<speed>"))
+    }
+
+    private companion object {
+        // The values of every trkpt's position and every course.
+        val DECIMAL_VALUES = Regex("""<trkpt lat="([^"]*)" lon="([^"]*)">|<course>([^<]*)</course>""")
     }
 }

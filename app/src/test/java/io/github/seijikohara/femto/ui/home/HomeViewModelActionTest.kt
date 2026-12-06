@@ -11,6 +11,7 @@ import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.testfixtures.FakeDisplaySettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeDockSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.assertEvent
 import io.github.seijikohara.femto.testfixtures.stubViewModel
 import io.github.seijikohara.femto.ui.home.components.AppsBarShortcut
@@ -54,7 +55,7 @@ internal class HomeViewModelActionTest(
                     action = HomeAction.Navigate(PlaceTarget.Query("1st & Pike")),
                     expected = HomeEvent.LaunchDestination(PlaceTarget.Query("1st & Pike"), label = ""),
                 ),
-                PlaceTarget.Point(35.681236, 139.767125).let { point ->
+                TokyoStation.let { point ->
                     ActionEvent(
                         "onAction Navigate with a saved place emits LaunchDestination carrying its label",
                         action = HomeAction.Navigate(point, label = "Home"),

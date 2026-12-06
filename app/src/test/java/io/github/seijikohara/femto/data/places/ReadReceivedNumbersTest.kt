@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.places
 
+import io.github.seijikohara.femto.testfixtures.foundQuery
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -28,8 +29,6 @@ internal class ReadReceivedNumbersTest(
     }
 
     companion object {
-        private fun query(text: String) = ReceivedPlace.Found(PlaceTarget.Query(text))
-
         private fun geo(
             case: String,
             uri: String,
@@ -48,17 +47,17 @@ internal class ReadReceivedNumbersTest(
             listOf(
                 geo("Arabic-Indic digits in a geo path", "geo:٣٥.٦,١٣٩.٧", ReceivedPlace.Unreadable),
                 geo("full-width digits in a geo path", "geo:３５.６,１３９.７", ReceivedPlace.Unreadable),
-                geo("Devanagari digits in a geo q", "geo:0,0?q=३५.६,१३९.७", query("३५.६,१३९.७")),
+                geo("Devanagari digits in a geo q", "geo:0,0?q=३५.६,१३९.७", foundQuery("३५.६,१३९.७")),
                 geo("an exponent in a geo path", "geo:1e999,2", ReceivedPlace.Unreadable),
                 geo("NaN and Infinity in a geo path", "geo:NaN,Infinity", ReceivedPlace.Unreadable),
-                geo("NaN and Infinity in a geo q", "geo:0,0?q=Infinity,NaN", query("Infinity,NaN")),
+                geo("NaN and Infinity in a geo q", "geo:0,0?q=Infinity,NaN", foundQuery("Infinity,NaN")),
                 geo("a lone sign in a geo path", "geo:-,+", ReceivedPlace.Unreadable),
                 geo("an empty number in a geo path", "geo:,5", ReceivedPlace.Unreadable),
-                geo("an empty number in a geo q", "geo:0,0?q=,5", query(",5")),
+                geo("an empty number in a geo q", "geo:0,0?q=,5", foundQuery(",5")),
                 geo("a number past Double's range", "geo:${"9".repeat(400)}.5,1", ReceivedPlace.Unreadable),
-                shared("Arabic-Indic digits in a bare pair", "٣٥.٦٥, ١٣٩.٧٤", query("٣٥.٦٥, ١٣٩.٧٤")),
-                shared("full-width digits in a bare pair", "３５.６５, １３９.７４", query("３５.６５, １３９.７４")),
-                shared("Devanagari digits in a bare pair", "३५.६५, १३९.७४", query("३५.६५, १३९.७४")),
+                shared("Arabic-Indic digits in a bare pair", "٣٥.٦٥, ١٣٩.٧٤", foundQuery("٣٥.٦٥, ١٣٩.٧٤")),
+                shared("full-width digits in a bare pair", "３５.６５, １３９.７４", foundQuery("３５.６５, １３９.７４")),
+                shared("Devanagari digits in a bare pair", "३५.६५, १३९.७४", foundQuery("३५.६५, १३९.७४")),
                 shared(
                     "full-width digits in a link query",
                     "https://maps.example.com/?q=３５.６,１３９.７",
@@ -69,9 +68,9 @@ internal class ReadReceivedNumbersTest(
                     "https://maps.example.com/@٣٥.٦,١٣٩.٧",
                     ReceivedPlace.Unreadable,
                 ),
-                shared("an exponent in a bare pair", "1e999, 2.0", query("1e999, 2.0")),
-                shared("NaN and Infinity spelled out", "NaN, Infinity", query("NaN, Infinity")),
-                shared("a lone sign", "-, +", query("-, +")),
+                shared("an exponent in a bare pair", "1e999, 2.0", foundQuery("1e999, 2.0")),
+                shared("NaN and Infinity spelled out", "NaN, Infinity", foundQuery("NaN, Infinity")),
+                shared("a lone sign", "-, +", foundQuery("-, +")),
             )
     }
 }

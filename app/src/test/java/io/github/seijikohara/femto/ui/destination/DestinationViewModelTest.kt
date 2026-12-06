@@ -26,6 +26,7 @@ import io.github.seijikohara.femto.testfixtures.FakeSpeechInput
 import io.github.seijikohara.femto.testfixtures.HeldDispatcher
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.RoutingFixture
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.fakeEngineTrack
 import io.github.seijikohara.femto.testfixtures.fakeRoute
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
@@ -256,7 +257,7 @@ class DestinationViewModelTest {
     fun save_current_location_labels_the_fix_with_the_dashboard_address() =
         runTest {
             val viewModel = subscribedViewModel()
-            val point = PlaceTarget.Point(35.681236, 139.767125)
+            val point = TokyoStation
             viewModel.onAction(DestinationAction.SaveCurrentLocation(point, address = "1-9-1 Marunouchi"))
             assertEquals(listOf("1-9-1 Marunouchi" to point), store.current.map { it.label to it.target })
         }

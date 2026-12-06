@@ -22,6 +22,7 @@ import io.github.seijikohara.femto.data.routing.RouteConditions
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DestinationPanelUnderTest
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.destinationState
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
@@ -284,7 +285,7 @@ class PanelScreenshotTest {
                     conditions = conditions,
                     renaming = renaming,
                 ),
-            lastFix = LastFix(PlaceTarget.Point(35.681236, 139.767125), elapsedRealtimeNanos = 0L),
+            lastFix = LastFix(TokyoStation, elapsedRealtimeNanos = 0L),
             currentAddress = "1-9-1 Marunouchi",
         )
     }
@@ -327,7 +328,7 @@ class PanelScreenshotTest {
         val DefaultPlaces =
             listOf(
                 fakeSavedPlace(id = 1L, label = "Office", target = PlaceTarget.Query("1st & Pike, Seattle")),
-                fakeSavedPlace(id = 2L, label = "Home", target = PlaceTarget.Point(35.681236, 139.767125)),
+                fakeSavedPlace(id = 2L, label = "Home", target = TokyoStation),
             )
 
         // A named typed place, a named point saved under its address, and a point never named.
@@ -342,7 +343,7 @@ class PanelScreenshotTest {
                 fakeSavedPlace(
                     id = 2L,
                     label = "1-9-1 Marunouchi",
-                    target = PlaceTarget.Point(35.681236, 139.767125),
+                    target = TokyoStation,
                     name = "Home",
                 ),
                 fakeSavedPlace(id = 3L, label = "35.65858, 139.74543", target = PlaceTarget.Point(35.65858, 139.74543)),

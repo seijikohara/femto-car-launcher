@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.net.toUri
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.geoHandoffUri
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,7 +24,7 @@ class LaunchFailureLogTest {
     private val intent =
         Intent(
             Intent.ACTION_VIEW,
-            geoHandoffUri(PlaceTarget.Point(35.681236, 139.767125), label = "Home").toUri(),
+            geoHandoffUri(TokyoStation, label = "Home").toUri(),
         )
 
     // The message the platform builds: it carries the whole Intent.
