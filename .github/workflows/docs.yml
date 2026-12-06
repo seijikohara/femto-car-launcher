@@ -190,20 +190,12 @@ jobs:
             '.schemaVersion == 1 and .gitSha == $sha and (.entries | length) > 0' "$manifest"
           test "$(ls app/build/outputs/catalog/img | wc -l)" -eq "$(jq '.entries | length' "$manifest")"
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: docs/package.json
-
-      # No `cache: pnpm`: the job runs with cache-mode: none, so the store is
+      # No pnpm cache: the job runs with cache-mode: none, so the store is
       # fetched from the registry against the frozen lockfile instead.
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up pnpm, Node.js and dependencies
+        uses: ./.github/actions/setup-docs
         with:
-          node-version-file: docs/.node-version
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          cache: false
 
       # Order matters: import-catalog rmSyncs its output directory first, and
       # public/catalog is the nightly import's PARENT directory below — importing

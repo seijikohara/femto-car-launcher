@@ -1,0 +1,58 @@
+name: Set up the docs site
+description: >-
+  Set up pnpm and Node.js for the docs/ site and install its dependencies
+  from the frozen lockfile, so both action pins have one home. The caller
+  checks out the repository first: a local action exists only after the
+  checkout.
+
+inputs:
+  cache:
+    description: >-
+      'true' to cache the pnpm store through setup-node; 'false' for a job
+      under cache-mode: none, which fetches the store from the registry
+      instead
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # An unknown value would skip both setup-node steps below and leave the
+    # install without the pinned Node.js, so it fails here instead.
+    - name: Check the cache flag
+      # Composite steps do not infer a shell; bash is explicit here.
+      shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+      run: |
+        case "$CACHE" in
+          true|false) ;;
+          *) echo "::error::cache must be true or false (got '$CACHE')"; exit 1 ;;
+        esac
+
+    - name: Set up pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: docs/package.json
+
+    # Two steps rather than one, so the cache inputs are passed only when the
+    # caller asks for the cache.
+    - name: Set up Node.js
+      if: inputs.cache == 'true'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: docs/.node-version
+        cache: pnpm
+        cache-dependency-path: docs/pnpm-lock.yaml
+
+    - name: Set up Node.js
+      if: inputs.cache == 'false'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: docs/.node-version
+
+    # A job's defaults.run.working-directory does not reach a composite
+    # action's steps, so the step names the directory itself.
+    - name: Install dependencies
+      shell: bash
+      working-directory: docs
+      run: pnpm install --frozen-lockfile
