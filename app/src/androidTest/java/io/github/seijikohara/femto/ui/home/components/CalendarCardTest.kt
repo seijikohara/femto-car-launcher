@@ -2,7 +2,6 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -97,59 +96,6 @@ class CalendarCardTest {
         rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertIsDisplayed()
         rule.onNodeWithText("Team standup").assertDoesNotExist()
         rule.onNodeWithText("Brunch").assertDoesNotExist()
-    }
-
-    @Test
-    fun date_only_card_tap_invokes_onExpand() {
-        var expanded = false
-        rule.setContent {
-            FemtoTheme {
-                CalendarCard(
-                    snapshot = fakeCalendarSnapshot(),
-                    is24Hour = true,
-                    onExpand = { expanded = true },
-                    dateOnly = true,
-                )
-            }
-        }
-        rule.onNodeWithContentDescription(string(R.string.calendar_expand)).performClick()
-        assertTrue(expanded)
-    }
-
-    @Test
-    fun date_only_shows_the_date_without_calendar_access_and_no_tap() {
-        rule.setContent {
-            FemtoTheme {
-                CalendarCard(
-                    snapshot = fakeCalendarSnapshot(hasCalendarAccess = false),
-                    is24Hour = true,
-                    onExpand = {},
-                    dateOnly = true,
-                )
-            }
-        }
-        // The date needs no calendar access, so it shows with no denial hint, and
-        // the card carries no click action: the panel cannot open without access.
-        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertIsDisplayed()
-        rule.onNodeWithText(string(R.string.calendar_permission_denied)).assertDoesNotExist()
-        rule.onNode(hasClickAction()).assertDoesNotExist()
-    }
-
-    @Test
-    fun date_only_shows_the_date_after_a_query_failure_and_no_tap() {
-        rule.setContent {
-            FemtoTheme {
-                CalendarCard(
-                    snapshot = fakeCalendarSnapshot(queryFailed = true),
-                    is24Hour = true,
-                    onExpand = {},
-                    dateOnly = true,
-                )
-            }
-        }
-        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertIsDisplayed()
-        rule.onNodeWithText(string(R.string.calendar_query_failed)).assertDoesNotExist()
-        rule.onNode(hasClickAction()).assertDoesNotExist()
     }
 
     // Copy resolves from resources, so strings.xml stays the SSOT for it.

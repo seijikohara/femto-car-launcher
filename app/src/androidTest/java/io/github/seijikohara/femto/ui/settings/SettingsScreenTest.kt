@@ -19,19 +19,12 @@ class SettingsScreenTest {
     val rule = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val fullscreenLabel = context.getString(R.string.settings_group_fullscreen)
     private val themeLabel = context.getString(R.string.settings_group_theme)
     private val lightSchemeLabel = context.getString(R.string.settings_group_map_scheme_light)
     private val darkSchemeLabel = context.getString(R.string.settings_group_map_scheme_dark)
     private val mapStyleLabel = context.getString(R.string.settings_group_map_style)
     private val glassBlurLabel = context.getString(R.string.settings_group_glass_blur)
     private val locationIntervalLabel = context.getString(R.string.settings_group_location_interval)
-
-    @Test
-    fun renders_fullscreen_row() {
-        setScreen(category = R.string.settings_section_screen)
-        rule.onNodeWithText(fullscreenLabel).performScrollTo().assertIsDisplayed()
-    }
 
     @Test
     fun appearance_category_is_selected_by_default() {

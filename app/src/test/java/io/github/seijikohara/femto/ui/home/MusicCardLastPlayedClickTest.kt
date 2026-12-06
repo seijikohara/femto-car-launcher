@@ -128,6 +128,17 @@ class MusicCardLastPlayedClickTest {
         assertEquals(emptyList(), launched)
     }
 
+    // With the art hidden the eyebrow is the only way into the player, so it keeps its expand tap.
+    @Test
+    fun `a tap on the eyebrow of the playing card expands the player when the art is hidden`() {
+        setCard(MusicCardState.Playing(fakeNowPlaying(isPlaying = false)), showArt = false)
+
+        rule.onNodeWithContentDescription(stringRes(R.string.music_expand_player_header)).performClickAndSettle(rule)
+
+        assertEquals(1, expands)
+        assertEquals(emptyList(), launched)
+    }
+
     // The artist line, not the title: the eyebrow's expand tap reaches the minimum touch target around its short
     // row, which covers the top half of the title below it.
     @Test
@@ -140,7 +151,10 @@ class MusicCardLastPlayedClickTest {
         assertEquals(0, expands)
     }
 
-    private fun setCard(state: MusicCardState) {
+    private fun setCard(
+        state: MusicCardState,
+        showArt: Boolean = true,
+    ) {
         launched.clear()
         resumed.clear()
         expands = 0
@@ -155,6 +169,7 @@ class MusicCardLastPlayedClickTest {
                     onPlay = {},
                     onResume = { resumed += it },
                     modifier = Modifier.width(320.dp),
+                    showArt = showArt,
                 )
             }
         }
