@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -232,7 +233,7 @@ private fun visibleCalendarsSummary(
 
         else -> {
             val shown = calendars.count { it.id !in hiddenIds }
-            stringResource(R.string.settings_visible_calendars_count, shown, calendars.size)
+            pluralStringResource(R.plurals.settings_visible_calendars_count, shown, shown, calendars.size)
         }
     }
 

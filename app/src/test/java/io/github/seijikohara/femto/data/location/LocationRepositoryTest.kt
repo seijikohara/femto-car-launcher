@@ -119,8 +119,8 @@ class LocationRepositoryTest {
     @Test
     fun `emits the seeded last-known fix before any live update`() =
         runTest {
-            // Seed only the cached fix; no simulateLocation call, so the only fix the
-            // flow can ever surface is the on-subscribe getLastKnownLocation seed.
+            // Seed only the cached fix, seeded before any listener registers, so the only
+            // fix the flow can ever surface is the on-subscribe getLastKnownLocation seed.
             val seedFix = fakeLocation()
             seedLastKnown(LocationManager.GPS_PROVIDER, seedFix)
 
@@ -398,16 +398,15 @@ class LocationRepositoryTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
     }
 
-    // ShadowLocationManager.setLastKnownLocation is the only seeding hook the shadow
-    // exposes; its @Deprecated marker mirrors the platform setter and has no
-    // non-deprecated replacement under Robolectric, so the suppression is local.
-    @Suppress("DEPRECATION")
+    // simulateLocation also stores the provider's last-known fix, which is what
+    // getLastKnownLocation returns. It delivers to registered listeners too, so every
+    // caller seeds before LocationRepository exists and nothing arrives live.
     private fun seedLastKnown(
         provider: String,
         location: android.location.Location,
     ) {
         val locationManager = checkNotNull(application.getSystemService<LocationManager>())
-        shadowOf(locationManager).setLastKnownLocation(provider, location)
+        shadowOf(locationManager).simulateLocation(provider, location)
     }
 
     private companion object {

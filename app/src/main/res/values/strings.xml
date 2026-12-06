@@ -726,7 +726,10 @@
     <string name="settings_video_show_picture_confirm">Turn off</string>
     <string name="settings_visible_calendars">Visible calendars</string>
     <string name="settings_visible_calendars_all">All calendars</string>
-    <string name="settings_visible_calendars_count">%1$d of %2$d shown</string>
+    <plurals name="settings_visible_calendars_count">
+        <item quantity="one">%1$d of %2$d shown</item>
+        <item quantity="other">%1$d of %2$d shown</item>
+    </plurals>
     <string name="settings_visible_calendars_none">Calendar access not granted</string>
     <string name="settings_visible_calendars_empty">No calendars found</string>
     <string name="settings_dialog_close">Close</string>
