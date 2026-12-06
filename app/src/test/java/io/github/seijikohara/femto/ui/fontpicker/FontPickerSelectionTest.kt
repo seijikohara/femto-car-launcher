@@ -34,7 +34,7 @@ class FontPickerSelectionTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private fun setPicker() {
+    private fun setPicker(downloadFailed: Set<String> = emptySet()) {
         rule.setContent {
             FemtoTheme {
                 FontPickerScreen(
@@ -47,6 +47,7 @@ class FontPickerSelectionTest {
                                     GoogleFontFamily(OTHER, "Sans Serif", listOf("latin")),
                                     GoogleFontFamily(CHOSEN, "Sans Serif", listOf("latin")),
                                 ),
+                            downloadFailed = downloadFailed,
                             status = PickerStatus.READY,
                         ),
                     onAction = {},
@@ -73,6 +74,15 @@ class FontPickerSelectionTest {
 
         rule.onNodeWithText(OTHER).assertIsNotSelected()
         rule.onNodeWithText(context.getString(R.string.font_picker_system)).assertIsNotSelected()
+    }
+
+    // A chosen family whose download failed is not the font the theme renders,
+    // so its row does not claim the selection (its check is hidden too).
+    @Test
+    fun a_chosen_family_whose_download_failed_is_not_selected() {
+        setPicker(downloadFailed = setOf(CHOSEN))
+
+        rule.onNodeWithText(CHOSEN).assertIsNotSelected()
     }
 
     private companion object {

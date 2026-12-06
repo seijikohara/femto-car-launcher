@@ -256,7 +256,7 @@ private fun PickerRow(
             .fillMaxWidth()
             .heightIn(min = FemtoDimens.MinTouchTarget)
             .clip(MaterialTheme.shapes.large)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected && !failed, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
