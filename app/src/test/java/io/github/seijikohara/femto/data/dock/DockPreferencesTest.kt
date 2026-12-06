@@ -10,23 +10,16 @@ import kotlin.test.assertEquals
 
 // The dockDataStore delegate is a process-wide singleton bound to the first
 // Application's filesDir, while Robolectric hands each test method a fresh
-// Application (mirrors DrawerPreferencesTest / DisplayPreferencesTest); every
-// test below starts with resetToDefaults() so it never sees a prior test's
-// writes.
+// Application; every test below starts from freshStore(), which calls
+// resetToDefaults(), so it never sees a prior test's writes.
 @RunWith(RobolectricTestRunner::class)
 class DockPreferencesTest {
     @Test
     fun `setNavOrder replaces the persisted nav order wholesale`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
-            val reordered =
-                listOf(DockNavId.SETTINGS, DockNavId.PHONE, DockNavId.APPS) +
-                    DockNavId.entries.filterNot {
-                        it == DockNavId.SETTINGS || it == DockNavId.PHONE ||
-                            it == DockNavId.APPS
-                    }
+            val reordered = DockNavId.entries.withFirst(DockNavId.SETTINGS, DockNavId.PHONE, DockNavId.APPS)
             store.setNavOrder(reordered)
 
             assertEquals(reordered, store.navOrder.first())
@@ -35,8 +28,7 @@ class DockPreferencesTest {
     @Test
     fun `toggleNavHidden hides then restores an id`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
             store.toggleNavHidden(DockNavId.MUSIC)
             assertEquals(setOf(DockNavId.MUSIC), store.navHidden.first())
@@ -48,8 +40,7 @@ class DockPreferencesTest {
     @Test
     fun `toggleNavHidden refuses to hide the last visible id`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
             // Hide every id but one; then attempt to hide the survivor.
             val survivor = DockNavId.APPS
@@ -63,8 +54,7 @@ class DockPreferencesTest {
     @Test
     fun `toggleStatusHidden hides then restores an id`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
             store.toggleStatusHidden(DockStatusId.BATTERY)
             assertEquals(setOf(DockStatusId.BATTERY), store.statusHidden.first())
@@ -76,8 +66,7 @@ class DockPreferencesTest {
     @Test
     fun `toggleStatusHidden hides the last visible indicator`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
             DockStatusId.entries.forEach { store.toggleStatusHidden(it) }
 
@@ -90,8 +79,7 @@ class DockPreferencesTest {
     @Test
     fun `setStatusClusterVisible flips the whole hidden set at once`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
             store.setStatusClusterVisible(false)
             assertEquals(DockStatusId.entries.toSet(), store.statusHidden.first())
@@ -103,8 +91,7 @@ class DockPreferencesTest {
     @Test
     fun `setStatusClusterVisible true also restores indicators hidden one at a time`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
             store.toggleStatusHidden(DockStatusId.GPS)
 
             store.setStatusClusterVisible(true)
@@ -117,8 +104,7 @@ class DockPreferencesTest {
     @Test
     fun `moveStatus swaps an id with its right-hand visible neighbor`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
             store.moveStatus(DockStatusId.WIFI, 1)
 
@@ -137,8 +123,7 @@ class DockPreferencesTest {
     @Test
     fun `moveStatus skips over a hidden id, which keeps its own slot`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
             store.toggleStatusHidden(DockStatusId.BLUETOOTH)
 
             // Visible order is CELLULAR, WIFI, GPS, BATTERY; WIFI's right-hand
@@ -160,11 +145,10 @@ class DockPreferencesTest {
     @Test
     fun `resetToDefaults restores a mutated store to its factory defaults`() =
         runTest {
-            val store = DockPreferences(ApplicationProvider.getApplicationContext())
-            store.resetToDefaults()
+            val store = freshStore()
 
             store.toggleNavHidden(DockNavId.PHONE)
-            store.setNavOrder(listOf(DockNavId.SETTINGS) + DockNavId.entries.filterNot { it == DockNavId.SETTINGS })
+            store.setNavOrder(DockNavId.entries.withFirst(DockNavId.SETTINGS))
             store.toggleStatusHidden(DockStatusId.GPS)
             store.moveStatus(DockStatusId.BATTERY, -1)
 
@@ -175,6 +159,12 @@ class DockPreferencesTest {
             assertEquals(DockStatusId.entries, store.statusOrder.first())
             assertEquals(emptySet(), store.statusHidden.first())
         }
+
+    private suspend fun freshStore(): DockPreferences =
+        DockPreferences(ApplicationProvider.getApplicationContext()).also { it.resetToDefaults() }
+
+    // The ids [first] lead, in that order, and every other id follows in this list's order.
+    private fun <T> List<T>.withFirst(vararg first: T): List<T> = first.toList() + filterNot { it in first }
 }
 
 // Pure list-permutation logic, independent of DataStore / Robolectric — the

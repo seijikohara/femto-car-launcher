@@ -82,7 +82,9 @@ internal fun resolvePinnedOrder(
         ?: legacy?.sorted()
         ?: emptyList()
 
-private val Context.drawerDataStore: DataStore<Preferences> by preferencesDataStore(
+// Internal (not private): DrawerPreferencesTest clears the raw store between
+// tests, because the store has no reset of its own.
+internal val Context.drawerDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "drawer_preferences",
     corruptionHandler = resetOnCorruption(TAG),
 )

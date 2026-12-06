@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.data.music
 
-import android.media.MediaMetadata
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FAKE_TRACK_TITLE
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
@@ -17,38 +16,33 @@ import kotlin.test.assertNull
 @RunWith(RobolectricTestRunner::class)
 class TrackIdentityTest {
     @Test
-    fun `the title is the title key when it is not blank`() {
-        assertEquals(
-            FAKE_TRACK_TITLE,
-            fakeMediaMetadata(title = FAKE_TRACK_TITLE, displayTitle = "Other").trackIdentity().title,
-        )
-    }
-
-    @Test
-    fun `a blank title falls back to the display title, as the card's does`() {
-        assertEquals("Shown", fakeMediaMetadata(title = "  ", displayTitle = "Shown").trackIdentity().title)
-    }
-
-    @Test
-    fun `a blank title and a blank display title leave no title`() {
-        assertNull(fakeMediaMetadata(title = "", displayTitle = " ").trackIdentity().title)
-    }
-
-    @Test
-    fun `a title on neither key leaves no title`() {
-        assertNull(fakeMediaMetadata().trackIdentity().title)
-    }
-
-    @Test
     fun `a blank artist reads as none, as the remembered track's does`() {
         assertNull(fakeMediaMetadata(title = FAKE_TRACK_TITLE, artist = " ").trackIdentity().artist)
     }
 
     @Test
     fun `the card's title rule and the identity's agree`() {
-        val metadata = fakeMediaMetadata(title = "", displayTitle = "Shown")
+        // Each shape with the title both must name: the title key when it is not
+        // blank, else the display title when it is not blank, else none.
+        val shapes =
+            listOf(
+                Triple("title only", fakeMediaMetadata(title = FAKE_TRACK_TITLE), FAKE_TRACK_TITLE),
+                Triple(
+                    "title and display title",
+                    fakeMediaMetadata(title = FAKE_TRACK_TITLE, displayTitle = "Other"),
+                    FAKE_TRACK_TITLE,
+                ),
+                Triple("blank title, display title", fakeMediaMetadata(title = "  ", displayTitle = "Shown"), "Shown"),
+                Triple("both blank", fakeMediaMetadata(title = "", displayTitle = " "), null),
+                Triple("neither", fakeMediaMetadata(), null),
+            )
 
-        assertEquals(metadata.trackIdentity().title, nowPlayingTitle(metadata))
+        assertEquals(
+            shapes.map { (shape, _, title) -> Triple(shape, title, title) },
+            shapes.map { (shape, metadata, _) ->
+                Triple(shape, metadata.trackIdentity().title, metadata.cardTitleOrNull())
+            },
+        )
     }
 
     @Test
@@ -78,12 +72,4 @@ class TrackIdentityTest {
             listOf(MusicCardState.NoActiveSession.shown(), MusicCardState.NeedsPermission.shown()),
         )
     }
-
-    private fun nowPlayingTitle(metadata: MediaMetadata): String =
-        nowPlayingOf(
-            metadata = metadata,
-            playbackState = null,
-            packageName = FAKE_MUSIC_PACKAGE,
-            fallbackTitle = { "fallback" },
-        ).title
 }

@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home
 
-import android.content.ComponentName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,9 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.data.calendar.DayCell
@@ -24,6 +21,7 @@ import io.github.seijikohara.femto.testfixtures.DestinationPanelUnderTest
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.destinationState
+import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
@@ -296,11 +294,10 @@ class PanelScreenshotTest {
         // (pins + recents + grid coexisting), not icon art. Apps arrive
         // alphabetically sorted (AppsRepository.queryApps orders them), so the
         // fixture sorts to match — the A-Z rail buckets depend on it.
-        val icon = createBitmap(1, 1)
         val apps =
             listOf("Maps", "Music", "Phone", "Messages", "Calendar", "Weather", "Camera", "Clock", "Notes", "Settings")
                 .sorted()
-                .map { AppEntry(ComponentName("com.example.${it.lowercase()}", ".Main"), it, icon) }
+                .map { fakeAppEntry(packageName = "com.example.${it.lowercase()}", className = ".Main", label = it) }
         // Recents are recency-ordered (not alphabetical), a distinct signal.
         val recentLabels = setOf("Maps", "Weather", "Phone", "Music")
         AppsPanel(
