@@ -11,7 +11,6 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -56,13 +55,6 @@ class RouteSnapshotFilesTest {
         files.write(KEPT.copy(route = KEPT.route.copy(turns = emptyList())))
 
         assertEquals(emptyList(), files.readOrNull()?.route?.turns)
-    }
-
-    @Test
-    fun `a snapshot without turn data reads back without them`() {
-        files.write(KEPT)
-
-        assertNull(assertNotNull(files.readOrNull()).route.turns)
     }
 
     // What a build before the turn hints wrote: the same version, and no turns key.
