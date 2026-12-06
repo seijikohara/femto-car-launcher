@@ -10,6 +10,7 @@ import io.github.seijikohara.femto.data.common.download.etagOrNull
 import io.github.seijikohara.femto.data.common.download.openForWriting
 import io.github.seijikohara.femto.data.common.download.requestTo
 import io.github.seijikohara.femto.data.common.download.sendableEtagOrNull
+import io.github.seijikohara.femto.data.common.renameDurablyTo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,14 +77,16 @@ internal class RegionFeedApi(
 
     // True when the whole body fit under MAX_REGION_INDEX_BYTES and replaced
     // [target]. The count is taken as copied, after OkHttp's inflation: a
-    // compressed body announces no length to trust.
+    // compressed body announces no length to trust. The rename is flushed: a
+    // power cut that undid it could leave the old index under the new ETag,
+    // which every later request would then revalidate as current.
     private suspend fun Response.replacesIndex(
         staging: File,
         target: File,
     ): Boolean =
         openForWriting(staging, append = false)
             .use { output -> body.byteStream().copyChunks(output, limit = MAX_REGION_INDEX_BYTES + 1) }
-            .let { copiedBytes -> copiedBytes <= MAX_REGION_INDEX_BYTES && staging.renameTo(target) }
+            .let { copiedBytes -> copiedBytes <= MAX_REGION_INDEX_BYTES && staging.renameDurablyTo(target) }
 
     // Compression is left to OkHttp here: nothing compares the index's size.
     private fun indexRequest(etag: String?): Request =

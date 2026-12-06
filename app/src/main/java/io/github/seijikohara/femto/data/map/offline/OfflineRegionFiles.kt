@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.data.map.offline
 
 import io.github.seijikohara.femto.data.common.ATOMIC_WRITE_TEMP_SUFFIX
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.renameDurablyTo
 import io.github.seijikohara.femto.data.common.syncToDisk
 import io.github.seijikohara.femto.data.common.writeAtomically
 import kotlinx.serialization.KSerializer
@@ -122,9 +123,10 @@ internal class OfflineRegionFiles(
     }
 
     // A head unit stops by losing power, and a rename can reach the disk before the bytes it names: the part is
-    // synced first, so a saved region is never a renamed but incomplete file.
+    // synced first, so a saved region is never a renamed but incomplete file, and its directory after, so the power
+    // cut cannot undo the rename and cost the region's whole download.
     fun commit(record: SavedRegionRecord): Boolean =
-        partFile(record.id).let { part -> part.syncToDisk() && part.renameTo(dataFile(record.id)) } &&
+        partFile(record.id).let { part -> part.syncToDisk() && part.renameDurablyTo(dataFile(record.id)) } &&
             writeAtomically(recordFile(record.id), RecordJson.encodeToString(SavedRegionRecord.serializer(), record)) &&
             // The pending record may already be absent; only the two steps above can fail the commit.
             pendingFile.delete().let { true }
