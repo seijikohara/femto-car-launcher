@@ -3,12 +3,14 @@ package io.github.seijikohara.femto.ui.settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasParent
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.AccentColor
 import io.github.seijikohara.femto.data.display.DisplaySettings
@@ -19,6 +21,7 @@ import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.display.SettingsSectionId
 import io.github.seijikohara.femto.data.display.ThemeMode
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.RequestedWindowSizeRule
 import io.github.seijikohara.femto.testfixtures.SettingsForCapture
 import io.github.seijikohara.femto.testfixtures.fakeCalendarInfo
 import io.github.seijikohara.femto.testfixtures.stringRes
@@ -38,7 +41,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
 class SettingsScreenTest {
-    @get:Rule
+    // The text-entry dialogs hold an OutlinedTextField, which never idles in a
+    // dialog window Robolectric sizes to the whole display.
+    @get:Rule(order = 0)
+    val requestedWindowSizeRule = RequestedWindowSizeRule()
+
+    @get:Rule(order = 1)
     val rule = createComposeRule()
 
     private val driverSideLabel = stringRes(R.string.settings_group_driver_side)
@@ -68,6 +76,15 @@ class SettingsScreenTest {
     private val schemeOsmOnlyNoteLabel = stringRes(R.string.settings_map_scheme_osm_only_note)
     private val mapBuildings3dLabel = stringRes(R.string.settings_group_map_3d)
     private val mapTerrainLabel = stringRes(R.string.settings_group_map_terrain)
+    private val mapBackendLabel = stringRes(R.string.settings_map_backend)
+    private val googleMapsLabel = stringRes(R.string.settings_map_backend_googlemaps)
+    private val googleMapsKeyLabel = stringRes(R.string.settings_google_maps_key)
+    private val googleMapsKeyHintLabel = stringRes(R.string.settings_google_maps_key_hint)
+    private val googleMapsKeySaveLabel = stringRes(R.string.settings_google_maps_key_save)
+    private val googleMapsKeyClearLabel = stringRes(R.string.settings_google_maps_key_clear)
+    private val googleMapsMapIdHintLabel = stringRes(R.string.settings_google_maps_map_id_hint)
+    private val googleMapsMapIdSaveLabel = stringRes(R.string.settings_google_maps_map_id_save)
+    private val googleMapsMapIdClearLabel = stringRes(R.string.settings_google_maps_map_id_clear)
 
     @Test
     fun renders_screen_section() {
@@ -356,6 +373,122 @@ class SettingsScreenTest {
         rule.onNodeWithText(googleMapsTypeLabel).performScrollTo().performClick()
         rule.onNodeWithText(terrainLabel).performClick()
         assertEquals(listOf(SettingsAction.SetGoogleMapsMapType(GoogleMapType.TERRAIN)), actions)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun selecting_googlemaps_with_no_key_switches_backend_and_opens_key_dialog() {
+        // Selecting Google Maps when no key is stored must switch the backend immediately
+        // (so the map area shows the missing-key notice) AND open the entry dialog.
+        val actions = mutableListOf<SettingsAction>()
+        setScreen(
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(googleMapsApiKey = ""),
+                ),
+            onAction = { actions += it },
+            category = R.string.settings_section_map,
+        )
+        optionOf(mapBackendLabel, googleMapsLabel).performScrollTo().performClick()
+        rule.onNodeWithText(googleMapsKeyHintLabel).assertIsDisplayed()
+        assertEquals(listOf(SettingsAction.SetMapBackend(MapBackend.GOOGLEMAPS)), actions)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun saving_google_key_in_dialog_dispatches_set_backend_then_save_key() {
+        // Selecting Google Maps with no key dispatches SetMapBackend(GOOGLEMAPS)
+        // immediately, then entering a key and tapping Save dispatches SaveGoogleMapsKey
+        // (which also atomically persists the backend in the ViewModel).
+        val actions = mutableListOf<SettingsAction>()
+        setScreen(
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display = DisplaySettings.Default.copy(googleMapsApiKey = ""),
+                ),
+            onAction = { actions += it },
+            category = R.string.settings_section_map,
+        )
+        optionOf(mapBackendLabel, googleMapsLabel).performScrollTo().performClick()
+        // The disclosure is now plain body text and the field label duplicates the
+        // dialog title, so target the only editable node (the OutlinedTextField).
+        rule.onNode(hasSetTextAction()).performTextInput("AIzaNewKey")
+        rule.onNodeWithText(googleMapsKeySaveLabel).performClick()
+        assertEquals(
+            listOf(SettingsAction.SetMapBackend(MapBackend.GOOGLEMAPS), SettingsAction.SaveGoogleMapsKey("AIzaNewKey")),
+            actions,
+        )
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun clear_in_google_key_dialog_dispatches_clear_google_maps_key() {
+        val actions = mutableListOf<SettingsAction>()
+        setScreen(
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaOld",
+                        ),
+                ),
+            onAction = { actions += it },
+            category = R.string.settings_section_map,
+        )
+        rule.onNodeWithText(googleMapsKeyLabel).performScrollTo().performClick()
+        rule.onNodeWithText(googleMapsKeyClearLabel).performClick()
+        assertEquals(listOf(SettingsAction.ClearGoogleMapsKey), actions)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun saving_map_id_in_dialog_dispatches_set_google_maps_map_id() {
+        // Entering a Map ID and tapping Save dispatches SetGoogleMapsMapId; unlike the
+        // key, this does not switch the backend (the key already did).
+        val actions = mutableListOf<SettingsAction>()
+        setScreen(
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                            googleMapsMapId = "",
+                        ),
+                ),
+            onAction = { actions += it },
+            category = R.string.settings_section_map,
+        )
+        rule.onNodeWithText(googleMapsMapIdLabel).performScrollTo().performClick()
+        // The hint marks the dialog as open; the field label duplicates the row title,
+        // so target the only editable node (the OutlinedTextField).
+        rule.onNodeWithText(googleMapsMapIdHintLabel).assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).performTextInput("MAP_ID_99")
+        rule.onNodeWithText(googleMapsMapIdSaveLabel).performClick()
+        assertEquals(listOf(SettingsAction.SetGoogleMapsMapId("MAP_ID_99")), actions)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun clear_in_map_id_dialog_dispatches_clear_google_maps_map_id() {
+        val actions = mutableListOf<SettingsAction>()
+        setScreen(
+            uiState =
+                SettingsUiState.Initial.copy(
+                    display =
+                        DisplaySettings.Default.copy(
+                            mapBackend = MapBackend.GOOGLEMAPS,
+                            googleMapsApiKey = "AIzaTestKey",
+                            googleMapsMapId = "MAP_ID_OLD",
+                        ),
+                ),
+            onAction = { actions += it },
+            category = R.string.settings_section_map,
+        )
+        rule.onNodeWithText(googleMapsMapIdLabel).performScrollTo().performClick()
+        rule.onNodeWithText(googleMapsMapIdClearLabel).performClick()
+        assertEquals(listOf(SettingsAction.ClearGoogleMapsMapId), actions)
         rule.waitForIdle()
     }
 
