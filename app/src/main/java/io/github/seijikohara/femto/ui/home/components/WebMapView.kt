@@ -75,20 +75,10 @@ import kotlinx.coroutines.flow.first
  * notice below rather than a silent blank map.
  *
  * The page reports into the host over a one-method [JavascriptInterface] bridge
- * (`window.femtoBridge.onMapEvent(kind, detail)`). The kinds: `ready` for
- * the first frame the backend actually painted (recorded in
- * [MapRuntimeSignals] for the MAP diagnostics section, which otherwise could not
- * tell a working map from one that failed silently), `tile` for the OSM page's
- * first tile of its current style (its success signal), `error`
- * for transient resource failures (tile / style / DEM fetch — logged, never UI,
- * because the removed auto-downgrade misfired on exactly such ambiguous signals),
- * `fatal` for definitive never-going-to-render facts about the page (no WebGL
- * context, a missing BYO credential, map construction threw, or the page's map
- * data never arrived), `follow` for camera-follow state flips, `frames` for the
- * page's own frame cadence (diagnostics), `bearing` (throttled) for the
- * compass overlay, `overview` for the OSM page's route overview coming on screen
- * or leaving it ([onOverviewChange]), and `longpress` for a point the OSM page
- * picked with a touch held still ([onLongPress]). A `fatal` swaps the
+ * (`window.femtoBridge.onMapEvent(kind, detail)`). The kinds are the page's
+ * `MapEventKind` (webmap/src/bridge.ts, which describes each), named here as
+ * [MapEventKinds] and tied to the page by MapPageContractTest; [LiveMapBridge]
+ * says how the host reacts to each. A `fatal` swaps the
  * permanently-blank WebView for a static notice (centred in the exposed map
  * region, clear of the floating cards) that names the cause, pointing back at
  * the Settings Map section where a setting can fix it — same posture as

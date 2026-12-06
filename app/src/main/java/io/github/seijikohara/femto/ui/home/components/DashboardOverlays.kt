@@ -134,7 +134,8 @@ internal fun DashboardOverlays(
         ) {
             MapCompass(
                 // Bearing flows down as a deferred read (a lambda), not a Float: it updates
-                // at up to ~6.7 Hz while turning in heading-up mode, and reading it here
+                // as often as every BEARING_REPORT_INTERVAL_MS (webmap/src/bridge.ts) while
+                // turning in heading-up mode, and reading it here
                 // would recompose this whole overlay body and re-run the layout math on
                 // every event. MapCompass invokes it inside its graphicsLayer instead,
                 // confining the churn to the layer phase.
