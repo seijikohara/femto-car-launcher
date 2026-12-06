@@ -56,6 +56,7 @@ internal fun destinationState(
 @Composable
 internal fun DestinationPanelUnderTest(
     uiState: DestinationUiState,
+    modifier: Modifier = Modifier.fillMaxSize(),
     lastFix: LastFix? = null,
     currentAddress: String = "",
     visible: Boolean = true,
@@ -64,7 +65,6 @@ internal fun DestinationPanelUnderTest(
     onNavigate: (PlaceTarget, String) -> Unit = { _, _ -> },
     onOpenMaps: () -> Unit = {},
     onClose: () -> Unit = {},
-    modifier: Modifier = Modifier.fillMaxSize(),
 ) = DestinationPanel(
     uiState = uiState,
     lastFix = lastFix,
