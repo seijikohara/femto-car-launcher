@@ -21,15 +21,15 @@ import org.robolectric.annotation.GraphicsMode
  * geometries the launcher realistically ships on. Each `@Config(qualifiers = …)`
  * lays the dashboard out in a real window of that size (the idiomatic Roborazzi way
  * to test multiple device sizes), so this catches visual breakage — clipping,
- * overlap, truncation — that the layout/content-presence instrumented test
- * (DashboardResponsiveTest) cannot. Runs on the JVM, so unlike androidTest it
- * executes in CI (verifyRoborazziStableDebug).
+ * overlap, truncation — that the composition smoke test (DashboardResponsiveTest)
+ * cannot. CI compares the images through verifyRoborazziStableDebug.
  *
  * The geometries are [DashboardGeometries] — see its KDoc for the selection
  * rationale; the catalog generator renders the same list.
  *
  * Runs on API 33 like the other Robolectric tests, pinned in the test resources'
- * `robolectric.properties` (sidesteps the compileSdk gap). `location = null` keeps the map on its static fallback (no MapLibre GL).
+ * `robolectric.properties` (sidesteps the compileSdk gap). The map slot draws `MapBackdrop` (testfixtures), a still capture with the
+ * self-marker, in place of the live map (no WebView).
  * Caveats baked into the goldens: the glass overlays render without Haze's noise
  * grain ([RobolectricHaze] explains why), and downloadable Google Fonts fall back
  * to the system face — both deterministic.
