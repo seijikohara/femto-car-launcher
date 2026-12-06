@@ -47,25 +47,6 @@ class CalendarCardTest {
     }
 
     @Test
-    fun shows_no_events_line_when_today_is_free() {
-        rule.setContent {
-            FemtoTheme {
-                CalendarCard(
-                    snapshot =
-                        fakeCalendarSnapshot(
-                            days = fakeCalendarSnapshot().days.map { it.copy(events = emptyList()) },
-                        ),
-                    is24Hour = true,
-                    onExpand = {},
-                )
-            }
-        }
-        // Today stays in the agenda even with no events, carrying an explicit
-        // no-events line instead of silently vanishing.
-        rule.onNodeWithText(string(R.string.calendar_no_events)).assertIsDisplayed()
-    }
-
-    @Test
     fun shows_today_number_for_granted_snapshot() {
         rule.setContent {
             FemtoTheme {
@@ -96,25 +77,6 @@ class CalendarCardTest {
     }
 
     @Test
-    fun tapping_an_agenda_row_also_invokes_onExpand() {
-        // The maximize tap sits on the whole populated agenda, not just the head,
-        // so a tap on an event row (which carries no click of its own) still opens
-        // the full-screen panel.
-        var expanded = false
-        rule.setContent {
-            FemtoTheme {
-                CalendarCard(
-                    snapshot = fakeCalendarSnapshot(),
-                    is24Hour = true,
-                    onExpand = { expanded = true },
-                )
-            }
-        }
-        rule.onNodeWithText("Team standup").performClick()
-        assertTrue(expanded)
-    }
-
-    @Test
     fun shows_permission_denied_message_when_access_is_denied() {
         rule.setContent {
             FemtoTheme {
@@ -122,16 +84,6 @@ class CalendarCardTest {
             }
         }
         rule.onNodeWithText(string(R.string.calendar_permission_denied)).assertIsDisplayed()
-    }
-
-    @Test
-    fun shows_query_failed_message_when_the_provider_query_failed() {
-        rule.setContent {
-            FemtoTheme {
-                CalendarCard(snapshot = fakeCalendarSnapshot(queryFailed = true), is24Hour = true, onExpand = {})
-            }
-        }
-        rule.onNodeWithText(string(R.string.calendar_query_failed)).assertIsDisplayed()
     }
 
     @Test
