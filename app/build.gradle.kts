@@ -306,6 +306,13 @@ android {
     }
 }
 
+// Every compilation of :app, main and test alike: a warning is fixed at its source (AGENTS.md#no-suppress).
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
+}
+
 androidComponents {
     // Nightly ships only as a release-signed build; a nightlyDebug variant
     // would be one nobody builds, so it never enters the task graph.
