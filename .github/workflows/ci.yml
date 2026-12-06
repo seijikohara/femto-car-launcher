@@ -91,6 +91,8 @@ jobs:
   # The project website (docs/) is not part of the Gradle build, so it gets its
   # own leg: type-check, format, lint, unit tests, and a full static build
   # (without the screenshot catalog, which only the docs.yml deploy generates).
+  # The leg also checks the generated Standard map styles, because it is the
+  # one with the pinned Node.js.
   docs:
     name: docs-site
     runs-on: ubuntu-latest
