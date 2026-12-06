@@ -11,6 +11,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Read-only for every job; the nightly, nightly-catalog and release jobs each
+# set their own grant, which replaces this one.
+permissions:
+  contents: read
+
 jobs:
   checks:
     name: ${{ matrix.name }}

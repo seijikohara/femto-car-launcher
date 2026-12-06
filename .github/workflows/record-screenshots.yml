@@ -9,6 +9,10 @@ name: Record screenshots
 on:
   workflow_dispatch:
 
+# The job only checks out and uploads an artifact; neither needs more.
+permissions:
+  contents: read
+
 jobs:
   record:
     name: Record goldens
