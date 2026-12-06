@@ -89,7 +89,7 @@ Every `<uses-permission>` follows the procedure in `.claude/rules/permissions.md
 
 ### Suppression policy <a id="no-suppress"></a>
 
-Fix warnings, deprecations, and lint findings at the source (migrate the API, fix the code). Never `@Suppress` to silence them, never baseline entries, never Spotless `suppressLintsFor`.
+Fix warnings, deprecations, and lint findings at the source (migrate the API, fix the code). Never `@Suppress` to silence them, never baseline entries, never Spotless `suppressLintsFor`. The two `@SuppressLint("SetJavaScriptEnabled")` annotations, on the map `WebView` and on the debug MapLibre activity, are sanctioned because the map page needs JavaScript and no fix at the source exists.
 
 ### SSOT / DRY <a id="ssot-dry"></a>
 

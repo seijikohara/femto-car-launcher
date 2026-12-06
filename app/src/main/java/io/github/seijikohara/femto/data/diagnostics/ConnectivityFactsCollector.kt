@@ -1,16 +1,17 @@
 package io.github.seijikohara.femto.data.diagnostics
 
-import android.annotation.SuppressLint
+import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
-import io.github.seijikohara.femto.data.common.hasBluetoothConnectPermission
 import io.github.seijikohara.femto.data.weather.WeatherAttempt
 import io.github.seijikohara.femto.data.weather.WeatherAttempts
 import io.github.seijikohara.femto.data.weather.WeatherOutcome
@@ -174,9 +175,12 @@ internal class ConnectivityFactsCollector(
         return DiagnosticFact("Data saver", FactValue.Status(value, if (enabled) FactHealth.WARNING else FactHealth.OK))
     }
 
-    @SuppressLint("MissingPermission") // Permission is checked via hasBluetoothConnectPermission().
+    // Inline, not hasBluetoothConnectPermission(): Lint's MissingPermission only
+    // sees a checkSelfPermission in the same function.
     private fun bluetoothFact(): DiagnosticFact {
-        if (!context.hasBluetoothConnectPermission()) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
             return DiagnosticFact("Bluetooth", FactValue.Text("BLUETOOTH_CONNECT denied"))
         }
         val adapter = context.getSystemService<BluetoothManager>()?.adapter
