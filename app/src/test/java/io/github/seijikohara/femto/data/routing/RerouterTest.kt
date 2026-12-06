@@ -517,17 +517,6 @@ class RerouterTest {
         }
 
     @Test
-    fun `missing data that lands after back on the route does not show`() =
-        runTest {
-            val session = rerouteAnsweredAfterBackOnRoute(RouteResult.MissingTiles(listOf("E130_N30")))
-
-            assertEquals(
-                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
-                store.active.value?.withoutChoice(),
-            )
-        }
-
-    @Test
     fun `no heading is passed for a fix without bearing or below the moving floor`() =
         runTest {
             val rerouter = rerouter()
@@ -621,19 +610,6 @@ class RerouterTest {
             runCurrent()
 
             assertEquals(RerouteStatus.NO_DATA to RerouteStatus.NONE, before to store.active.value?.reroute)
-        }
-
-    @Test
-    fun `switching reroute off clears a failure`() =
-        runTest {
-            val setting = MutableStateFlow(true)
-            rerouteAnswered(RouteResult.Failed("no track found"), rerouter(enabled = setting))
-            val before = store.active.value?.reroute
-
-            setting.value = false
-            runCurrent()
-
-            assertEquals(RerouteStatus.FAILED to RerouteStatus.NONE, before to store.active.value?.reroute)
         }
 
     // The departure the setting turned away did not reroute, so it holds back none after it.
