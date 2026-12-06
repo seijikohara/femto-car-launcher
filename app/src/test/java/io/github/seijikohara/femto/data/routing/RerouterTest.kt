@@ -1,11 +1,12 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.testfixtures.FakeRouteAnswers
+import io.github.seijikohara.femto.testfixtures.FakeRouteDestination
+import io.github.seijikohara.femto.testfixtures.START_MS
 import io.github.seijikohara.femto.testfixtures.fakeEquatorRoute
 import io.github.seijikohara.femto.testfixtures.fakeRoute
 import io.github.seijikohara.femto.testfixtures.fakeRouteFix
 import io.github.seijikohara.femto.testfixtures.withoutChoice
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,7 @@ class RerouterTest {
     val tempFolder = TemporaryFolder()
 
     private val store = ActiveRouteStore()
-    private val planner = FakeReroutePlanner()
+    private val planner = FakeRouteAnswers<RerouteCall>(advanceClock = { nowMs += it })
     private val pruned = mutableListOf<Collection<File>>()
     private var nowMs = START_MS
 
@@ -44,7 +45,9 @@ class RerouterTest {
     // "Reroute automatically" setting is on unless a test passes its own.
     private fun TestScope.rerouter(enabled: Flow<Boolean> = flowOf(true)): Rerouter =
         Rerouter(
-            route = planner::route,
+            route = { origin, destination, heading, reference, conditions ->
+                planner.take(RerouteCall(origin, destination, heading, reference, conditions))
+            },
             store = store,
             scope = backgroundScope,
             pruneReferences = { pruned += it },
@@ -61,7 +64,7 @@ class RerouterTest {
     fun `leaving the route stops the candidate search and closes the choice`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
@@ -73,12 +76,15 @@ class RerouterTest {
     fun `leaving the route routes again from the fix to the same destination with the reference and heading`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
-            assertEquals(listOf(RerouteCall(LEFT_AT.point, DESTINATION, 92, REFERENCE, NO_CONDITIONS)), planner.calls)
+            assertEquals(
+                listOf(RerouteCall(LEFT_AT.point, FakeRouteDestination, 92, REFERENCE, NO_CONDITIONS)),
+                planner.calls,
+            )
         }
 
     // The driver may have picked other conditions for the next route since this one was found.
@@ -87,7 +93,7 @@ class RerouterTest {
         runTest {
             val rerouter = rerouter()
             val conditions = RouteConditions(avoidMotorways = true, avoidTolls = true)
-            val session = store.start(ROUTE, DESTINATION, conditions, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, conditions, REFERENCE)
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
@@ -99,14 +105,14 @@ class RerouterTest {
     fun `a found reroute replaces the route in the same session and clears the status`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-            planner.answer.complete(RouteResult.Found(REROUTED, NEW_REFERENCE))
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+            planner.answer(RouteResult.Found(REROUTED, NEW_REFERENCE))
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
             assertEquals(
-                ActiveRoute(session, REROUTED, DESTINATION, NEW_REFERENCE),
+                ActiveRoute(session, REROUTED, FakeRouteDestination, NEW_REFERENCE),
                 store.active.value?.withoutChoice(),
             )
             assertEquals(listOf<Collection<File>>(setOf(NEW_REFERENCE)), pruned)
@@ -118,15 +124,15 @@ class RerouterTest {
     fun `the first reroute after a restore runs without a reference`() =
         runTest {
             val rerouter = rerouter()
-            val session = assertNotNull(store.restore(ROUTE, DESTINATION, NO_CONDITIONS))
-            planner.answer.complete(RouteResult.Found(REROUTED, NEW_REFERENCE))
+            val session = assertNotNull(store.restore(ROUTE, FakeRouteDestination, NO_CONDITIONS))
+            planner.answer(RouteResult.Found(REROUTED, NEW_REFERENCE))
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
             assertEquals(listOf<File?>(null), planner.calls.map { it.reference })
             assertEquals(
-                ActiveRoute(session, REROUTED, DESTINATION, NEW_REFERENCE),
+                ActiveRoute(session, REROUTED, FakeRouteDestination, NEW_REFERENCE),
                 store.active.value?.withoutChoice(),
             )
         }
@@ -136,8 +142,8 @@ class RerouterTest {
     fun `a found reroute without a reference of its own keeps the session's reference for the next one`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-            planner.answer.complete(RouteResult.Found(REROUTED, reference = null))
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+            planner.answer(RouteResult.Found(REROUTED, reference = null))
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
             val kept = store.active.value?.reference
@@ -156,7 +162,7 @@ class RerouterTest {
     fun `the status says rerouting while a reroute runs`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
@@ -170,7 +176,7 @@ class RerouterTest {
             val session = rerouteAnswered(RouteResult.MissingTiles(listOf("E130_N30")))
 
             assertEquals(
-                ActiveRoute(session, ROUTE, DESTINATION, REFERENCE, RerouteStatus.NO_DATA),
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE, RerouteStatus.NO_DATA),
                 store.active.value?.withoutChoice(),
             )
         }
@@ -189,7 +195,7 @@ class RerouterTest {
             val session = rerouteAnswered(RouteResult.Failed("no track found"))
 
             assertEquals(
-                ActiveRoute(session, ROUTE, DESTINATION, REFERENCE, RerouteStatus.FAILED),
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE, RerouteStatus.FAILED),
                 store.active.value?.withoutChoice(),
             )
         }
@@ -202,12 +208,27 @@ class RerouterTest {
             assertEquals(RerouteStatus.FAILED, store.active.value?.reroute)
         }
 
+    // An exception from the planner must not end the process, which runs the home screen: the old line stays and the
+    // row says failed.
+    @Test
+    fun `a route that throws reroutes to FAILED`() =
+        runTest {
+            planner.beforeAnswering = { error("the planner broke") }
+
+            val session = rerouteAnswered(RouteResult.TimedOut)
+
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE, RerouteStatus.FAILED),
+                store.active.value?.withoutChoice(),
+            )
+        }
+
     // The fake planner never answers, as a planner whose lock another search holds: the deadline counts the wait.
     @Test
     fun `a reroute that gets no answer within its deadline says failed`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -226,7 +247,7 @@ class RerouterTest {
     fun `a second LeftRoute while one runs is ignored`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -241,8 +262,8 @@ class RerouterTest {
     fun `a LeftRoute within the minimum interval is ignored`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-            planner.answer.complete(RouteResult.Failed("no track found"))
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+            planner.answer(RouteResult.Failed("no track found"))
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -257,8 +278,8 @@ class RerouterTest {
     fun `after the interval it routes again`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-            planner.answer.complete(RouteResult.Failed("no track found"))
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+            planner.answer(RouteResult.Failed("no track found"))
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -273,9 +294,9 @@ class RerouterTest {
     fun `a reroute that ran thirty seconds holds the next for thirty seconds after it ended`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             planner.computingMs = REROUTE_MIN_INTERVAL_MS
-            planner.answer.complete(RouteResult.Failed("no track found"))
+            planner.answer(RouteResult.Failed("no track found"))
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
             planner.computingMs = 0L
@@ -295,7 +316,7 @@ class RerouterTest {
     fun `after a reroute that back on the route cancelled, the next LeftRoute reroutes at once`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
             rerouter.onBackOnRoute(session)
@@ -312,13 +333,13 @@ class RerouterTest {
     fun `a new session may reroute at once`() =
         runTest {
             val rerouter = rerouter()
-            val first = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-            planner.answer.complete(RouteResult.Failed("no track found"))
+            val first = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+            planner.answer(RouteResult.Failed("no track found"))
             rerouter.onLeftRoute(first, LEFT_AT)
             runCurrent()
 
             nowMs += 1_000L
-            val second = store.start(REROUTED, DESTINATION, NO_CONDITIONS, NEW_REFERENCE)
+            val second = store.start(REROUTED, FakeRouteDestination, NO_CONDITIONS, NEW_REFERENCE)
             rerouter.onLeftRoute(second, LEFT_AT)
             runCurrent()
 
@@ -329,27 +350,30 @@ class RerouterTest {
     fun `a reroute for an old session does nothing`() =
         runTest {
             val rerouter = rerouter()
-            val old = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-            val current = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val old = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+            val current = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
 
             rerouter.onLeftRoute(old, LEFT_AT)
             runCurrent()
 
             assertEquals(emptyList(), planner.calls)
-            assertEquals(ActiveRoute(current, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(current, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     @Test
     fun `clearing the route cancels a running reroute and drops its result`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
             store.clear()
             runCurrent()
-            planner.answer.complete(RouteResult.Found(REROUTED, NEW_REFERENCE))
+            planner.answer(RouteResult.Found(REROUTED, NEW_REFERENCE))
             runCurrent()
 
             assertTrue(planner.cancelled)
@@ -360,22 +384,25 @@ class RerouterTest {
     fun `a new route cancels a running reroute`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
-            val next = store.start(REROUTED, DESTINATION, NO_CONDITIONS, NEW_REFERENCE)
+            val next = store.start(REROUTED, FakeRouteDestination, NO_CONDITIONS, NEW_REFERENCE)
             runCurrent()
 
             assertTrue(planner.cancelled)
-            assertEquals(ActiveRoute(next, REROUTED, DESTINATION, NEW_REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(next, REROUTED, FakeRouteDestination, NEW_REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     @Test
     fun `cancel stops a running reroute`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -391,7 +418,7 @@ class RerouterTest {
     fun `a found route cancelled before it is put in place deletes its reference`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             val written = tempFolder.newFile("route-3.bin")
             planner.beforeAnswering = {
                 onClockRead = {
@@ -399,13 +426,16 @@ class RerouterTest {
                     rerouter.cancel()
                 }
             }
-            planner.answer.complete(RouteResult.Found(REROUTED, written))
+            planner.answer(RouteResult.Found(REROUTED, written))
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
             assertFalse(written.exists())
-            assertEquals(ActiveRoute(session, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     // The engine returns a found route just as the panel cancels the reroute, too late for the cancel to stop it.
@@ -413,30 +443,36 @@ class RerouterTest {
     fun `a found route that arrives after the reroute was cancelled deletes its reference`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             val written = tempFolder.newFile("route-3.bin")
             planner.beforeAnswering = { rerouter.cancel() }
-            planner.answer.complete(RouteResult.Found(REROUTED, written))
+            planner.answer(RouteResult.Found(REROUTED, written))
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
             assertFalse(written.exists())
-            assertEquals(ActiveRoute(session, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     @Test
     fun `a cancelled reroute leaves the old line without a status`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
             rerouter.cancel()
             runCurrent()
 
-            assertEquals(ActiveRoute(session, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     @Test
@@ -454,7 +490,7 @@ class RerouterTest {
     fun `back on the route cancels a running reroute and clears its status`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -462,7 +498,10 @@ class RerouterTest {
             runCurrent()
 
             assertTrue(planner.cancelled)
-            assertEquals(ActiveRoute(session, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     // The engine answers in the same moment the vehicle rejoins the route, too late for the cancel to stop it.
@@ -471,7 +510,10 @@ class RerouterTest {
         runTest {
             val session = rerouteAnsweredAfterBackOnRoute(RouteResult.Failed("no track found"))
 
-            assertEquals(ActiveRoute(session, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     @Test
@@ -479,15 +521,18 @@ class RerouterTest {
         runTest {
             val session = rerouteAnsweredAfterBackOnRoute(RouteResult.MissingTiles(listOf("E130_N30")))
 
-            assertEquals(ActiveRoute(session, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     @Test
     fun `no heading is passed for a fix without bearing or below the moving floor`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-            planner.answer.complete(RouteResult.Failed("no track found"))
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+            planner.answer(RouteResult.Failed("no track found"))
             val withoutBearing = LEFT_AT.copy(bearingDegrees = null)
             val standing = LEFT_AT.copy(speedMetersPerSecond = 0.2f)
 
@@ -504,15 +549,15 @@ class RerouterTest {
     fun `stats count reroutes and record whether a reference was used`() =
         runTest {
             val rerouter = rerouter()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, reference = null)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, reference = null)
             planner.computingMs = 70L
-            planner.answer.complete(RouteResult.Found(REROUTED, NEW_REFERENCE))
+            planner.answer(RouteResult.Found(REROUTED, NEW_REFERENCE))
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
             val first = rerouter.stats.value
 
             nowMs += REROUTE_MIN_INTERVAL_MS
-            planner.answer = CompletableDeferred(RouteResult.TimedOut)
+            planner.replace(result = RouteResult.TimedOut)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -532,7 +577,7 @@ class RerouterTest {
         runTest {
             val setting = MutableSharedFlow<Boolean>(replay = 1)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
@@ -551,7 +596,7 @@ class RerouterTest {
         runTest {
             val setting = MutableStateFlow(true)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -559,7 +604,10 @@ class RerouterTest {
             runCurrent()
 
             assertTrue(planner.cancelled)
-            assertEquals(ActiveRoute(session, ROUTE, DESTINATION, REFERENCE), store.active.value?.withoutChoice())
+            assertEquals(
+                ActiveRoute(session, ROUTE, FakeRouteDestination, REFERENCE),
+                store.active.value?.withoutChoice(),
+            )
         }
 
     @Test
@@ -594,7 +642,7 @@ class RerouterTest {
         runTest {
             val setting = MutableStateFlow(false)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
             val callsWhileOff = planner.calls.size
@@ -611,7 +659,7 @@ class RerouterTest {
         runTest {
             val setting = MutableSharedFlow<Boolean>(replay = 1)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -628,7 +676,7 @@ class RerouterTest {
         runTest {
             val setting = MutableSharedFlow<Boolean>(replay = 1)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -656,7 +704,7 @@ class RerouterTest {
             rerouter = rerouter(enabled = setting)
             // The switch-off collector reads the flow too; it runs out here, before a reroute it could cancel.
             runCurrent()
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
 
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
@@ -672,11 +720,11 @@ class RerouterTest {
         runTest {
             val setting = MutableSharedFlow<Boolean>(replay = 1)
             val rerouter = rerouter(enabled = setting)
-            val left = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val left = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(left, LEFT_AT)
             runCurrent()
 
-            store.start(REROUTED, DESTINATION, NO_CONDITIONS, NEW_REFERENCE)
+            store.start(REROUTED, FakeRouteDestination, NO_CONDITIONS, NEW_REFERENCE)
             setting.emit(true)
             runCurrent()
 
@@ -691,7 +739,7 @@ class RerouterTest {
         runTest {
             val setting = MutableSharedFlow<Boolean>(replay = 1)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             store.addCandidate(session, RouteCandidate(REROUTED, NEW_REFERENCE, computingMs = 900L))
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
@@ -713,7 +761,7 @@ class RerouterTest {
         runTest {
             val setting = MutableSharedFlow<Boolean>(replay = 1)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             rerouter.onLeftRoute(session, LEFT_AT)
             runCurrent()
 
@@ -729,7 +777,7 @@ class RerouterTest {
         runTest {
             val setting = MutableStateFlow(true)
             val rerouter = rerouter(enabled = setting)
-            val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+            val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
             runCurrent()
             setting.value = false
             runCurrent()
@@ -750,8 +798,8 @@ class RerouterTest {
         result: RouteResult,
         rerouter: Rerouter = rerouter(),
     ): Long {
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
-        planner.answer.complete(result)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
+        planner.answer(result)
         rerouter.onLeftRoute(session, LEFT_AT)
         runCurrent()
         return session
@@ -760,9 +808,9 @@ class RerouterTest {
     // A session whose one reroute answers [result] only after the vehicle is back on the route; returns the session.
     private fun TestScope.rerouteAnsweredAfterBackOnRoute(result: RouteResult): Long {
         val rerouter = rerouter()
-        val session = store.start(ROUTE, DESTINATION, NO_CONDITIONS, REFERENCE)
+        val session = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, REFERENCE)
         planner.beforeAnswering = { rerouter.onBackOnRoute(session) }
-        planner.answer.complete(result)
+        planner.answer(result)
         rerouter.onLeftRoute(session, LEFT_AT)
         runCurrent()
         return session
@@ -776,38 +824,9 @@ class RerouterTest {
         val conditions: RouteConditions,
     )
 
-    // The planner as the rerouter sees it: every call is recorded, takes [computingMs] on the test's clock, waits for
-    // [answer], and runs [beforeAnswering] just before it returns the answer, with no suspension in between.
-    private inner class FakeReroutePlanner {
-        val calls = mutableListOf<RerouteCall>()
-        var answer = CompletableDeferred<RouteResult>()
-        var computingMs = 0L
-        var cancelled = false
-        var beforeAnswering: () -> Unit = {}
-
-        suspend fun route(
-            origin: RoutePoint,
-            destination: RoutePoint,
-            headingDegrees: Int?,
-            reference: File?,
-            conditions: RouteConditions,
-        ): RouteResult {
-            calls += RerouteCall(origin, destination, headingDegrees, reference, conditions)
-            nowMs += computingMs
-            return try {
-                answer.await().also { beforeAnswering() }
-            } catch (e: CancellationException) {
-                cancelled = true
-                throw e
-            }
-        }
-    }
-
     private companion object {
-        const val START_MS = 1_000_000L
         val ROUTE = fakeRoute()
         val REROUTED = fakeEquatorRoute()
-        val DESTINATION = RoutePoint(latitude = 34.07, longitude = 133.0)
         val REFERENCE = File("route-1.bin")
         val NEW_REFERENCE = File("route-2.bin")
         val NO_CONDITIONS = RouteConditions()

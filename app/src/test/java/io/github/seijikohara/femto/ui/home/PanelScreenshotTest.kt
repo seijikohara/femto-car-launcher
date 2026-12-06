@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home
 
-import android.content.ComponentName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,26 +8,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.seijikohara.femto.data.apps.AppEntry
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
-import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.routing.RouteConditions
-import io.github.seijikohara.femto.data.voice.VoiceState
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.DestinationPanelUnderTest
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.TokyoStation
+import io.github.seijikohara.femto.testfixtures.destinationState
+import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.goldenPath
-import io.github.seijikohara.femto.ui.destination.DestinationPanel
-import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.LastFix
 import io.github.seijikohara.femto.ui.destination.RenameDraft
 import io.github.seijikohara.femto.ui.destination.RouteStep
@@ -272,13 +269,11 @@ class PanelScreenshotTest {
         query: String = "Central Station",
         receivedUnreadable: Boolean = false,
     ) {
-        DestinationPanel(
+        DestinationPanelUnderTest(
             uiState =
-                DestinationUiState(
+                destinationState(
                     query = query,
-                    voice = VoiceState.Idle,
                     places = places,
-                    motion = VehicleMotion.PARKED,
                     routeAvailable = true,
                     geocoderAvailable = true,
                     route = route,
@@ -288,15 +283,8 @@ class PanelScreenshotTest {
                     conditions = conditions,
                     renaming = renaming,
                 ),
-            lastFix = LastFix(PlaceTarget.Point(35.681236, 139.767125), elapsedRealtimeNanos = 0L),
+            lastFix = LastFix(TokyoStation, elapsedRealtimeNanos = 0L),
             currentAddress = "1-9-1 Marunouchi",
-            visible = true,
-            onAction = {},
-            onMicTap = {},
-            onNavigate = { _, _ -> },
-            onOpenMaps = {},
-            onClose = {},
-            modifier = Modifier.fillMaxSize(),
         )
     }
 
@@ -306,11 +294,10 @@ class PanelScreenshotTest {
         // (pins + recents + grid coexisting), not icon art. Apps arrive
         // alphabetically sorted (AppsRepository.queryApps orders them), so the
         // fixture sorts to match — the A-Z rail buckets depend on it.
-        val icon = createBitmap(1, 1)
         val apps =
             listOf("Maps", "Music", "Phone", "Messages", "Calendar", "Weather", "Camera", "Clock", "Notes", "Settings")
                 .sorted()
-                .map { AppEntry(ComponentName("com.example.${it.lowercase()}", ".Main"), it, icon) }
+                .map { fakeAppEntry(packageName = "com.example.${it.lowercase()}", className = ".Main", label = it) }
         // Recents are recency-ordered (not alphabetical), a distinct signal.
         val recentLabels = setOf("Maps", "Weather", "Phone", "Music")
         AppsPanel(
@@ -338,7 +325,7 @@ class PanelScreenshotTest {
         val DefaultPlaces =
             listOf(
                 fakeSavedPlace(id = 1L, label = "Office", target = PlaceTarget.Query("1st & Pike, Seattle")),
-                fakeSavedPlace(id = 2L, label = "Home", target = PlaceTarget.Point(35.681236, 139.767125)),
+                fakeSavedPlace(id = 2L, label = "Home", target = TokyoStation),
             )
 
         // A named typed place, a named point saved under its address, and a point never named.
@@ -353,7 +340,7 @@ class PanelScreenshotTest {
                 fakeSavedPlace(
                     id = 2L,
                     label = "1-9-1 Marunouchi",
-                    target = PlaceTarget.Point(35.681236, 139.767125),
+                    target = TokyoStation,
                     name = "Home",
                 ),
                 fakeSavedPlace(id = 3L, label = "35.65858, 139.74543", target = PlaceTarget.Point(35.65858, 139.74543)),

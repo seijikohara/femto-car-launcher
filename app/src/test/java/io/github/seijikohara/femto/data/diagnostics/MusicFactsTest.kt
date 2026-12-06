@@ -7,6 +7,7 @@ import io.github.seijikohara.femto.data.music.NotStartedReason
 import io.github.seijikohara.femto.data.music.ResumeOutcome
 import io.github.seijikohara.femto.data.music.ResumeStep
 import io.github.seijikohara.femto.data.music.SpectrumDiagnosis
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FAKE_RADIO_PACKAGE
 import io.github.seijikohara.femto.testfixtures.fakeCardEntry
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
@@ -124,48 +125,34 @@ class MusicFactsTest {
     fun `resumeFact names the app and the step that started playback`() {
         assertEquals(
             DiagnosticFact("Last resume", FactValue.Text("com.example.music: started by the play media key")),
-            resumeFact(ResumeOutcome.Started("com.example.music", ResumeStep.MEDIA_KEY)),
+            resumeFact(ResumeOutcome.Started(FAKE_MUSIC_PACKAGE, ResumeStep.MEDIA_KEY)),
         )
     }
 
     @Test
-    fun `resumeFact flags an attempt no step started as a warning`() {
+    fun `resumeFact words every unstarted reason and flags the failed resumes as warnings`() {
         assertEquals(
-            DiagnosticFact(
-                "Last resume",
-                FactValue.Status("com.example.music: no step started playback", FactHealth.WARNING),
+            mapOf(
+                NotStartedReason.NO_PLAYBACK to
+                    FactValue.Status("com.example.music: no step started playback", FactHealth.WARNING),
+                NotStartedReason.APP_GONE to
+                    FactValue.Text("com.example.music: app not installed or not launchable"),
+                NotStartedReason.OTHER_APP_PLAYING to
+                    FactValue.Status("com.example.music: another app started playing", FactHealth.WARNING),
+                NotStartedReason.LEFT_DASHBOARD to
+                    FactValue.Text("com.example.music: dashboard left before the app would have opened"),
+                NotStartedReason.SESSIONS_UNREADABLE to
+                    FactValue.Status(
+                        "com.example.music: sessions unreadable (notification access lost)",
+                        FactHealth.WARNING,
+                    ),
+                NotStartedReason.INTERRUPTED to FactValue.Text("com.example.music: interrupted"),
             ),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.NO_PLAYBACK)),
-        )
-    }
-
-    @Test
-    fun `resumeFact reports a gone app as plain info`() {
-        assertEquals(
-            DiagnosticFact("Last resume", FactValue.Text("com.example.music: app not installed or not launchable")),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.APP_GONE)),
-        )
-    }
-
-    @Test
-    fun `resumeFact flags another app playing in the remembered app's place as a warning`() {
-        assertEquals(
-            DiagnosticFact(
-                "Last resume",
-                FactValue.Status("com.example.music: another app started playing", FactHealth.WARNING),
-            ),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.OTHER_APP_PLAYING)),
-        )
-    }
-
-    @Test
-    fun `resumeFact reports a left dashboard as plain info`() {
-        assertEquals(
-            DiagnosticFact(
-                "Last resume",
-                FactValue.Text("com.example.music: dashboard left before the app would have opened"),
-            ),
-            resumeFact(ResumeOutcome.NotStarted("com.example.music", NotStartedReason.LEFT_DASHBOARD)),
+            NotStartedReason.entries.associateWith { reason ->
+                resumeFact(ResumeOutcome.NotStarted(FAKE_MUSIC_PACKAGE, reason))
+                    .also { assertEquals("Last resume", it.label) }
+                    .value
+            },
         )
     }
 

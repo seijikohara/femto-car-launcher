@@ -7,10 +7,11 @@ import kotlin.test.assertNull
 
 class UpdateChannelTest {
     @Test
-    fun `every channel resolves from its own flavor name`() {
-        UpdateChannel.entries.forEach { channel ->
-            assertEquals(channel, UpdateChannel.fromFlavorOrNull(channel.id))
-        }
+    fun `each channel resolves from the flavor name CI publishes`() {
+        val published = mapOf("stable" to UpdateChannel.STABLE, "nightly" to UpdateChannel.NIGHTLY)
+
+        assertEquals(published, published.keys.associateWith { UpdateChannel.fromFlavorOrNull(it) })
+        assertEquals(UpdateChannel.entries.toSet(), published.values.toSet())
     }
 
     @Test

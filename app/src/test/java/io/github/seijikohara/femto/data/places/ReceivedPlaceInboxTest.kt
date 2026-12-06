@@ -1,5 +1,8 @@
 package io.github.seijikohara.femto.data.places
 
+import io.github.seijikohara.femto.testfixtures.TokyoTower
+import io.github.seijikohara.femto.testfixtures.foundAt
+import io.github.seijikohara.femto.testfixtures.foundQuery
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -48,7 +51,7 @@ class ReceivedPlaceInboxTest {
     }
 
     private companion object {
-        val CASTLE = ReceivedPlace.Found(PlaceTarget.Query("Matsuyama Castle"))
-        val TOWER = ReceivedPlace.Found(PlaceTarget.Point(35.6586, 139.7454), "Tokyo Tower")
+        val CASTLE = foundQuery("Matsuyama Castle")
+        val TOWER = foundAt(TokyoTower, "Tokyo Tower")
     }
 }

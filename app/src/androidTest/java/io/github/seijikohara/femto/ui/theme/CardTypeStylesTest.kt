@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import io.github.seijikohara.femto.testfixtures.FAKE_TRACK_TITLE
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -38,7 +39,7 @@ class CardTypeStylesTest {
                     }
                 Column {
                     Text(
-                        "Headlights",
+                        FAKE_TRACK_TITLE,
                         style = style,
                         maxLines = 1,
                         // onSizeChanged sits FIRST so it reports the slot's

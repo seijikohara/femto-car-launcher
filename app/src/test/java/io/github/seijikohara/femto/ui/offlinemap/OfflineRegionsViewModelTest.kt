@@ -12,6 +12,7 @@ import io.github.seijikohara.femto.testfixtures.FakeOfflineRegionsPort
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.catalogRegion
 import io.github.seijikohara.femto.testfixtures.regionDownload
+import io.github.seijikohara.femto.testfixtures.regionRow
 import io.github.seijikohara.femto.testfixtures.savedRegion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -105,7 +106,7 @@ class OfflineRegionsViewModelTest {
             assertEquals(listOf<Pair<Double?, Double?>>(HERE_LONGITUDE to HERE_LATITUDE), port.catalogCalls)
             val level = vm.level()
             assertNull(level.parentName)
-            assertEquals(row("bayern", "Bayern", BAYERN_BYTES), level.suggestion)
+            assertEquals(regionRow("bayern", "Bayern", BAYERN_BYTES), level.suggestion)
             assertEquals(listOf("asia", "europe"), level.rows.map { it.id })
         }
 
@@ -133,8 +134,8 @@ class OfflineRegionsViewModelTest {
             assertEquals("Europe", europe.parentName)
             assertEquals(
                 listOf(
-                    row("germany", "Germany", GERMANY_BYTES, hasChildren = true),
-                    row("monaco", "Monaco", MONACO_BYTES),
+                    regionRow("germany", "Germany", GERMANY_BYTES, hasChildren = true),
+                    regionRow("monaco", "Monaco", MONACO_BYTES),
                 ),
                 europe.rows,
             )
@@ -146,9 +147,9 @@ class OfflineRegionsViewModelTest {
             assertNull(germany.suggestion)
             assertEquals(
                 listOf(
-                    row("germany", "Germany", GERMANY_BYTES, whole = true),
-                    row("bayern", "Bayern", BAYERN_BYTES),
-                    row("berlin", "Berlin", BERLIN_BYTES),
+                    regionRow("germany", "Germany", GERMANY_BYTES, whole = true),
+                    regionRow("bayern", "Bayern", BAYERN_BYTES),
+                    regionRow("berlin", "Berlin", BERLIN_BYTES),
                 ),
                 germany.rows,
             )
@@ -458,15 +459,6 @@ class OfflineRegionsViewModelTest {
 
     private fun OfflineRegionsViewModel.level(): RegionPickerUiState.Level =
         assertIs<RegionPickerUiState.Level>(uiState.value.picker)
-
-    private fun row(
-        id: String,
-        name: String,
-        approxBytes: Long?,
-        hasChildren: Boolean = false,
-        saved: Boolean = false,
-        whole: Boolean = false,
-    ) = RegionRow(id, name, approxBytes, hasChildren, saved, whole)
 
     private fun readyOffer(region: CatalogRegion): RegionOffer.Ready =
         RegionOffer.Ready(

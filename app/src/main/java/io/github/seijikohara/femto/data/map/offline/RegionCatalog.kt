@@ -30,8 +30,8 @@ import java.util.Locale
 /** The only host a region file is ever requested from. */
 internal const val REGION_HOST_PREFIX = "https://download.geofabrik.de/"
 
-private const val EXTRACT_SUFFIX = "-latest.osm.pbf"
-private const val SHORTBREAD_SUFFIX = "-shortbread-1.0.mbtiles"
+internal const val EXTRACT_SUFFIX = "-latest.osm.pbf"
+internal const val SHORTBREAD_SUFFIX = "-shortbread-1.0.mbtiles"
 
 // A ring is closed, so fewer than four positions cannot enclose an area.
 private const val MIN_RING_POSITIONS = 4

@@ -60,24 +60,11 @@ class CatalogMatrixTest {
     @Test
     fun null_filter_keeps_everything() = assertEquals(CatalogMatrix.entries, CatalogMatrix.entries(null))
 
-    @Test
-    fun manifest_round_trips_through_json() {
-        val manifest =
-            CatalogMatrix.manifest(
-                entries = CatalogMatrix.entries.take(3),
-                generatedAt = Instant.parse("2026-09-20T12:00:00Z"),
-                gitSha = "abc1234",
-            )
-        val decoded = Json.decodeFromString<CatalogManifest>(
-            CatalogJson.encodeToString(CatalogManifest.serializer(), manifest),
-        )
-        assertEquals(manifest, decoded)
-    }
-
-    // The round trip above cannot catch a missing schemaVersion: decoding fills the
-    // default back in. The site reads the text, so the text must carry it. Parsing
-    // back into a JsonElement (rather than matching the substring) pins the
-    // contract independent of CatalogJson's prettyPrint spacing.
+    // The site reads the text, so the text must carry every field: a round trip
+    // through the decoder cannot catch a field left out of it (a missing
+    // schemaVersion, a field turned @Transient), because decoding fills the
+    // default back in. Parsing back into a JsonElement (rather than matching the
+    // substring) pins the contract independent of CatalogJson's prettyPrint spacing.
     @Test
     fun manifest_json_carries_the_schema_version() {
         val text =
@@ -89,14 +76,9 @@ class CatalogMatrixTest {
                     "abc1234",
                 ),
             )
-        assertEquals(
-            1,
-            Json
-                .parseToJsonElement(text)
-                .jsonObject["schemaVersion"]
-                ?.jsonPrimitive
-                ?.int,
-        )
+        val manifest = Json.parseToJsonElement(text).jsonObject
+        assertEquals(setOf("schemaVersion", "generatedAt", "gitSha", "axes", "entries"), manifest.keys)
+        assertEquals(1, manifest["schemaVersion"]?.jsonPrimitive?.int)
     }
 
     // The docs importer's test reads the same file (docs/scripts/import-catalog.test.ts),

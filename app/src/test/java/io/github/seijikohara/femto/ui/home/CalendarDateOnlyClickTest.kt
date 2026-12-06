@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home
 
-import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -13,13 +12,14 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.FAKE_CALENDAR_HEAD_MONTH
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -49,12 +49,12 @@ class CalendarDateOnlyClickTest {
     @Test
     fun `a granted snapshot opens the calendar panel`() {
         setDashboard(fakeCalendarSnapshot())
-        rule.onNodeWithText(HeadMonth).assertHasClickAction()
+        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).assertHasClickAction()
 
-        rule.onNodeWithContentDescription(string(R.string.calendar_expand)).performClick()
+        rule.onNodeWithContentDescription(stringRes(R.string.calendar_expand)).performClick()
 
         // The open panel's collapse control is the open/closed probe, as in PanelDismissTest.
-        rule.onNodeWithContentDescription(string(R.string.panel_collapse)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(stringRes(R.string.panel_collapse)).assertIsDisplayed()
     }
 
     @Test
@@ -71,18 +71,18 @@ class CalendarDateOnlyClickTest {
     ) {
         setDashboard(snapshot)
         rule
-            .onNodeWithText(HeadMonth)
+            .onNodeWithText(FAKE_CALENDAR_HEAD_MONTH)
             .assertIsDisplayed()
             .assertHasNoClickAction()
             // The node the month matched also carries the weekday: the head reads
             // as one item, not three.
             .assert(hasText(snapshot.weekday))
-        rule.onNodeWithText(string(agendaHint)).assertDoesNotExist()
-        rule.onNodeWithContentDescription(string(R.string.calendar_expand)).assertDoesNotExist()
+        rule.onNodeWithText(stringRes(agendaHint)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(stringRes(R.string.calendar_expand)).assertDoesNotExist()
 
-        rule.onNodeWithText(HeadMonth).performClick()
+        rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH).performClick()
 
-        rule.onNodeWithContentDescription(string(R.string.panel_collapse)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(stringRes(R.string.panel_collapse)).assertDoesNotExist()
         assertEquals(emptyList(), actions)
     }
 
@@ -100,12 +100,5 @@ class CalendarDateOnlyClickTest {
                 )
             }
         }
-    }
-
-    private fun string(id: Int): String = ApplicationProvider.getApplicationContext<Context>().getString(id)
-
-    private companion object {
-        // The head's month line: the fixture's label, uppercased as the head draws it.
-        val HeadMonth = fakeCalendarSnapshot().monthLabel.uppercase()
     }
 }

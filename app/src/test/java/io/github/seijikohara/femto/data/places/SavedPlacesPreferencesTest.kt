@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -28,6 +29,15 @@ class SavedPlacesPreferencesTest {
 
     private suspend fun storedJson(): String? = context.savedPlacesDataStore.data.first()[PlacesKey]
 
+    // Add the first place to an empty store and return the id it was given.
+    private suspend fun SavedPlacesPreferences.addOne(
+        label: String,
+        target: PlaceTarget,
+    ): Long {
+        add(label, target)
+        return places.first().single().id
+    }
+
     @Test
     fun places_append_in_insertion_order_delete_by_id_and_persist() =
         runTest {
@@ -35,12 +45,12 @@ class SavedPlacesPreferencesTest {
             assertEquals(emptyList(), store.places.first())
 
             store.add("Office", PlaceTarget.Query("1st & Pike, Seattle"))
-            store.add("Home (new)", PlaceTarget.Point(35.681236, 139.767125))
+            store.add("Home (new)", TokyoStation)
             store.add("Gym", PlaceTarget.Query("東京駅"))
             val added = store.places.first()
             // Newest last: a saved place keeps its position as others are added.
             assertEquals(listOf("Office", "Home (new)", "Gym"), added.map { it.label })
-            assertEquals(PlaceTarget.Point(35.681236, 139.767125), added[1].target)
+            assertEquals(TokyoStation, added[1].target)
 
             store.delete(added[1].id)
             assertEquals(listOf("Office", "Gym"), store.places.first().map { it.label })
@@ -77,26 +87,20 @@ class SavedPlacesPreferencesTest {
     fun a_list_this_build_cannot_read_reads_empty_and_is_never_overwritten() =
         runTest {
             val store = clearedStore()
-            // A place with a target subtype from a newer build.
-            val unreadable = """[{"id":1,"label":"Ferry","target":{"type":"ferry","route":"7"}}]"""
-            context.savedPlacesDataStore.edit { it[PlacesKey] = unreadable }
+            context.savedPlacesDataStore.edit { it[PlacesKey] = UNREADABLE_LIST }
             assertEquals(emptyList(), store.places.first())
 
             store.add("Office", PlaceTarget.Query("Office"))
             store.delete(1L)
 
-            assertEquals(unreadable, storedJson())
+            assertEquals(UNREADABLE_LIST, storedJson())
         }
 
     @Test
     fun rename_sets_a_name_and_keeps_the_label() =
         runTest {
             val store = clearedStore()
-            store.add("Office", PlaceTarget.Query("1st & Pike, Seattle"))
-            val id = store.places
-                .first()
-                .single()
-                .id
+            val id = store.addOne("Office", PlaceTarget.Query("1st & Pike, Seattle"))
 
             store.rename(id, "Work")
 
@@ -110,11 +114,7 @@ class SavedPlacesPreferencesTest {
     fun rename_trims_the_name_and_persists_it() =
         runTest {
             val store = clearedStore()
-            store.add("Office", PlaceTarget.Query("Office"))
-            val id = store.places
-                .first()
-                .single()
-                .id
+            val id = store.addOne("Office", PlaceTarget.Query("Office"))
 
             store.rename(id, "  Work  ")
 
@@ -133,11 +133,7 @@ class SavedPlacesPreferencesTest {
     fun a_blank_name_clears_it() =
         runTest {
             val store = clearedStore()
-            store.add("Office", PlaceTarget.Query("Office"))
-            val id = store.places
-                .first()
-                .single()
-                .id
+            val id = store.addOne("Office", PlaceTarget.Query("Office"))
             store.rename(id, "Work")
 
             store.rename(id, "  \t ")
@@ -154,11 +150,7 @@ class SavedPlacesPreferencesTest {
     fun a_null_name_clears_it() =
         runTest {
             val store = clearedStore()
-            store.add("Office", PlaceTarget.Query("Office"))
-            val id = store.places
-                .first()
-                .single()
-                .id
+            val id = store.addOne("Office", PlaceTarget.Query("Office"))
             store.rename(id, "Work")
 
             store.rename(id, null)
@@ -175,11 +167,7 @@ class SavedPlacesPreferencesTest {
     fun a_name_equal_to_the_label_is_not_stored() =
         runTest {
             val store = clearedStore()
-            store.add("Office", PlaceTarget.Query("Office"))
-            val id = store.places
-                .first()
-                .single()
-                .id
+            val id = store.addOne("Office", PlaceTarget.Query("Office"))
             store.rename(id, "Work")
 
             // The label already says it: renaming back to it returns the row to how it was.
@@ -197,11 +185,7 @@ class SavedPlacesPreferencesTest {
     fun a_name_is_cut_to_the_cap_without_splitting_a_surrogate_pair() =
         runTest {
             val store = clearedStore()
-            store.add("Office", PlaceTarget.Query("Office"))
-            val id = store.places
-                .first()
-                .single()
-                .id
+            val id = store.addOne("Office", PlaceTarget.Query("Office"))
             // 59 letters, then a character outside the BMP (two UTF-16 units) that straddles the cap.
             val name = "a".repeat(MAX_PLACE_NAME_LENGTH - 1) + "🏠" + "tail"
 
@@ -232,11 +216,7 @@ class SavedPlacesPreferencesTest {
     fun rename_after_a_delete_does_not_bring_the_place_back() =
         runTest {
             val store = clearedStore()
-            store.add("Office", PlaceTarget.Query("Office"))
-            val id = store.places
-                .first()
-                .single()
-                .id
+            val id = store.addOne("Office", PlaceTarget.Query("Office"))
             store.delete(id)
 
             store.rename(id, "Work")
@@ -248,12 +228,11 @@ class SavedPlacesPreferencesTest {
     fun rename_leaves_an_unreadable_list_alone() =
         runTest {
             val store = clearedStore()
-            val unreadable = """[{"id":1,"label":"Ferry","target":{"type":"ferry","route":"7"}}]"""
-            context.savedPlacesDataStore.edit { it[PlacesKey] = unreadable }
+            context.savedPlacesDataStore.edit { it[PlacesKey] = UNREADABLE_LIST }
 
             store.rename(1L, "Crossing")
 
-            assertEquals(unreadable, storedJson())
+            assertEquals(UNREADABLE_LIST, storedJson())
         }
 
     @Test
@@ -311,5 +290,8 @@ class SavedPlacesPreferencesTest {
 
     private companion object {
         val PlacesKey = stringPreferencesKey("saved_places")
+
+        // A place with a target subtype from a newer build.
+        const val UNREADABLE_LIST = """[{"id":1,"label":"Ferry","target":{"type":"ferry","route":"7"}}]"""
     }
 }

@@ -1,9 +1,9 @@
 package io.github.seijikohara.femto.data.location
 
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.testfixtures.TRACK_LOG_NOW_EPOCH_MS
 import io.github.seijikohara.femto.testfixtures.fakeLocation
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
+import io.github.seijikohara.femto.testfixtures.inMemoryTrackLogDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -17,7 +17,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executor
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -30,18 +29,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class TrackLogRepositoryTest {
-    // Direct executors + unconfined dispatchers make every insert land before
-    // runCurrent() returns, so counts are asserted deterministically.
-    private val directExecutor = Executor { it.run() }
-    private val database =
-        Room
-            .inMemoryDatabaseBuilder(
-                ApplicationProvider.getApplicationContext(),
-                TrackLogDatabase::class.java,
-            ).allowMainThreadQueries()
-            .setQueryExecutor(directExecutor)
-            .setTransactionExecutor(directExecutor)
-            .build()
+    // Unconfined dispatchers, with the database's direct executors, make every
+    // insert land before runCurrent() returns, so counts are asserted deterministically.
+    private val database = inMemoryTrackLogDatabase()
     private val dao = database.trackPointDao()
     private val settings = MutableStateFlow(LocationSettings.Default)
     private var repositoryScope: CoroutineScope? = null
@@ -71,13 +61,13 @@ class TrackLogRepositoryTest {
             batchMaxPoints = 1,
         )
 
-    private fun TestScope.buildRetention(): TrackRetention =
+    private fun TestScope.buildRetention(nowEpochMs: Long = TRACK_LOG_NOW_EPOCH_MS): TrackRetention =
         TrackRetention(
             dao = dao,
             settings = settings,
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)).also { repositoryScope = it },
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
-            nowEpochMs = { NOW_EPOCH_MS },
+            nowEpochMs = { nowEpochMs },
         )
 
     private fun TestScope.buildRepository(): TrackLogRepository =
@@ -96,7 +86,7 @@ class TrackLogRepositoryTest {
                     longitude = 139.25,
                     speedMps = 12.5f,
                     altitudeM = 47.0,
-                    timeMs = NOW_EPOCH_MS,
+                    timeMs = TRACK_LOG_NOW_EPOCH_MS,
                     elapsedRealtimeNanos = 0L,
                     bearingDeg = 270f,
                     accuracyM = 5f,
@@ -107,7 +97,7 @@ class TrackLogRepositoryTest {
 
             val stored = dao.pageAfter(0L, 10).single()
             assertEquals(7L, stored.tripId)
-            assertEquals(NOW_EPOCH_MS, stored.timeMs)
+            assertEquals(TRACK_LOG_NOW_EPOCH_MS, stored.timeMs)
             assertEquals(35.5, stored.latitude, 0.0)
             assertEquals(139.25, stored.longitude, 0.0)
             assertEquals(12.5f, stored.speedMps)
@@ -120,7 +110,7 @@ class TrackLogRepositoryTest {
     fun `stores absent readings as null`() =
         recorderTest {
             val recorder = buildRecorder()
-            recorder.offer(fakeLocation(hasSpeed = false, timeMs = NOW_EPOCH_MS), tripId = 0L)
+            recorder.offer(fakeLocation(hasSpeed = false, timeMs = TRACK_LOG_NOW_EPOCH_MS), tripId = 0L)
             runCurrent()
 
             val stored = dao.pageAfter(0L, 10).single()
@@ -137,7 +127,7 @@ class TrackLogRepositoryTest {
                 recorder.offer(
                     fakeLocation(
                         speedMps = 11f,
-                        timeMs = NOW_EPOCH_MS + nanos / 1_000_000,
+                        timeMs = TRACK_LOG_NOW_EPOCH_MS + nanos / 1_000_000,
                         elapsedRealtimeNanos = nanos,
                     ),
                     tripId = 0L,
@@ -162,7 +152,7 @@ class TrackLogRepositoryTest {
                 recorder.offer(
                     fakeLocation(
                         speedMps = speed,
-                        timeMs = NOW_EPOCH_MS + nanos / 1_000_000,
+                        timeMs = TRACK_LOG_NOW_EPOCH_MS + nanos / 1_000_000,
                         elapsedRealtimeNanos = nanos,
                     ),
                     tripId = 0L,
@@ -179,13 +169,18 @@ class TrackLogRepositoryTest {
         recorderTest {
             val recorder = buildRecorder()
             recorder.offer(
-                fakeLocation(speedMps = 11f, timeMs = NOW_EPOCH_MS, elapsedRealtimeNanos = 0L, accuracyM = 80f),
+                fakeLocation(
+                    speedMps = 11f,
+                    timeMs = TRACK_LOG_NOW_EPOCH_MS,
+                    elapsedRealtimeNanos = 0L,
+                    accuracyM = 80f,
+                ),
                 tripId = 0L,
             )
             recorder.offer(
                 fakeLocation(
                     speedMps = 11f,
-                    timeMs = NOW_EPOCH_MS + 1_000,
+                    timeMs = TRACK_LOG_NOW_EPOCH_MS + 1_000,
                     elapsedRealtimeNanos = 1_000_000_000L,
                     accuracyM = 10f,
                 ),
@@ -203,7 +198,7 @@ class TrackLogRepositoryTest {
             val recorder = buildRecorder()
             runCurrent()
 
-            recorder.offer(fakeLocation(speedMps = 11f, timeMs = NOW_EPOCH_MS), tripId = 0L)
+            recorder.offer(fakeLocation(speedMps = 11f, timeMs = TRACK_LOG_NOW_EPOCH_MS), tripId = 0L)
             runCurrent()
 
             assertEquals(0L, dao.count())
@@ -245,15 +240,8 @@ class TrackLogRepositoryTest {
             // A real point at "now", then the process restarts with the clock set
             // ~2 years ahead (dead RTC before NTP). A naive prune would compute a
             // cutoff far past every row and wipe the history; the guard skips it.
-            dao.insertAll(listOf(fakeTrackPoint(timeMs = NOW_EPOCH_MS)))
-            val futureNow = NOW_EPOCH_MS + 730L * 24 * 60 * 60 * 1_000
-            TrackRetention(
-                dao = dao,
-                settings = settings,
-                scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)).also { repositoryScope = it },
-                ioDispatcher = UnconfinedTestDispatcher(testScheduler),
-                nowEpochMs = { futureNow },
-            )
+            dao.insertAll(listOf(fakeTrackPoint(timeMs = TRACK_LOG_NOW_EPOCH_MS)))
+            buildRetention(nowEpochMs = TRACK_LOG_NOW_EPOCH_MS + 730L * 24 * 60 * 60 * 1_000)
             runCurrent()
 
             assertEquals(1L, dao.count())
@@ -265,8 +253,10 @@ class TrackLogRepositoryTest {
             // The crash-restart path: a fresh process re-seeds the same
             // getLastKnownLocation and records it under the same trip id / time_ms
             // as the pre-crash flush. The unique index + IGNORE keeps one row.
-            dao.insertAll(listOf(fakeTrackPoint(tripId = 3L, timeMs = NOW_EPOCH_MS)))
-            dao.insertAll(listOf(fakeTrackPoint(tripId = 3L, timeMs = NOW_EPOCH_MS, latitude = 1.0, longitude = 2.0)))
+            dao.insertAll(listOf(fakeTrackPoint(tripId = 3L, timeMs = TRACK_LOG_NOW_EPOCH_MS)))
+            dao.insertAll(
+                listOf(fakeTrackPoint(tripId = 3L, timeMs = TRACK_LOG_NOW_EPOCH_MS, latitude = 1.0, longitude = 2.0)),
+            )
 
             assertEquals(1L, dao.count())
         }
@@ -286,7 +276,7 @@ class TrackLogRepositoryTest {
     @Test
     fun `clearHistory deletes every recorded point`() =
         recorderTest {
-            dao.insertAll(listOf(fakeTrackPoint(timeMs = NOW_EPOCH_MS)))
+            dao.insertAll(listOf(fakeTrackPoint(timeMs = TRACK_LOG_NOW_EPOCH_MS)))
             val repository = buildRepository()
 
             assertTrue(repository.clearHistory())
@@ -299,8 +289,8 @@ class TrackLogRepositoryTest {
         recorderTest {
             dao.insertAll(
                 listOf(
-                    fakeTrackPoint(tripId = 0L, timeMs = NOW_EPOCH_MS),
-                    fakeTrackPoint(tripId = 1L, timeMs = NOW_EPOCH_MS + 1_000),
+                    fakeTrackPoint(tripId = 0L, timeMs = TRACK_LOG_NOW_EPOCH_MS),
+                    fakeTrackPoint(tripId = 1L, timeMs = TRACK_LOG_NOW_EPOCH_MS + 1_000),
                 ),
             )
             val repository = buildRepository()
@@ -315,8 +305,6 @@ class TrackLogRepositoryTest {
         }
 
     private companion object {
-        const val NOW_EPOCH_MS = 1_752_710_400_000L // 2025-07-17T00:00:00Z
-
-        fun daysAgo(days: Long): Long = NOW_EPOCH_MS - days * 24L * 60 * 60 * 1_000
+        fun daysAgo(days: Long): Long = TRACK_LOG_NOW_EPOCH_MS - days * 24L * 60 * 60 * 1_000
     }
 }

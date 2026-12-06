@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.apps
 
+import android.content.Context
+import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -12,14 +14,13 @@ import kotlin.test.assertEquals
 class RecentAppsPreferencesTest {
     // The `preferencesDataStore` delegate behind RecentAppsPreferences is a
     // process-wide singleton bound to the first Application's filesDir, while
-    // Robolectric hands each test method a fresh Application and temp dir. All
-    // round-trip steps therefore live in one test method, so the persisted
-    // file and the singleton never disagree across tests (same caveat as
-    // DrawerPreferencesTest).
+    // Robolectric hands each test method a fresh Application and temp dir. The
+    // store has no reset of its own, so the test clears the raw store first
+    // (same approach as DrawerPreferencesTest).
     @Test
     fun `recordLaunch round-trips ordering and caps history at RECENT_APPS_MAX_COUNT`() =
         runTest {
-            val store = RecentAppsPreferences(ApplicationProvider.getApplicationContext())
+            val store = clearedStore()
 
             store.recordLaunch(MAPS, atMillis = 100L)
             store.recordLaunch(MUSIC, atMillis = 200L)
@@ -37,6 +38,12 @@ class RecentAppsPreferencesTest {
             // The most recently launched components survive; the oldest are trimmed.
             assertEquals("com.example.app${RECENT_APPS_MAX_COUNT + 1}/.Main", recent.first())
         }
+
+    private suspend fun clearedStore(): RecentAppsPreferences {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.recentAppsDataStore.edit { it.clear() }
+        return RecentAppsPreferences(context)
+    }
 
     private companion object {
         const val MAPS = "com.example.maps/.MapsActivity"

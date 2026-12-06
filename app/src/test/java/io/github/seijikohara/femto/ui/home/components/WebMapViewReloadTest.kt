@@ -13,22 +13,23 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
-import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapColorScheme
 import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.map.MapRuntimeSignals
-import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
 import io.github.seijikohara.femto.testfixtures.FIRST_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.FakeLifecycleOwner
-import io.github.seijikohara.femto.testfixtures.NetworkFailureDetails
+import io.github.seijikohara.femto.testfixtures.GoogleAuthFailureDetail
+import io.github.seijikohara.femto.testfixtures.GoogleMapsTestConfig
 import io.github.seijikohara.femto.testfixtures.OVERRIDE_TILE_HOST
 import io.github.seijikohara.femto.testfixtures.SECOND_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.TEST_FRAME_MS
+import io.github.seijikohara.femto.testfixtures.TileHostUnreachableDetail
 import io.github.seijikohara.femto.testfixtures.customStyleConfig
+import io.github.seijikohara.femto.testfixtures.mapPages
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
+import io.github.seijikohara.femto.testfixtures.settleMapPage
 import io.github.seijikohara.femto.testfixtures.styleLoadRejectedDetail
-import io.github.seijikohara.femto.testfixtures.webViews
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -64,7 +65,7 @@ class WebMapViewReloadTest {
     @Test fun `a network failure while visible reloads after the backoff`() {
         showMap()
         val first = page()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         assertEquals(0, pages().size, "the notice replaces the failed page")
         advanceBy(liveReloadRetryDelayMs(0) - MARGIN_MS)
         assertEquals(0, pages().size)
@@ -77,7 +78,7 @@ class WebMapViewReloadTest {
         // have stopped this ladder after six tries, or never started it.
         showMap(onlineAtStart = false)
         repeat(MAX_LIVE_RELOAD_RETRIES + 2) { attempt ->
-            reportFatal(NetworkFailure)
+            reportFatal(TileHostUnreachableDetail)
             advanceBy(liveReloadRetryDelayMs(attempt) - MARGIN_MS)
             assertEquals(0, pages().size, "attempt $attempt waits out its delay")
             advanceBy(2 * MARGIN_MS)
@@ -87,7 +88,7 @@ class WebMapViewReloadTest {
 
     @Test fun `a hidden launcher holds the retry and reloads at once on its return`() {
         showMap()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         setLifecycle(Lifecycle.State.CREATED)
         advanceBy(TEN_MINUTES_MS)
         assertEquals(0, pages().size, "no reload while hidden")
@@ -99,11 +100,11 @@ class WebMapViewReloadTest {
 
     @Test fun `the return reload counts as a retry and the backoff resumes`() {
         showMap()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         setLifecycle(Lifecycle.State.CREATED)
         advanceBy(TEN_MINUTES_MS)
         setLifecycle(Lifecycle.State.RESUMED)
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(1) - MARGIN_MS)
         assertEquals(0, pages().size)
         advanceBy(2 * MARGIN_MS)
@@ -116,7 +117,7 @@ class WebMapViewReloadTest {
         showMap()
         // The backoff starts in the frame that composes the fatal, one frame on.
         val backoffEnds = rule.mainClock.currentTime + TEST_FRAME_MS + liveReloadRetryDelayMs(0)
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         rule.mainClock.advanceTimeBy(
             backoffEnds - HALF_FRAME_MS - rule.mainClock.currentTime,
             ignoreFrameDuration = true,
@@ -134,7 +135,7 @@ class WebMapViewReloadTest {
         showMap()
         setLifecycle(Lifecycle.State.CREATED)
         // The page's own grace timer can fire behind another app.
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(TEN_MINUTES_MS)
         assertEquals(0, pages().size)
         setLifecycle(Lifecycle.State.RESUMED)
@@ -179,7 +180,7 @@ class WebMapViewReloadTest {
     // edge the same return brings must not reload it again.
     @Test fun `a return to a restored network reloads the failed page once`() {
         showMap(onlineAtStart = false)
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         setLifecycle(Lifecycle.State.CREATED)
         advanceBy(TEN_MINUTES_MS)
         returnWith(online = true)
@@ -188,10 +189,10 @@ class WebMapViewReloadTest {
 
     @Test fun `a return-reloaded page that fails again still reloads at once on a reconnect`() {
         showMap(onlineAtStart = false)
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         setLifecycle(Lifecycle.State.CREATED)
         setLifecycle(Lifecycle.State.RESUMED)
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         assertEquals(0, pages().size)
         setOnline(true)
         assertEquals(1, pages().size, "the reconnect reloads the failed page at once")
@@ -203,7 +204,7 @@ class WebMapViewReloadTest {
         showMap()
         failPages(OUTAGE_STEPS)
         reportTile()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) - MARGIN_MS)
         assertEquals(0, pages().size)
         advanceBy(2 * MARGIN_MS)
@@ -216,10 +217,14 @@ class WebMapViewReloadTest {
     @Test fun `a first tile right behind the page's own fatal changes nothing`() {
         showMap()
         failPages(1)
-        send("fatal", NetworkFailure)
+        send("fatal", TileHostUnreachableDetail)
         send("tile", "openmaptiles")
         settle()
-        assertEquals(NetworkFailure, MapRuntimeSignals.lastFailureOrNull()?.detail, "the failure stays on record")
+        assertEquals(
+            TileHostUnreachableDetail,
+            MapRuntimeSignals.lastFailureOrNull()?.detail,
+            "the failure stays on record",
+        )
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         assertEquals(0, pages().size, "the backoff kept its step")
         advanceBy(liveReloadRetryDelayMs(1) - liveReloadRetryDelayMs(0))
@@ -231,10 +236,10 @@ class WebMapViewReloadTest {
     @Test fun `a first tile from a replaced page leaves the backoff alone`() {
         showMap()
         val replaced = page()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         reportTile(page = replaced)
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         assertEquals(0, pages().size, "the backoff kept its second step")
         advanceBy(liveReloadRetryDelayMs(1) - liveReloadRetryDelayMs(0))
@@ -245,11 +250,11 @@ class WebMapViewReloadTest {
     // key; a reset there would turn the bounded, billed retries into an
     // endless billed loop.
     @Test fun `a tile from a Google page leaves the backoff alone`() {
-        showMap(config = GoogleMapsConfig)
-        reportFatal(GoogleAuthFailure)
+        showMap(config = GoogleMapsTestConfig)
+        reportFatal(GoogleAuthFailureDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         reportTile()
-        reportFatal(GoogleAuthFailure)
+        reportFatal(GoogleAuthFailureDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         assertEquals(0, pages().size, "the billed retries kept their count")
         advanceBy(liveReloadRetryDelayMs(1) - liveReloadRetryDelayMs(0))
@@ -267,7 +272,7 @@ class WebMapViewReloadTest {
         failPages(1)
         assertEquals(hosts[1], tileHostOf(page()))
         reportTile()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         assertEquals(hosts[0], tileHostOf(page()), "the next reload moves on from the host that failed")
     }
@@ -276,35 +281,35 @@ class WebMapViewReloadTest {
     // does too, so only the first tile may clear the diagnostics' record.
     @Test fun `an OSM ready leaves the diagnostics' last failure standing`() {
         showMap()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         reportReady()
-        assertEquals(NetworkFailure, MapRuntimeSignals.lastFailureOrNull()?.detail)
+        assertEquals(TileHostUnreachableDetail, MapRuntimeSignals.lastFailureOrNull()?.detail)
     }
 
     // A Google page a reload replaced can still deliver its `ready`; it says
     // nothing about the page on screen, whose failure must stay on record.
     @Test fun `a late Google ready from a replaced page leaves the last failure on record`() {
-        showMap(config = GoogleMapsConfig)
+        showMap(config = GoogleMapsTestConfig)
         val replaced = page()
-        reportFatal(GoogleAuthFailure)
+        reportFatal(GoogleAuthFailureDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         report("ready", "test renderer", page = replaced)
-        assertEquals(NetworkFailure, MapRuntimeSignals.lastFailureOrNull()?.detail)
+        assertEquals(TileHostUnreachableDetail, MapRuntimeSignals.lastFailureOrNull()?.detail)
     }
 
     @Test fun `a Google ready right behind the page's own fatal leaves the last failure on record`() {
-        showMap(config = GoogleMapsConfig)
-        send("fatal", GoogleAuthFailure)
+        showMap(config = GoogleMapsTestConfig)
+        send("fatal", GoogleAuthFailureDetail)
         send("ready", "test renderer")
         settle()
-        assertEquals(GoogleAuthFailure, MapRuntimeSignals.lastFailureOrNull()?.detail)
+        assertEquals(GoogleAuthFailureDetail, MapRuntimeSignals.lastFailureOrNull()?.detail)
     }
 
     @Test fun `a first tile clears the diagnostics' last failure`() {
         showMap()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         reportTile()
         assertNull(MapRuntimeSignals.lastFailureOrNull())
@@ -312,8 +317,8 @@ class WebMapViewReloadTest {
 
     // The Google page's `ready` is its first `tilesloaded`: tiles, not a style.
     @Test fun `a Google ready still clears the diagnostics' last failure`() {
-        showMap(config = GoogleMapsConfig)
-        reportFatal(GoogleAuthFailure)
+        showMap(config = GoogleMapsTestConfig)
+        reportFatal(GoogleAuthFailureDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         reportReady()
         assertNull(MapRuntimeSignals.lastFailureOrNull())
@@ -323,11 +328,11 @@ class WebMapViewReloadTest {
     // host took when it built that page: the page on screen's report shows,
     // and a page a reload replaced cannot overwrite it, even reporting last.
     @Test fun `a replaced Google page's late lens report leaves the page on screen's standing`() {
-        showMap(config = GoogleMapsConfig)
+        showMap(config = GoogleMapsTestConfig)
         val replaced = page()
         report("lens", "measured,source=webgl,fovy=27.3", page = replaced)
         assertEquals(MapRuntimeSignals.LensStatus.MEASURED, MapRuntimeSignals.googleLensOrNull()?.status)
-        reportFatal(GoogleAuthFailure)
+        reportFatal(GoogleAuthFailureDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         assertNotSame(replaced, page())
         // The new page has not reported yet: nothing of the old page shows.
@@ -380,9 +385,9 @@ class WebMapViewReloadTest {
     }
 
     @Test fun `a Google light-dark flip while visible rebuilds at once`() {
-        showMap(config = GoogleMapsConfig.copy(style = MapStyleSetting.LIGHT))
+        showMap(config = GoogleMapsTestConfig.copy(style = MapStyleSetting.LIGHT))
         val light = page()
-        setMapConfig(GoogleMapsConfig.copy(style = MapStyleSetting.DARK))
+        setMapConfig(GoogleMapsTestConfig.copy(style = MapStyleSetting.DARK))
         assertNotSame(light, page())
         assertEquals("DARK", colorSchemeOf(page()))
     }
@@ -390,10 +395,10 @@ class WebMapViewReloadTest {
     // Google fixes its colour scheme at construction, so a flip rebuilds the
     // page: a billed map load, which must wait until someone can see it.
     @Test fun `a Google light-dark flip while hidden rebuilds on the return, not before`() {
-        showMap(config = GoogleMapsConfig.copy(style = MapStyleSetting.LIGHT))
+        showMap(config = GoogleMapsTestConfig.copy(style = MapStyleSetting.LIGHT))
         val light = page()
         setLifecycle(Lifecycle.State.CREATED)
-        setMapConfig(GoogleMapsConfig.copy(style = MapStyleSetting.DARK))
+        setMapConfig(GoogleMapsTestConfig.copy(style = MapStyleSetting.DARK))
         advanceBy(TEN_MINUTES_MS)
         assertSame(light, page(), "no rebuild while hidden")
         setLifecycle(Lifecycle.State.RESUMED)
@@ -413,9 +418,9 @@ class WebMapViewReloadTest {
     }
 
     @Test fun `a return to a restored network builds the Google light-dark rebuild once`() {
-        showMap(onlineAtStart = false, config = GoogleMapsConfig.copy(style = MapStyleSetting.LIGHT))
+        showMap(onlineAtStart = false, config = GoogleMapsTestConfig.copy(style = MapStyleSetting.LIGHT))
         setLifecycle(Lifecycle.State.CREATED)
-        setMapConfig(GoogleMapsConfig.copy(style = MapStyleSetting.DARK))
+        setMapConfig(GoogleMapsTestConfig.copy(style = MapStyleSetting.DARK))
         returnWith(online = true)
         assertEquals(1, pagesOver(RETURN_FRAMES).size, "one page built at the return")
     }
@@ -424,9 +429,9 @@ class WebMapViewReloadTest {
     // restarts after a long hide): the flip's page is still loading on the
     // restored network then, so the edge must not build a second one.
     @Test fun `a late reading after a Google light-dark rebuild at the return builds one page`() {
-        showMap(onlineAtStart = false, config = GoogleMapsConfig.copy(style = MapStyleSetting.LIGHT))
+        showMap(onlineAtStart = false, config = GoogleMapsTestConfig.copy(style = MapStyleSetting.LIGHT))
         setLifecycle(Lifecycle.State.CREATED)
-        setMapConfig(GoogleMapsConfig.copy(style = MapStyleSetting.DARK))
+        setMapConfig(GoogleMapsTestConfig.copy(style = MapStyleSetting.DARK))
         returnWith(online = false)
         val beforeReading = pagesOver(2)
         online.value = true
@@ -445,7 +450,7 @@ class WebMapViewReloadTest {
         setOnline(false)
         setOnline(true)
         assertSame(loading, page(), "the loading page is kept")
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         assertEquals(1, pages().size, "the backoff restarted at its first step")
         assertEquals(hosts[0], tileHostOf(page()), "the rotation moved on from the kept page")
@@ -521,13 +526,13 @@ class WebMapViewReloadTest {
     // fresh page would be a billed map load no one sees.
     @Test fun `a flip across a saved OSM custom style leaves a failed Google page alone while hidden`() {
         val config =
-            GoogleMapsConfig.copy(
+            GoogleMapsTestConfig.copy(
                 style = MapStyleSetting.LIGHT,
                 schemeLight = MapColorScheme.CUSTOM,
                 customStyleUrl = FIRST_STYLE_URL,
             )
         showMap(config = config)
-        reportFatal(GoogleAuthFailure)
+        reportFatal(GoogleAuthFailureDetail)
         setLifecycle(Lifecycle.State.CREATED)
         setMapConfig(config.copy(style = MapStyleSetting.DARK))
         advanceBy(TEN_MINUTES_MS)
@@ -541,10 +546,10 @@ class WebMapViewReloadTest {
     @Test fun `a late fatal from a replaced page leaves its successor alone`() {
         showMap()
         val replaced = page()
-        reportFatal(NetworkFailure)
+        reportFatal(TileHostUnreachableDetail)
         advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
         val successor = page()
-        reportFatal(NetworkFailure, page = replaced)
+        reportFatal(TileHostUnreachableDetail, page = replaced)
         assertSame(successor, page())
     }
 
@@ -571,9 +576,7 @@ class WebMapViewReloadTest {
         settle()
     }
 
-    private fun pages(): List<WebView> =
-        rule.activity.window.decorView
-            .webViews()
+    private fun pages(): List<WebView> = rule.activity.mapPages()
 
     private fun page(): WebView = pages().single()
 
@@ -613,7 +616,7 @@ class WebMapViewReloadTest {
     // Fails [steps] pages in a row, each reloaded once its backoff step passes.
     private fun failPages(steps: Int) =
         repeat(steps) { attempt ->
-            reportFatal(NetworkFailure)
+            reportFatal(TileHostUnreachableDetail)
             advanceBy(liveReloadRetryDelayMs(attempt) + MARGIN_MS)
         }
 
@@ -692,23 +695,8 @@ class WebMapViewReloadTest {
         settle()
     }
 
-    // Runs the bridge's main-thread posts and a few frames: one to recompose
-    // on the new state, one for the effects that recomposition starts, and
-    // one for the state those effects write.
-    private fun settle() {
-        repeat(SETTLE_FRAMES) {
-            shadowOf(Looper.getMainLooper()).idle()
-            rule.mainClock.advanceTimeByFrame()
-        }
-        shadowOf(Looper.getMainLooper()).idle()
-    }
+    private fun settle() = rule.settleMapPage()
 }
-
-private val NetworkFailure = NetworkFailureDetails.first()
-
-// A rejected Google key: a bounded failure, retried only within the budget.
-private val GoogleAuthFailure = BoundedFailureDetails.first()
-private val GoogleMapsConfig = MapConfig(backend = MapBackend.GOOGLEMAPS, googleMapsApiKey = "test-key")
 
 // Enough failed pages in a row to put the backoff at its cap.
 private const val OUTAGE_STEPS = 5
@@ -716,7 +704,6 @@ private const val TEN_MINUTES_MS = 10 * 60_000L
 
 // Wide enough to cover the frames each settle() runs, far below any backoff step.
 private const val MARGIN_MS = 500L
-private const val SETTLE_FRAMES = 3
 
 // Frames enough for a return's effects and the reloads they start to settle.
 private const val RETURN_FRAMES = 10

@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.map.offline
 
+import io.github.seijikohara.femto.testfixtures.OfflineTileFixtures
 import io.github.seijikohara.femto.testfixtures.offlineTileResource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,8 +34,10 @@ class TileConversionBenchmarkTest {
         }
     }
 
+    private val fixture = OfflineTileFixtures.single { it.name == "shikoku-10-886-409" }
+
     private fun sample(name: String = "a") =
-        BenchmarkSample(name, 10, offlineTileResource("shikoku-10-886-409.sb.mvt.gz"))
+        BenchmarkSample(name, fixture.zoom, offlineTileResource("${fixture.name}.sb.mvt.gz"))
 
     @Test
     fun `each sample reports its first run and the warm percentiles`() =
@@ -100,7 +103,7 @@ class TileConversionBenchmarkTest {
             val outcome = runTileConversionBenchmark(listOf(sample()), cores = 1, elapsedRealtimeMs = { 0L })
             val row = assertIs<TileBenchmarkOutcome.Measured>(outcome).rows.single()
             assertEquals(8508, row.rawBytes)
-            assertEquals(150, row.features)
+            assertEquals(fixture.featureCount, row.features)
             assertTrue(row.outputBytes > 0)
         }
 

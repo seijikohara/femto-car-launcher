@@ -14,10 +14,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.SettingsForCapture
 import io.github.seijikohara.femto.testfixtures.routingOfferedSettingsState
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
-import io.github.seijikohara.femto.ui.settings.SettingsDestinations
-import io.github.seijikohara.femto.ui.settings.SettingsScreen
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.visibleSettingsCategories
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -160,17 +159,7 @@ class SettingsCategoryListTest {
     @Test
     fun `a selected Navigation that stops showing gives way to the first category`() {
         var uiState by mutableStateOf(routingOffered)
-        rule.setContent {
-            FemtoTheme {
-                SettingsScreen(
-                    uiState = uiState,
-                    onAction = {},
-                    onBack = {},
-                    destinations = SettingsDestinations.None,
-                    initialCategory = SettingsCategoryId.NAVIGATION,
-                )
-            }
-        }
+        rule.setContent { SettingsForCapture(initialCategory = SettingsCategoryId.NAVIGATION, uiState = uiState) }
         rule.onNodeWithText("Reroute automatically").assertExists()
 
         uiState = SettingsUiState.Initial

@@ -20,18 +20,19 @@ import androidx.compose.ui.unit.toSize
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.display.UiScale
-import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.GoogleAuthFailureDetail
 import io.github.seijikohara.femto.testfixtures.MapPageOverviewRule
 import io.github.seijikohara.femto.testfixtures.ScriptRecordingWebView
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.countOf
-import io.github.seijikohara.femto.testfixtures.evaluatedScripts
+import io.github.seijikohara.femto.testfixtures.mapPages
+import io.github.seijikohara.femto.testfixtures.overviewScripts
 import io.github.seijikohara.femto.testfixtures.recording
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
-import io.github.seijikohara.femto.testfixtures.webViews
+import io.github.seijikohara.femto.testfixtures.withChoiceSession
 import io.github.seijikohara.femto.ui.home.components.CLEAR_ROUTE_OVERVIEW_SCRIPT
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
 import io.github.seijikohara.femto.ui.home.components.MapEventKinds
@@ -72,7 +73,7 @@ class RouteOverviewDashboardTest {
     @Test fun `no overview is asked for without a choice`() {
         uiState = DashboardFixtures.routeState
         showDashboard()
-        assertEquals(emptyList(), page().evaluatedScripts.filter { "RouteOverview" in it })
+        assertEquals(emptyList(), page().overviewScripts)
     }
 
     @Test fun `with the info cards hidden the route is shown clear of every overlay`() {
@@ -102,7 +103,7 @@ class RouteOverviewDashboardTest {
         uiState = DashboardFixtures.routeState
         showDashboard()
         openChoice()
-        assertEquals(1, overviewScripts().size, "${overviewScripts()}")
+        assertEquals(1, page().overviewScripts.size, "${page().overviewScripts}")
     }
 
     // Only the cards go: what is placed beside them keeps the place it had with them, to the pixel. The clock is held
@@ -168,12 +169,12 @@ class RouteOverviewDashboardTest {
     // The cards return, the host clears its request and sends no other, although the cards are measured again.
     @Test fun `the page leaving the overview brings the info cards back and ends the requests for that choice`() {
         showDashboard()
-        val asked = overviewScripts()
+        val asked = page().overviewScripts
         reportOverview(shown = true)
         reportOverview(shown = false)
         assertEquals(
             1 to asked + CLEAR_ROUTE_OVERVIEW_SCRIPT,
-            rule.countOf(hasTestTag(DashboardTags.CARDS)) to overviewScripts(),
+            rule.countOf(hasTestTag(DashboardTags.CARDS)) to page().overviewScripts,
         )
     }
 
@@ -185,8 +186,8 @@ class RouteOverviewDashboardTest {
         openChoice(session = 2L)
         assertEquals(
             Triple(1, 0, true),
-            Triple(back, rule.countOf(hasTestTag(DashboardTags.CARDS)), REQUEST.matches(overviewScripts().last())),
-            "${overviewScripts()}",
+            Triple(back, rule.countOf(hasTestTag(DashboardTags.CARDS)), REQUEST.matches(page().overviewScripts.last())),
+            "${page().overviewScripts}",
         )
     }
 
@@ -200,8 +201,8 @@ class RouteOverviewDashboardTest {
         reportOverview(shown = true)
         assertEquals(
             0 to true,
-            rule.countOf(hasTestTag(DashboardTags.CARDS)) to REQUEST.matches(overviewScripts().last()),
-            "${overviewScripts()}",
+            rule.countOf(hasTestTag(DashboardTags.CARDS)) to REQUEST.matches(page().overviewScripts.last()),
+            "${page().overviewScripts}",
         )
     }
 
@@ -219,8 +220,8 @@ class RouteOverviewDashboardTest {
         reportOverview(shown = true)
         assertEquals(
             0 to true,
-            rule.countOf(hasTestTag(DashboardTags.CARDS)) to REQUEST.matches(overviewScripts().last()),
-            "${overviewScripts()}",
+            rule.countOf(hasTestTag(DashboardTags.CARDS)) to REQUEST.matches(page().overviewScripts.last()),
+            "${page().overviewScripts}",
         )
     }
 
@@ -234,7 +235,7 @@ class RouteOverviewDashboardTest {
         settle()
         page().reportPageLoaded()
         settle()
-        assertEquals(1 to emptyList(), rule.countOf(hasTestTag(DashboardTags.CARDS)) to overviewScripts())
+        assertEquals(1 to emptyList(), rule.countOf(hasTestTag(DashboardTags.CARDS)) to page().overviewScripts)
     }
 
     // A page that failed gives way to a notice (WebMapView), and a map with no page shows no overview: nothing may
@@ -243,29 +244,29 @@ class RouteOverviewDashboardTest {
         uiState = DashboardFixtures.routeState
         showDashboard()
         val failed = page()
-        failed.sendMapEvent("fatal", BoundedFailureDetails.first())
+        failed.sendMapEvent("fatal", GoogleAuthFailureDetail)
         settle()
         openChoice()
-        val asked = (pages() + failed).flatMap { overviewScripts(it) }
+        val asked = (pages() + failed).flatMap { it.overviewScripts }
         assertEquals(1 to emptyList(), rule.countOf(hasTestTag(DashboardTags.CARDS)) to asked)
     }
 
     @Test fun `the page failing while a choice is open brings the info cards back`() {
         showDashboard()
         val aside = rule.countOf(hasTestTag(DashboardTags.CARDS))
-        page().sendMapEvent("fatal", BoundedFailureDetails.first())
+        page().sendMapEvent("fatal", GoogleAuthFailureDetail)
         settle()
         assertEquals(0 to 1, aside to rule.countOf(hasTestTag(DashboardTags.CARDS)))
     }
 
     @Test fun `a choice on a page still loading keeps the info cards until the page can be asked`() {
         showDashboard(loaded = false)
-        val loading = rule.countOf(hasTestTag(DashboardTags.CARDS)) to overviewScripts()
+        val loading = rule.countOf(hasTestTag(DashboardTags.CARDS)) to page().overviewScripts
         page().reportPageLoaded()
         settle()
         assertEquals(
             Triple(1 to emptyList<String>(), 0, 1),
-            Triple(loading, rule.countOf(hasTestTag(DashboardTags.CARDS)), overviewScripts().size),
+            Triple(loading, rule.countOf(hasTestTag(DashboardTags.CARDS)), page().overviewScripts.size),
         )
     }
 
@@ -365,10 +366,7 @@ class RouteOverviewDashboardTest {
         tap(R.string.map_zoom_in_desc)
         tap(R.string.map_zoom_in_desc)
         assertEquals(2, requestedZoomSteps())
-        uiState =
-            uiState.copy(
-                activeRoute = uiState.activeRoute?.copy(choice = uiState.activeRoute?.choice?.copy(session = 2L)),
-            )
+        uiState = uiState.withChoiceSession(2L)
         settle()
         assertEquals(0, requestedZoomSteps())
     }
@@ -400,12 +398,7 @@ class RouteOverviewDashboardTest {
     }
 
     // The fixture's choice, as the choice [session].
-    private fun choice(session: Long = 1L): HomeUiState =
-        DashboardFixtures.routeChoiceState.let { state ->
-            state.copy(
-                activeRoute = state.activeRoute?.copy(choice = state.activeRoute?.choice?.copy(session = session)),
-            )
-        }
+    private fun choice(session: Long = 1L): HomeUiState = DashboardFixtures.routeChoiceState.withChoiceSession(session)
 
     private fun openChoice(session: Long = 1L) {
         uiState = choice(session)
@@ -413,9 +406,7 @@ class RouteOverviewDashboardTest {
     }
 
     // Every page on screen: one, or none while a notice stands in its place.
-    private fun pages(): List<WebView> =
-        rule.activity.window.decorView
-            .webViews()
+    private fun pages(): List<WebView> = rule.activity.mapPages()
 
     private fun page(): WebView = pages().single()
 
@@ -432,13 +423,9 @@ class RouteOverviewDashboardTest {
 
     private fun zoomActions(): List<HomeAction> = actions.filterIsInstance<HomeAction.AdjustMapZoom>()
 
-    // The overview calls among everything the host evaluated on [page]: requests and clears, in order.
-    private fun overviewScripts(page: WebView = page()): List<String> =
-        page.evaluatedScripts.filter { "RouteOverview" in it }
-
     // The latest overview request's five arguments, as the page's numbers: top, right, bottom, left, zoom steps.
     private fun requestedArguments(): List<Double> =
-        overviewScripts().let { scripts ->
+        page().overviewScripts.let { scripts ->
             checkNotNull(scripts.mapNotNull { REQUEST.find(it) }.lastOrNull()) { "no overview request among $scripts" }
                 .groupValues[1]
                 .split(',')

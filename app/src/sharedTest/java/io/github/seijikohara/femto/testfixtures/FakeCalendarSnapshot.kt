@@ -42,3 +42,6 @@ internal fun fakeCalendarSnapshot(
         queryFailed = queryFailed,
         multipleCalendarsVisible = multipleCalendarsVisible,
     )
+
+/** The head's month line of [fakeCalendarSnapshot]: its label, uppercased as the head draws it. */
+internal val FAKE_CALENDAR_HEAD_MONTH = fakeCalendarSnapshot().monthLabel.uppercase()

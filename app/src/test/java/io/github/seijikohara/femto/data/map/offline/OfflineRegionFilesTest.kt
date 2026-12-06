@@ -1,5 +1,10 @@
 package io.github.seijikohara.femto.data.map.offline
 
+import io.github.seijikohara.femto.data.common.download.RemoteFile
+import io.github.seijikohara.femto.testfixtures.catalogRegion
+import io.github.seijikohara.femto.testfixtures.pendingDownloadRecord
+import io.github.seijikohara.femto.testfixtures.resizeSparse
+import io.github.seijikohara.femto.testfixtures.savedRegionRecord
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,36 +25,13 @@ class OfflineRegionFilesTest {
     private fun pending(
         id: String = "europe/norway",
         sizeBytes: Long = 5L,
-    ) = PendingDownloadRecord(
-        id = id,
-        name = "Norway",
-        url = "https://download.geofabrik.de/europe/norway.mbtiles",
-        sizeBytes = sizeBytes,
-        etag = "\"abc\"",
-        lastModifiedEpochMs = 1_000L,
-        polygon = listOf(listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0)),
-    )
+    ) = pendingDownloadRecord(catalogRegion(id, "Norway"), RemoteFile(sizeBytes, "\"abc\"", 1_000L))
 
     private fun saved(
         id: String = "europe/norway",
         sizeBytes: Long = 5L,
         savedAtEpochMs: Long = 2_000L,
-    ) = SavedRegionRecord(
-        id = id,
-        name = "Norway",
-        url = "https://download.geofabrik.de/europe/norway.mbtiles",
-        sizeBytes = sizeBytes,
-        etag = null,
-        lastModifiedEpochMs = null,
-        savedAtEpochMs = savedAtEpochMs,
-        polygon = listOf(listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0)),
-    )
-
-    /** Create the file (and the regions directory above it) with [count] bytes. */
-    private fun File.fill(count: Int) {
-        parentFile?.mkdirs()
-        writeBytes(ByteArray(count) { 1 })
-    }
+    ) = savedRegionRecord(catalogRegion(id, "Norway"), RemoteFile(sizeBytes, null, null), savedAtEpochMs)
 
     private fun File.recordFile() = File(parentFile, name.removeSuffix(".mbtiles") + ".json")
 
@@ -57,7 +39,7 @@ class OfflineRegionFilesTest {
     fun `a committed region is listed with its record and its part becomes the data file`() {
         val files = files()
         assertTrue(files.writePending(pending()))
-        files.partFile("europe/norway").fill(5)
+        files.partFile("europe/norway").resizeSparse(5)
 
         assertTrue(files.commit(saved()))
 
@@ -81,7 +63,7 @@ class OfflineRegionFilesTest {
             saved().copy(
                 polygon = listOf(listOf(0.0, 0.0, 1.0, 0.0, 1.0, 1.0), listOf(10.5, 10.5, 11.5, 10.5, 11.5, 11.5)),
             )
-        files.partFile(record.id).fill(5)
+        files.partFile(record.id).resizeSparse(5)
 
         assertTrue(files.commit(record))
 
@@ -91,7 +73,7 @@ class OfflineRegionFilesTest {
     @Test
     fun `a record of another version is not listed and not deleted`() {
         val files = files()
-        files.partFile("a").fill(5)
+        files.partFile("a").resizeSparse(5)
         assertTrue(files.commit(saved(id = "a")))
         val recordFile = files.dataFile("a").recordFile()
         recordFile.writeText(recordFile.readText().replace("\"version\":1", "\"version\":2"))
@@ -103,7 +85,7 @@ class OfflineRegionFilesTest {
     @Test
     fun `a record that is not json is not listed`() {
         val files = files()
-        files.partFile("a").fill(5)
+        files.partFile("a").resizeSparse(5)
         assertTrue(files.commit(saved(id = "a")))
         files.dataFile("a").recordFile().writeText("not json {")
 
@@ -113,7 +95,7 @@ class OfflineRegionFilesTest {
     @Test
     fun `deleting a region removes its data and its record`() {
         val files = files()
-        files.partFile("a").fill(5)
+        files.partFile("a").resizeSparse(5)
         assertTrue(files.commit(saved(id = "a")))
 
         files.delete("a")
@@ -127,7 +109,7 @@ class OfflineRegionFilesTest {
     fun `discarding the pending download removes its part`() {
         val files = files()
         assertTrue(files.writePending(pending()))
-        files.partFile("europe/norway").fill(3)
+        files.partFile("europe/norway").resizeSparse(3)
 
         files.discardDownload("europe/norway")
 
@@ -156,10 +138,10 @@ class OfflineRegionFilesTest {
     @Test
     fun `used bytes add every file and kept bytes only the saved data`() {
         val files = files()
-        files.partFile("a").fill(5)
+        files.partFile("a").resizeSparse(5)
         assertTrue(files.commit(saved(id = "a")))
         assertTrue(files.writePending(pending(id = "b")))
-        files.partFile("b").fill(7)
+        files.partFile("b").resizeSparse(7)
 
         val everyFile = File(folder.root, "offline_map").walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
@@ -172,7 +154,7 @@ class OfflineRegionFilesTest {
     fun `reconcile finishes a commit that stopped after the rename`() {
         val files = files()
         assertTrue(files.writePending(pending(sizeBytes = 5)))
-        files.dataFile("europe/norway").fill(5)
+        files.dataFile("europe/norway").resizeSparse(5)
         files.dataFile("europe/norway").setLastModified(3_000_000L)
 
         files.reconcile()
@@ -195,7 +177,7 @@ class OfflineRegionFilesTest {
     fun `reconcile drops a pending record that the saved region of the same size and etag describes`() {
         val files = files()
         val record = saved().copy(etag = pending().etag)
-        files.partFile(record.id).fill(5)
+        files.partFile(record.id).resizeSparse(5)
         assertTrue(files.commit(record))
         // The commit stopped before its last step: the pending record is still on disk.
         assertTrue(files.writePending(pending()))
@@ -211,7 +193,7 @@ class OfflineRegionFilesTest {
     fun `reconcile deletes an empty record and one that is not json with their data files`() {
         val files = files()
         mapOf("a" to "", "b" to "not json {").forEach { (id, text) ->
-            files.partFile(id).fill(5)
+            files.partFile(id).resizeSparse(5)
             assertTrue(files.commit(saved(id = id)))
             files.dataFile(id).recordFile().writeText(text)
         }
@@ -227,7 +209,7 @@ class OfflineRegionFilesTest {
     @Test
     fun `reconcile keeps a record of another version with its data file`() {
         val files = files()
-        files.dataFile("a").fill(5)
+        files.dataFile("a").resizeSparse(5)
         // Minimal on purpose: a newer record need not decode as this version's class to be left alone.
         files.dataFile("a").recordFile().writeText("""{"version":2}""")
 
@@ -243,7 +225,7 @@ class OfflineRegionFilesTest {
             val root = File(folder.root, "pending-$index")
             val files = files(root)
             assertTrue(files.writePending(pending()))
-            files.partFile("europe/norway").fill(3)
+            files.partFile("europe/norway").resizeSparse(3)
             File(root, "pending.json").writeText(text)
 
             files.reconcile()
@@ -256,8 +238,8 @@ class OfflineRegionFilesTest {
     @Test
     fun `reconcile leaves everything alone beside a pending record of another version`() {
         val files = files()
-        files.partFile("europe/norway").fill(3)
-        files.dataFile("orphan").fill(5)
+        files.partFile("europe/norway").resizeSparse(3)
+        files.dataFile("orphan").resizeSparse(5)
         File(root, "pending.json").writeText("""{"version":2}""")
 
         files.reconcile()
@@ -274,7 +256,7 @@ class OfflineRegionFilesTest {
         val writeTemp = File(folder.root, "write-fails/pending.json.tmp").apply { mkdirs() }
         // A directory with a file in it where the record goes: the rename fails.
         val renameFails = files(File(folder.root, "rename-fails"))
-        File(folder.root, "rename-fails/pending.json/kept").fill(1)
+        File(folder.root, "rename-fails/pending.json/kept").resizeSparse(1)
 
         assertFalse(writeFails.writePending(pending()))
         assertFalse(renameFails.writePending(pending()))
@@ -305,7 +287,7 @@ class OfflineRegionFilesTest {
             assertEquals(listOf(record), files.savedRegions(), json)
 
             recordFile.delete()
-            files.partFile(record.id).fill(5)
+            files.partFile(record.id).resizeSparse(5)
             assertTrue(files.commit(record), json)
             assertEquals(json, recordFile.readText())
             files.delete(record.id)
@@ -324,8 +306,8 @@ class OfflineRegionFilesTest {
     fun `reconcile does not finish a commit while a part or a record exists`() {
         val withPart = files(File(folder.root, "with-part"))
         assertTrue(withPart.writePending(pending(sizeBytes = 5)))
-        withPart.dataFile("europe/norway").fill(5)
-        withPart.partFile("europe/norway").fill(2)
+        withPart.dataFile("europe/norway").resizeSparse(5)
+        withPart.partFile("europe/norway").resizeSparse(2)
 
         withPart.reconcile()
 
@@ -334,7 +316,7 @@ class OfflineRegionFilesTest {
         assertEquals(emptyList(), withPart.savedRegions())
 
         val withRecord = files(File(folder.root, "with-record"))
-        withRecord.partFile("europe/norway").fill(5)
+        withRecord.partFile("europe/norway").resizeSparse(5)
         assertTrue(withRecord.commit(saved()))
         assertTrue(withRecord.writePending(pending(sizeBytes = 5)))
 
@@ -347,7 +329,7 @@ class OfflineRegionFilesTest {
     @Test
     fun `reconcile deletes a data file nobody describes`() {
         val files = files()
-        files.dataFile("orphan").fill(5)
+        files.dataFile("orphan").resizeSparse(5)
 
         files.reconcile()
 
@@ -357,10 +339,10 @@ class OfflineRegionFilesTest {
     @Test
     fun `reconcile deletes a record without data and a part without a pending record`() {
         val files = files()
-        files.partFile("a").fill(5)
+        files.partFile("a").resizeSparse(5)
         assertTrue(files.commit(saved(id = "a")))
         files.dataFile("a").delete()
-        files.partFile("stray").fill(2)
+        files.partFile("stray").resizeSparse(2)
 
         files.reconcile()
 

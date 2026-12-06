@@ -11,6 +11,7 @@ import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.update.UpdateChannel
 import io.github.seijikohara.femto.data.update.releasePageUrl
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.installGeoMapsApp
 import io.github.seijikohara.femto.ui.assistant.AssistantOption
 import io.github.seijikohara.femto.ui.settings.SettingsDocument
@@ -171,7 +172,7 @@ class ExternalIntentsTest {
     fun `a destination opens in the one maps app with its label in a new task`() {
         val maps = activity.installGeoMapsApp()
 
-        intents.launchDestination(PlaceTarget.Point(35.681236, 139.767125), label = "Home")
+        intents.launchDestination(TokyoStation, label = "Home")
 
         assertEquals(
             StartedIntent(

@@ -17,11 +17,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
+import io.github.seijikohara.femto.testfixtures.FAKE_CALENDAR_HEAD_MONTH
 import io.github.seijikohara.femto.testfixtures.TestDashboard
-import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
 import io.github.seijikohara.femto.ui.home.components.MapConfig
 import io.github.seijikohara.femto.ui.home.components.PanelVisibility
@@ -176,7 +178,7 @@ class CalendarDateOnlyLayoutTest {
         return DashboardLayout(
             screenHeight = candidate.heightDp.dp,
             calendar = rule.onNodeWithContentDescription(CALENDAR_EXPAND).getUnclippedBoundsInRoot(),
-            head = rule.onNodeWithText(HeadMonth, useUnmergedTree = true).getUnclippedBoundsInRoot(),
+            head = rule.onNodeWithText(FAKE_CALENDAR_HEAD_MONTH, useUnmergedTree = true).getUnclippedBoundsInRoot(),
             weather =
                 if (candidatePanels.weather) {
                     rule.onNodeWithContentDescription(WEATHER_EXPAND).getUnclippedBoundsInRoot()
@@ -207,12 +209,9 @@ class CalendarDateOnlyLayoutTest {
     }
 
     private companion object {
-        // English resources under Robolectric.
-        const val CALENDAR_EXPAND = "Open full-screen calendar"
-        const val WEATHER_EXPAND = "Open full-screen weather"
-
-        // The head's month line: the fixture's label, uppercased as the head draws it.
-        val HeadMonth = fakeCalendarSnapshot().monthLabel.uppercase()
+        // Read on each use: the app context exists only once Robolectric has set up the test.
+        val CALENDAR_EXPAND get() = stringRes(R.string.calendar_expand)
+        val WEATHER_EXPAND get() = stringRes(R.string.weather_expand)
 
         // Sub-dp tolerance absorbs the px rounding of a dp layout at mdpi.
         val Tolerance = 0.5.dp

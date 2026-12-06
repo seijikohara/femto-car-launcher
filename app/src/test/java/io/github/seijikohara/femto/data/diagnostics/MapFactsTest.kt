@@ -172,7 +172,8 @@ class MapFactsTest {
                 saved = listOf(savedRegion(1)),
                 download = download(RegionDownloadPhase.RUNNING),
             )
-        assertTrue(facts(offlineRegions = state).none { "Region 1" in it.label || "Secret" in it.value.toString() })
+        val printed = facts(offlineRegions = state).joinToString("\n") { "${it.label}: ${it.value.value}" }
+        assertTrue("Region 1" !in printed && "Secret Name" !in printed, printed)
     }
 
     @Test

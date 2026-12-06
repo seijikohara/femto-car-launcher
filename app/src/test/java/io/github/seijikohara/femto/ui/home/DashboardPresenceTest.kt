@@ -19,6 +19,8 @@ import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
 import io.github.seijikohara.femto.testfixtures.finishTransitions
 import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
+import io.github.seijikohara.femto.testfixtures.withChoice
+import io.github.seijikohara.femto.testfixtures.withTurnCard
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.video.VideoUiState
@@ -69,13 +71,11 @@ class DashboardPresenceTest {
     private fun mapControls() =
         rule.countOf(hasTestTag(DashboardTags.COMPASS)) to rule.countOf(hasTestTag(DashboardTags.MAP_CONTROLS))
 
-    private fun withoutTurnCard(state: HomeUiState) = state.copy(activeRoute = state.activeRoute?.copy(turnCard = null))
-
     @Test
     fun `a leaving turn card still shows its last text mid-exit and is gone after it`() {
         setDashboard()
 
-        rule.commit { uiState = withoutTurnCard(uiState) }
+        rule.commit { uiState = uiState.withTurnCard(null) }
         val midExit = rule.countOf(hasTestTag(DashboardTags.TURN_CARD)) to countIn(DashboardTags.TURN_CARD, TURN_TEXT)
         rule.finishTransitions()
         val after = rule.countOf(hasTestTag(DashboardTags.TURN_CARD)) to countIn(DashboardTags.TURN_CARD, TURN_TEXT)
@@ -88,7 +88,7 @@ class DashboardPresenceTest {
         uiState = DashboardFixtures.routeChoiceState
         setDashboard()
 
-        rule.commit { uiState = uiState.copy(activeRoute = uiState.activeRoute?.copy(choice = null)) }
+        rule.commit { uiState = uiState.withChoice(null) }
         val midExit =
             rule.countOf(hasTestTag(DashboardTags.ROUTE_CHOICE)) to countIn(DashboardTags.ROUTE_CHOICE, FIRST_ROUTE)
         rule.finishTransitions()
@@ -106,7 +106,7 @@ class DashboardPresenceTest {
         val before =
             rule.countOf(hasTestTag(DashboardTags.TURN_CARD)) to rule.countOf(hasTestTag(DashboardTags.VIDEO_WINDOW))
 
-        rule.commit { uiState = withoutTurnCard(uiState) }
+        rule.commit { uiState = uiState.withTurnCard(null) }
         val midTransition =
             rule.countOf(hasTestTag(DashboardTags.TURN_CARD)) to rule.countOf(hasTestTag(DashboardTags.VIDEO_WINDOW))
         rule.finishTransitions()
@@ -141,7 +141,7 @@ class DashboardPresenceTest {
     fun `with motion off a leaving turn card is gone at once`() {
         setDashboard(MotionTier.OFF)
 
-        rule.commit { uiState = withoutTurnCard(uiState) }
+        rule.commit { uiState = uiState.withTurnCard(null) }
 
         assertEquals(0, rule.countOf(hasTestTag(DashboardTags.TURN_CARD)))
     }
@@ -151,7 +151,7 @@ class DashboardPresenceTest {
         uiState = DashboardFixtures.routeChoiceState
         setDashboard(MotionTier.OFF)
 
-        rule.commit { uiState = uiState.copy(activeRoute = uiState.activeRoute?.copy(choice = null)) }
+        rule.commit { uiState = uiState.withChoice(null) }
 
         assertEquals(0, rule.countOf(hasTestTag(DashboardTags.ROUTE_CHOICE)))
     }

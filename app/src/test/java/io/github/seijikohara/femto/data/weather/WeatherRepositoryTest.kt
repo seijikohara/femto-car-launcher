@@ -3,6 +3,11 @@
 package io.github.seijikohara.femto.data.weather
 
 import app.cash.turbine.test
+import io.github.seijikohara.femto.testfixtures.MET_CURRENT_MINIMAL_BODY
+import io.github.seijikohara.femto.testfixtures.MET_CURRENT_PRECIP_BODY
+import io.github.seijikohara.femto.testfixtures.MET_OUT_OF_RANGE_TIME_BODY
+import io.github.seijikohara.femto.testfixtures.MET_THREE_DAY_BODY
+import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.fakeLocation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -15,8 +20,8 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,7 +39,9 @@ import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
 class WeatherRepositoryTest {
-    private lateinit var server: MockWebServer
+    @get:Rule
+    val server = MockWebServer()
+
     private lateinit var client: OkHttpClient
 
     // The test body, the repository's flow and the API call share one
@@ -43,27 +50,21 @@ class WeatherRepositoryTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer().apply { start() }
         client = OkHttpClient()
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
     }
 
     private fun newApi(): MetNorwayApi =
         MetNorwayApi(
             client = client,
             baseUrl = server.url("/").toString(),
-            userAgent = "FemtoCarLauncher/test (+https://example.com)",
+            userAgent = TEST_USER_AGENT,
             ioDispatcher = io,
         )
 
     @Test
     fun `maps current conditions from the first timeseries entry`() =
         runTest(io) {
-            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            server.enqueue(MockResponse().setBody(MET_THREE_DAY_BODY))
 
             val repo =
                 WeatherRepository(
@@ -94,7 +95,7 @@ class WeatherRepositoryTest {
     @Test
     fun `slices up to twenty-four hourly entries starting at the current hour`() =
         runTest(io) {
-            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            server.enqueue(MockResponse().setBody(MET_THREE_DAY_BODY))
 
             val repo =
                 WeatherRepository(
@@ -123,7 +124,7 @@ class WeatherRepositoryTest {
     @Test
     fun `aggregates the timeseries into daily max min and a midday symbol`() =
         runTest(io) {
-            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            server.enqueue(MockResponse().setBody(MET_THREE_DAY_BODY))
 
             val repo =
                 WeatherRepository(
@@ -155,7 +156,7 @@ class WeatherRepositoryTest {
     @Test
     fun `maps precipitation and wind direction through to the snapshot`() =
         runTest(io) {
-            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            server.enqueue(MockResponse().setBody(MET_THREE_DAY_BODY))
 
             val repo =
                 WeatherRepository(
@@ -192,7 +193,7 @@ class WeatherRepositoryTest {
     @Test
     fun `the current hour's precipitation comes from the 1-hour block only`() =
         runTest(io) {
-            server.enqueue(MockResponse().setBody(CURRENT_PRECIP_BODY))
+            server.enqueue(MockResponse().setBody(MET_CURRENT_PRECIP_BODY))
 
             val repo =
                 WeatherRepository(
@@ -255,7 +256,7 @@ class WeatherRepositoryTest {
     @Test
     fun `records a fetch with the time of its attempt`() =
         runTest(io) {
-            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            server.enqueue(MockResponse().setBody(MET_THREE_DAY_BODY))
             val attempts = mutableListOf<WeatherAttempt>()
 
             val repo =
@@ -335,7 +336,7 @@ class WeatherRepositoryTest {
         runTest(io) {
             // Instant.parse accepts a year past LocalDateTime's range, and
             // placing it in a zone then throws a DateTimeException.
-            server.enqueue(MockResponse().setBody(OUT_OF_RANGE_TIME_BODY))
+            server.enqueue(MockResponse().setBody(MET_OUT_OF_RANGE_TIME_BODY))
             val attempts = mutableListOf<WeatherAttempt>()
 
             val repo =
@@ -482,7 +483,7 @@ class WeatherRepositoryTest {
     fun `applies the retry floor after a failed refresh of a stale cache`() =
         runTest(io) {
             // First call succeeds and seeds the cache; the outage starts after.
-            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            server.enqueue(MockResponse().setBody(MET_THREE_DAY_BODY))
             server.enqueue(MockResponse().setResponseCode(500))
             server.enqueue(MockResponse().setResponseCode(500))
 
@@ -524,7 +525,7 @@ class WeatherRepositoryTest {
     @Test
     fun `keeps the floor after a successful fetch even when the fix moves far`() =
         runTest(io) {
-            server.enqueue(MockResponse().setBody(FORECAST_BODY))
+            server.enqueue(MockResponse().setBody(MET_THREE_DAY_BODY))
             server.enqueue(MockResponse().setResponseCode(500))
 
             // The second fix arrives 30s after the successful fetch, 10 km away —
@@ -561,7 +562,7 @@ class WeatherRepositoryTest {
             // An instant block lacking wind_speed, relative_humidity, and UV must
             // still decode and fall back to sensible defaults instead of discarding
             // the reading.
-            server.enqueue(MockResponse().setBody(CURRENT_MINIMAL_BODY))
+            server.enqueue(MockResponse().setBody(MET_CURRENT_MINIMAL_BODY))
 
             val repo =
                 WeatherRepository(
@@ -602,72 +603,5 @@ class WeatherRepositoryTest {
 
     private companion object {
         val NOW: Instant = Instant.parse("2026-05-01T05:32:00Z")
-
-        // Three local days (UTC in tests). Day 1 starts at the current hour (05:00)
-        // with six hourly entries, a midday entry and a 22:00 hourly entry; days 2
-        // and 3 add three more hourly entries alongside their own midday entries.
-        // The hourly slice takes all ten hourly entries (within the 24-cap), and
-        // daily aggregation reduces each day to max/min temp and the symbol of the
-        // entry nearest local noon.
-        const val FORECAST_BODY = """
-            {
-              "properties": {
-                "timeseries": [
-                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 16.0, "wind_speed": 3.5, "wind_from_direction": 225.0, "relative_humidity": 60.0, "ultraviolet_index_clear_sky": 4.5 } }, "next_1_hours": { "summary": { "symbol_code": "clearsky_day" }, "details": { "precipitation_amount": 0.0 } } } },
-                  { "time": "2026-05-01T06:00:00Z", "data": { "instant": { "details": { "air_temperature": 17.5 } }, "next_1_hours": { "summary": { "symbol_code": "clearsky_day" } } } },
-                  { "time": "2026-05-01T07:00:00Z", "data": { "instant": { "details": { "air_temperature": 19.0 } }, "next_1_hours": { "summary": { "symbol_code": "partlycloudy_day" } } } },
-                  { "time": "2026-05-01T08:00:00Z", "data": { "instant": { "details": { "air_temperature": 20.0 } }, "next_1_hours": { "summary": { "symbol_code": "partlycloudy_day" } } } },
-                  { "time": "2026-05-01T09:00:00Z", "data": { "instant": { "details": { "air_temperature": 21.0 } }, "next_1_hours": { "summary": { "symbol_code": "cloudy" } } } },
-                  { "time": "2026-05-01T10:00:00Z", "data": { "instant": { "details": { "air_temperature": 21.5 } }, "next_1_hours": { "summary": { "symbol_code": "lightrain" }, "details": { "precipitation_amount": 0.8, "probability_of_precipitation": 64.4 } } } },
-                  { "time": "2026-05-01T12:00:00Z", "data": { "instant": { "details": { "air_temperature": 22.0 } }, "next_6_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 3.0, "probability_of_precipitation": 71.0 } } } },
-                  { "time": "2026-05-01T22:00:00Z", "data": { "instant": { "details": { "air_temperature": 18.0 } }, "next_1_hours": { "summary": { "symbol_code": "cloudy" }, "details": { "probability_of_precipitation": 5.0 } }, "next_6_hours": { "summary": { "symbol_code": "heavyrain" }, "details": { "probability_of_precipitation": 90.0 } } } },
-                  { "time": "2026-05-02T06:00:00Z", "data": { "instant": { "details": { "air_temperature": 14.0 } }, "next_1_hours": { "summary": { "symbol_code": "partlycloudy_day" } } } },
-                  { "time": "2026-05-02T12:00:00Z", "data": { "instant": { "details": { "air_temperature": 23.0 } }, "next_6_hours": { "summary": { "symbol_code": "partlycloudy_day" } } } },
-                  { "time": "2026-05-02T18:00:00Z", "data": { "instant": { "details": { "air_temperature": 15.0 } }, "next_1_hours": { "summary": { "symbol_code": "cloudy" } } } },
-                  { "time": "2026-05-03T06:00:00Z", "data": { "instant": { "details": { "air_temperature": 13.0 } }, "next_1_hours": { "summary": { "symbol_code": "cloudy" } } } },
-                  { "time": "2026-05-03T12:00:00Z", "data": { "instant": { "details": { "air_temperature": 21.0 } }, "next_6_hours": { "summary": { "symbol_code": "lightrainshowers_day" }, "details": { "probability_of_precipitation": 55.0, "air_temperature_max": 25.0, "air_temperature_min": 10.0 } } } }
-                ]
-              }
-            }
-        """
-
-        // The current entry carries a 1-hour block (probability 17.4, to check
-        // rounding, and amount 0.4) AND a 6-hour block (90 and 3.0). Only the
-        // 1-hour values answer "the hour ahead", so the snapshot must take 17 and
-        // 0.4 and ignore 90 and 3.0.
-        const val CURRENT_PRECIP_BODY = """
-            {
-              "properties": {
-                "timeseries": [
-                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 0.4, "probability_of_precipitation": 17.4 } }, "next_6_hours": { "summary": { "symbol_code": "rain" }, "details": { "precipitation_amount": 3.0, "probability_of_precipitation": 90.0 } } } }
-                ]
-              }
-            }
-        """
-
-        // A readable current entry beside an hourly entry whose time lies past
-        // the last year a local date can hold.
-        const val OUT_OF_RANGE_TIME_BODY = """
-            {
-              "properties": {
-                "timeseries": [
-                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 12.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" } } } },
-                  { "time": "+1000000000-01-01T00:00:00Z", "data": { "instant": { "details": { "air_temperature": 13.0 } }, "next_1_hours": { "summary": { "symbol_code": "rain" } } } }
-                ]
-              }
-            }
-        """
-
-        // A single entry carrying only air_temperature and a symbol, every other
-        // instant field absent.
-        const val CURRENT_MINIMAL_BODY = """
-            {
-              "properties": {
-                "timeseries": [
-                  { "time": "2026-05-01T05:00:00Z", "data": { "instant": { "details": { "air_temperature": 18.5 } }, "next_1_hours": { "summary": { "symbol_code": "clearsky_day" } } } }
-                ]
-              }
-            }
-        """
     }
 }

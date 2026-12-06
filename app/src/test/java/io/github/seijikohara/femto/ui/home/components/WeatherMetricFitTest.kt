@@ -1,14 +1,12 @@
 package io.github.seijikohara.femto.ui.home.components
 
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.text.TextLayoutResult
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeHomeUiState
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
+import io.github.seijikohara.femto.testfixtures.textLayoutOrNull
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -86,12 +84,7 @@ class WeatherMetricFitTest {
             rule
                 .onNodeWithText(reading, useUnmergedTree = true)
                 .fetchSemanticsNode("\"$reading\" did not render as one reading")
-        val layouts = mutableListOf<TextLayoutResult>()
-        node.config
-            .getOrNull(SemanticsActions.GetTextLayoutResult)
-            ?.action
-            ?.invoke(layouts)
-        val layout = assertNotNull(layouts.firstOrNull(), "\"$reading\" exposed no text layout")
+        val layout = assertNotNull(node.textLayoutOrNull(), "\"$reading\" exposed no text layout")
 
         // Auto-size shrinks the reading to fit; overflow means even the floor was
         // too wide, so the tail — the unit — is cut off or ellipsized. Reported as

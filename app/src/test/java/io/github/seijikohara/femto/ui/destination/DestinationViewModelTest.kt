@@ -26,6 +26,7 @@ import io.github.seijikohara.femto.testfixtures.FakeSpeechInput
 import io.github.seijikohara.femto.testfixtures.HeldDispatcher
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.RoutingFixture
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.fakeEngineTrack
 import io.github.seijikohara.femto.testfixtures.fakeRoute
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
@@ -199,7 +200,7 @@ class DestinationViewModelTest {
             val viewModel = subscribedViewModel()
             speech.mutableState.value = VoiceState.Result("Central Station")
             assertEquals("Central Station", viewModel.uiState.value.query)
-            assertEquals(1, speech.resets)
+            assertEquals(1, speech.calls.count { it == "reset" })
         }
 
     @Test
@@ -218,7 +219,7 @@ class DestinationViewModelTest {
             val viewModel = subscribedViewModel()
             viewModel.onAction(DestinationAction.StartListening)
             viewModel.onAction(DestinationAction.StopListening)
-            assertEquals(1 to 1, speech.starts to speech.stops)
+            assertEquals(1 to 1, speech.calls.count { it == "start" } to speech.calls.count { it == "stop" })
         }
 
     @Test
@@ -256,7 +257,7 @@ class DestinationViewModelTest {
     fun save_current_location_labels_the_fix_with_the_dashboard_address() =
         runTest {
             val viewModel = subscribedViewModel()
-            val point = PlaceTarget.Point(35.681236, 139.767125)
+            val point = TokyoStation
             viewModel.onAction(DestinationAction.SaveCurrentLocation(point, address = "1-9-1 Marunouchi"))
             assertEquals(listOf("1-9-1 Marunouchi" to point), store.current.map { it.label to it.target })
         }

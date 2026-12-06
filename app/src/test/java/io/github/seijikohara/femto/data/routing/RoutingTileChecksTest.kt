@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.testfixtures.TEST_EPOCH_MS
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,7 +58,7 @@ class RoutingTileChecksTest {
     ) = InstalledRoutingTile(name = name, sizeBytes = 1L, dataDateEpochMs = null, checkedAtEpochMs = checkedAt)
 
     private companion object {
-        const val NOW = 1_795_338_000_000L
+        const val NOW = TEST_EPOCH_MS
         const val WEEK = ROUTING_TILE_CHECK_INTERVAL_MS
     }
 }

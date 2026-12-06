@@ -14,7 +14,6 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -30,18 +29,14 @@ class GoogleFontsApiTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private lateinit var server: MockWebServer
+    @get:Rule
+    val server = MockWebServer()
+
     private lateinit var client: OkHttpClient
 
     @Before
     fun setUp() {
-        server = MockWebServer().apply { start() }
         client = OkHttpClient()
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
     }
 
     @Test

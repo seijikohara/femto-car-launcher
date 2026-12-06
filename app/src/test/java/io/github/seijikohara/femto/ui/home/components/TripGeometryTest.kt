@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import io.github.seijikohara.femto.data.location.TrackPointEntity
+import io.github.seijikohara.femto.testfixtures.TRACK_LOG_NOW_EPOCH_MS
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
 import org.junit.Test
 import kotlin.math.abs
@@ -26,7 +27,7 @@ class TripGeometryTest {
     ): List<TrackPointEntity> =
         List(count) { i ->
             fakeTrackPoint(
-                timeMs = BASE_MS + i * 1_000L,
+                timeMs = TRACK_LOG_NOW_EPOCH_MS + i * 1_000L,
                 latitude = 35.0 + i * 1e-4,
                 longitude = 139.0 + i * 1e-4,
                 speedMps = speedMps(i),
@@ -129,7 +130,12 @@ class TripGeometryTest {
         val lons = listOf(179.9, 179.95, -179.95, -179.9)
         val trip =
             List(4) { i ->
-                fakeTrackPoint(timeMs = BASE_MS + i * 1_000L, latitude = 66.0, longitude = lons[i], speedMps = 10f)
+                fakeTrackPoint(
+                    timeMs = TRACK_LOG_NOW_EPOCH_MS + i * 1_000L,
+                    latitude = 66.0,
+                    longitude = lons[i],
+                    speedMps = 10f,
+                )
             }
         val geometry = assertNotNull(TripGeometry.from(trip))
         (0 until geometry.vertexCount).forEach { i ->
@@ -164,7 +170,7 @@ class TripGeometryTest {
         val points =
             offsets.mapIndexed { i, offset ->
                 fakeTrackPoint(
-                    timeMs = BASE_MS + offset,
+                    timeMs = TRACK_LOG_NOW_EPOCH_MS + offset,
                     latitude = 35.0 + i * 1e-4,
                     longitude = 139.0 + i * 1e-4,
                 )
@@ -189,24 +195,26 @@ class TripGeometryTest {
     fun `stats span the first and last fix times`() {
         val stats = assertNotNull(TripGeometry.from(straightTrip(5))).stats
 
-        assertEquals(BASE_MS, stats.startMs)
-        assertEquals(BASE_MS + 4_000L, stats.endMs)
+        assertEquals(TRACK_LOG_NOW_EPOCH_MS, stats.startMs)
+        assertEquals(TRACK_LOG_NOW_EPOCH_MS + 4_000L, stats.endMs)
     }
 
     @Test
-    fun `stats measure a positive distance for a moving trip`() {
+    fun `stats measure the distance along a moving trip`() {
         val stats = assertNotNull(TripGeometry.from(straightTrip(5))).stats
 
-        assertTrue(stats.distanceMeters > 0.0)
+        // Four diagonal steps of about 11.1 m north and 9.1 m east: about 57.6 m.
+        assertTrue(stats.distanceMeters in 55.0..60.0, "distance was ${stats.distanceMeters}")
     }
 
     @Test
-    fun `stats keep average speed at or below max speed`() {
+    fun `stats carry the average and the top reported speed`() {
         val speeds = floatArrayOf(5f, 10f, 20f, 15f)
         val stats =
             assertNotNull(TripGeometry.from(straightTrip(4, speedMps = { speeds[it] }))).stats
 
-        assertTrue(stats.maxSpeedMps >= stats.avgSpeedMps)
+        assertEquals(20f, stats.maxSpeedMps)
+        assertEquals(12.5f, stats.avgSpeedMps)
     }
 
     @Test
@@ -250,7 +258,6 @@ class TripGeometryTest {
     }
 
     private companion object {
-        const val BASE_MS = 1_752_710_400_000L // 2025-07-17T00:00:00Z
         const val EPSILON = 1e-4f
     }
 }

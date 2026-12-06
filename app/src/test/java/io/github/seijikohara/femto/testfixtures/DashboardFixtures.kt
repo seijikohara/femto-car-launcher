@@ -114,12 +114,6 @@ internal object DashboardFixtures {
                 ),
         )
 
-    private fun HomeUiState.withChoice(choice: RouteChoiceState): HomeUiState =
-        copy(activeRoute = activeRoute?.copy(choice = choice))
-
-    private fun HomeUiState.withTurnCard(turnCard: TurnCardState): HomeUiState =
-        copy(activeRoute = activeRoute?.copy(turnCard = turnCard))
-
     // Decoded once per JVM. The captures are smaller than the widest geometry
     // (2000x1200), so Crop upscales there — acceptable because the backdrop is
     // scenery behind the UI, not a subject under test, and the renders exist to
@@ -139,6 +133,18 @@ internal object DashboardFixtures {
             checkNotNull(BitmapFactory.decodeStream(stream)) { "$resource could not be decoded" }
         }.asImageBitmap()
 }
+
+/** This state with the route's choice card set, or removed with null; a state with no route stays as it is. */
+internal fun HomeUiState.withChoice(choice: RouteChoiceState?): HomeUiState =
+    copy(activeRoute = activeRoute?.copy(choice = choice))
+
+/** This state with the choice card's session set, which a new choice changes; the rest of the card stays. */
+internal fun HomeUiState.withChoiceSession(session: Long): HomeUiState =
+    copy(activeRoute = activeRoute?.copy(choice = activeRoute?.choice?.copy(session = session)))
+
+/** This state with the route's turn card set, or removed with null; a state with no route stays as it is. */
+internal fun HomeUiState.withTurnCard(turnCard: TurnCardState?): HomeUiState =
+    copy(activeRoute = activeRoute?.copy(turnCard = turnCard))
 
 /**
  * Still OSM capture standing in for the live map, with the self-marker drawn

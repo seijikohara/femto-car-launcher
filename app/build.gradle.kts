@@ -276,7 +276,26 @@ android {
             // The screenshot-catalog generator (DashboardCatalogTest) renders
             // the full matrix (CatalogMatrix.kt); it belongs to the generateCatalog
             // task below, never to `test` / verifyRoborazziStableDebug.
-            all { it.useJUnit { excludeCategories(catalogCategory) } }
+            all {
+                it.useJUnit { excludeCategories(catalogCategory) }
+                // The contract tests read these sources as text: the map page, its
+                // build target, the region script and the website's settings page.
+                // As declared inputs, an edit to one of them alone re-runs the tests
+                // instead of leaving the task up to date or served from the cache;
+                // relative paths keep the cache key the same on every machine.
+                it.inputs
+                    .dir("../webmap/src")
+                    .withPropertyName("contractSourcesWebMap")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs
+                    .files(
+                        "../webmap/index.html",
+                        "../webmap/vite.config.ts",
+                        "../scripts/update-shortbread-regions.mjs",
+                        "../docs/src/content/pages/settings.mdx",
+                    ).withPropertyName("contractSourcesOther")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+            }
         }
     }
     lint {

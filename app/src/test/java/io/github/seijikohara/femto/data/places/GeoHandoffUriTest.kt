@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.data.places
 
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import org.junit.Test
 import java.util.Locale
 import kotlin.test.assertEquals
@@ -44,7 +45,7 @@ class GeoHandoffUriTest {
     fun point_pins_the_coordinates_with_the_label_in_parentheses() =
         assertEquals(
             "geo:35.681236,139.767125?q=35.681236,139.767125(Home)",
-            geoHandoffUri(PlaceTarget.Point(35.681236, 139.767125), label = "Home"),
+            geoHandoffUri(TokyoStation, label = "Home"),
         )
 
     @Test

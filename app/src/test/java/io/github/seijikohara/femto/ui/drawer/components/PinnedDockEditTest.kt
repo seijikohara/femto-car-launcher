@@ -22,7 +22,9 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.dragInEditMode
-import io.github.seijikohara.femto.testfixtures.fakeAppEntry
+import io.github.seijikohara.femto.testfixtures.fakeMapsApp
+import io.github.seijikohara.femto.testfixtures.fakeMusicApp
+import io.github.seijikohara.femto.testfixtures.fakePhoneApp
 import io.github.seijikohara.femto.testfixtures.performClickAndSettle
 import io.github.seijikohara.femto.ui.drawer.dimensions
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -52,9 +54,9 @@ class PinnedDockEditTest {
     private val doneLabel = context.getString(R.string.edit_done)
     private val editLabel = context.getString(R.string.dock_edit)
 
-    private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
-    private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
-    private val phone = fakeAppEntry(packageName = "com.phone", className = ".Main", label = "Phone")
+    private val maps = fakeMapsApp()
+    private val music = fakeMusicApp()
+    private val phone = fakePhoneApp()
 
     private val launched = mutableListOf<ComponentName>()
     private val unpinned = mutableListOf<ComponentName>()

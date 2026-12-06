@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto
 
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
@@ -51,6 +52,23 @@ class LauncherActivityManifestTest {
     @Test
     fun `the launcher keeps a single task`() {
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, activityInfo.launchMode)
+    }
+
+    @Test
+    fun `the launcher answers both the HOME and the LAUNCHER category`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val resolving =
+            listOf(Intent.CATEGORY_HOME, Intent.CATEGORY_LAUNCHER).associateWith { category ->
+                context.packageManager
+                    .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
+                    .any { it.activityInfo.name == MainActivity::class.java.name }
+            }
+        assertEquals(mapOf(Intent.CATEGORY_HOME to true, Intent.CATEGORY_LAUNCHER to true), resolving)
+    }
+
+    @Test
+    fun `the launcher declares its state not needed`() {
+        assertTrue(activityInfo.flags and ActivityInfo.FLAG_STATE_NOT_NEEDED != 0)
     }
 
     // media3-exoplayer's own manifest asks for WAKE_LOCK: left to its

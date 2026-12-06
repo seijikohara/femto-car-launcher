@@ -7,7 +7,8 @@ import io.github.seijikohara.femto.testfixtures.FakeAppQuery
 import io.github.seijikohara.femto.testfixtures.FakeDrawerSettingsStore
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.appDrawerViewModel
-import io.github.seijikohara.femto.testfixtures.fakeAppEntry
+import io.github.seijikohara.femto.testfixtures.fakeMapsApp
+import io.github.seijikohara.femto.testfixtures.fakeMusicApp
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +34,8 @@ import kotlin.test.assertIs
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class AppDrawerViewModelRecentAppsTest {
-    private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
-    private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
+    private val maps = fakeMapsApp()
+    private val music = fakeMusicApp()
 
     @get:Rule
     val mainRule = MainDispatcherRule(UnconfinedTestDispatcher())

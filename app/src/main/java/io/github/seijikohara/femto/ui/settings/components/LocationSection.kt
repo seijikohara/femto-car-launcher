@@ -16,12 +16,11 @@ import io.github.seijikohara.femto.data.location.TripAutoResetSetting
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.TrackExportState
-
-private const val LOCATION_INTERVAL_STEP_MS = 250L
-private const val MIN_LOCATION_INTERVAL_STEPS = 1
-private const val MAX_LOCATION_INTERVAL_STEPS = 8
-private const val MIN_LOCATION_MIN_DISTANCE = 0
-private const val MAX_LOCATION_MIN_DISTANCE = 25
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.LOCATION_INTERVAL_STEP_MS
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_LOCATION_INTERVAL_STEPS
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_LOCATION_MIN_DISTANCE
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_LOCATION_INTERVAL_STEPS
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_LOCATION_MIN_DISTANCE
 
 // The GPX community MIME type (unregistered with IANA, but what the GPX
 // recorder genre shares files as); the suggested name carries the extension

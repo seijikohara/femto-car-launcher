@@ -31,12 +31,14 @@ import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.TurnCardSpec
 import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.cutLines
 import io.github.seijikohara.femto.testfixtures.fakeVideoUiState
 import io.github.seijikohara.femto.testfixtures.overlaps
 import io.github.seijikohara.femto.testfixtures.selfMarkerChevronBounds
 import io.github.seijikohara.femto.testfixtures.unmergedBoundsOf
+import io.github.seijikohara.femto.testfixtures.withTurnCard
 import io.github.seijikohara.femto.ui.home.components.DashboardTags
 import io.github.seijikohara.femto.ui.home.components.MapConfig
 import io.github.seijikohara.femto.ui.home.components.TurnCardForm
@@ -454,11 +456,11 @@ class TurnCardLayoutTest {
                 ).fetchSemanticsNodes()
                 .maxOf { node -> with(node.layoutInfo.density) { (node.positionInRoot.x + node.size.width).toDp() } }
         return listOfNotNull(
-            "$case: speaker $speaker is not $CARD_PADDING_END from the card's end ${card.right}".takeIf {
-                (card.right - speaker.right - CARD_PADDING_END).value !in -PIXEL_ROUNDING..PIXEL_ROUNDING
+            "$case: speaker $speaker is not ${TurnCardSpec.EndPadding} from the card's end ${card.right}".takeIf {
+                (card.right - speaker.right - TurnCardSpec.EndPadding).value !in -PIXEL_ROUNDING..PIXEL_ROUNDING
             },
             "$case: the content ends at $contentRight, under the speaker $speaker".takeIf {
-                contentRight > speaker.left - CARD_CONTENT_GAP + PIXEL_ROUNDING.dp
+                contentRight > speaker.left - TurnCardSpec.ContentGap + PIXEL_ROUNDING.dp
             },
         )
     }
@@ -471,22 +473,9 @@ class TurnCardLayoutTest {
         const val LARGER_FONT_SCALE = 1.3f
 
         val LONGEST_TURN_STATE: HomeUiState =
-            DashboardFixtures.routeTurnThenState.let { state ->
-                state.copy(
-                    activeRoute =
-                        state.activeRoute?.copy(
-                            turnCard =
-                                TurnCardFixtures.turnThen.copy(
-                                    maneuver = TurnManeuver.Turn(TurnKind.ROUNDABOUT_CLOCKWISE),
-                                ),
-                        ),
-                )
-            }
-
-        // The card's padding beside its content at its end edge, and the gap between its contents (CardPaddingHorizontal
-        // and ContentGap).
-        val CARD_PADDING_END = 16.dp
-        val CARD_CONTENT_GAP = 12.dp
+            DashboardFixtures.routeTurnThenState.withTurnCard(
+                TurnCardFixtures.turnThen.copy(maneuver = TurnManeuver.Turn(TurnKind.ROUNDABOUT_CLOCKWISE)),
+            )
 
         // A node's bounds in dp are whole pixels converted back, so they are exact to this many dp at a Display size.
         const val PIXEL_ROUNDING = 1f
@@ -532,12 +521,7 @@ class TurnCardLayoutTest {
         // The longest turn with the control for the spoken prompts, which are on where the device has a speech engine.
         val LONGEST_TURN_VOICE_STATE: HomeUiState =
             LONGEST_TURN_STATE.let { state ->
-                state.copy(
-                    activeRoute =
-                        state.activeRoute?.copy(
-                            turnCard = state.activeRoute?.turnCard?.let { TurnCardFixtures.withVoice(it, on = true) },
-                        ),
-                )
+                state.withTurnCard(state.activeRoute?.turnCard?.let { TurnCardFixtures.withVoice(it, on = true) })
             }
 
         // With the control: the form and the slot each geometry gets, as the card without it plus the rows that differ.
@@ -557,9 +541,7 @@ class TurnCardLayoutTest {
         val FLICKER_STATES: List<HomeUiState> =
             listOf(94.0, 104.0).flatMap { meters ->
                 listOf(TurnCardFixtures.turnThen, TurnCardFixtures.turn).map { turn ->
-                    LONGEST_TURN_STATE.let { state ->
-                        state.copy(activeRoute = state.activeRoute?.copy(turnCard = turn.copy(distanceMeters = meters)))
-                    }
+                    LONGEST_TURN_STATE.withTurnCard(turn.copy(distanceMeters = meters))
                 }
             }
 
@@ -567,9 +549,7 @@ class TurnCardLayoutTest {
         val CARD_GONE: Map<String, (HomeUiState) -> HomeUiState> =
             mapOf(
                 "the route is cleared" to { state -> state.copy(activeRoute = null) },
-                "the vehicle is off the route" to { state ->
-                    state.copy(activeRoute = state.activeRoute?.copy(turnCard = null))
-                },
+                "the vehicle is off the route" to { state -> state.withTurnCard(null) },
                 "a reroute runs" to { state ->
                     state.copy(
                         activeRoute = state.activeRoute?.copy(turnCard = null, reroute = RerouteStatus.REROUTING),
@@ -584,9 +564,7 @@ class TurnCardLayoutTest {
                             ),
                     )
                 },
-                "the setting is switched off" to { state ->
-                    state.copy(activeRoute = state.activeRoute?.copy(turnCard = null))
-                },
+                "the setting is switched off" to { state -> state.withTurnCard(null) },
             )
     }
 }

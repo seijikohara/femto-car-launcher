@@ -17,16 +17,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import io.github.seijikohara.femto.data.music.MusicCardState
+import io.github.seijikohara.femto.testfixtures.DashboardFixtures
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.countOf
-import io.github.seijikohara.femto.testfixtures.fakeAddress
-import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
-import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
-import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
-import io.github.seijikohara.femto.testfixtures.fakeTripState
-import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -57,7 +51,7 @@ class PanelDismissTest {
         setContent {
             FemtoTheme {
                 TestDashboard(
-                    uiState = State,
+                    uiState = DashboardFixtures.state.copy(location = null),
                     onAction = { actions += it },
                 )
             }
@@ -218,18 +212,5 @@ class PanelDismissTest {
                 rule.countOf(hasContentDescription("Open calendar")),
             ),
         )
-    }
-
-    private companion object {
-        val State =
-            HomeUiState.Initial.copy(
-                location = null,
-                address = fakeAddress(),
-                weather = fakeWeatherSnapshot(),
-                calendar = fakeCalendarSnapshot(),
-                musicState = MusicCardState.Playing(fakeNowPlaying()),
-                systemStatus = fakeSystemStatus(),
-                tripState = fakeTripState(),
-            )
     }
 }

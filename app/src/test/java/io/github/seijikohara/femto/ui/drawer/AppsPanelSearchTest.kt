@@ -18,7 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
-import io.github.seijikohara.femto.testfixtures.fakeAppEntry
+import io.github.seijikohara.femto.testfixtures.fakeMapsApp
+import io.github.seijikohara.femto.testfixtures.fakeMusicApp
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -41,8 +42,8 @@ class AppsPanelSearchTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
-    private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
+    private val maps = fakeMapsApp()
+    private val music = fakeMusicApp()
 
     private val actions = mutableListOf<AppDrawerAction>()
 

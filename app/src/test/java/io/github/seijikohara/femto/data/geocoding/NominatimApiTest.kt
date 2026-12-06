@@ -1,29 +1,26 @@
 package io.github.seijikohara.femto.data.geocoding
 
+import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NominatimApiTest {
-    private lateinit var server: MockWebServer
+    @get:Rule
+    val server = MockWebServer()
+
     private lateinit var client: OkHttpClient
 
     @Before
     fun setUp() {
-        server = MockWebServer().apply { start() }
         client = OkHttpClient()
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
     }
 
     @Test
@@ -69,7 +66,7 @@ class NominatimApiTest {
             NominatimApi(
                 client = client,
                 baseUrl = server.url("/").toString(),
-                userAgent = USER_AGENT,
+                userAgent = TEST_USER_AGENT,
                 languageProvider = { "en" },
             ).reverse(LAT, LON)
             val requestUrl = server.takeRequest().requestUrl
@@ -85,7 +82,7 @@ class NominatimApiTest {
             newApi().reverse(LAT, LON)
             val request = server.takeRequest()
 
-            assertEquals(USER_AGENT, request.getHeader("User-Agent"))
+            assertEquals(TEST_USER_AGENT, request.getHeader("User-Agent"))
         }
 
     @Test
@@ -108,7 +105,7 @@ class NominatimApiTest {
         NominatimApi(
             client = client,
             baseUrl = server.url("/").toString(),
-            userAgent = USER_AGENT,
+            userAgent = TEST_USER_AGENT,
             // Fixed provider: the production default follows the JVM locale, which
             // would make the accept-language assertion machine-dependent.
             languageProvider = { "ja" },
@@ -117,7 +114,6 @@ class NominatimApiTest {
     private companion object {
         const val LAT = 35.690
         const val LON = 139.700
-        const val USER_AGENT = "femto-car-launcher/1.0 (test)"
 
         const val SHINJUKU_BODY = """
             {

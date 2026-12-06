@@ -21,9 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -52,7 +50,9 @@ import androidx.compose.ui.unit.width
 import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TurnCardFixtures
+import io.github.seijikohara.femto.testfixtures.TurnCardSpec
 import io.github.seijikohara.femto.testfixtures.countOf
+import io.github.seijikohara.femto.testfixtures.textLayout
 import io.github.seijikohara.femto.ui.home.TurnCardState
 import io.github.seijikohara.femto.ui.home.TurnManeuver
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -65,7 +65,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 
 // Native graphics, so text measures with real font metrics: the line of text must fit the card's narrowest width.
 @RunWith(RobolectricTestRunner::class)
@@ -75,21 +74,25 @@ class TurnCardTest {
     @get:Rule
     val rule = createComposeRule()
 
+    // The turn alone shows no "Then"; the turn followed closely shows the one after next under it.
     @Test
-    fun `a turn shows its distance and text, and no turn after next`() {
-        setCard(TurnCardFixtures.turn)
+    fun `a turn shows its distance and text, and the turn after next only when one follows`() {
+        val rows =
+            listOf(
+                TurnCardFixtures.turn to listOf(1, 1, 1, 0),
+                TurnCardFixtures.turnThen to listOf(1, 1, 1, 1),
+            )
+        var state by mutableStateOf(rows.first().first)
+        setCard({ state })
 
-        assertEquals(
-            listOf(1, 1, 1, 0),
-            listOf("300", "m", "Turn left", "Then").map { rule.onAllNodesWithText(it).fetchSemanticsNodes().size },
-        )
-    }
+        val shown =
+            rows.map { (next, _) ->
+                state = next
+                rule.waitForIdle()
+                listOf("300", "m", "Turn left", "Then").map { rule.onAllNodesWithText(it).fetchSemanticsNodes().size }
+            }
 
-    @Test
-    fun `a turn followed closely shows the turn after next under Then`() {
-        setCard(TurnCardFixtures.turnThen)
-
-        rule.onNodeWithText("Then").assertExists()
+        assertEquals(rows.map { it.second }, shown)
     }
 
     @Test
@@ -277,7 +280,7 @@ class TurnCardTest {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density)) {
                 FemtoTheme {
-                    Box(modifier = Modifier.width(TurnCardMinWidth + 48.dp).padding(24.dp)) {
+                    RoomFor {
                         CompactCard(voice, Modifier.fillMaxWidth().testTag(CARD))
                     }
                 }
@@ -320,7 +323,7 @@ class TurnCardTest {
     fun `a fixed height equal to the card's own leaves it as it is`() {
         rule.setContent {
             FemtoTheme {
-                Box(modifier = Modifier.width(TurnCardMinWidth + 48.dp).padding(24.dp)) {
+                RoomFor {
                     CompactCard(voice = true, modifier = Modifier.fillMaxWidth().height(56.dp).testTag(CARD))
                 }
             }
@@ -333,7 +336,7 @@ class TurnCardTest {
     fun `a maximum height under the floor and over the card's own leaves it as it is`() {
         rule.setContent {
             FemtoTheme {
-                Box(modifier = Modifier.width(TurnCardMinWidth + 48.dp).padding(24.dp)) {
+                RoomFor {
                     CompactCard(voice = true, modifier = Modifier.fillMaxWidth().heightIn(max = 60.dp).testTag(CARD))
                 }
             }
@@ -346,7 +349,7 @@ class TurnCardTest {
     fun `an unbounded height gives the card's own`() {
         rule.setContent {
             FemtoTheme {
-                Box(modifier = Modifier.width(TurnCardMinWidth + 48.dp).padding(24.dp)) {
+                RoomFor {
                     CompactCard(
                         voice = true,
                         modifier = Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).testTag(CARD),
@@ -363,7 +366,7 @@ class TurnCardTest {
     fun `a parent asking for the intrinsic height gets the card's own`() {
         rule.setContent {
             FemtoTheme {
-                Box(modifier = Modifier.width(TurnCardMinWidth + 48.dp).padding(24.dp)) {
+                RoomFor {
                     Row(modifier = Modifier.height(IntrinsicSize.Min).testTag(ROW)) {
                         CompactCard(voice = true, modifier = Modifier.weight(1f).testTag(CARD))
                         Box(modifier = Modifier.width(8.dp).fillMaxHeight())
@@ -386,9 +389,29 @@ class TurnCardTest {
         modifier: Modifier = Modifier,
     ) {
         val state = if (voice) TurnCardFixtures.withVoice(TurnCardFixtures.turn, on = true) else TurnCardFixtures.turn
-        val sizes = rememberTurnCardSizes(state, SpeedUnit.KILOMETERS_PER_HOUR)
-        sizes.formOrNull(TurnCardMinWidth, BELOW_FULL)?.let { form ->
-            TurnCard(state = state, speedUnit = SpeedUnit.KILOMETERS_PER_HOUR, form = form, modifier = modifier)
+        FittedTurnCard(state, TurnCardMinWidth, BELOW_FULL, modifier)
+    }
+
+    // A box with room all round the card: a touch just beyond the card's edge lands in the parent's bounds, as it
+    // does on the dashboard.
+    @Composable
+    private fun RoomFor(content: @Composable () -> Unit) {
+        Box(modifier = Modifier.width(TurnCardMinWidth + 48.dp).padding(24.dp)) { content() }
+    }
+
+    // The card in the form the one decision picks for [width] by [maxHeight], as the dashboard draws it; nothing where
+    // no form fits.
+    @Composable
+    private fun FittedTurnCard(
+        state: TurnCardState,
+        width: Dp,
+        maxHeight: Dp,
+        modifier: Modifier = Modifier,
+        unit: SpeedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+        onToggleVoice: () -> Unit = {},
+    ) {
+        rememberTurnCardSizes(state, unit).formOrNull(width, maxHeight)?.let { form ->
+            TurnCard(state = state, speedUnit = unit, form = form, modifier = modifier, onToggleVoice = onToggleVoice)
         }
     }
 
@@ -406,7 +429,7 @@ class TurnCardTest {
         setCard(
             { if (voice) TurnCardFixtures.withVoice(case.first, on = true) else case.first },
             // Wide enough for the full form to fit beside the speaker as well.
-            width = TurnCardMinWidth + VOICE_SLOT,
+            width = TurnCardMinWidth + TurnCardSpec.VoiceSlot,
             maxHeight = { case.second },
         )
 
@@ -426,7 +449,7 @@ class TurnCardTest {
 
     @Test
     fun `the speaker has its own place in the full form`() =
-        assertSpeakerPlace(TurnCardFixtures.turnThen, Dp.Infinity, TurnCardMinWidth + VOICE_SLOT, FULL)
+        assertSpeakerPlace(TurnCardFixtures.turnThen, Dp.Infinity, TurnCardMinWidth + TurnCardSpec.VoiceSlot, FULL)
 
     @Test
     fun `the speaker has its own place in the full form at a larger font`() =
@@ -465,13 +488,13 @@ class TurnCardTest {
         val glyph = rule.onNodeWithTag(VOICE, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
         assertEquals(
-            listOf<Any>(shows, END_PADDING, 14.dp, glyph.top - card.top, true),
+            listOf<Any>(shows, TurnCardSpec.EndPadding, TurnCardSpec.VoiceGlyph, glyph.top - card.top, true),
             listOf(
                 (rule.countOf(hasText("Turn left")) > 0) to (rule.countOf(hasText("Then")) > 0),
                 card.right - glyph.right,
                 glyph.width,
                 card.bottom - glyph.bottom,
-                contentRight() <= glyph.left - CONTENT_GAP,
+                contentRight() <= glyph.left - TurnCardSpec.ContentGap,
             ),
         )
     }
@@ -518,18 +541,9 @@ class TurnCardTest {
         rule.setContent {
             FemtoTheme {
                 val state = if (voice) TurnCardFixtures.withVoice(case.first, on = true) else case.first
-                val width = if (voice) case.third + VOICE_SLOT else case.third
+                val width = if (voice) case.third + TurnCardSpec.VoiceSlot else case.third
                 Box(modifier = Modifier.width(width).testTag(CARD)) {
-                    rememberTurnCardSizes(state, SpeedUnit.KILOMETERS_PER_HOUR)
-                        .formOrNull(width, case.second)
-                        ?.let { form ->
-                            TurnCard(
-                                state = state,
-                                speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                                form = form,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                    FittedTurnCard(state, width, case.second, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -550,9 +564,9 @@ class TurnCardTest {
 
         assertEquals(
             listOf(
-                Triple(true, 0, END_PADDING),
+                Triple(true, 0, TurnCardSpec.EndPadding),
                 Triple(true, 0, null),
-                Triple(true, 0, END_PADDING),
+                Triple(true, 0, TurnCardSpec.EndPadding),
                 Triple(true, 0, null),
             ),
             found,
@@ -595,7 +609,7 @@ class TurnCardTest {
         val with = checkNotNull(sizes)
 
         assertEquals(
-            listOf(VOICE_SLOT, VOICE_SLOT, VOICE_SLOT, 0.dp, 0.dp, 0.dp),
+            listOf(TurnCardSpec.VoiceSlot, TurnCardSpec.VoiceSlot, TurnCardSpec.VoiceSlot, 0.dp, 0.dp, 0.dp),
             listOf(
                 with.fullWidth - without.fullWidth,
                 with.compactThenWidth - without.compactThenWidth,
@@ -813,18 +827,14 @@ class TurnCardTest {
     ) {
         rule.setContent {
             FemtoTheme {
-                Box(modifier = Modifier.width(TurnCardMinWidth + 48.dp).padding(24.dp)) {
-                    rememberTurnCardSizes(state, SpeedUnit.KILOMETERS_PER_HOUR)
-                        .formOrNull(TurnCardMinWidth, maxHeight)
-                        ?.let { form ->
-                            TurnCard(
-                                state = state,
-                                speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                                form = form,
-                                modifier = Modifier.fillMaxWidth().testTag(CARD),
-                                onToggleVoice = onToggleVoice,
-                            )
-                        }
+                RoomFor {
+                    FittedTurnCard(
+                        state,
+                        TurnCardMinWidth,
+                        maxHeight,
+                        Modifier.fillMaxWidth().testTag(CARD),
+                        onToggleVoice = onToggleVoice,
+                    )
                 }
             }
         }
@@ -855,15 +865,7 @@ class TurnCardTest {
                     val shown = state()
                     val unit = speedUnit()
                     Box(modifier = Modifier.width(width).testTag(CARD)) {
-                        rememberTurnCardSizes(shown, unit).formOrNull(width, maxHeight())?.let { form ->
-                            TurnCard(
-                                state = shown,
-                                speedUnit = unit,
-                                form = form,
-                                modifier = Modifier.fillMaxWidth(),
-                                onToggleVoice = onToggleVoice,
-                            )
-                        }
+                        FittedTurnCard(shown, width, maxHeight(), Modifier.fillMaxWidth(), unit, onToggleVoice)
                     }
                 }
             }
@@ -871,18 +873,7 @@ class TurnCardTest {
     }
 
     private fun textLayout(text: String): TextLayoutResult =
-        assertNotNull(
-            mutableListOf<TextLayoutResult>()
-                .also {
-                    rule
-                        .onNodeWithText(text, useUnmergedTree = true)
-                        .fetchSemanticsNode()
-                        .config
-                        .getOrNull(SemanticsActions.GetTextLayoutResult)
-                        ?.action
-                        ?.invoke(it)
-                }.firstOrNull(),
-        )
+        rule.onNodeWithText(text, useUnmergedTree = true).textLayout()
 
     private data class LongDistance(
         val meters: Double,
@@ -895,14 +886,6 @@ class TurnCardTest {
         const val CARD = "turn-card"
         const val ROW = "turn-card-row"
         const val VOICE = DashboardTags.TURN_CARD_VOICE
-
-        // The end padding every form keeps beside its content (CardPaddingHorizontal), and the gap between contents
-        // (ContentGap).
-        val END_PADDING = 16.dp
-        val CONTENT_GAP = 12.dp
-
-        // The speaker's slot at the end of the card: a gap and its 14 dp box.
-        val VOICE_SLOT = CONTENT_GAP + 14.dp
 
         // What each form draws, as (the line of text, the turn after next).
         val FULL = true to true

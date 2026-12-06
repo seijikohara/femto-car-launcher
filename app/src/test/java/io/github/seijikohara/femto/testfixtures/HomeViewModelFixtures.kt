@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
+import app.cash.turbine.test
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.display.DisplaySettingsStore
 import io.github.seijikohara.femto.data.dock.DockSettingsStore
@@ -21,6 +22,9 @@ import io.github.seijikohara.femto.data.system.SystemStatus
 import io.github.seijikohara.femto.data.update.UpdateSettings
 import io.github.seijikohara.femto.data.update.UpdateState
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
+import io.github.seijikohara.femto.ui.home.HomeAction
+import io.github.seijikohara.femto.ui.home.HomeEvent
+import io.github.seijikohara.femto.ui.home.HomeUiState
 import io.github.seijikohara.femto.ui.home.HomeViewModel
 import io.github.seijikohara.femto.ui.home.MusicPort
 import io.github.seijikohara.femto.ui.home.RoutePort
@@ -33,12 +37,16 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlin.test.assertEquals
 
 /** An hour into the boot clock, so a fix can be dated before "now". */
 internal const val BADGE_NOW = 3_600_000_000_000L
@@ -209,3 +217,61 @@ internal fun movingFix(
         accuracyM = FIX_ACCURACY_M,
         provider = provider,
     )
+
+/** Build a [HomeViewModel] whose sources never emit, for a test that drives an action and reads what it did. */
+internal fun stubViewModel(
+    sendMusicCommand: (MusicCommand) -> Unit = {},
+    resumeLastMusicSession: () -> Unit = {},
+    resetTrip: () -> Unit = {},
+    resolveMusicSourceComponent: (String) -> ComponentName? = { null },
+    receivedPlaces: ReceivedPlaceInbox = ReceivedPlaceInbox(),
+    displayStore: DisplaySettingsStore = FakeDisplaySettingsStore(),
+    dockStore: DockSettingsStore = FakeDockSettingsStore(),
+): HomeViewModel =
+    homeViewModel(
+        locationFlow = emptyFlow(),
+        addressFlow = emptyFlow(),
+        weatherFlow = emptyFlow(),
+        musicStateFlow = emptyFlow(),
+        calendarFlow = emptyFlow(),
+        systemStatusFlow = emptyFlow(),
+        tripStateFlow = emptyFlow(),
+        displayStore = displayStore,
+        dockStore = dockStore,
+        sendMusicCommand = sendMusicCommand,
+        resumeLastMusicSession = resumeLastMusicSession,
+        resetTrip = resetTrip,
+        resolveMusicSourceComponent = resolveMusicSourceComponent,
+        receivedPlaces = receivedPlaces,
+    )
+
+/** Assert that [action] makes the view model emit [expected] as its next event. */
+internal suspend fun HomeViewModel.assertEvent(
+    action: HomeAction,
+    expected: HomeEvent,
+) {
+    events.test {
+        onAction(action)
+        assertEquals(expected, awaitItem())
+        cancelAndIgnoreRemainingEvents()
+    }
+}
+
+// Subscribes (WhileUiSubscribed runs the combine only while collected) and
+// returns the state once every source has emitted. The clock stays put: a
+// parked verdict ages out after LOCATION_STALE_THRESHOLD_MS without a new
+// fix, and these sources emit one fix each.
+internal fun TestScope.settledState(viewModel: HomeViewModel): HomeUiState {
+    backgroundScope.launch { viewModel.uiState.collect { } }
+    runCurrent()
+    return viewModel.uiState.value
+}
+
+// Runs the virtual clock to [timeMs] since the test started.
+internal fun TestScope.at(timeMs: Long) {
+    advanceTimeBy(timeMs - currentTime)
+    runCurrent()
+}
+
+internal fun liveGpsFix(): Location =
+    fakeLocation(provider = LocationManager.GPS_PROVIDER, elapsedRealtimeNanos = BADGE_NOW)

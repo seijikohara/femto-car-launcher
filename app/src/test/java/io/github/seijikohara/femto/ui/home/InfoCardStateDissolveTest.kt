@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home
 
-import android.content.Context
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -18,7 +17,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.display.MotionTier
@@ -33,6 +31,7 @@ import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.finishTransitions
 import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.home.components.CalendarCard
 import io.github.seijikohara.femto.ui.home.components.MUSIC_META_TAG
 import io.github.seijikohara.femto.ui.home.components.MusicCard
@@ -62,8 +61,6 @@ import kotlin.test.assertNotEquals
 class InfoCardStateDissolveTest {
     @get:Rule
     val rule = createComposeRule()
-
-    private val context: Context = ApplicationProvider.getApplicationContext()
 
     // isPlaying = false keeps the progress interpolation static, so the card settles.
     private val playing = MusicCardState.Playing(fakeNowPlaying(isPlaying = false))
@@ -97,7 +94,7 @@ class InfoCardStateDissolveTest {
 
     // The empty state's line, and the playing layout's meta column: one each per composed layer.
     private fun musicKinds() =
-        rule.countOf(hasText(context.getString(R.string.music_nothing_playing))) to
+        rule.countOf(hasText(stringRes(R.string.music_nothing_playing))) to
             rule.countOf(hasTestTag(MUSIC_META_TAG))
 
     @Test
@@ -152,14 +149,14 @@ class InfoCardStateDissolveTest {
             )
         }
 
-    private fun described(resId: Int) = rule.countOf(hasContentDescription(context.getString(resId)))
+    private fun described(resId: Int) = rule.countOf(hasContentDescription(stringRes(resId)))
 
     // The empty state's icon, and the data layout's expand target: one each per composed layer.
     private fun weatherKinds() = described(R.string.weather_unavailable) to described(R.string.weather_expand)
 
     // The denial hint, and the agenda's expand target: one each per composed layer.
     private fun calendarKinds() =
-        rule.countOf(hasText(context.getString(R.string.calendar_permission_denied))) to
+        rule.countOf(hasText(stringRes(R.string.calendar_permission_denied))) to
             described(R.string.calendar_expand)
 
     // The one scrolling region the card's data layer holds: the forecast or the agenda.
@@ -270,7 +267,7 @@ class InfoCardStateDissolveTest {
 
     private fun tapCalendarExpand() =
         rule
-            .onNode(hasContentDescription(context.getString(R.string.calendar_expand)), useUnmergedTree = true)
+            .onNode(hasContentDescription(stringRes(R.string.calendar_expand)), useUnmergedTree = true)
             .performClick()
 
     @Test

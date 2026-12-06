@@ -15,6 +15,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Looper
+import android.telephony.TelephonyManager
 import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
@@ -39,6 +40,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowConnectivityManager
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
+import org.robolectric.shadows.SignalStrengthBuilder
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -397,10 +399,18 @@ class SystemStatusRepositoryTest {
     fun `cellularSignalLevel is null on a telephony-less unit`() =
         runTest {
             // setUp forces FEATURE_TELEPHONY off, so cellularLevelFlow never
-            // registers a TelephonyCallback and stays null.
-            val status = repository().statusFlow().first()
+            // registers a TelephonyCallback and stays null. The grant leaves the
+            // missing feature as the one thing that keeps a reading out.
+            shadowOf(application).grantPermissions(Manifest.permission.READ_PHONE_STATE)
 
-            assertNull(status.cellularSignalLevel)
+            repository().statusFlow().test {
+                assertNull(awaitItem().cellularSignalLevel)
+
+                deliverSignalStrength()
+
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
@@ -411,9 +421,14 @@ class SystemStatusRepositoryTest {
             // null — the dock degrades to the binary cellular icon.
             shadowOf(application.packageManager).setSystemFeature(PackageManager.FEATURE_TELEPHONY, true)
 
-            val status = repository().statusFlow().first()
+            repository().statusFlow().test {
+                assertNull(awaitItem().cellularSignalLevel)
 
-            assertNull(status.cellularSignalLevel)
+                deliverSignalStrength()
+
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
@@ -476,10 +491,18 @@ class SystemStatusRepositoryTest {
             // runtime permissions on sdk 33, so it stays 0 (the searching readout)
             // rather than registering a GnssStatus callback.
             val locations = MutableSharedFlow<Location?>(extraBufferCapacity = 1)
+            val locationManager = application.getSystemService<LocationManager>()!!
 
-            val status = repository(locations).statusFlow().first()
+            repository(locations).statusFlow().test {
+                assertEquals(0, awaitItem().gpsSatelliteCount)
 
-            assertEquals(0, status.gpsSatelliteCount)
+                // A satellite report the gate must keep out: no callback holds it.
+                shadowOf(locationManager).simulateGnssStatus(gnssStatusWithUsedInFix(2))
+                shadowOf(Looper.getMainLooper()).idle()
+
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
@@ -538,6 +561,15 @@ class SystemStatusRepositoryTest {
                     )
                 }
             }.build()
+
+    // Hand a signal-strength reading to every registered SignalStrengthsListener,
+    // as the radio would; the callbacks run on the main executor, so idle the
+    // main looper to deliver it.
+    private fun deliverSignalStrength() {
+        shadowOf(application.getSystemService<TelephonyManager>()!!)
+            .setSignalStrength(SignalStrengthBuilder.newBuilder().build())
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     /**
      * Build the repository with every flow on the test's own dispatcher. This is the

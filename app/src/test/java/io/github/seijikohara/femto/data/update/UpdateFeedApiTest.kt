@@ -4,6 +4,7 @@ import io.github.seijikohara.femto.testfixtures.CallRecorder
 import io.github.seijikohara.femto.testfixtures.STALLED_BODY_LENGTH
 import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
 import io.github.seijikohara.femto.testfixtures.StalledBodyServer
+import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -14,8 +15,6 @@ import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -30,18 +29,10 @@ class UpdateFeedApiTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private lateinit var server: MockWebServer
+    @get:Rule
+    val server = MockWebServer()
+
     private val client = OkHttpClient()
-
-    @Before
-    fun setUp() {
-        server = MockWebServer().apply { start() }
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
-    }
 
     // --- latest -------------------------------------------------------------
 
@@ -72,7 +63,7 @@ class UpdateFeedApiTest {
 
             newApi().latest(UpdateChannel.STABLE)
 
-            assertEquals(USER_AGENT, server.takeRequest().getHeader("User-Agent"))
+            assertEquals(TEST_USER_AGENT, server.takeRequest().getHeader("User-Agent"))
         }
 
     @Test
@@ -259,7 +250,7 @@ class UpdateFeedApiTest {
 
             newApi().download(apkUrl(), target(), body.length.toLong()) {}
 
-            assertEquals(USER_AGENT, server.takeRequest().getHeader("User-Agent"))
+            assertEquals(TEST_USER_AGENT, server.takeRequest().getHeader("User-Agent"))
         }
 
     @Test
@@ -343,7 +334,7 @@ class UpdateFeedApiTest {
                 UpdateFeedApi(
                     client = recorder.client,
                     feedBase = stalled.url("/releases"),
-                    userAgent = USER_AGENT,
+                    userAgent = TEST_USER_AGENT,
                     ioDispatcher = Dispatchers.IO,
                 )
             val target = target()
@@ -424,7 +415,7 @@ class UpdateFeedApiTest {
         UpdateFeedApi(
             client = client,
             feedBase = server.url("/releases").toString(),
-            userAgent = USER_AGENT,
+            userAgent = TEST_USER_AGENT,
             nowMs = nowMs,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
@@ -440,7 +431,6 @@ class UpdateFeedApiTest {
     private fun apkBody(length: Int): String = (0 until length).joinToString(separator = "") { (it % 10).toString() }
 
     private companion object {
-        const val USER_AGENT = "FemtoCarLauncher/test (+https://example.test)"
         const val RELEASES = "https://example.test/owner/repo/releases"
         const val DAY_MS = 24L * 60 * 60 * 1000
 

@@ -1,25 +1,24 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import android.location.Location
-import android.os.Looper
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import io.github.seijikohara.femto.data.display.MapBackend
-import io.github.seijikohara.femto.testfixtures.BoundedFailureDetails
+import io.github.seijikohara.femto.testfixtures.GoogleAuthFailureDetail
+import io.github.seijikohara.femto.testfixtures.GoogleMapsTestConfig
 import io.github.seijikohara.femto.testfixtures.ScriptRecordingWebView
-import io.github.seijikohara.femto.testfixtures.evaluatedScripts
+import io.github.seijikohara.femto.testfixtures.mapPages
+import io.github.seijikohara.femto.testfixtures.overviewScripts
 import io.github.seijikohara.femto.testfixtures.recording
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
-import io.github.seijikohara.femto.testfixtures.webViews
+import io.github.seijikohara.femto.testfixtures.settleMapPage
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
@@ -42,25 +41,25 @@ class WebMapViewOverviewTest {
 
     @Test fun `a ready page gets the request, and a changed request again`() {
         showMap()
-        assertEquals(listOf(setRouteOverviewScript(REQUEST)), overviewScripts())
+        assertEquals(listOf(setRouteOverviewScript(REQUEST)), page().overviewScripts)
         request.value = REQUEST.copy(zoomSteps = 1)
         settle()
-        assertEquals(listOf(REQUEST, REQUEST.copy(zoomSteps = 1)).map(::setRouteOverviewScript), overviewScripts())
+        assertEquals(listOf(REQUEST, REQUEST.copy(zoomSteps = 1)).map(::setRouteOverviewScript), page().overviewScripts)
     }
 
     @Test fun `nothing goes to a page that is not ready yet`() {
         showMap(loaded = false)
-        assertEquals(emptyList(), overviewScripts())
+        assertEquals(emptyList(), page().overviewScripts)
         page().reportPageLoaded()
         settle()
-        assertEquals(listOf(setRouteOverviewScript(REQUEST)), overviewScripts())
+        assertEquals(listOf(setRouteOverviewScript(REQUEST)), page().overviewScripts)
     }
 
     @Test fun `the request going away clears the overview`() {
         showMap()
         request.value = null
         settle()
-        assertEquals(CLEAR_ROUTE_OVERVIEW_SCRIPT, overviewScripts().last())
+        assertEquals(CLEAR_ROUTE_OVERVIEW_SCRIPT, page().overviewScripts.last())
     }
 
     @Test fun `a new choice clears the old overview before the new one is set`() {
@@ -69,16 +68,16 @@ class WebMapViewOverviewTest {
         settle()
         assertEquals(
             listOf(setRouteOverviewScript(REQUEST), CLEAR_ROUTE_OVERVIEW_SCRIPT, setRouteOverviewScript(REQUEST)),
-            overviewScripts(),
+            page().overviewScripts,
         )
     }
 
     @Test fun `a switch to the Google page clears the overview on the OSM page`() {
         showMap()
         val osm = page()
-        mapConfig.value = MapConfig(backend = MapBackend.GOOGLEMAPS, googleMapsApiKey = "test-key")
+        mapConfig.value = GoogleMapsTestConfig
         settle()
-        assertEquals(CLEAR_ROUTE_OVERVIEW_SCRIPT, overviewScripts(osm).last())
+        assertEquals(CLEAR_ROUTE_OVERVIEW_SCRIPT, osm.overviewScripts.last())
     }
 
     @Test fun `the page's overview event reaches the callback`() {
@@ -97,12 +96,12 @@ class WebMapViewOverviewTest {
         page().recording.holdResults = true
         request.value = REQUEST.copy(session = 2L)
         settle()
-        val waiting = overviewScripts()
+        val waiting = page().overviewScripts
         page().recording.deliverResults()
         settle()
         assertEquals(
             listOf(setRouteOverviewScript(REQUEST), CLEAR_ROUTE_OVERVIEW_SCRIPT) to setRouteOverviewScript(REQUEST),
-            waiting to overviewScripts().last(),
+            waiting to page().overviewScripts.last(),
         )
     }
 
@@ -133,13 +132,13 @@ class WebMapViewOverviewTest {
     // The notice stands in the page's place, and the page a retry loads has not loaded yet.
     @Test fun `a map whose page failed takes no overview`() {
         showMap()
-        page().sendMapEvent("fatal", BoundedFailureDetails.first())
+        page().sendMapEvent("fatal", GoogleAuthFailureDetail)
         settle()
         assertEquals(listOf(false, true, false), takesOverview)
     }
 
     @Test fun `the Google map takes no overview`() {
-        mapConfig.value = MapConfig(backend = MapBackend.GOOGLEMAPS, googleMapsApiKey = "test-key")
+        mapConfig.value = GoogleMapsTestConfig
         showMap()
         assertEquals(listOf(false), takesOverview)
     }
@@ -165,26 +164,11 @@ class WebMapViewOverviewTest {
         }
     }
 
-    private fun page(): WebView =
-        rule.activity.window.decorView
-            .webViews()
-            .single()
+    private fun page(): WebView = rule.activity.mapPages().single()
 
-    // The overview calls among everything the host evaluated on [page].
-    private fun overviewScripts(page: WebView = page()): List<String> =
-        page.evaluatedScripts.filter { "RouteOverview" in it }
-
-    // Runs the bridge's main-thread posts and a few frames, as WebMapViewReloadTest does.
-    private fun settle() {
-        repeat(SETTLE_FRAMES) {
-            shadowOf(Looper.getMainLooper()).idle()
-            rule.mainClock.advanceTimeByFrame()
-        }
-        shadowOf(Looper.getMainLooper()).idle()
-    }
+    private fun settle() = rule.settleMapPage()
 
     private companion object {
         val REQUEST = RouteOverviewRequest(top = 0.1f, right = 0.428f, bottom = 0.2f, left = 0f, session = 1L)
-        const val SETTLE_FRAMES = 3
     }
 }

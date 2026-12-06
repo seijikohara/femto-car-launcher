@@ -4,6 +4,7 @@ import io.github.seijikohara.femto.data.common.HttpClients
 import io.github.seijikohara.femto.testfixtures.CallRecorder
 import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
 import io.github.seijikohara.femto.testfixtures.StalledBodyServer
+import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.cancelOnceReady
 import io.github.seijikohara.femto.testfixtures.digitBytes
 import kotlinx.coroutines.CancellationException
@@ -14,8 +15,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -33,17 +32,8 @@ class RemoteFileApiTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private lateinit var server: MockWebServer
-
-    @Before
-    fun setUp() {
-        server = MockWebServer().apply { start() }
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
-    }
+    @get:Rule
+    val server = MockWebServer()
 
     // --- download -----------------------------------------------------------
 
@@ -74,7 +64,7 @@ class RemoteFileApiTest {
 
             val requests = List(3) { server.takeRequest() }
             assertEquals(listOf("HEAD", "GET", "HEAD"), requests.map { it.method })
-            assertEquals(List(3) { USER_AGENT }, requests.map { it.getHeader("User-Agent") })
+            assertEquals(List(3) { TEST_USER_AGENT }, requests.map { it.getHeader("User-Agent") })
             assertEquals(List(3) { "identity" }, requests.map { it.getHeader("Accept-Encoding") })
         }
 
@@ -495,7 +485,7 @@ class RemoteFileApiTest {
         val sent = body.copyOf(STALLED_SENT_BYTES)
         StalledBodyServer(mapOf("ETag" to ETAG), bodyLength = body.size.toLong(), sentBytes = sent).use { server ->
             val recorder = CallRecorder()
-            val api = RemoteFileApi(recorder.client, USER_AGENT, hostPrefix = server.url("/"))
+            val api = RemoteFileApi(recorder.client, TEST_USER_AGENT, hostPrefix = server.url("/"))
             val part = part()
 
             val outcome =
@@ -679,7 +669,7 @@ class RemoteFileApiTest {
     private fun newApi(): RemoteFileApi =
         RemoteFileApi(
             client = HttpClients.download,
-            userAgent = USER_AGENT,
+            userAgent = TEST_USER_AGENT,
             hostPrefix = server.url("/").toString(),
         )
 
@@ -720,7 +710,6 @@ class RemoteFileApiTest {
             .apply { contentRange?.let { setHeader("Content-Range", it) } }
 
     private companion object {
-        const val USER_AGENT = "FemtoCarLauncher/test (+https://example.test)"
         const val OTHER_HOST = "https://elsewhere.test"
         const val MIB = 1024 * 1024
 

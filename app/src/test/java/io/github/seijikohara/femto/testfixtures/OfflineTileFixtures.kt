@@ -8,16 +8,25 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
+/** A tile under `app/src/test/resources/offlinemap/`, named `<region>-<z>-<x>-<y>`, with the features its source holds. */
+internal data class OfflineTileFixture(
+    val name: String,
+    val featureCount: Int,
+) {
+    // The zoom is the first number after the region.
+    val zoom: Int get() = name.split('-')[1].toInt()
+}
+
 /** The seven tiles under `app/src/test/resources/offlinemap/`; `app/src/test/resources/README.md` documents them. */
-internal val OfflineTileFixtureNames: List<String> =
+internal val OfflineTileFixtures: List<OfflineTileFixture> =
     listOf(
-        "shikoku-13-7112-3265",
-        "cyprus-12-2423-1627",
-        "cyprus-14-9721-6496",
-        "shikoku-14-14266-6569",
-        "shikoku-10-886-409",
-        "cyprus-9-303-202",
-        "shikoku-4-14-6",
+        OfflineTileFixture("shikoku-13-7112-3265", featureCount = 611),
+        OfflineTileFixture("cyprus-12-2423-1627", featureCount = 627),
+        OfflineTileFixture("cyprus-14-9721-6496", featureCount = 1105),
+        OfflineTileFixture("shikoku-14-14266-6569", featureCount = 1129),
+        OfflineTileFixture("shikoku-10-886-409", featureCount = 150),
+        OfflineTileFixture("cyprus-9-303-202", featureCount = 516),
+        OfflineTileFixture("shikoku-4-14-6", featureCount = 260),
     )
 
 private object OfflineTileResources

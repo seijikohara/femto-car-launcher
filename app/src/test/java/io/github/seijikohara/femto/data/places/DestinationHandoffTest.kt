@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.installGeoMapsApp
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +32,7 @@ class DestinationHandoffTest {
 
     @Test
     fun `the hand-off views the geo URI of its target`() {
-        val target = PlaceTarget.Point(35.681236, 139.767125)
+        val target = TokyoStation
 
         val intent = destinationIntent(target, label = "Home")
 
@@ -59,7 +60,7 @@ class DestinationHandoffTest {
     @Test
     fun `the one other app is started explicitly with the hand-off's URI`() {
         val maps = application.installGeoMapsApp()
-        val view = destinationIntent(PlaceTarget.Point(35.681236, 139.767125), label = "Home")
+        val view = destinationIntent(TokyoStation, label = "Home")
 
         val launch = assertNotNull(application.geoLaunchIntentOrNull(view))
 

@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.home
 
-import android.content.Context
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -9,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
@@ -17,6 +15,7 @@ import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.performClickAndSettle
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.home.components.MUSIC_ART_TAG
 import io.github.seijikohara.femto.ui.home.components.MusicCard
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -113,7 +112,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the art of the playing card expands the player`() {
         setCard(MusicCardState.Playing(fakeNowPlaying(isPlaying = false)))
 
-        rule.onNodeWithContentDescription(string(R.string.music_expand_player)).performClickAndSettle(rule)
+        rule.onNodeWithContentDescription(stringRes(R.string.music_expand_player)).performClickAndSettle(rule)
 
         assertEquals(1, expands)
         assertEquals(emptyList(), launched)
@@ -123,7 +122,7 @@ class MusicCardLastPlayedClickTest {
     fun `a tap on the eyebrow of the playing card expands the player`() {
         setCard(MusicCardState.Playing(fakeNowPlaying(isPlaying = false)))
 
-        rule.onNodeWithContentDescription(string(R.string.music_expand_player_header)).performClickAndSettle(rule)
+        rule.onNodeWithContentDescription(stringRes(R.string.music_expand_player_header)).performClickAndSettle(rule)
 
         assertEquals(1, expands)
         assertEquals(emptyList(), launched)
@@ -161,10 +160,5 @@ class MusicCardLastPlayedClickTest {
         }
     }
 
-    private fun resumeLabel(): String = string(R.string.music_resume, fakeLastPlayedState().track.title)
-
-    private fun string(
-        id: Int,
-        vararg args: Any,
-    ): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
+    private fun resumeLabel(): String = stringRes(R.string.music_resume, fakeLastPlayedState().track.title)
 }

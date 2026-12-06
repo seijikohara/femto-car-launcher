@@ -20,10 +20,13 @@ import androidx.compose.ui.test.performTouchInput
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
+import io.github.seijikohara.femto.testfixtures.fakeMapsApp
+import io.github.seijikohara.femto.testfixtures.fakeMusicApp
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import kotlin.test.assertTrue
 
 class AppsPanelTest {
     @get:Rule
@@ -69,8 +72,8 @@ class AppsPanelTest {
     // Open the display-options overflow (layout toggle + icon-size presets).
     private fun openDisplayOptions() = rule.onNodeWithTag(APP_DRAWER_ICON_SIZE_TEST_TAG).performClick()
 
-    private val maps = fakeAppEntry(packageName = "com.maps", className = ".Main", label = "Maps")
-    private val music = fakeAppEntry(packageName = "com.music", className = ".Main", label = "Music")
+    private val maps = fakeMapsApp()
+    private val music = fakeMusicApp()
 
     @Test
     fun loading_renders_progress_indicator() {
@@ -83,7 +86,7 @@ class AppsPanelTest {
         var closed = false
         setPanel(uiState = AppDrawerUiState.Content(listOf(maps)), onClose = { closed = true })
         rule.onNodeWithContentDescription("Collapse").performClick()
-        assert(closed)
+        assertTrue(closed)
     }
 
     @Test

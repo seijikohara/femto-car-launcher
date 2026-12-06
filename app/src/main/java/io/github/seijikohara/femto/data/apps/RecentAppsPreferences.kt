@@ -91,7 +91,9 @@ internal interface RecentAppsStore {
     )
 }
 
-private val Context.recentAppsDataStore: DataStore<Preferences> by preferencesDataStore(
+// Internal (not private): RecentAppsPreferencesTest clears the raw store
+// between tests, because the store has no reset of its own.
+internal val Context.recentAppsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "recent_apps_preferences",
     corruptionHandler = resetOnCorruption(TAG),
 )
