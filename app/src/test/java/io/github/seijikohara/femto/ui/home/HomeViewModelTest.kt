@@ -165,6 +165,27 @@ class HomeViewModelTest {
             )
         }
 
+    // A failed source never speaks again: its slot must leave "not known yet"
+    // for a fixed fallback, the grant prompt only when the grant is missing.
+    @Test
+    fun `a throwing location source falls back by the grant, never to pending`() =
+        runTest {
+            val broken = flow<Location?> { throw SecurityException("location source broke") }
+            assertEquals(
+                listOf(LocationReading.Searching, LocationReading.NoPermission),
+                listOf(true, false).map { granted -> settledLocation(broken, granted) },
+            )
+        }
+
+    @Test
+    fun `a throwing music source falls back to no access, never to pending`() =
+        runTest {
+            val viewModel = homeViewModel(musicStateFlow = flow { throw SecurityException("music source broke") })
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(MusicCardState.NeedsPermission, viewModel.uiState.value.musicState)
+        }
+
     // The location reading the dashboard settles on for [locationFlow], with location [granted] or not.
     private fun TestScope.settledLocation(
         locationFlow: Flow<Location?>,

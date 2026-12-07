@@ -96,6 +96,11 @@ class MusicCardHeightTest {
         composeTestRule.waitForIdle()
         assertEquals(playingHeight, cardHeight(), "NoActiveSession height differs from Playing")
 
+        cardState = MusicCardState.Pending
+        Snapshot.sendApplyNotifications()
+        composeTestRule.waitForIdle()
+        assertEquals(playingHeight, cardHeight(), "Pending height differs from Playing")
+
         cardState = MusicCardState.NeedsPermission
         Snapshot.sendApplyNotifications()
         composeTestRule.waitForIdle()
