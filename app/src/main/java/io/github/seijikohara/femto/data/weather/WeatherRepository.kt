@@ -86,9 +86,9 @@ internal class WeatherRepository(
         // throttles subsequent outage retries via MIN_RETRY_INTERVAL.
         val attemptAt = clock.instant()
         lastAttemptAt = attemptAt
-        val forecast =
+        val received =
             when (val result = api.forecast(location.latitude, location.longitude)) {
-                is ForecastResult.Received -> result.forecast
+                is ForecastResult.Received -> result
                 is WeatherOutcome.NoForecast -> return cached.also { recordOutcome(result, attemptAt) }
             }
         // One read per refresh so the whole snapshot (sun times plus the hourly
@@ -97,13 +97,13 @@ internal class WeatherRepository(
         // timestamp past the last year a local date holds); it ends as a failed
         // fetch does, instead of ending the weather flow for good.
         cached = runCatchingExceptionsUnlessCancelled {
-            forecast.toSnapshot(location, zone = zoneProvider(), now = clock.instant())
+            received.forecast.toSnapshot(location, zone = zoneProvider(), now = clock.instant())
         }.getOrElse { error ->
             Log.w(TAG, "forecast mapping failed: ${error.javaClass.simpleName}")
             return cached.also { recordOutcome(WeatherOutcome.Failed(error.javaClass.simpleName), attemptAt) }
         } ?: return cached.also { recordOutcome(WeatherOutcome.Failed(NO_USABLE_ENTRY), attemptAt) }
         lastFetchLocation = location
-        recordOutcome(WeatherOutcome.Fetched, attemptAt)
+        recordOutcome(if (received.fromCache) WeatherOutcome.Cached else WeatherOutcome.Fetched, attemptAt)
         return cached
     }
 

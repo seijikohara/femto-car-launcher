@@ -30,8 +30,10 @@ private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.4f
 
 /** What one forecast request brought: the [Received] forecast, or a [WeatherOutcome.NoForecast] saying why none. */
 internal sealed interface ForecastResult {
+    /** A [forecast], which the HTTP disk cache served without the network when [fromCache]. */
     data class Received(
         val forecast: MetForecast,
+        val fromCache: Boolean,
     ) : ForecastResult
 }
 
@@ -113,7 +115,12 @@ internal class MetNorwayApi(
                             if (response.code == HttpURLConnection.HTTP_NOT_AUTHORITATIVE) {
                                 Log.w(TAG, "forecast served with 203 — beta/deprecated product")
                             }
-                            ForecastResult.Received(LenientJson.decodeFromString<MetForecast>(response.body.string()))
+                            ForecastResult.Received(
+                                forecast = LenientJson.decodeFromString<MetForecast>(response.body.string()),
+                                // A revalidated (304) answer has both responses, so it
+                                // counts as a network contact; only a cache-only one does not.
+                                fromCache = response.networkResponse == null && response.cacheResponse != null,
+                            )
                         }
                     }
                 }

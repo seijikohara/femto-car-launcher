@@ -71,10 +71,11 @@ class MetNorwayApiTest {
             val first = assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
             val second = assertIs<ForecastResult.Received>(api.forecast(LAT, LON))
 
-            assertEquals(first, second)
+            assertEquals(first.forecast, second.forecast)
             // The second answer came from the cache: the ToS forbids repeating
             // a request before the Expires horizon, and none was made.
             assertEquals(1, server.requestCount)
+            assertEquals(listOf(false, true), listOf(first.fromCache, second.fromCache))
         }
 
     @Test
@@ -99,6 +100,7 @@ class MetNorwayApiTest {
             // stored validator rides If-Modified-Since and the 304 answer
             // resolves to the cached body.
             assertEquals(LAST_MODIFIED, conditional.getHeader("If-Modified-Since"))
+            // A revalidation reached the network, so it is not a cache-only answer.
             assertEquals(first, second)
         }
 

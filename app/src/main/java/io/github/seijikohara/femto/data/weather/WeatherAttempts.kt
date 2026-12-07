@@ -13,6 +13,12 @@ internal sealed interface WeatherOutcome {
     /** A forecast arrived and the card has a snapshot from it. */
     data object Fetched : WeatherOutcome
 
+    /**
+     * The HTTP disk cache answered without the network (the stored forecast had not expired yet), and the card has a
+     * snapshot from it. Kept apart from [Fetched] so a refresh made offline does not read as a fresh download.
+     */
+    data object Cached : WeatherOutcome
+
     /** What [MetNorwayApi.forecast] answers in place of a forecast. */
     sealed interface NoForecast :
         WeatherOutcome,

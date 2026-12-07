@@ -25,6 +25,14 @@ class WeatherFactsTest {
     }
 
     @Test
+    fun `a forecast the disk cache served is information that says cached`() {
+        assertEquals(
+            FactValue.Text("cached (last refresh ${formatEpochMillis(ATTEMPT_MS)})"),
+            weatherFact(WeatherAttempt(WeatherOutcome.Cached, ATTEMPT_MS)).value,
+        )
+    }
+
+    @Test
     fun `waiting for a location fix is information, not a finding`() {
         assertEquals(
             FactValue.Text("waiting for a location fix (last refresh ${formatEpochMillis(ATTEMPT_MS)})"),

@@ -18,12 +18,14 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Clock
@@ -31,6 +33,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -42,6 +45,9 @@ import kotlin.time.Duration.Companion.seconds
 class WeatherRepositoryTest {
     @get:Rule
     val server = MockWebServer()
+
+    @get:Rule
+    val cacheDir = TemporaryFolder()
 
     private lateinit var client: OkHttpClient
 
@@ -277,6 +283,44 @@ class WeatherRepositoryTest {
             }
 
             assertEquals(listOf(WeatherAttempt(WeatherOutcome.Fetched, NOW.toEpochMilli())), attempts)
+        }
+
+    // In airplane mode after a fresh start, the HTTP disk cache answered the
+    // first refresh without the network, and the report still said "fetched".
+    @Test
+    fun `records a forecast the disk cache served without the network as cached`() =
+        runTest(io) {
+            client =
+                OkHttpClient
+                    .Builder()
+                    .cache(Cache(cacheDir.newFolder(), CACHE_BYTES))
+                    .build()
+            server.enqueue(
+                MockResponse()
+                    .setBody(MET_THREE_DAY_BODY)
+                    .setHeader("Expires", httpDate(Instant.now().plusSeconds(3600))),
+            )
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            // Two repositories over one disk cache: the second is the fresh
+            // start, whose refresh the unexpired cache entry answers.
+            repeat(2) {
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                ).snapshotFlow().test {
+                    awaitItem()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+
+            assertEquals(1, server.requestCount)
+            assertEquals(listOf(WeatherOutcome.Fetched, WeatherOutcome.Cached), attempts.map { it.outcome })
         }
 
     @Test
@@ -604,5 +648,9 @@ class WeatherRepositoryTest {
 
     private companion object {
         val NOW: Instant = Instant.parse("2026-05-01T05:32:00Z")
+        const val CACHE_BYTES = 1L * 1024 * 1024
+
+        fun httpDate(instant: Instant): String =
+            DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).format(instant)
     }
 }
