@@ -306,9 +306,10 @@ android {
         ignoreTestSources = true
         warningsAsErrors = true
         // Reported, never failing: the named exceptions in AGENTS.md#no-suppress.
-        // NewerVersionAvailable stays off (lint's default): listing it here would
-        // turn on an online version lookup in every lint run.
-        informational += setOf("OldTargetApi", "AndroidGradlePluginVersion")
+        // NewerVersionAvailable runs although nothing enables it, looking up every
+        // catalog library online; failing on it would turn every PR red on any
+        // upstream release, and keeping versions current is the dependency updates' job.
+        informational += setOf("OldTargetApi", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }
 }
 
