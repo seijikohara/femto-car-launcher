@@ -15,6 +15,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.seijikohara.femto.data.apps.AppsRepository
+import io.github.seijikohara.femto.data.common.isGranted
 import io.github.seijikohara.femto.data.display.AssistantLaunchSetting
 import io.github.seijikohara.femto.data.display.ClockSetting
 import io.github.seijikohara.femto.data.display.DisplayPreferences
@@ -73,6 +74,13 @@ class MainActivity : ComponentActivity() {
     // the Bluetooth dock indicator) re-read after a late runtime grant.
     private val permissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            SystemPermissionSignals.refreshes.tryEmit(Unit)
+        }
+
+    // The same signal for a grant made outside the app, such as in the system
+    // Settings app, which no result callback reports (see onStart).
+    private val grantWatch =
+        GrantedSetWatch(RequestedRuntimePermissions, isGranted = { isGranted(it) }) {
             SystemPermissionSignals.refreshes.tryEmit(Unit)
         }
 
@@ -239,6 +247,14 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // A return from the system Settings app starts the Activity again: a check
+    // there catches a grant made in it. A few checkSelfPermission calls, so the
+    // start stays lean.
+    override fun onStart() {
+        super.onStart()
+        grantWatch.check()
     }
 
     // Back on screen, by a notification tap, Home or a relaunch Android allowed:

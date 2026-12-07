@@ -8,10 +8,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.seijikohara.femto.data.common.hasBluetoothConnectPermission
 import io.github.seijikohara.femto.data.common.hasPostNotificationsPermission
-import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
-import io.github.seijikohara.femto.data.common.hasReadPhoneStatePermission
+import io.github.seijikohara.femto.data.common.isGranted
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.hasFineLocationPermission
 import io.github.seijikohara.femto.data.location.hasLocationPermission
@@ -77,26 +75,39 @@ internal class BackgroundRangingController(
 }
 
 /**
+ * The runtime permissions the dashboard surfaces depend on, which [requestRuntimePermissions] asks for. The minSdk-33
+ * floor makes BLUETOOTH_CONNECT and READ_PHONE_STATE unconditional runtime grants.
+ */
+internal val DashboardPermissions: List<String> =
+    listOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        Manifest.permission.READ_CALENDAR,
+        Manifest.permission.READ_PHONE_STATE,
+        Manifest.permission.BLUETOOTH_CONNECT,
+    )
+
+/**
+ * Every runtime permission the launcher asks for through its permissions launcher: the dashboard's, and the one the
+ * trip notification needs ([BackgroundRangingController]).
+ */
+internal val RequestedRuntimePermissions: List<String> = DashboardPermissions + Manifest.permission.POST_NOTIFICATIONS
+
+/**
  * Request the runtime permissions the dashboard surfaces depend on. This is
  * the launcher's only location-request path; [permissionsLauncher]'s callback
  * feeds [SystemPermissionSignals.refreshes] so permission-gated flows re-read
  * once a grant lands.
  *
- * Each permission is requested only if not already granted. The minSdk-33 floor
- * makes BLUETOOTH_CONNECT and READ_PHONE_STATE unconditional runtime grants.
+ * Each permission is requested only if not already granted.
  */
 internal fun Context.requestRuntimePermissions(permissionsLauncher: ActivityResultLauncher<Array<String>>) {
     val needed =
-        buildList {
+        DashboardPermissions.filter { permission ->
             // API 31+ ignores a request that contains FINE without COARSE, so the
             // pair must always travel together for the dialog to appear.
-            if (!hasFineLocationPermission()) {
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
-            if (!hasReadCalendarPermission()) add(Manifest.permission.READ_CALENDAR)
-            if (!hasReadPhoneStatePermission()) add(Manifest.permission.READ_PHONE_STATE)
-            if (!hasBluetoothConnectPermission()) add(Manifest.permission.BLUETOOTH_CONNECT)
+            !isGranted(permission) ||
+                (permission == Manifest.permission.ACCESS_COARSE_LOCATION && !hasFineLocationPermission())
         }
     if (needed.isNotEmpty()) permissionsLauncher.launch(needed.toTypedArray())
 }
