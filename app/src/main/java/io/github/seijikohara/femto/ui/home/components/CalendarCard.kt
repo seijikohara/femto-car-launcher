@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -393,18 +394,21 @@ private fun EventRow(
 }
 
 // Shared centred hint for the no-data states (permission denied / provider
-// fault): one muted line in place of the agenda.
+// fault): one muted message in place of the agenda. A body-size message, centred
+// per line and inset by the card padding, so a message that wraps on a narrow
+// card stays centred and off the card edge.
 @Composable
 private fun CenteredHint(text: String) =
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPaddingCompact),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 
