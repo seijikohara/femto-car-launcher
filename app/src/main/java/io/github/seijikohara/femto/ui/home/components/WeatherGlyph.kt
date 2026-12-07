@@ -156,7 +156,7 @@ internal fun isDaylight(
 // calendar ("12:00" / "12 PM" via the locale's meridiem word), so the
 // 12/24-hour setting is visibly honoured.
 private val ForecastHourFormatter24: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private val ForecastHourFormatter12 = MeridiemFormatter("h a")
+private val ForecastHourFormatter12 = MeridiemFormatter { DateTimeFormatter.ofPattern("h a", it) }
 
 internal fun forecastHourLabel(
     time: LocalTime,
