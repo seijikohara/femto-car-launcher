@@ -1,10 +1,13 @@
 package io.github.seijikohara.femto.data.fonts
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.DirectorySync
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.PlatformDirectorySync
 import io.github.seijikohara.femto.data.common.await
 import io.github.seijikohara.femto.data.common.awaitUse
 import io.github.seijikohara.femto.data.common.download.copyChunks
+import io.github.seijikohara.femto.data.common.renameDurablyTo
 import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -39,6 +42,8 @@ internal class GoogleFontsApi(
     private val ioDispatcher: CoroutineDispatcher,
     // Flushes a downloaded part before its rename; a seam, so a JVM test can watch the call or make it fail.
     private val syncFile: (File) -> Result<Unit> = File::syncToDiskCatching,
+    // Flushes the family directory after the rename; a seam, so a JVM test can watch the call.
+    private val directorySync: DirectorySync = PlatformDirectorySync,
 ) {
     private fun apiUrl(path: String): String = metadataBaseUrl.trimEnd('/') + path
 
@@ -130,9 +135,11 @@ internal class GoogleFontsApi(
                             .isSuccess
                     // A silently ignored rename failure would report success while the
                     // target never appears, sending the caller into an endless
-                    // re-download loop with no log trail.
+                    // re-download loop with no log trail. The directory is flushed after
+                    // the rename: a variable font writes no completeness marker whose
+                    // own flush would carry it, so a power cut could otherwise undo it.
                     synced &&
-                        tmp.renameTo(target).also { renamed ->
+                        tmp.renameDurablyTo(target, directorySync).also { renamed ->
                             if (!renamed) Log.w(TAG, "rename to ${target.name} failed for $url")
                         }
                 }

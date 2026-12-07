@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.data.fonts
 
+import io.github.seijikohara.femto.data.common.DirectorySync
+import io.github.seijikohara.femto.data.common.PlatformDirectorySync
 import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import io.github.seijikohara.femto.testfixtures.CallRecorder
 import io.github.seijikohara.femto.testfixtures.STALLED_BODY_LENGTH
@@ -138,6 +140,19 @@ class GoogleFontsApiTest {
             assertEquals(listOf(Triple(part, FONT_BYTES, false)), flushed)
         }
 
+    // A variable font writes no completeness marker, so this flush alone carries its rename.
+    @Test
+    fun `downloadTo flushes the family directory after the rename`() =
+        runTest {
+            server.enqueue(MockResponse().setBody(FONT_BYTES))
+            val target = File(tempFolder.root, "roboto/variable.ttf")
+            val flushed = mutableListOf<Pair<File, Boolean>>()
+
+            newApi(directorySync = { flushed += it to target.isFile }).downloadTo(server.loopbackUrl("/vf.ttf"), target)
+
+            assertEquals(listOf(target.parentFile to true), flushed)
+        }
+
     @Test
     fun `downloadTo keeps a part it could not flush out of place`() =
         runTest {
@@ -193,12 +208,16 @@ class GoogleFontsApiTest {
         }
     }
 
-    private fun TestScope.newApi(syncFile: (File) -> Result<Unit> = File::syncToDiskCatching): GoogleFontsApi =
+    private fun TestScope.newApi(
+        syncFile: (File) -> Result<Unit> = File::syncToDiskCatching,
+        directorySync: DirectorySync = PlatformDirectorySync,
+    ): GoogleFontsApi =
         GoogleFontsApi(
             client,
             metadataBaseUrl = server.loopbackUrl("/"),
             ioDispatcher = StandardTestDispatcher(testScheduler),
             syncFile = syncFile,
+            directorySync = directorySync,
         )
 
     private companion object {
