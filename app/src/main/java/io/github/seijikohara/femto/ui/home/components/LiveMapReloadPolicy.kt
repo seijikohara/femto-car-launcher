@@ -150,8 +150,14 @@ internal fun liveMapNoticeText(
     fatalDetail: String?,
 ): LiveMapNoticeText =
     when {
-        rendererGaveUp -> {
+        // Only the Google page gets the advice to switch to OpenStreetMap: on
+        // OpenStreetMap that advice names the provider already in use.
+        rendererGaveUp && googleMapsBackend -> {
             LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint)
+        }
+
+        rendererGaveUp -> {
+            LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint_osm)
         }
 
         // Before the fatal: a blank key also makes the page report one, so both

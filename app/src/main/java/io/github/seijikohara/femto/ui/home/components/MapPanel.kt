@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -268,15 +269,16 @@ internal fun Attribution(
 
 // The notice of a map region with nothing to show: the no-grant and wait-for-a-fix
 // placeholders here and the live-map failure notice (WebMapView), all centred by
-// [ExposedMapRegion]. [hintRes] is an optional line under the title, and [reason] an
-// optional debugging line under the hint.
+// [ExposedMapRegion]. [hintRes] is an optional line under the title. With [onReload]
+// it offers a Reload button under the hint. Why the map failed stays in the log and
+// the diagnostics: it is not for the driver.
 @Composable
 internal fun MapNotice(
     @StringRes titleRes: Int,
     modifier: Modifier = Modifier,
     @StringRes hintRes: Int? = null,
     icon: ImageVector = Lucide.MapPinOff,
-    reason: String? = null,
+    onReload: (() -> Unit)? = null,
 ) = Column(
     modifier = modifier.padding(32.dp),
     verticalArrangement = Arrangement.Center,
@@ -304,14 +306,13 @@ internal fun MapNotice(
             modifier = Modifier.padding(top = 4.dp),
         )
     }
-    if (reason != null) {
-        Text(
-            text = reason,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+    if (onReload != null) {
+        FilledTonalButton(
+            onClick = onReload,
+            modifier = Modifier.padding(top = 16.dp).heightIn(min = FemtoDimens.MinTouchTarget),
+        ) {
+            Text(text = stringResource(R.string.map_live_reload))
+        }
     }
 }
 
@@ -321,8 +322,8 @@ private fun MapNoticePreview() {
     FemtoTheme {
         MapNotice(
             titleRes = R.string.map_live_renderer_gone,
-            hintRes = R.string.map_live_renderer_gone_hint,
-            reason = "renderer crashed",
+            hintRes = R.string.map_live_renderer_gone_hint_osm,
+            onReload = {},
         )
     }
 }

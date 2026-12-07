@@ -7,7 +7,11 @@
     <string name="map_permission_cta">Grant location access to enable the map and overlays.</string>
     <string name="map_waiting_for_fix">Waiting for a location fix</string>
     <string name="map_live_renderer_gone">Live map stopped</string>
+    <!-- The stop on Google Maps. -->
     <string name="map_live_renderer_gone_hint">The map renderer keeps crashing on this device. Switch the map provider to OpenStreetMap in Settings.</string>
+    <!-- The stop on OpenStreetMap: the provider in use is the one the Google Maps hint suggests, so there is nothing to switch to. -->
+    <string name="map_live_renderer_gone_hint_osm">The map stopped after crashing several times in a row. Tap Reload to start it again.</string>
+    <string name="map_live_reload">Reload</string>
     <string name="map_live_init_failed">Live map can\'t start</string>
     <string name="map_live_init_failed_hint">This device can\'t render the live map. Switch the map provider to OpenStreetMap in Settings.</string>
     <string name="map_live_data_unavailable">Map data can\'t load</string>

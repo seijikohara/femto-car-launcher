@@ -7,8 +7,10 @@ import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.seijikohara.femto.BuildConfig
@@ -25,11 +27,14 @@ import io.github.seijikohara.femto.testfixtures.SECOND_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.TEST_FRAME_MS
 import io.github.seijikohara.femto.testfixtures.TileHostUnreachableDetail
 import io.github.seijikohara.femto.testfixtures.customStyleConfig
+import io.github.seijikohara.femto.testfixtures.endIdle
 import io.github.seijikohara.femto.testfixtures.mapPages
 import io.github.seijikohara.femto.testfixtures.reportPageLoaded
 import io.github.seijikohara.femto.testfixtures.sendMapEvent
 import io.github.seijikohara.femto.testfixtures.settleMapPage
+import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.testfixtures.styleLoadRejectedDetail
+import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -479,7 +484,61 @@ class WebMapViewReloadTest {
         killRenderer(page())
         killRenderer(page())
         advanceSystemClock(RENDERER_GIVE_UP_SETTLE_MS + MARGIN_MS)
-        assertEquals(0, pages().size, "only a return lifts it")
+        assertEquals(0, pages().size, "only a person's action lifts it")
+    }
+
+    // Why the renderer died is for the log; a debug build showed it as a raw
+    // line under the hint.
+    @Test fun `a renderer give-up keeps the death's raw reason off the notice`() {
+        showMap()
+        killRenderer(page())
+        killRenderer(page())
+        rule.onNodeWithText(stringRes(R.string.map_live_renderer_gone)).assertExists()
+        rule.onNodeWithText(RAW_CRASH_REASON).assertDoesNotExist()
+    }
+
+    @Test fun `the notice's Reload rebuilds the map that gave up`() {
+        showMap()
+        killRenderer(page())
+        killRenderer(page())
+        tapReload()
+        assertEquals(1, pages().size)
+        rule.endIdle()
+    }
+
+    // The Reload forgets the deaths that stopped the map: one more death is a
+    // lone death again, which rebuilds the map instead of stopping it.
+    @Test fun `a death after the notice's Reload rebuilds the map instead of stopping it`() {
+        showMap()
+        killRenderer(page())
+        killRenderer(page())
+        tapReload()
+        killRenderer(page())
+        assertEquals(1, pages().size)
+        rule.endIdle()
+    }
+
+    @Test fun `the notice's Reload holds the automotive tap floor`() {
+        showMap()
+        killRenderer(page())
+        killRenderer(page())
+        rule.onNodeWithText(stringRes(R.string.map_live_reload)).assertHeightIsAtLeast(FemtoDimens.MinTouchTarget)
+    }
+
+    @Test fun `a new map provider lifts a renderer give-up`() {
+        showMap()
+        killRenderer(page())
+        killRenderer(page())
+        setMapConfig(GoogleMapsTestConfig)
+        assertEquals(1, pages().size)
+    }
+
+    @Test fun `a new map style lifts a renderer give-up`() {
+        showMap(config = MapConfig(style = MapStyleSetting.LIGHT))
+        killRenderer(page())
+        killRenderer(page())
+        setMapConfig(MapConfig(style = MapStyleSetting.DARK))
+        assertEquals(1, pages().size)
     }
 
     // A custom style changes inside the live page, while the failure state
@@ -627,6 +686,12 @@ class WebMapViewReloadTest {
         settle()
     }
 
+    // A tap on the give-up notice's Reload, and the frames it starts.
+    private fun tapReload() {
+        rule.onNodeWithText(stringRes(R.string.map_live_reload)).performClick()
+        settle()
+    }
+
     // The clock renderer containment reads (SystemClock); the compose test
     // clock does not move it.
     private fun advanceSystemClock(ms: Long) {
@@ -695,3 +760,6 @@ private const val RETURN_FRAMES = 10
 
 // Half the compose test clock's frame.
 private const val HALF_FRAME_MS = TEST_FRAME_MS / 2
+
+// What WebMapView logs for a renderer that crashed (killRenderer's death).
+private const val RAW_CRASH_REASON = "renderer crashed"
