@@ -240,9 +240,12 @@ internal class UpdateRepository internal constructor(
         }
     }
 
-    /** The user declined session [sessionId]'s install, or it was abandoned: offer the same verified file again. */
+    /**
+     * The user declined session [sessionId]'s install, or it was abandoned:
+     * offer the same verified file again, marked [UpdateState.Ready.declined].
+     */
     override fun onInstallCancelled(sessionId: Int): Job? =
-        settleInstall(sessionId) { UpdateState.Ready(it, staging.apk) }
+        settleInstall(sessionId) { UpdateState.Ready(it, staging.apk, declined = true) }
 
     /**
      * The platform refused session [sessionId]'s install for [reason]. The

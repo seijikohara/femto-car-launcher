@@ -758,12 +758,12 @@ class UpdateRepositoryTest {
                 repository.onInstallCancelled(sessionId)
             })
             repository = readyRepository(installer = reportingInstaller)
-            val ready = repository.state.value
+            val ready = repository.state.value as UpdateState.Ready
 
             repository.install()
             runCurrent()
 
-            assertEquals(ready, repository.state.value)
+            assertEquals(ready.copy(declined = true), repository.state.value)
             assertNull(store.current.pendingInstallVersionCode)
         }
 
@@ -839,18 +839,20 @@ class UpdateRepositoryTest {
             assertNull(store.current.pendingInstallVersionCode)
         }
 
+    // Marked declined, so Settings offers the install dialog again, as for a
+    // confirmation closed without an answer.
     @Test
     fun `a dismissed confirmation offers the same file again`() =
         runTest {
             val repository = readyRepository()
-            val ready = repository.state.value
+            val ready = repository.state.value as UpdateState.Ready
             repository.install()
             runCurrent()
 
             repository.onInstallCancelled(SESSION)
             runCurrent()
 
-            assertEquals(ready, repository.state.value)
+            assertEquals(ready.copy(declined = true), repository.state.value)
             assertNull(store.current.pendingInstallVersionCode)
         }
 

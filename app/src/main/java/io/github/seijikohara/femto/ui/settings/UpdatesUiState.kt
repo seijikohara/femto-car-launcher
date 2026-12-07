@@ -154,7 +154,8 @@ internal sealed interface UpdateStep {
 
     /**
      * Show the platform's pending confirmation again: one dismissed with Home
-     * sends no verdict. Named apart from [Install]'s "Update to …" because
+     * sends no verdict. A confirmation the user cancelled is offered the same
+     * way, and the tap then opens a new one. Named apart from [Install]'s "Update to …" because
      * Android 13 shows no progress once the user accepts, and an "Update"
      * label would invite a second acceptance.
      */
@@ -242,6 +243,16 @@ internal fun updatesUiState(
 
                 is UpdateState.Downloading -> {
                     UpdateStep.Downloading(state.manifest.versionName, state.fraction)
+                }
+
+                // A cancelled confirmation reads like one closed without an
+                // answer: both offer the install dialog again. The tap is the
+                // same install either way; here it opens a new session.
+                is UpdateState.Ready if state.declined -> {
+                    UpdateStep.ShowInstallDialog(
+                        blockedWhileMoving = installBlocked,
+                        grantDeclined = installGrantDeclined,
+                    )
                 }
 
                 is UpdateState.Ready -> {
