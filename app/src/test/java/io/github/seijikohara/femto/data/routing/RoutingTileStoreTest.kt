@@ -656,6 +656,50 @@ class RoutingTileStoreTest {
             assertEquals(listOf(5L to 10L, 10L to 10L), reports)
         }
 
+    // The route panel starts a download at 0; without this report it stays there through the look at the file and the
+    // request for the rest, before the transport says what the part holds.
+    @Test
+    fun `a resumed fetch first reports the bytes its part holds, before it asks the server`() =
+        runTest {
+            val store = interruptedAfterFiveBytes()
+            val requestsBefore = server.requestCount
+            server.enqueue(headResponse(TILE_BYTES.size))
+            server.enqueue(rangeResponse("bytes 5-9/10", TILE_BYTES.copyOfRange(5, 10), ETAG))
+            val reports = mutableListOf<Pair<Pair<Long, Long>, Int>>()
+
+            store.fetch(TILE) { receivedBytes, totalBytes ->
+                reports += (receivedBytes to totalBytes) to server.requestCount - requestsBefore
+            }
+
+            assertEquals((5L to 10L) to 0, reports.first())
+        }
+
+    @Test
+    fun `a whole file in answer to a resume reports the part back at 0`() =
+        runTest {
+            val store = interruptedAfterFiveBytes()
+            server.enqueue(headResponse(TILE_BYTES.size))
+            server.enqueue(fileResponse(TILE_BYTES))
+            val reports = mutableListOf<Pair<Long, Long>>()
+
+            store.fetch(TILE) { receivedBytes, totalBytes -> reports += receivedBytes to totalBytes }
+
+            assertEquals(listOf(5L to 10L, 0L to 10L, 10L to 10L), reports)
+        }
+
+    @Test
+    fun `a part of an older file is reported back at 0 when the newer file starts`() =
+        runTest {
+            val store = interruptedAfterFiveBytes()
+            server.enqueue(headResponse(NEW_BYTES.size, NEW_ETAG))
+            server.enqueue(fileResponse(NEW_BYTES, NEW_ETAG))
+            val reports = mutableListOf<Pair<Long, Long>>()
+
+            store.fetch(TILE) { receivedBytes, totalBytes -> reports += receivedBytes to totalBytes }
+
+            assertEquals(listOf(5L to 10L, 0L to 10L, 10L to 10L), reports)
+        }
+
     // --- delete -----------------------------------------------------------------
 
     @Test
