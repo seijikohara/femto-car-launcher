@@ -29,6 +29,12 @@ internal data class NowPlaying(
      * as a tap-to-open affordance.
      */
     val sourceIcon: ImageBitmap? = null,
+    /**
+     * The source app's name as installed (its application label), resolved from [packageName]; null when it cannot
+     * be resolved (uninstalled, or not visible to the launcher). The card names the app with it, and falls back to
+     * generic wording without it.
+     */
+    val appLabel: String? = null,
     /** True when the session advertises ACTION_SEEK_TO; gates drag-to-seek. */
     val canSeek: Boolean = false,
     /** True when the media3 controller reports COMMAND_SET_SHUFFLE_MODE available. */
@@ -53,23 +59,8 @@ internal data class NowPlaying(
 internal val NowPlaying.trackKey: String get() = "$packageName $title $album"
 
 /**
- * Map a media-session package name to a human-readable source label, or null for
- * an app it does not recognise; callers then show `R.string.music_now_playing`.
- * This is the SSOT shared by the repository (title fallback for blank-title
- * sessions) and the music card eyebrow, so the two never drift apart.
- */
-internal fun sourceLabel(packageName: String): String? =
-    when {
-        packageName.contains("spotify", ignoreCase = true) -> "Spotify"
-        packageName.contains("apple", ignoreCase = true) -> "Apple Music"
-        packageName.contains("youtube", ignoreCase = true) -> "YouTube Music"
-        packageName.contains("amazon", ignoreCase = true) -> "Amazon Music"
-        else -> null
-    }
-
-/**
  * Return the title the card shows for this metadata: METADATA_KEY_TITLE if not blank, else METADATA_KEY_DISPLAY_TITLE
- * if not blank, else null (the card then falls back to the source label). The one home of the rule, shared by the card
+ * if not blank, else null (the card then falls back to the app's name). The one home of the rule, shared by the card
  * and the session trace, so both name the same track.
  */
 internal fun MediaMetadata.cardTitleOrNull(): String? =
@@ -79,9 +70,9 @@ internal fun MediaMetadata.cardTitleOrNull(): String? =
 /**
  * Map one session's extracted fields to the card's [NowPlaying]. Operates on
  * plain values so the fallback branches are unit-testable without a
- * [MediaController]; [fallbackTitle] runs only when both metadata titles are
- * blank. The lookup behind it is cheap: [sourceLabel] is a pure package-name
- * match and the generic name a string resource, with no PackageManager query.
+ * [MediaController]. When both metadata titles are blank the title is
+ * [appLabel], the source app's installed name, and [fallbackTitle] runs only
+ * when that is null too; it reads a string resource, never the PackageManager.
  * [canShuffle], [canRepeat], [shuffleOn], [repeatMode], and [queue] pass
  * through: shuffle/repeat state and capability arrive as plain values from the
  * media3 controller, which has no platform getter.
@@ -91,6 +82,7 @@ internal fun nowPlayingOf(
     playbackState: PlaybackState?,
     packageName: String,
     fallbackTitle: () -> String,
+    appLabel: String? = null,
     canShuffle: Boolean = false,
     canRepeat: Boolean = false,
     shuffleOn: Boolean = false,
@@ -100,9 +92,9 @@ internal fun nowPlayingOf(
     (playbackState?.actions ?: 0L).let { actions ->
         NowPlaying(
             // METADATA_KEY_TITLE is empty for many podcast / radio / stream
-            // sessions; fall back to the display title and finally the source
-            // label so the 23sp title line is never blank.
-            title = metadata.cardTitleOrNull() ?: fallbackTitle(),
+            // sessions; fall back to the display title and then the app's name
+            // so the 23sp title line is never blank.
+            title = metadata.cardTitleOrNull() ?: appLabel ?: fallbackTitle(),
             artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
             album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM),
             // Prefer METADATA_KEY_ART — the full-size artwork some apps publish
@@ -120,6 +112,7 @@ internal fun nowPlayingOf(
             positionMs = playbackState?.position ?: 0L,
             durationMs = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION),
             packageName = packageName,
+            appLabel = appLabel,
             playbackSpeed = playbackState?.playbackSpeed ?: 1f,
             positionUpdateTimeMs = playbackState?.lastPositionUpdateTime ?: 0L,
             canSeek = (actions and PlaybackState.ACTION_SEEK_TO) != 0L,

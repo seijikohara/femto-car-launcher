@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.session.PlaybackState
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FAKE_TRACK_ALBUM
 import io.github.seijikohara.femto.testfixtures.FAKE_TRACK_ARTIST
@@ -196,7 +197,21 @@ class MusicSessionMappingTest {
     }
 
     @Test
-    fun `nowPlayingOf falls back to the source label when both titles are blank`() {
+    fun `nowPlayingOf falls back to the app's name when both titles are blank`() {
+        val result =
+            nowPlayingOf(
+                metadata = fakeMediaMetadata(title = "", displayTitle = " "),
+                playbackState = null,
+                packageName = FAKE_MUSIC_PACKAGE,
+                fallbackTitle = { fallback },
+                appLabel = FAKE_MUSIC_APP_NAME,
+            )
+
+        assertEquals(FAKE_MUSIC_APP_NAME, result.title)
+    }
+
+    @Test
+    fun `nowPlayingOf falls back to the generic name when both titles and the app's name are missing`() {
         val result =
             nowPlayingOf(
                 metadata = fakeMediaMetadata(title = "", displayTitle = " "),
@@ -210,15 +225,39 @@ class MusicSessionMappingTest {
 
     @Test
     fun `nowPlayingOf resolves the fallback label only when needed`() {
-        // The fallback only matches the package name and reads a string
-        // resource (no PackageManager query); the contract still holds: it
-        // stays unevaluated while a usable title exists.
+        // The fallback reads a string resource (no PackageManager query); the
+        // contract still holds: it stays unevaluated while a usable title exists.
         nowPlayingOf(
             metadata = fakeMediaMetadata(title = FAKE_TRACK_TITLE),
             playbackState = null,
             packageName = FAKE_MUSIC_PACKAGE,
             fallbackTitle = { error("fallback resolved despite a usable title") },
         )
+    }
+
+    @Test
+    fun `nowPlayingOf leaves the fallback label unresolved while the app's name stands in`() {
+        nowPlayingOf(
+            metadata = fakeMediaMetadata(title = "", displayTitle = " "),
+            playbackState = null,
+            packageName = FAKE_MUSIC_PACKAGE,
+            fallbackTitle = { error("fallback resolved despite the app's name") },
+            appLabel = FAKE_MUSIC_APP_NAME,
+        )
+    }
+
+    @Test
+    fun `nowPlayingOf carries the app's name`() {
+        val result =
+            nowPlayingOf(
+                metadata = fakeMediaMetadata(title = FAKE_TRACK_TITLE),
+                playbackState = null,
+                packageName = FAKE_MUSIC_PACKAGE,
+                fallbackTitle = { fallback },
+                appLabel = FAKE_MUSIC_APP_NAME,
+            )
+
+        assertEquals(FAKE_MUSIC_APP_NAME, result.appLabel)
     }
 
     @Test

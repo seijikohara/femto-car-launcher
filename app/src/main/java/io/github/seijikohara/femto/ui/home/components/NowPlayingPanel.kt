@@ -42,7 +42,6 @@ import io.github.seijikohara.femto.data.music.MusicCommand
 import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
-import io.github.seijikohara.femto.data.music.sourceLabel
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
@@ -116,16 +115,15 @@ internal fun NowPlayingPanel(
                 verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
             ) {
                 // The eyebrow mirrors the card's: the source app's icon and name.
-                val source = sourceLabel(nowPlaying.packageName) ?: stringResource(R.string.music_now_playing)
                 PanelTopBar(
-                    title = source,
+                    title = nowPlaying.sourceName(),
                     collapseLabel = stringResource(R.string.music_collapse_player),
                     onCollapse = onClose,
                     titleLeading = { SourceIcon(nowPlaying.sourceIcon) },
                 ) {
                     PanelIconButton(
                         icon = Lucide.ExternalLink,
-                        description = stringResource(R.string.music_open_source, source),
+                        description = nowPlaying.openSourceLabel(),
                         onClick = { onLaunchSource(nowPlaying.packageName) },
                     )
                 }

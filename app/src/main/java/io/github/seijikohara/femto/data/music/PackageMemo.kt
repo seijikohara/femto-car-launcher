@@ -15,6 +15,9 @@ internal class PackageMemo<T : Any>(
 ) {
     private val values = mutableMapOf<String, T?>()
 
+    /** Return whether [packageName] has been resolved, successfully or not. */
+    operator fun contains(packageName: String): Boolean = synchronized(values) { packageName in values }
+
     /** Return the value of [packageName], resolving it on the first call only; null when the resolution failed. */
     fun valueOrNull(packageName: String): T? =
         synchronized(values) {

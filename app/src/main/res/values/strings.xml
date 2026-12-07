@@ -206,9 +206,12 @@
     <string name="music_skip_previous">Skip previous</string>
     <string name="music_play_pause">Play / pause</string>
     <string name="music_skip_next">Skip next</string>
-    <!-- Name of a playing app the card does not recognise: the card's and the full-screen player's header, the title of a track without one, and %1$s of music_open_source. -->
+    <!-- Stands in for the name of a playing app whose installed name is unknown: the card's and the full-screen player's header, and the title of a track without one. -->
     <string name="music_now_playing">Now playing</string>
+    <!-- Opens the playing app; %1$s is the app's installed name. -->
     <string name="music_open_source">Open %1$s</string>
+    <!-- Opens the playing app when its installed name is unknown. -->
+    <string name="music_open_music_app">Open the music app</string>
     <string name="music_expand_player">Open full-screen player</string>
     <string name="music_expand_player_header">Open the full-screen player</string>
     <string name="music_collapse_player">Collapse player</string>

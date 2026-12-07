@@ -8,6 +8,7 @@ import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FakeLastPlayedStore
 import io.github.seijikohara.femto.testfixtures.ListenerGatedMediaSessionManager
@@ -18,6 +19,7 @@ import io.github.seijikohara.femto.testfixtures.fakeLastPlayedTrack
 import io.github.seijikohara.femto.testfixtures.fakeMediaMetadata
 import io.github.seijikohara.femto.testfixtures.fakeSessionTrace
 import io.github.seijikohara.femto.testfixtures.grantNotificationListenerAccess
+import io.github.seijikohara.femto.testfixtures.installFakeApp
 import io.github.seijikohara.femto.testfixtures.pushMetadata
 import io.github.seijikohara.femto.testfixtures.pushPlaybackState
 import io.github.seijikohara.femto.testfixtures.revokeNotificationListenerAccess
@@ -36,6 +38,7 @@ import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowMediaSessionManager
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -97,6 +100,47 @@ class MusicSessionRepositoryTest {
                 grantNotificationListenerAccess(application)
 
                 assertEquals(PLAYING_PACKAGE, playingPackage(awaitItem()))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the card names the playing app by its installed name`() =
+        runTest {
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the card has no name for an app whose name cannot be resolved`() =
+        runTest {
+            // Not installed, as a package the launcher cannot see reads too.
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a session that names no track is titled with its app's installed name`() =
+        runTest {
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+            sessionManager.addFakeSession(
+                application,
+                PLAYING_PACKAGE,
+                PlaybackState.STATE_PLAYING,
+                metadata = fakeMediaMetadata(artist = "A radio station"),
+            )
+
+            repository().stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).title)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -298,6 +342,11 @@ class MusicSessionRepositoryTest {
     // re-emits on callbacks this test does not drive, such as a media3 connect.
     private tailrec suspend fun ReceiveTurbine<MusicCardState>.awaitCard(packageName: String): Unit =
         if (playingPackage(awaitItem()) == packageName) Unit else awaitCard(packageName)
+
+    // The track the card shows once it shows [packageName], skipping as awaitCard does.
+    private tailrec suspend fun ReceiveTurbine<MusicCardState>.awaitPlaying(packageName: String): NowPlaying =
+        (awaitItem() as? MusicCardState.Playing)?.nowPlaying?.takeIf { it.packageName == packageName }
+            ?: awaitPlaying(packageName)
 
     // The latest snapshot's sessions in order, each with whether it is the one
     // on the card.

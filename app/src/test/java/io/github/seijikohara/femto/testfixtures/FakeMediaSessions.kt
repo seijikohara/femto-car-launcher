@@ -2,6 +2,8 @@ package io.github.seijikohara.femto.testfixtures
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -35,6 +37,25 @@ internal fun grantNotificationListenerAccess(context: Context) {
 internal fun revokeNotificationListenerAccess(context: Context) {
     Settings.Secure.putString(context.contentResolver, ENABLED_NOTIFICATION_LISTENERS, "")
 }
+
+/**
+ * Install [packageName] under the name [label], as the user's music app is installed, so the PackageManager resolves
+ * its application label. A package not installed this way reads as uninstalled.
+ */
+internal fun installFakeApp(
+    context: Context,
+    packageName: String,
+    label: String,
+) = shadowOf(context.packageManager).installPackage(
+    PackageInfo().apply {
+        this.packageName = packageName
+        applicationInfo =
+            ApplicationInfo().apply {
+                this.packageName = packageName
+                nonLocalizedLabel = label
+            }
+    },
+)
 
 /**
  * A [MediaSessionManager] that refuses the session enumeration and the session-set listener without notification
