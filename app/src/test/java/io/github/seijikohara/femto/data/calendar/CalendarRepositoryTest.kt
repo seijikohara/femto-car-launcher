@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package io.github.seijikohara.femto.data.calendar
 
 import android.Manifest
@@ -10,11 +12,16 @@ import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.data.clock.ClockTick
+import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import io.github.seijikohara.femto.testfixtures.MatrixContentProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +65,40 @@ class CalendarRepositoryTest {
             assertFalse(snapshot.hasCalendarAccess)
             assertTrue(snapshot.days.all { it.events.isEmpty() })
             assertEquals(30, snapshot.days.size)
+        }
+
+    // The grant dialog only pauses the launcher, so nothing else re-reads the
+    // grant: without the refresh the events would wait for the next minute tick.
+    @Test
+    fun `a grant refresh shows the events without waiting for the clock`() =
+        runTest {
+            Robolectric
+                .buildContentProvider(MultiDayCalendarProvider::class.java)
+                .create(CalendarContract.AUTHORITY)
+            val snapshots = mutableListOf<CalendarSnapshot?>()
+            // In the test's own scope: advanceUntilIdle leaves backgroundScope's work alone.
+            val collectJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    CalendarRepository(
+                        application,
+                        // One tick that never advances.
+                        clockFlow = flowOf(ClockTick(LocalTime.NOON, MultiDayCalendarProvider.TODAY)),
+                        hiddenCalendarIds = flowOf(emptySet()),
+                        zoneProvider = { ZoneOffset.UTC },
+                        ioDispatcher = StandardTestDispatcher(testScheduler),
+                    ).snapshotFlow().collect { snapshots += it }
+                }
+            advanceUntilIdle()
+            assertFalse(assertNotNull(snapshots.last()).hasCalendarAccess)
+
+            shadowOf(application).grantPermissions(Manifest.permission.READ_CALENDAR)
+            SystemPermissionSignals.refreshes.emit(Unit)
+            advanceUntilIdle()
+
+            val granted = assertNotNull(snapshots.last())
+            assertTrue(granted.hasCalendarAccess)
+            assertTrue(granted.days.any { it.events.isNotEmpty() })
+            collectJob.cancel()
         }
 
     @Test
