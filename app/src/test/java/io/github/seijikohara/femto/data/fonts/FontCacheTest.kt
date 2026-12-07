@@ -165,6 +165,24 @@ class FontCacheTest {
             assertEquals(staticRoboto(400), font)
         }
 
+    // A plan that has moved to a variable font whose download fails must not drop the static weights an older
+    // build left on disk.
+    @Test
+    fun `ensure serves the static weights on disk when the planned variable download fails`() =
+        runTest {
+            File(root, "roboto").mkdirs()
+            File(root, "roboto/w400.ttf").writeText(FONT_BYTES)
+            server.dispatcher =
+                routes(
+                    MANIFEST_PATH to MockResponse().setBody(manifest("Roboto-VariableFont_wght.ttf" to "/vf.ttf")),
+                    "/vf.ttf" to MockResponse().setResponseCode(500),
+                )
+
+            val font = cacheOn(StandardTestDispatcher(testScheduler)).ensure("Roboto")
+
+            assertEquals(staticRoboto(400), font)
+        }
+
     @Test
     fun `evictExcept keeps the retained family and drops the rest`() {
         File(root, "roboto").mkdirs()

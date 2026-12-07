@@ -53,22 +53,21 @@ internal class FontCache(
     }
 
     /**
-     * Return [family] from cache, downloading it first when absent or incomplete. A
-     * failed download yields null so the caller falls back to the system font.
+     * Return [family] from cache, downloading it first when absent or incomplete. When
+     * neither the plan nor its download comes through, the static weights already on disk
+     * still beat the system font, and the next pass completes them; with none, the result
+     * is null and the caller falls back to the system font. This also keeps a cache from a
+     * release that wrote no marker rendering until a pass with a network marks it, even
+     * when the plan now offers a variable font that fails to download.
      */
     suspend fun ensure(family: String): CachedFont? =
-        withContext(ioDispatcher) { cachedFontOrNull(family) } ?: run {
-            when (val plan = api.plan(family)) {
+        withContext(ioDispatcher) { cachedFontOrNull(family) }
+            ?: when (val plan = api.plan(family)) {
                 is FontDownloadPlan.Variable -> downloadVariable(family, plan)
-
                 is FontDownloadPlan.Static -> downloadStatic(family, plan)
-
-                // Unreachable plan: the weights already on disk still beat the system font, and
-                // the next pass completes them. This also keeps a cache from a release that wrote
-                // no marker rendering offline until a pass with a network marks it.
-                null -> withContext(ioDispatcher) { staticsOnDiskOrNull(dirFor(family)) }
+                null -> null
             }
-        }
+            ?: withContext(ioDispatcher) { staticsOnDiskOrNull(dirFor(family)) }
 
     /**
      * Delete the cached directories of every family outside [keep], and outside
