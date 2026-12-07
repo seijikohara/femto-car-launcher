@@ -64,6 +64,13 @@ internal sealed interface TripVizAction {
     ) : TripVizAction
 
     data object Refresh : TripVizAction
+
+    /**
+     * Forget the chosen trip, so the next [Refresh] opens on the most recent
+     * one, the current trip. The view model outlives the panel, and a new
+     * opening starts fresh like the other panels and sheets.
+     */
+    data object ClearSelection : TripVizAction
 }
 
 /**
@@ -93,6 +100,7 @@ internal class TripVizViewModel(
             is TripVizAction.Select -> select(action.tripId)
             is TripVizAction.SetPalette -> setPalette(action.palette)
             TripVizAction.Refresh -> refresh()
+            TripVizAction.ClearSelection -> _uiState.update { it.copy(selectedTripId = null, selection = null) }
         }
     }
 
