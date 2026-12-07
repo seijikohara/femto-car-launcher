@@ -1,10 +1,14 @@
 package io.github.seijikohara.femto.data.fonts
 
 import android.util.Log
+import io.github.seijikohara.femto.data.common.DirectorySync
 import io.github.seijikohara.femto.data.common.LenientJson
+import io.github.seijikohara.femto.data.common.PlatformDirectorySync
 import io.github.seijikohara.femto.data.common.await
 import io.github.seijikohara.femto.data.common.awaitUse
 import io.github.seijikohara.femto.data.common.download.copyChunks
+import io.github.seijikohara.femto.data.common.renameDurablyTo
+import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -36,6 +40,10 @@ internal class GoogleFontsApi(
     // bytes live on `fonts.gstatic.com` (URLs come from the manifest itself).
     private val metadataBaseUrl: String,
     private val ioDispatcher: CoroutineDispatcher,
+    // Flushes a downloaded part before its rename; a seam, so a JVM test can watch the call or make it fail.
+    private val syncFile: (File) -> Result<Unit> = File::syncToDiskCatching,
+    // Flushes the family directory after the rename; a seam, so a JVM test can watch the call.
+    private val directorySync: DirectorySync = PlatformDirectorySync,
 ) {
     private fun apiUrl(path: String): String = metadataBaseUrl.trimEnd('/') + path
 
@@ -118,12 +126,22 @@ internal class GoogleFontsApi(
                     tmp.outputStream().use { out ->
                         body.byteStream().use { it.copyChunks(out, limit = Long.MAX_VALUE) }
                     }
+                    // Synced first: a head unit stops by losing power, and a rename can
+                    // reach the disk before the bytes it names, leaving an empty weight
+                    // file that the cache's completeness marker would vouch for.
+                    val synced =
+                        syncFile(tmp)
+                            .onFailure { Log.w(TAG, "${tmp.name} not synced: ${it.javaClass.simpleName}") }
+                            .isSuccess
                     // A silently ignored rename failure would report success while the
                     // target never appears, sending the caller into an endless
-                    // re-download loop with no log trail.
-                    tmp.renameTo(target).also { renamed ->
-                        if (!renamed) Log.w(TAG, "rename to ${target.name} failed for $url")
-                    }
+                    // re-download loop with no log trail. The directory is flushed after
+                    // the rename: a variable font writes no completeness marker whose
+                    // own flush would carry it, so a power cut could otherwise undo it.
+                    synced &&
+                        tmp.renameDurablyTo(target, directorySync).also { renamed ->
+                            if (!renamed) Log.w(TAG, "rename to ${target.name} failed for $url")
+                        }
                 }
             }
                 // The part never outlives the call: renamed into place on success,

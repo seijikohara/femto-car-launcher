@@ -4,7 +4,9 @@ import android.content.Context
 import android.os.storage.StorageManager
 import android.util.Log
 import androidx.core.content.getSystemService
+import io.github.seijikohara.femto.data.common.DirectorySync
 import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.data.common.PlatformDirectorySync
 import io.github.seijikohara.femto.data.common.ProcessSingleton
 import io.github.seijikohara.femto.data.common.allOrNull
 import io.github.seijikohara.femto.data.common.download.ProbeResult
@@ -16,6 +18,7 @@ import io.github.seijikohara.femto.data.common.download.TransferResult
 import io.github.seijikohara.femto.data.common.download.allocatableBytesOrZero
 import io.github.seijikohara.femto.data.common.download.hasRoomFor
 import io.github.seijikohara.femto.data.common.femtoUserAgent
+import io.github.seijikohara.femto.data.common.renameDurablyTo
 import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +65,8 @@ internal class RoutingTileStore(
     private val hostPrefix: String = ROUTING_TILE_HOST_PREFIX,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
+    // Flushes the segment directory after a tile's rename; a seam, so a JVM test can watch the call.
+    private val directorySync: DirectorySync = PlatformDirectorySync,
 ) {
     // Never pruned: the names are the 5° tiles of the earth, at most 72 × 36 of them.
     private val tileLocks = ConcurrentHashMap<String, Mutex>()
@@ -424,7 +429,8 @@ internal class RoutingTileStore(
         }
 
     // The engine reads every .rd5 in the directory, so only a whole file of the announced size is renamed into it,
-    // synced first: a head unit stops by losing power, and a rename can reach the disk before the bytes it names.
+    // synced first: a head unit stops by losing power, and a rename can reach the disk before the bytes it names. The
+    // directory is flushed after the rename, so the power cut cannot undo it and cost the tile's whole download.
     private fun commit(
         name: String,
         file: RemoteFile,
@@ -438,7 +444,7 @@ internal class RoutingTileStore(
                     .onFailure { Log.w(TAG, "tile not synced: ${it.javaClass.simpleName}") }
                     .isSuccess &&
                 (segmentDir.isDirectory || segmentDir.mkdirs()) &&
-                part.renameTo(data)
+                part.renameDurablyTo(data, directorySync)
         if (!committed) part.delete()
         files.pendingFile(name).delete()
         return if (committed) {

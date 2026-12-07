@@ -1,8 +1,10 @@
 package io.github.seijikohara.femto.data.map.offline
 
 import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.data.common.atomicTempSibling
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
+import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
 import io.github.seijikohara.femto.testfixtures.loopbackUrl
 import kotlinx.coroutines.test.runTest
@@ -14,7 +16,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 /** The region index; the region files go through the shared file transport, tested in `RemoteFileApiTest`. */
@@ -171,12 +175,46 @@ class RegionFeedApiTest {
             assertEquals("old", target.readText())
         }
 
-    private fun newApi(indexUrl: String = server.loopbackUrl("/index-v1.json")): RegionFeedApi =
+    // The staged index must be flushed while the cached one still stands, or the rename could reach the disk first.
+    @Test
+    fun `a fresh index is flushed before it replaces the cached file`() =
+        runTest {
+            val target = cachedIndex("old")
+            server.enqueue(MockResponse().setBody("new"))
+            val flushed = mutableListOf<Triple<File, String, String>>()
+            val recordFlush: (File) -> Result<Unit> = { file ->
+                flushed += Triple(file, file.readText(), target.readText())
+                Result.success(Unit)
+            }
+
+            newApi(syncFile = recordFlush).index(target, INDEX_ETAG)
+
+            assertEquals(listOf(Triple(target.atomicTempSibling(), "new", "old")), flushed)
+        }
+
+    @Test
+    fun `a fresh index that cannot be flushed keeps the cached file`() =
+        runTest {
+            val target = cachedIndex("old")
+            server.enqueue(MockResponse().setBody("new"))
+
+            val result = newApi(syncFile = { Result.failure(IOException("EIO")) }).index(target, INDEX_ETAG)
+
+            assertEquals(IndexResult.Unavailable, result)
+            assertEquals("old", target.readText())
+            assertFalse(target.atomicTempSibling().exists())
+        }
+
+    private fun newApi(
+        indexUrl: String = server.loopbackUrl("/index-v1.json"),
+        syncFile: (File) -> Result<Unit> = File::syncToDiskCatching,
+    ): RegionFeedApi =
         RegionFeedApi(
             client = HttpClients.download,
             userAgent = TEST_USER_AGENT,
             hostPrefix = server.loopbackUrl("/"),
             indexUrl = indexUrl,
+            syncFile = syncFile,
         )
 
     private fun indexTarget(): File = File(tempFolder.root, "cache/offline_map/index-v1.json")

@@ -1,5 +1,8 @@
 package io.github.seijikohara.femto.data.fonts
 
+import io.github.seijikohara.femto.data.common.DirectorySync
+import io.github.seijikohara.femto.data.common.PlatformDirectorySync
+import io.github.seijikohara.femto.data.common.syncToDiskCatching
 import io.github.seijikohara.femto.testfixtures.CallRecorder
 import io.github.seijikohara.femto.testfixtures.STALLED_BODY_LENGTH
 import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
@@ -20,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -118,6 +122,53 @@ class GoogleFontsApiTest {
             assertFalse(File(target.parentFile, "variable.ttf.part").exists())
         }
 
+    // The part must still stand under its own name when it is flushed, or the rename could reach the disk first.
+    @Test
+    fun `downloadTo flushes the part before renaming it into place`() =
+        runTest {
+            server.enqueue(MockResponse().setBody(FONT_BYTES))
+            val target = File(tempFolder.root, "roboto/variable.ttf")
+            val part = File(target.parentFile, "variable.ttf.part")
+            val flushed = mutableListOf<Triple<File, String, Boolean>>()
+            val recordFlush: (File) -> Result<Unit> = { file ->
+                flushed += Triple(file, file.readText(), target.exists())
+                Result.success(Unit)
+            }
+
+            newApi(syncFile = recordFlush).downloadTo(server.loopbackUrl("/vf.ttf"), target)
+
+            assertEquals(listOf(Triple(part, FONT_BYTES, false)), flushed)
+        }
+
+    // A variable font writes no completeness marker, so this flush alone carries its rename.
+    @Test
+    fun `downloadTo flushes the family directory after the rename`() =
+        runTest {
+            server.enqueue(MockResponse().setBody(FONT_BYTES))
+            val target = File(tempFolder.root, "roboto/variable.ttf")
+            val flushed = mutableListOf<Pair<File, Boolean>>()
+
+            newApi(directorySync = { flushed += it to target.isFile }).downloadTo(server.loopbackUrl("/vf.ttf"), target)
+
+            assertEquals(listOf(target.parentFile to true), flushed)
+        }
+
+    @Test
+    fun `downloadTo keeps a part it could not flush out of place`() =
+        runTest {
+            server.enqueue(MockResponse().setBody(FONT_BYTES))
+            val target = File(tempFolder.root, "roboto/variable.ttf")
+
+            val downloaded =
+                newApi(
+                    syncFile = { Result.failure(IOException("EIO")) },
+                ).downloadTo(server.loopbackUrl("/vf.ttf"), target)
+
+            assertFalse(downloaded)
+            assertFalse(target.exists())
+            assertFalse(File(target.parentFile, "variable.ttf.part").exists())
+        }
+
     @Test
     fun `downloadTo returns false and writes nothing on an http error`() =
         runTest {
@@ -157,11 +208,16 @@ class GoogleFontsApiTest {
         }
     }
 
-    private fun TestScope.newApi(): GoogleFontsApi =
+    private fun TestScope.newApi(
+        syncFile: (File) -> Result<Unit> = File::syncToDiskCatching,
+        directorySync: DirectorySync = PlatformDirectorySync,
+    ): GoogleFontsApi =
         GoogleFontsApi(
             client,
             metadataBaseUrl = server.loopbackUrl("/"),
             ioDispatcher = StandardTestDispatcher(testScheduler),
+            syncFile = syncFile,
+            directorySync = directorySync,
         )
 
     private companion object {

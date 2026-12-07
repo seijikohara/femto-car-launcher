@@ -1,6 +1,8 @@
 package io.github.seijikohara.femto.data.routing
 
+import io.github.seijikohara.femto.data.common.DirectorySync
 import io.github.seijikohara.femto.data.common.HttpClients
+import io.github.seijikohara.femto.data.common.PlatformDirectorySync
 import io.github.seijikohara.femto.data.common.download.FREE_SPACE_MARGIN_BYTES
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
@@ -54,6 +56,19 @@ class RoutingTileStoreTest {
     private var freeBytes = PLENTY_OF_SPACE_BYTES
 
     // --- fetch ----------------------------------------------------------------
+
+    // The tile must already stand in the segment directory when it is flushed, or the flush would not carry the rename.
+    @Test
+    fun `a downloaded tile's directory is flushed after its rename`() =
+        runTest {
+            server.enqueue(headResponse(TILE_BYTES.size))
+            server.enqueue(fileResponse(TILE_BYTES))
+            val flushed = mutableListOf<Pair<File, Boolean>>()
+
+            store(directorySync = { flushed += it to tileFile().isFile }).fetch(TILE)
+
+            assertEquals(listOf(segmentDir() to true), flushed)
+        }
 
     @Test
     fun `a tile the server has is downloaded into the segment directory`() =
@@ -667,7 +682,10 @@ class RoutingTileStoreTest {
             assertEquals(listOf(TILE, OTHER_TILE), store.missingTiles(listOf(TILE, OTHER_TILE)))
         }
 
-    private fun TestScope.store(feed: RemoteFileFeed = transport()): RoutingTileStore =
+    private fun TestScope.store(
+        feed: RemoteFileFeed = transport(),
+        directorySync: DirectorySync = PlatformDirectorySync,
+    ): RoutingTileStore =
         RoutingTileStore(
             root = routingDir(),
             feed = feed,
@@ -675,6 +693,7 @@ class RoutingTileStoreTest {
             hostPrefix = hostPrefix(),
             ioDispatcher = StandardTestDispatcher(testScheduler),
             clock = { now },
+            directorySync = directorySync,
         )
 
     private fun transport(): RemoteFileApi = RemoteFileApi(HttpClients.download, TEST_USER_AGENT, hostPrefix())

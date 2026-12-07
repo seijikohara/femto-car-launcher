@@ -306,9 +306,10 @@ android {
         ignoreTestSources = true
         warningsAsErrors = true
         // Reported, never failing: the named exceptions in AGENTS.md#no-suppress.
-        // NewerVersionAvailable stays off (lint's default): listing it here would
-        // turn on an online version lookup in every lint run.
-        informational += setOf("OldTargetApi", "AndroidGradlePluginVersion")
+        // NewerVersionAvailable runs although nothing enables it, looking up every
+        // catalog library online; failing on it would turn every PR red on any
+        // upstream release, and keeping versions current is the dependency updates' job.
+        informational += setOf("OldTargetApi", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }
 }
 
@@ -395,6 +396,15 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.kotlin.test)
+
+    constraints {
+        // A floor, not a dependency: media3 brings in Guava, and the release it asks for is inside
+        // GHSA-xxph-c9ww-hj94. The app never deserializes Guava collections, the advisory's path, but the
+        // raise is cheap and clears the alert. Drop it once media3 asks for a fixed release on its own.
+        implementation(libs.guava) {
+            because("GHSA-xxph-c9ww-hj94: media3 brings in an affected Guava release")
+        }
+    }
 }
 
 // The dashboard screenshot catalog for the project website (docs/): every
