@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The dashboard shell: the panel visibility flags drop the info pane while the map and the dock stay, and a card's
- * panel opens from the card and collapses back to it. `location = null` keeps the map on its static fallback, as in
+ * panel opens from the card and collapses back to it. `LocationReading.NoFix` keeps the map on its static fallback, as in
  * [PanelDismissTest].
  */
 @RunWith(RobolectricTestRunner::class)
@@ -37,7 +37,7 @@ class DashboardScaffoldTest {
 
     private val uiState =
         HomeUiState.Initial.copy(
-            location = null,
+            locationReading = LocationReading.NoFix,
             weather = fakeWeatherSnapshot(),
             musicState = MusicCardState.Playing(fakeNowPlaying()),
         )
@@ -57,6 +57,20 @@ class DashboardScaffoldTest {
         rule.onNodeWithText(FAKE_TRACK_TITLE).assertDoesNotExist()
         rule.onNodeWithText(stringRes(R.string.map_unavailable)).assertIsDisplayed()
         rule.onNodeWithContentDescription(stringRes(R.string.nav_apps)).assertIsDisplayed()
+    }
+
+    // Before the sources speak, the dashboard cannot tell a missing grant from a
+    // slow source: a cold start must not ask a user who granted everything.
+    @Test
+    fun the_initial_state_shows_neither_grant_prompt() {
+        rule.setContent {
+            FemtoTheme {
+                TestDashboard(uiState = HomeUiState.Initial)
+            }
+        }
+        rule.onNodeWithText(stringRes(R.string.map_unavailable)).assertDoesNotExist()
+        rule.onNodeWithText(stringRes(R.string.map_permission_cta)).assertDoesNotExist()
+        rule.onNodeWithText(stringRes(R.string.music_connect_cta)).assertDoesNotExist()
     }
 
     @Test

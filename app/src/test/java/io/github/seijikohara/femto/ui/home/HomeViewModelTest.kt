@@ -133,6 +133,24 @@ class HomeViewModelTest {
             assertFalse(viewModel.online.value)
         }
 
+    // A cold start draws the dashboard before its sources speak; a grant prompt
+    // there would ask a user who granted everything.
+    @Test
+    fun `before the sources speak the location and the music are not known yet`() =
+        runTest {
+            val viewModel =
+                homeViewModel(
+                    locationFlow = flow { awaitCancellation() },
+                    musicStateFlow = flow { awaitCancellation() },
+                )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(
+                LocationReading.Pending to MusicCardState.Pending,
+                viewModel.uiState.value.let { it.locationReading to it.musicState },
+            )
+        }
+
     @Test
     fun `a throwing source degrades only its own slot and never crashes the combine`() =
         runTest {

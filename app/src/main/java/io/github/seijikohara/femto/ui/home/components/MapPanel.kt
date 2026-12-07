@@ -34,6 +34,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.RoutePoint
+import io.github.seijikohara.femto.ui.home.LocationReading
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -48,7 +49,7 @@ import io.github.seijikohara.femto.ui.theme.attributionCredit
  */
 @Composable
 internal fun MapPanel(
-    location: Location?,
+    locationReading: LocationReading,
     mapConfig: MapConfig,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
@@ -90,30 +91,39 @@ internal fun MapPanel(
     Box(modifier = Modifier.fillMaxSize()) {
         // A location fix is the only gate: with it we have permission and a
         // centre point; without it the map has nothing to show, so fall back.
-        if (location != null) {
-            mapSurface?.invoke(location, mapConfig) ?: WebMapView(
-                location = location,
-                mapConfig = mapConfig,
-                onTap = onTap,
-                modifier = Modifier.fillMaxSize(),
-                recenterNonce = recenterNonce,
-                online = online,
-                onFollowChange = onFollowChange,
-                onBearingChange = onBearingChange,
-                onOpenLicenses = onOpenLicenses,
-                attributionBottomInset = attributionBottomInset,
-                route = route,
-                onLongPress = onLongPress,
-                onOverviewChange = onOverviewChange,
-                onTakesOverviewChange = onTakesOverviewChange,
-            )
-        } else {
-            ExposedMapRegion(mapConfig = mapConfig) {
-                MapNotice(
-                    titleRes = R.string.map_unavailable,
-                    hintRes = R.string.map_permission_cta,
+        when (locationReading) {
+            is LocationReading.Fix -> {
+                mapSurface?.invoke(locationReading.location, mapConfig) ?: WebMapView(
+                    location = locationReading.location,
+                    mapConfig = mapConfig,
+                    onTap = onTap,
                     modifier = Modifier.fillMaxSize(),
+                    recenterNonce = recenterNonce,
+                    online = online,
+                    onFollowChange = onFollowChange,
+                    onBearingChange = onBearingChange,
+                    onOpenLicenses = onOpenLicenses,
+                    attributionBottomInset = attributionBottomInset,
+                    route = route,
+                    onLongPress = onLongPress,
+                    onOverviewChange = onOverviewChange,
+                    onTakesOverviewChange = onTakesOverviewChange,
                 )
+            }
+
+            // Not known yet: this Surface's plain backdrop alone, as while the
+            // map loads. The no-fix notice asks for a grant, which a cold start
+            // must not show before the location source has spoken.
+            LocationReading.Pending -> {}
+
+            LocationReading.NoFix -> {
+                ExposedMapRegion(mapConfig = mapConfig) {
+                    MapNotice(
+                        titleRes = R.string.map_unavailable,
+                        hintRes = R.string.map_permission_cta,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

@@ -31,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
  *
  * Reaching the assertions means the whole tree composed without throwing at that size — the primary "no breakage"
  * signal; a layout that faulted (unbounded constraint, zero-weight arithmetic) would throw before them. The two
- * universal anchors confirm the core structure (map pane + dock) survived the size. `location = null` keeps the map on
+ * universal anchors confirm the core structure (map pane + dock) survived the size. `LocationReading.NoFix` keeps the map on
  * its static fallback (no WebView), and no spectrum is passed, which avoids the audio-visualizer path.
  *
  * This is a composition smoke test; pixel-level clipping and visual regression are the goldens' job, and the 640 dp
@@ -53,7 +53,7 @@ internal class DashboardResponsiveTest(
                 Box(modifier = Modifier.requiredSize(case.geometry.widthDp.dp, case.geometry.heightDp.dp)) {
                     TestDashboard(
                         modifier = Modifier,
-                        uiState = DashboardFixtures.state.copy(location = null),
+                        uiState = DashboardFixtures.state.copy(locationReading = LocationReading.NoFix),
                         panels = case.panels,
                         dockPosition = case.dockPosition,
                     )

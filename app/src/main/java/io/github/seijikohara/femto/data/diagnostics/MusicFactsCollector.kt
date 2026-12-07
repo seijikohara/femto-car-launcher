@@ -168,6 +168,7 @@ private fun cardEntryText(entry: CardEntry): String =
             CardKind.RESUME_OFFERED -> "resume offered for ${entry.packageName}"
             CardKind.NOTHING_PLAYING -> "nothing playing"
             CardKind.NO_ACCESS -> "no notification access"
+            CardKind.PENDING -> "not known yet"
         },
         entry.track?.let { "track $it" },
     ).joinToString(", ")
@@ -248,7 +249,7 @@ private fun sessionFact(musicState: MusicCardState?): DiagnosticFact =
                 FactValue.Status("notification listener not granted", FactHealth.WARNING)
             }
 
-            null -> {
+            MusicCardState.Pending, null -> {
                 FactValue.Text("unknown")
             }
         },
