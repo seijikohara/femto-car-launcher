@@ -36,6 +36,12 @@ internal class BackgroundRangingController(
     // user made, so only an off-to-on change counts as turning it on.
     private var lastEnabled: Boolean? = null
 
+    // Whether turning the toggle on still owes the notification-grant request.
+    // The request waits for the location grant the service needs, so a toggle
+    // turned on without it asks once location is granted, at a later start.
+    // Kept outside repeatOnLifecycle with lastEnabled, for the same reason.
+    private var askPending = false
+
     /**
      * Start or stop the background-ranging foreground service to track the
      * persisted opt-in toggle. The collection runs only in the STARTED state, so
@@ -44,21 +50,26 @@ internal class BackgroundRangingController(
      * collection pauses without stopping a running service, which is the point —
      * the trip keeps accruing behind a navigation app. Returning to the
      * foreground re-asserts the toggle, restarting tracking after any
-     * out-of-process stop. The notification grant is asked for only when the
-     * user turns the toggle on, never at a start or a return.
+     * out-of-process stop. The notification grant is asked for once per turn
+     * of the toggle to on, as soon as location is granted too; never for a
+     * start or a return alone.
      */
     fun observeBackgroundRanging() {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 enabledFlow().collect { enabled ->
-                    val turnedOn = enabled && lastEnabled == false
+                    if (enabled && lastEnabled == false) askPending = true
+                    if (!enabled) askPending = false
                     lastEnabled = enabled
                     // A location-typed foreground service throws on Android 14+ if
                     // started without a location grant, so gate on it. The toggle
                     // then takes effect on the next foreground once the user grants
                     // location, rather than crashing the launcher here.
                     if (enabled && activity.hasLocationPermission()) {
-                        if (turnedOn) ensurePostNotificationsPermission()
+                        if (askPending) {
+                            askPending = false
+                            ensurePostNotificationsPermission()
+                        }
                         startBackgroundRanging()
                     } else if (!enabled) {
                         TripTrackingService.stop(activity)

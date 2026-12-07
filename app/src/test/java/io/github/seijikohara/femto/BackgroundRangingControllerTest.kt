@@ -20,8 +20,7 @@ import kotlin.test.assertEquals
 
 /**
  * The notification grant the trip notification needs is asked for when the user turns background ranging on, never
- * at a return to the foreground: the collection restarts at each one. Location is granted, so the service starts,
- * and the notification grant is missing throughout.
+ * at a return to the foreground: the collection restarts at each one. The notification grant is missing throughout.
  */
 @RunWith(RobolectricTestRunner::class)
 class BackgroundRangingControllerTest {
@@ -31,14 +30,13 @@ class BackgroundRangingControllerTest {
 
     @Before
     fun setUp() {
-        shadowOf(ApplicationProvider.getApplicationContext<Application>())
-            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         activity.create()
         BackgroundRangingController(activity.get(), launcher) { enabled }.observeBackgroundRanging()
     }
 
     @Test
     fun `returns to the foreground with the setting on ask nothing`() {
+        grantLocation()
         activity.start().resume()
         idle()
         returnToForeground()
@@ -49,6 +47,7 @@ class BackgroundRangingControllerTest {
 
     @Test
     fun `turning the setting on asks once`() {
+        grantLocation()
         enabled.value = false
         activity.start().resume()
         idle()
@@ -59,6 +58,29 @@ class BackgroundRangingControllerTest {
 
         assertEquals(listOf(listOf(Manifest.permission.POST_NOTIFICATIONS)), launcher.requests)
     }
+
+    // The settings toggle does not require location: the ask waits for the
+    // grant, then comes once.
+    @Test
+    fun `turning the setting on without location asks once location is granted`() {
+        enabled.value = false
+        activity.start().resume()
+        idle()
+        enabled.value = true
+        idle()
+        assertEquals(emptyList(), launcher.requests, "asked before location was granted")
+
+        grantLocation()
+        returnToForeground()
+        returnToForeground()
+        returnToForeground()
+
+        assertEquals(listOf(listOf(Manifest.permission.POST_NOTIFICATIONS)), launcher.requests)
+    }
+
+    private fun grantLocation() =
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
 
     private fun returnToForeground() {
         activity.pause().stop()
