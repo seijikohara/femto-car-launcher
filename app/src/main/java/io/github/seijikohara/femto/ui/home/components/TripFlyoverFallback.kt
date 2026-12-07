@@ -93,34 +93,54 @@ private fun WireframeCanvas(
                 aspect = w / h,
             )
 
-        var i = 0
-        while (i + 2 * FLOATS <= segments.size) {
-            val da = segments[i + 6]
-            val db = segments[i + FLOATS + 6]
-            val isChrome = da < 0f && db < 0f
-            // Draw-on: hide a segment fully ahead of the playhead (chrome is always on).
-            if ((isChrome || minOf(da, db) <= phase) &&
-                camera.project(segments[i], segments[i + 1], segments[i + 2], w, h, a) &&
-                camera.project(segments[i + FLOATS], segments[i + FLOATS + 1], segments[i + FLOATS + 2], w, h, b)
-            ) {
-                val head = if (isChrome) 0f else smoothstep(phase - 0.05f, phase, maxOf(da, db))
-                val fog = ((a.depth + b.depth) * 0.5f).let { d -> (1f - (d - 2f) / 5f).coerceIn(0.12f, 1f) }
-                val hb = head * 0.9f
-                val r = lerp(segments[i + 3], segments[i + FLOATS + 3], 0.5f)
-                val g = lerp(segments[i + 4], segments[i + FLOATS + 4], 0.5f)
-                val bl = lerp(segments[i + 5], segments[i + FLOATS + 5], 0.5f)
-                val start = Offset(a.x, a.y)
-                val end = Offset(b.x, b.y)
-                if (palette.isDark) {
-                    drawDarkSegment(start, end, r, g, bl, fog, hb)
-                } else {
-                    drawLightSegment(start, end, r, g, bl, fog, hb, palette.head)
+        val halo = palette.backgroundColor()
+        // The grid first, then a backdrop-coloured halo under every revealed
+        // line, then the lines. A track heading due north (or east) lies
+        // exactly on the grid's centre line; without the halo the grid line
+        // drew over it on the light scene and tinted it on the dark one.
+        DrawPass.entries.forEach { pass ->
+            var i = 0
+            while (i + 2 * FLOATS <= segments.size) {
+                val da = segments[i + 6]
+                val db = segments[i + FLOATS + 6]
+                val isChrome = da < 0f && db < 0f
+                // Draw-on: hide a segment fully ahead of the playhead (chrome is always on).
+                if (isChrome == (pass == DrawPass.GRID) &&
+                    (isChrome || minOf(da, db) <= phase) &&
+                    camera.project(segments[i], segments[i + 1], segments[i + 2], w, h, a) &&
+                    camera.project(segments[i + FLOATS], segments[i + FLOATS + 1], segments[i + FLOATS + 2], w, h, b)
+                ) {
+                    val fog = ((a.depth + b.depth) * 0.5f).let { d -> (1f - (d - 2f) / 5f).coerceIn(0.12f, 1f) }
+                    val start = Offset(a.x, a.y)
+                    val end = Offset(b.x, b.y)
+                    if (pass == DrawPass.HALO) {
+                        drawLine(halo.copy(alpha = fog), start, end, strokeWidth = HALO_WIDTH, cap = StrokeCap.Round)
+                    } else {
+                        val head = if (isChrome) 0f else smoothstep(phase - 0.05f, phase, maxOf(da, db))
+                        val hb = head * 0.9f
+                        val r = lerp(segments[i + 3], segments[i + FLOATS + 3], 0.5f)
+                        val g = lerp(segments[i + 4], segments[i + FLOATS + 4], 0.5f)
+                        val bl = lerp(segments[i + 5], segments[i + FLOATS + 5], 0.5f)
+                        if (palette.isDark) {
+                            drawDarkSegment(start, end, r, g, bl, fog, hb)
+                        } else {
+                            drawLightSegment(start, end, r, g, bl, fog, hb, palette.head)
+                        }
+                    }
                 }
+                i += 2 * FLOATS
             }
-            i += 2 * FLOATS
         }
     }
 }
+
+// The fallback's three passes, in draw order: the always-on grid, the halo
+// that clears the grid under the track and curtain, and the track and curtain.
+private enum class DrawPass { GRID, HALO, LINES }
+
+// Wider than either scene's line core and the grid's, so the grid line under a
+// track that runs along it is hidden on both sides of the track.
+private const val HALO_WIDTH = 5f
 
 // Dark scene: a wide dim glow pass, then the thin bright core; both additive so
 // overlaps bloom. Butt cap on the core so shared joints don't double-brighten
