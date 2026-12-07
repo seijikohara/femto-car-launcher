@@ -67,6 +67,7 @@ import {
     type FollowOrientation,
     followMotion,
     followOrientation,
+    followPushMoves,
     LAYOUT_REFLOW_MS,
     linearEase,
     markerTransitionStep,
@@ -288,6 +289,9 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // hidden (detached) or not yet placed, when a new spot takes no glide
         // of its own (see spotMotion).
         spotShown: false,
+        // The camera the follow glide in flight aims at, kept while it runs
+        // (followPushMoves); null after a detach or a snap.
+        followAim: null as CameraPose | null,
         // The generation the map shows (the last applied, see moveCam). The
         // invariant that lets the blend (lens-blend.ts) keep only two
         // endpoints: every glide target that carries a lensGen carries
@@ -760,7 +764,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // and leave the map standing until the next fix. Its cadence glide
         // is linear, so the rest of it stays linear too.
         const inFlightMs = glide.remainingMs();
-        glide.to(
+        aimFollow(
             followPose(fix, orientationFor(fix.heading).mapBearing, state.spot),
             inFlightMs > lensMotion.durationMs
                 ? { durationMs: inFlightMs, easing: linearEase }
@@ -874,11 +878,20 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // Before the glide below reads the map back against it.
         state.spot = spot;
         state.spotShown = state.following;
+        const target = poseAt(spot);
         if (plan.motion === null) {
-            glide.jump(poseAt(spot));
-        } else {
-            glide.to(poseAt(spot), plan.motion);
+            state.followAim = null;
+            glide.jump(target);
+        } else if (followPushMoves(state.followAim, glide.remainingMs() > 0, target)) {
+            aimFollow(target, plan.motion);
         }
+    }
+
+    // Glide to the follow camera [target], remembered as the follow glide's
+    // aim (followPushMoves).
+    function aimFollow(target: CameraPose, motion: CameraMotion): void {
+        state.followAim = target;
+        glide.to(target, motion);
     }
 
     // The follow camera's pose for [fix]: the fix as the anchor under the
@@ -941,6 +954,8 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             // follow-up.
             setChevronStyle(markerEl, "display", "none");
             state.spotShown = false;
+            // The camera is the user's: no follow glide is left to keep.
+            state.followAim = null;
         }
     }
 

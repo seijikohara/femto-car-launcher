@@ -19,6 +19,7 @@ import {
     type FollowOrientation,
     followMotion,
     followOrientation,
+    followPushMoves,
     LAYOUT_REFLOW_MS,
     markerTransitionStep,
     ORIENTATION_FLIP_MOTION,
@@ -125,22 +126,6 @@ type CameraView = Required<
     Pick<FollowCameraOpts, "center" | "zoom" | "bearing" | "pitch" | "padding">
 >;
 
-// Whether two follow cameras are the same, value for value: a push that
-// changes any of them, however little, is a real move and eases as before.
-function sameCameraView(a: CameraView, b: CameraView): boolean {
-    return (
-        a.center[0] === b.center[0] &&
-        a.center[1] === b.center[1] &&
-        a.bearing === b.bearing &&
-        a.zoom === b.zoom &&
-        a.pitch === b.pitch &&
-        a.padding.top === b.padding.top &&
-        a.padding.bottom === b.padding.bottom &&
-        a.padding.left === b.padding.left &&
-        a.padding.right === b.padding.right
-    );
-}
-
 // The camera a shown overview returns to on its clear: the follow, or the
 // detached camera as the overview found it.
 type OverviewOrigin = { kind: "following" } | { kind: "detached"; camera: CameraView };
@@ -205,9 +190,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // ends the ease where the user leaves it.
         overviewReturning: null as { camera: CameraView; untilMs: number } | null,
         // The follow ease in flight, and when it lands: a push for the same
-        // camera leaves it running (sameCameraView). The host pushes every
-        // fix, a vehicle at rest on a route included, and a restart would
-        // re-aim the ease from wherever it is, on a new duration and curve.
+        // camera leaves it running (followPushMoves).
         followEase: null as { target: CameraView; untilMs: number } | null,
     };
 
@@ -537,9 +520,11 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
                 state.followEase = null;
                 map.jumpTo(target);
             } else if (
-                running === null ||
-                Date.now() >= running.untilMs ||
-                !sameCameraView(running.target, target)
+                followPushMoves(
+                    running?.target ?? null,
+                    running !== null && Date.now() < running.untilMs,
+                    target,
+                )
             ) {
                 easeFollow(target, motion);
             }

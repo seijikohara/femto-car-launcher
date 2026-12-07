@@ -545,6 +545,23 @@ function tickingClock(): () => void {
     return () => spy.mockRestore();
 }
 
+// The map's centre partway through a re-follow from a panned map, with or
+// without a push of the same camera after its first 200 ms, as the host sends
+// for a vehicle at rest on a route.
+async function midwayRefollow(repeat: boolean): Promise<{ lat: number; lng: number }> {
+    const page = await boot("RASTER", "RASTER");
+    push(page.win, FIX, 90);
+    page.run(50);
+    page.map.fire("dragstart");
+    page.map.center = { lat: 35.69, lng: 139.75 };
+    page.win.setFollow(true);
+    page.advance(0);
+    page.advance(200);
+    if (repeat) push(page.win, FIX, 90);
+    page.advance(200);
+    return { ...page.map.center };
+}
+
 beforeEach(() => {
     vi.useFakeTimers({
         toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
@@ -1106,6 +1123,10 @@ describe("the Google Maps page", () => {
         const jump = screenOf(page.map, before);
         const centre = screenOf(page.map, page.map.center);
         expect(Math.hypot(jump.x - centre.x, jump.y - centre.y)).toBeLessThan(1e-6);
+    });
+
+    it("keeps a re-follow on its course through a push of the same camera", async () => {
+        expect(await midwayRefollow(true)).toEqual(await midwayRefollow(false));
     });
 
     it("re-follows about the chevron as drawn after a layout change moved its spot while detached", async () => {
