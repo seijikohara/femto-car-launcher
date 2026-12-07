@@ -40,8 +40,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.composables.icons.lucide.Bluetooth
@@ -74,6 +78,7 @@ import io.github.seijikohara.femto.ui.common.RemoveBadge
 import io.github.seijikohara.femto.ui.common.ReorderDragState
 import io.github.seijikohara.femto.ui.common.UpdateBadge
 import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.common.rememberReorderInputs
 import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
@@ -81,6 +86,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
+import kotlin.math.roundToInt
 
 /**
  * The dock's data-driven layout: which nav buttons and status indicators show,
@@ -729,6 +735,17 @@ private fun DockNavEditStrip(
     val visible = remember(dockConfig.navOrder, dockConfig.navHidden) { dockConfig.visibleNav }
     val order = remember(visible) { visible.toMutableStateList() }
     val drag = remember { ReorderDragState<DockNavId>() }
+    val inputs =
+        rememberReorderInputs(
+            order = order,
+            keyOf = { it },
+            revertTo = visible,
+            onCommit = { ids: List<DockNavId> ->
+                onAction(
+                    HomeAction.SetDockNavOrder(mergeVisibleOrder(dockConfig.navOrder, dockConfig.navHidden, ids)),
+                )
+            },
+        )
     val stepPx = with(LocalDensity.current) { (DockEditTileSize + DockEditTileGap).toPx() }
     val removeLabel = stringResource(R.string.dock_hide)
     val tiles: @Composable () -> Unit = {
@@ -754,22 +771,7 @@ private fun DockNavEditStrip(
                             // already in edit mode, so a plain press-drag on a tile
                             // reorders — no second long-press. There is no scroll to
                             // compete with (the strip wraps its content).
-                            .reorderDrag(
-                                state = drag,
-                                key = id,
-                                order = order,
-                                keyOf = { it },
-                                stepPx = stepPx,
-                                vertical = vertical,
-                                revertTo = visible,
-                                onCommit = { ids ->
-                                    onAction(
-                                        HomeAction.SetDockNavOrder(
-                                            mergeVisibleOrder(dockConfig.navOrder, dockConfig.navHidden, ids),
-                                        ),
-                                    )
-                                },
-                            ),
+                            .reorderDrag(state = drag, key = id, inputs = inputs, stepPx = stepPx, vertical = vertical),
                 )
             }
         }
@@ -817,9 +819,10 @@ private fun DockNavEditTile(
     RemoveBadge(label = removeLabel, onClick = onHide, modifier = Modifier.align(Alignment.TopEnd))
 }
 
-// The edit-mode toolbar (Reset + Done) as a Popup anchored to the dock: above the
-// horizontal bar, beside the [vertical] rail, so it never widens the dock or
-// shifts the buttons. focusable=false so the drag / badges below keep receiving
+// The edit-mode toolbar (Reset + Done) as a Popup anchored to the dock, on the
+// map's side of it (DockToolbarPosition): above a bottom bar, below a top bar,
+// beside the [vertical] rail. So it never widens the dock, shifts the buttons or
+// covers a slot. focusable=false so the drag / badges below keep receiving
 // input; the back gesture also exits.
 @Composable
 private fun DockEditToolbarPopup(
@@ -827,21 +830,63 @@ private fun DockEditToolbarPopup(
     onReset: () -> Unit,
     onDone: () -> Unit,
 ) {
-    val offset =
-        with(LocalDensity.current) {
-            if (vertical) {
-                IntOffset(FemtoDimens.MinTouchTarget.roundToPx(), 0)
-            } else {
-                IntOffset(0, -(FemtoDimens.MinTouchTarget + 24.dp).roundToPx())
-            }
+    val density = LocalDensity.current
+    val position =
+        remember(density, vertical) {
+            DockToolbarPosition(vertical = vertical, gap = with(density) { DockToolbarGap.roundToPx() })
         }
-    Popup(
-        alignment = if (vertical) Alignment.CenterEnd else Alignment.TopCenter,
-        offset = offset,
-        properties = PopupProperties(focusable = false),
-    ) {
+    Popup(popupPositionProvider = position, properties = PopupProperties(focusable = false)) {
         DockEditToolbar(onReset = onReset, onDone = onDone)
     }
+}
+
+// The room between the dock and its edit toolbar, so the toolbar reads as the
+// dock's own.
+private val DockToolbarGap: Dp = 12.dp
+
+/**
+ * Place the dock's edit toolbar [gap] px off the dock's edge that faces the map: beside a [vertical] rail, centred on
+ * its height, and above or below a bar, centred on its width. The anchor is the dock, and the map lies toward the
+ * window's middle from a dock on any edge, which also holds in a right-to-left layout, where the start rail sits on
+ * the right.
+ */
+private class DockToolbarPosition(
+    private val vertical: Boolean,
+    private val gap: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset =
+        if (vertical) {
+            IntOffset(
+                x = mapSide(anchorBounds.left, anchorBounds.right, windowSize.width, popupContentSize.width),
+                y = centred(anchorBounds.top, anchorBounds.height, popupContentSize.height),
+            )
+        } else {
+            IntOffset(
+                x = centred(anchorBounds.left, anchorBounds.width, popupContentSize.width),
+                y = mapSide(anchorBounds.top, anchorBounds.bottom, windowSize.height, popupContentSize.height),
+            )
+        }
+
+    // Where the toolbar starts along the axis across the dock: past the dock's far edge when the dock sits in the
+    // window's first half, else before its near edge.
+    private fun mapSide(
+        dockStart: Int,
+        dockEnd: Int,
+        window: Int,
+        toolbar: Int,
+    ): Int = if (dockStart + dockEnd < window) dockEnd + gap else dockStart - gap - toolbar
+
+    // Where the toolbar starts along the dock, centred on it, rounded as Alignment centres.
+    private fun centred(
+        dockStart: Int,
+        dockLength: Int,
+        toolbar: Int,
+    ): Int = dockStart + ((dockLength - toolbar) / 2f).roundToInt()
 }
 
 // Floating edit-mode toolbar, shown as a Popup just outside the dock so it never

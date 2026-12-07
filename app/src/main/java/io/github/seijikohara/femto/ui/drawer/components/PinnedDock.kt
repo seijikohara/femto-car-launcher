@@ -33,6 +33,7 @@ import io.github.seijikohara.femto.ui.common.EditDoneButton
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.RemoveBadge
 import io.github.seijikohara.femto.ui.common.ReorderDragState
+import io.github.seijikohara.femto.ui.common.rememberReorderInputs
 import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.drawer.DrawerDimensions
 import io.github.seijikohara.femto.ui.drawer.dimensions
@@ -77,6 +78,7 @@ internal fun PinnedDock(
     val order = remember(apps) { apps.toMutableStateList() }
     var editing by remember { mutableStateOf(false) }
     val drag = remember { ReorderDragState<String>() }
+    val inputs = rememberReorderInputs(order = order, keyOf = { it.key }, revertTo = apps, onCommit = onReorder)
     val stepPx = with(LocalDensity.current) { (dimensions.tileWidth + FemtoDimens.GridGutter).toPx() }
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
@@ -116,12 +118,9 @@ internal fun PinnedDock(
                                 Modifier.reorderDrag(
                                     state = drag,
                                     key = key,
-                                    order = order,
-                                    keyOf = { it.key },
+                                    inputs = inputs,
                                     stepPx = stepPx,
                                     vertical = false,
-                                    revertTo = apps,
-                                    onCommit = onReorder,
                                 )
                             } else {
                                 Modifier

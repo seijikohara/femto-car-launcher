@@ -298,6 +298,32 @@ export function followMotion(push: FollowPush): CameraMotion | null {
     return { durationMs: easeDurationMs(push.sinceLastFixMs), easing: linearEase };
 }
 
+// Whether a follow push for the camera [target] starts a move, the one rule
+// both backends' follow machines keep a move in flight by. Not while a follow
+// move toward that very camera is in flight ([aimed], [inFlight]): the host
+// pushes every fix, a vehicle at rest on a route included, and a new move
+// would re-aim the one in flight from wherever it got to, on the push's own
+// duration and curve. A push that changes any value of the camera, however
+// little, is a real move and always starts one.
+export function followPushMoves<T extends object>(
+    aimed: T | null,
+    inFlight: boolean,
+    target: T,
+): boolean {
+    return !inFlight || aimed === null || !sameCameraValues(aimed, target);
+}
+
+// Two cameras value for value: numbers by ===, arrays and objects key by key.
+function sameCameraValues(a: unknown, b: unknown): boolean {
+    if (a === b) return true;
+    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+    const keys = Object.keys(a);
+    return (
+        keys.length === Object.keys(b).length &&
+        keys.every((key) => sameCameraValues(Reflect.get(a, key), Reflect.get(b, key)))
+    );
+}
+
 // The reflow motion for a camera move that must land with a chevron glide
 // still in flight: the time that glide has left ([reflowRemainingMs], from
 // MarkerTransition.remainingMs) on the reflow's own linear curve, or the
