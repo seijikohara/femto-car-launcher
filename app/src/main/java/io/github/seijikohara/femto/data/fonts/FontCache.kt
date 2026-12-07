@@ -22,6 +22,10 @@ internal sealed interface CachedFont {
     ) : CachedFont
 }
 
+// An empty file is missing, not present: a build that renamed a weight into place without syncing it first could
+// leave one behind after a power cut, and no typeface loads from it.
+private fun File.isUsableWeight(): Boolean = isFile && length() > 0
+
 /**
  * Disk cache for downloaded Google Fonts under `<filesDir>/google_fonts/`.
  *
@@ -48,7 +52,7 @@ internal class FontCache(
         if (variable.isFile) return CachedFont.Variable(variable)
         return markedWeightsOrNull(dir)
             ?.associateWith { weight -> staticFile(dir, weight) }
-            ?.takeIf { fileByWeight -> fileByWeight.values.all(File::isFile) }
+            ?.takeIf { fileByWeight -> fileByWeight.values.all { it.isUsableWeight() } }
             ?.let(CachedFont::Static)
     }
 
@@ -109,7 +113,7 @@ internal class FontCache(
                     val target = staticFile(dir, weight)
                     // A weight already here arrived whole through a rename, in a pass cut short
                     // before the family was complete; only the missing weights download.
-                    val present = withContext(ioDispatcher) { target.isFile }
+                    val present = withContext(ioDispatcher) { target.isUsableWeight() }
                     (weight to target).takeIf { present || api.downloadTo(url, target) }
                 }.toMap()
         if (files.size == plan.urlByWeight.size) withContext(ioDispatcher) { markComplete(dir, plan.urlByWeight.keys) }
@@ -141,8 +145,9 @@ internal class FontCache(
 
     private fun staticsOnDiskOrNull(dir: File): CachedFont.Static? =
         dir
-            .listFiles { file -> file.name.startsWith(STATIC_PREFIX) && file.name.endsWith(".ttf") }
-            .orEmpty()
+            .listFiles { file ->
+                file.name.startsWith(STATIC_PREFIX) && file.name.endsWith(".ttf") && file.isUsableWeight()
+            }.orEmpty()
             .mapNotNull { file ->
                 file.name
                     .removePrefix(STATIC_PREFIX)

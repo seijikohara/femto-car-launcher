@@ -184,6 +184,32 @@ class FontCacheTest {
         }
 
     @Test
+    fun `cached returns null for a marked static family with an empty weight file`() {
+        File(root, "roboto").mkdirs()
+        File(root, "roboto/w400.ttf").writeText("ttf")
+        File(root, "roboto/w700.ttf").writeText("")
+        File(root, "roboto/complete").writeText("400\n700")
+
+        assertNull(cache.cachedFontOrNull("Roboto"))
+    }
+
+    // An older build could rename a weight into place unsynced, and a power cut then leaves it empty.
+    @Test
+    fun `ensure downloads again a weight file left empty`() =
+        runTest {
+            File(root, "roboto").mkdirs()
+            File(root, "roboto/w400.ttf").writeText(FONT_BYTES)
+            File(root, "roboto/w700.ttf").writeText("")
+            server.dispatcher = staticRoutes()
+            val cache = cacheOn(StandardTestDispatcher(testScheduler))
+
+            cache.ensure("Roboto")
+
+            assertEquals(listOf(MANIFEST_PATH, "/bold.ttf"), server.requestPaths())
+            assertEquals(FONT_BYTES, File(root, "roboto/w700.ttf").readText())
+        }
+
+    @Test
     fun `evictExcept keeps the retained family and drops the rest`() {
         File(root, "roboto").mkdirs()
         File(root, "roboto/variable.ttf").writeText("ttf")
