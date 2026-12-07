@@ -14,6 +14,7 @@ import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.hasFineLocationPermission
 import io.github.seijikohara.femto.data.location.hasLocationPermission
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /**
@@ -25,7 +26,16 @@ import kotlinx.coroutines.launch
 internal class BackgroundRangingController(
     private val activity: ComponentActivity,
     private val permissionsLauncher: ActivityResultLauncher<Array<String>>,
+    // The persisted opt-in. A function, so the location pipeline is built once
+    // the Activity starts rather than in onCreate; tests pass their own flow.
+    private val enabledFlow: () -> Flow<Boolean> = { LocationGraph.get(activity).backgroundRangingEnabled },
 ) {
+    // The opt-in as the collection last saw it, or null before the first
+    // value. Kept outside repeatOnLifecycle: the collection restarts at every
+    // return to the foreground, and its first value there is no change the
+    // user made, so only an off-to-on change counts as turning it on.
+    private var lastEnabled: Boolean? = null
+
     /**
      * Start or stop the background-ranging foreground service to track the
      * persisted opt-in toggle. The collection runs only in the STARTED state, so
@@ -34,18 +44,21 @@ internal class BackgroundRangingController(
      * collection pauses without stopping a running service, which is the point —
      * the trip keeps accruing behind a navigation app. Returning to the
      * foreground re-asserts the toggle, restarting tracking after any
-     * out-of-process stop.
+     * out-of-process stop. The notification grant is asked for only when the
+     * user turns the toggle on, never at a start or a return.
      */
     fun observeBackgroundRanging() {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                LocationGraph.get(activity).backgroundRangingEnabled.collect { enabled ->
+                enabledFlow().collect { enabled ->
+                    val turnedOn = enabled && lastEnabled == false
+                    lastEnabled = enabled
                     // A location-typed foreground service throws on Android 14+ if
                     // started without a location grant, so gate on it. The toggle
                     // then takes effect on the next foreground once the user grants
                     // location, rather than crashing the launcher here.
                     if (enabled && activity.hasLocationPermission()) {
-                        ensurePostNotificationsPermission()
+                        if (turnedOn) ensurePostNotificationsPermission()
                         startBackgroundRanging()
                     } else if (!enabled) {
                         TripTrackingService.stop(activity)
