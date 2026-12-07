@@ -32,14 +32,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-private const val RAIL_TAG = "rail"
+private const val DOCK_TAG = "dock"
 
 /**
- * The side rail's edit toolbar (Reset, Done) opens beside the rail on the map's side, for a rail on either edge: it
- * covers none of the rail, and so none of its slots. The toolbar is a popup, its own window, so both are compared on
- * the screen.
+ * The dock's edit toolbar (Reset, Done) opens on the map's side of the dock, for a dock on every edge: beside a rail
+ * and below a top bar it covers none of the dock, and so none of its slots, and above a bottom bar it keeps its place,
+ * centred over the bar. The toolbar is a popup, its own window, so both are compared on the screen.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
@@ -54,12 +56,32 @@ class DockEditToolbarPlacementTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun the_toolbar_beside_a_left_rail_covers_none_of_its_slots() = assertToolbarClearsRail(DockPosition.LEFT)
+    fun the_toolbar_beside_a_left_rail_covers_none_of_its_slots() = assertToolbarClearsDock(DockPosition.LEFT)
 
     @Test
-    fun the_toolbar_beside_a_right_rail_covers_none_of_its_slots() = assertToolbarClearsRail(DockPosition.RIGHT)
+    fun the_toolbar_beside_a_right_rail_covers_none_of_its_slots() = assertToolbarClearsDock(DockPosition.RIGHT)
 
-    private fun assertToolbarClearsRail(position: DockPosition) {
+    @Test
+    fun the_toolbar_below_a_top_bar_covers_none_of_its_slots() = assertToolbarClearsDock(DockPosition.TOP)
+
+    @Test
+    fun the_toolbar_of_a_bottom_bar_stays_centred_above_it() {
+        val (toolbar, bar) = toolbarAndDock(DockPosition.BOTTOM)
+        assertTrue(
+            toolbar.bottom <= bar.top && abs(toolbar.center.x - bar.center.x) <= 1f,
+            "the toolbar $toolbar is not centred above the bar $bar",
+        )
+    }
+
+    private fun assertToolbarClearsDock(position: DockPosition) {
+        val (toolbar, dock) = toolbarAndDock(position)
+        assertFalse(toolbar.overlaps(dock), "the toolbar $toolbar covers the dock $dock")
+    }
+
+    // The toolbar and the dock on the screen, once a long press has opened edit mode on a dock at [position], placed
+    // on its edge as DashboardScaffold places it.
+    private fun toolbarAndDock(position: DockPosition): Pair<Rect, Rect> {
+        val rail = position == DockPosition.LEFT || position == DockPosition.RIGHT
         rule.setContent {
             FemtoTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -70,9 +92,9 @@ class DockEditToolbarPlacementTest {
                         modifier =
                             Modifier
                                 .align(dockAlignment(position))
-                                .fillMaxHeight()
+                                .then(if (rail) Modifier.fillMaxHeight() else Modifier)
                                 .padding(dockFloatPadding(position, FemtoDimens.ScreenPadding))
-                                .testTag(RAIL_TAG),
+                                .testTag(DOCK_TAG),
                     )
                 }
             }
@@ -90,8 +112,8 @@ class DockEditToolbarPlacementTest {
                 .onNode(isRoot() and hasAnyDescendant(hasText(context.getString(R.string.settings_reset_dock))))
                 .fetchSemanticsNode()
                 .screenBounds()
-        val rail = rule.onNodeWithTag(RAIL_TAG).fetchSemanticsNode().screenBounds()
-        assertFalse(toolbar.overlaps(rail), "the toolbar $toolbar covers the rail $rail")
+        val dock = rule.onNodeWithTag(DOCK_TAG).fetchSemanticsNode().screenBounds()
+        return toolbar to dock
     }
 }
 

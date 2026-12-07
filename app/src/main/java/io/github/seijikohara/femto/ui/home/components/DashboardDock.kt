@@ -86,6 +86,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
+import kotlin.math.roundToInt
 
 /**
  * The dock's data-driven layout: which nav buttons and status indicators show,
@@ -818,9 +819,9 @@ private fun DockNavEditTile(
     RemoveBadge(label = removeLabel, onClick = onHide, modifier = Modifier.align(Alignment.TopEnd))
 }
 
-// The edit-mode toolbar (Reset + Done) as a Popup anchored to the dock: above the
-// horizontal bar, beside the [vertical] rail on the map's side
-// (RailToolbarPosition), so it never widens the dock, shifts the buttons or
+// The edit-mode toolbar (Reset + Done) as a Popup anchored to the dock, on the
+// map's side of it (DockToolbarPosition): above a bottom bar, below a top bar,
+// beside the [vertical] rail. So it never widens the dock, shifts the buttons or
 // covers a slot. focusable=false so the drag / badges below keep receiving
 // input; the back gesture also exits.
 @Composable
@@ -830,31 +831,27 @@ private fun DockEditToolbarPopup(
     onDone: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val properties = PopupProperties(focusable = false)
-    val toolbar: @Composable () -> Unit = { DockEditToolbar(onReset = onReset, onDone = onDone) }
-    if (vertical) {
-        val railPosition = remember(density) { RailToolbarPosition(gap = with(density) { RailToolbarGap.roundToPx() }) }
-        Popup(popupPositionProvider = railPosition, properties = properties, content = toolbar)
-    } else {
-        Popup(
-            alignment = Alignment.TopCenter,
-            offset = IntOffset(0, -with(density) { (FemtoDimens.MinTouchTarget + 24.dp).roundToPx() }),
-            properties = properties,
-            content = toolbar,
-        )
+    val position =
+        remember(density, vertical) {
+            DockToolbarPosition(vertical = vertical, gap = with(density) { DockToolbarGap.roundToPx() })
+        }
+    Popup(popupPositionProvider = position, properties = PopupProperties(focusable = false)) {
+        DockEditToolbar(onReset = onReset, onDone = onDone)
     }
 }
 
-// The room between the rail and its edit toolbar: about what the bar's toolbar
-// keeps above the bar, so the toolbar reads as the rail's own.
-private val RailToolbarGap: Dp = 12.dp
+// The room between the dock and its edit toolbar, so the toolbar reads as the
+// dock's own.
+private val DockToolbarGap: Dp = 12.dp
 
 /**
- * Place the rail's edit toolbar [gap] px off the rail's outer edge on the map's side, centred on the rail's height.
- * The anchor is the rail, and the map lies toward the window's middle from a rail on either edge, which also holds in a
- * right-to-left layout, where the start rail sits on the right.
+ * Place the dock's edit toolbar [gap] px off the dock's edge that faces the map: beside a [vertical] rail, centred on
+ * its height, and above or below a bar, centred on its width. The anchor is the dock, and the map lies toward the
+ * window's middle from a dock on any edge, which also holds in a right-to-left layout, where the start rail sits on
+ * the right.
  */
-private class RailToolbarPosition(
+private class DockToolbarPosition(
+    private val vertical: Boolean,
     private val gap: Int,
 ) : PopupPositionProvider {
     override fun calculatePosition(
@@ -863,15 +860,33 @@ private class RailToolbarPosition(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset =
-        IntOffset(
-            x =
-                if (anchorBounds.center.x < windowSize.width / 2) {
-                    anchorBounds.right + gap
-                } else {
-                    anchorBounds.left - gap - popupContentSize.width
-                },
-            y = anchorBounds.center.y - popupContentSize.height / 2,
-        )
+        if (vertical) {
+            IntOffset(
+                x = mapSide(anchorBounds.left, anchorBounds.right, windowSize.width, popupContentSize.width),
+                y = centred(anchorBounds.top, anchorBounds.height, popupContentSize.height),
+            )
+        } else {
+            IntOffset(
+                x = centred(anchorBounds.left, anchorBounds.width, popupContentSize.width),
+                y = mapSide(anchorBounds.top, anchorBounds.bottom, windowSize.height, popupContentSize.height),
+            )
+        }
+
+    // Where the toolbar starts along the axis across the dock: past the dock's far edge when the dock sits in the
+    // window's first half, else before its near edge.
+    private fun mapSide(
+        dockStart: Int,
+        dockEnd: Int,
+        window: Int,
+        toolbar: Int,
+    ): Int = if (dockStart + dockEnd < window) dockEnd + gap else dockStart - gap - toolbar
+
+    // Where the toolbar starts along the dock, centred on it, rounded as Alignment centres.
+    private fun centred(
+        dockStart: Int,
+        dockLength: Int,
+        toolbar: Int,
+    ): Int = dockStart + ((dockLength - toolbar) / 2f).roundToInt()
 }
 
 // Floating edit-mode toolbar, shown as a Popup just outside the dock so it never
