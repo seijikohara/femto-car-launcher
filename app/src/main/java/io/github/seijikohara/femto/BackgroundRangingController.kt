@@ -22,6 +22,12 @@ import kotlinx.coroutines.launch
  * with the background-ranging setting, and ask for the notification grant its
  * ongoing notification needs. [permissionsLauncher] is the Activity's own
  * launcher, registered before the Activity starts, as the platform requires.
+ *
+ * The notification grant is asked for at most once per process ([askLatch]),
+ * when the setting is on, location is granted and the notification grant is
+ * missing; turning the setting off re-arms one ask for the next opt-in. The
+ * latch outlives the Activity because the location grant lands on a fresh one:
+ * the launcher asks for location only in onCreate, and a rotation recreates it.
  */
 internal class BackgroundRangingController(
     private val activity: ComponentActivity,
@@ -29,19 +35,9 @@ internal class BackgroundRangingController(
     // The persisted opt-in. A function, so the location pipeline is built once
     // the Activity starts rather than in onCreate; tests pass their own flow.
     private val enabledFlow: () -> Flow<Boolean> = { LocationGraph.get(activity).backgroundRangingEnabled },
+    // Whether this process has asked already; tests pass their own.
+    private val askLatch: NotificationAskLatch = NotificationAskLatch.processWide,
 ) {
-    // The opt-in as the collection last saw it, or null before the first
-    // value. Kept outside repeatOnLifecycle: the collection restarts at every
-    // return to the foreground, and its first value there is no change the
-    // user made, so only an off-to-on change counts as turning it on.
-    private var lastEnabled: Boolean? = null
-
-    // Whether turning the toggle on still owes the notification-grant request.
-    // The request waits for the location grant the service needs, so a toggle
-    // turned on without it asks once location is granted, at a later start.
-    // Kept outside repeatOnLifecycle with lastEnabled, for the same reason.
-    private var askPending = false
-
     /**
      * Start or stop the background-ranging foreground service to track the
      * persisted opt-in toggle. The collection runs only in the STARTED state, so
@@ -50,28 +46,21 @@ internal class BackgroundRangingController(
      * collection pauses without stopping a running service, which is the point —
      * the trip keeps accruing behind a navigation app. Returning to the
      * foreground re-asserts the toggle, restarting tracking after any
-     * out-of-process stop. The notification grant is asked for once per turn
-     * of the toggle to on, as soon as location is granted too; never for a
-     * start or a return alone.
+     * out-of-process stop.
      */
     fun observeBackgroundRanging() {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 enabledFlow().collect { enabled ->
-                    if (enabled && lastEnabled == false) askPending = true
-                    if (!enabled) askPending = false
-                    lastEnabled = enabled
                     // A location-typed foreground service throws on Android 14+ if
                     // started without a location grant, so gate on it. The toggle
                     // then takes effect on the next foreground once the user grants
                     // location, rather than crashing the launcher here.
                     if (enabled && activity.hasLocationPermission()) {
-                        if (askPending) {
-                            askPending = false
-                            ensurePostNotificationsPermission()
-                        }
+                        ensurePostNotificationsPermission()
                         startBackgroundRanging()
                     } else if (!enabled) {
+                        askLatch.rearm()
                         TripTrackingService.stop(activity)
                     }
                 }
@@ -88,13 +77,35 @@ internal class BackgroundRangingController(
     }
 
     // The foreground service runs without it, but the ongoing trip notification
-    // only shows once granted. Request at the opt-in point, never at startup.
+    // only shows once granted. Asked once per process, not at every start and
+    // return. A cold start may ask once more while the grant is still missing;
+    // after a second denial Android itself answers without the dialog.
     // POST_NOTIFICATIONS is a runtime grant at the minSdk-33 floor, so no
     // SDK_INT guard is needed.
     private fun ensurePostNotificationsPermission() {
-        if (!activity.hasPostNotificationsPermission()) {
+        if (!activity.hasPostNotificationsPermission() && askLatch.claim()) {
             permissionsLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
         }
+    }
+}
+
+/**
+ * Whether the trip notification grant has been asked for: [claim] answers true once, then false until [rearm]. Main
+ * thread only. [processWide] is the launcher's one instance, so the answer outlives each Activity.
+ */
+internal class NotificationAskLatch {
+    private var asked = false
+
+    /** Return true, and count the ask as made, unless one was made since the last [rearm]. */
+    fun claim(): Boolean = !asked.also { asked = true }
+
+    /** Allow one more ask: the user turned the setting off, so a later turn on is a fresh opt-in. */
+    fun rearm() {
+        asked = false
+    }
+
+    companion object {
+        val processWide = NotificationAskLatch()
     }
 }
 
