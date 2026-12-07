@@ -77,8 +77,8 @@ internal class LocationRepository(
     // seeded, though, one null is emitted deliberately: it is the cold-start "no fix yet"
     // signal. HomeViewModel combines nine sources and emits only once every one has spoken,
     // so a location source that stays silent until the first live fix starves the whole
-    // dashboard into its Initial state — no cards, music stuck on the connect CTA, map
-    // unavailable (reproduced on-device against 6cc0bf71).
+    // dashboard into its Initial state — no cards, a bare music card and a blank map that
+    // never learn their real state (reproduced on-device against 6cc0bf71).
     private fun rawLocationFlow(settings: LocationSettings): Flow<Location?> =
         callbackFlow {
             // Callers subscribe without a grant check, so the flow holds its own. The check
