@@ -272,10 +272,10 @@ internal fun routeCardSpeedTop(
     markerMiddle: Dp,
     chevronReach: Dp,
     gap: Dp,
-): Dp {
-    val chevronTop = minOf(speedTop - MarkerOverlayClearance, markerMiddle) - chevronReach
-    return minOf(speedTop, chevronTop + gap)
-}
+): Dp =
+    (minOf(speedTop - MarkerOverlayClearance, markerMiddle) - chevronReach).let { chevronTop ->
+        minOf(speedTop, chevronTop + gap)
+    }
 
 // The stretch of the overlay box's height, from its top, that the map control column
 // centres in. Over portrait's bottom card band, the full height would centre the column
