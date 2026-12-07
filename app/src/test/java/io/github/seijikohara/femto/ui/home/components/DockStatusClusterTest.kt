@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.system.SystemStatus
+import io.github.seijikohara.femto.data.system.SystemStatusRepository
 import io.github.seijikohara.femto.testfixtures.RequestedWindowSizeRule
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
 import io.github.seijikohara.femto.testfixtures.stringRes
@@ -73,6 +74,18 @@ class DockStatusClusterTest {
         rule
             .onNodeWithContentDescription(stringRes(R.string.status_battery_level_charging, 40))
             .assertIsDisplayed()
+    }
+
+    // The lit state follows the radio's signal, so with mobile data off and
+    // signal present the label read "Mobile data connected".
+    @Test
+    fun cellular_signal_without_a_data_network_does_not_read_connected() {
+        setCluster(fakeSystemStatus(cellularConnected = false, cellularSignalLevel = 3), DockStatusId.CELLULAR)
+        rule
+            .onNodeWithContentDescription(
+                stringRes(R.string.status_cellular_signal, 3, SystemStatusRepository.MAX_SIGNAL_LEVEL),
+            ).assertIsDisplayed()
+        rule.onNodeWithContentDescription(stringRes(R.string.status_cellular_connected)).assertDoesNotExist()
     }
 
     private fun setCluster(

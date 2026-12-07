@@ -518,9 +518,9 @@ internal class SystemStatusRepository(
     internal companion object {
         // Top index of the shared 0..4 graduated signal range used by both the
         // Wi-Fi level and the cellular SignalStrength.level (which already reports
-        // 0 (NONE) .. 4 (GREAT)). The DashboardDock icon ramp keys off the same
-        // range.
-        private const val MAX_SIGNAL_LEVEL = 4
+        // 0 (NONE) .. 4 (GREAT)). The DashboardDock icon ramp and the cellular
+        // indicator's spoken level key off the same range.
+        const val MAX_SIGNAL_LEVEL = 4
 
         // Bounds of the linear RSSI→level window used by wifiLevelFrom; the same
         // -100..-55 dBm range the platform's legacy

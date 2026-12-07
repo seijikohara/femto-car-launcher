@@ -46,6 +46,7 @@ import com.composables.icons.lucide.WifiZero
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.system.SystemStatus
+import io.github.seijikohara.femto.data.system.SystemStatusRepository
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -189,10 +190,7 @@ private fun StatusIndicator(
                     // withheld / no reading yet) degrades to the binary connected icon.
                     icon = level?.let { cellularIconForLevel(it) } ?: Lucide.Signal,
                     active = active,
-                    description =
-                        stringResource(
-                            if (active) R.string.status_cellular_connected else R.string.status_cellular_disconnected,
-                        ),
+                    description = cellularDescription(active = active, connected = connected, level = level),
                 )
             }
         }
@@ -386,6 +384,29 @@ private fun BatteryIndicator(
         )
     }
 }
+
+// The cellular indicator's spoken label. The icon lights on signal alone, but
+// "connected" also needs a validated cellular data network: with mobile data off
+// the radio still has signal, so the label then reads the signal level only.
+@Composable
+private fun cellularDescription(
+    active: Boolean,
+    connected: Boolean,
+    level: Int?,
+): String =
+    when {
+        active && connected -> {
+            stringResource(R.string.status_cellular_connected)
+        }
+
+        active && level != null -> {
+            stringResource(R.string.status_cellular_signal, level, SystemStatusRepository.MAX_SIGNAL_LEVEL)
+        }
+
+        else -> {
+            stringResource(R.string.status_cellular_disconnected)
+        }
+    }
 
 // The battery indicator's spoken label: the percent the caption shows, plus the
 // charging state the bolt glyph shows.
