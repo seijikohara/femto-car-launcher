@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest in stateFlow.
+
 package io.github.seijikohara.femto.data.music
 
 import android.content.Context
@@ -16,10 +18,13 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.github.seijikohara.femto.R
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -158,9 +163,22 @@ internal class MusicSessionRepository(
     }
 
     fun stateFlow(): Flow<MusicCardState> =
-        combine(permissionFlow(), activeControllersFlow()) { hasPermission, controllers ->
-            if (hasPermission) controllers.toReading() else SessionsReading(hasPermission = false)
-        }.flowOn(Dispatchers.Main.immediate)
+        permissionFlow()
+            // The setting lists every app's listener, so it also changes when
+            // another app's access does; only a change of the launcher's own
+            // grant may restart the session watch below.
+            .distinctUntilChanged()
+            // A grant starts a fresh session watch: the platform refuses the
+            // enumeration and the listener registration without access, and
+            // nothing would repeat them in a watch started before the grant.
+            // Without access no session is inspected.
+            .flatMapLatest { hasPermission ->
+                if (hasPermission) {
+                    activeControllersFlow().map { controllers -> controllers.toReading() }
+                } else {
+                    flowOf(SessionsReading(hasPermission = false))
+                }
+            }.flowOn(Dispatchers.Main.immediate)
             // Off Main from here: the last played track's store read and write,
             // its PackageManager lookups, and the icon decode are too heavy for
             // the frame thread. The session logic stays on Main (where
@@ -315,7 +333,7 @@ internal class MusicSessionRepository(
         /**
          * Re-read the priority-ordered session list and reconcile the watch set
          * against it. A failed enumeration — typically a SecurityException
-         * before the notification-listener grant — is logged so a silent "no
+         * when the notification-listener grant is missing — is logged so a silent "no
          * music" card stays diagnosable, and re-emits the sessions already
          * watched, which on the first pass is the empty list the card reads as
          * "nothing playing".

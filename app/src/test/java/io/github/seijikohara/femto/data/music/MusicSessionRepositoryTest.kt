@@ -10,6 +10,7 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FakeLastPlayedStore
+import io.github.seijikohara.femto.testfixtures.ListenerGatedMediaSessionManager
 import io.github.seijikohara.femto.testfixtures.ThrowingSessionTrace
 import io.github.seijikohara.femto.testfixtures.addFakeSession
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedKeeper
@@ -19,6 +20,7 @@ import io.github.seijikohara.femto.testfixtures.fakeSessionTrace
 import io.github.seijikohara.femto.testfixtures.grantNotificationListenerAccess
 import io.github.seijikohara.femto.testfixtures.pushMetadata
 import io.github.seijikohara.femto.testfixtures.pushPlaybackState
+import io.github.seijikohara.femto.testfixtures.revokeNotificationListenerAccess
 import io.github.seijikohara.femto.testfixtures.startPlaying
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -28,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowMediaSessionManager
@@ -75,6 +78,26 @@ class MusicSessionRepositoryTest {
                 resumed.startPlaying()
 
                 assertEquals(RESUMED_PACKAGE, playingPackage(awaitItem()))
+            }
+        }
+
+    @Test
+    @Config(shadows = [ListenerGatedMediaSessionManager::class])
+    fun `a grant while the card is collected brings up the session already playing`() =
+        runTest {
+            // The user grants access from a shortcut while the dashboard stays
+            // collected, so nothing restarts the collection: the watch started
+            // before the grant was refused its enumeration and its listener.
+            revokeNotificationListenerAccess(application)
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertEquals(MusicCardState.NeedsPermission, awaitItem())
+
+                grantNotificationListenerAccess(application)
+
+                assertEquals(PLAYING_PACKAGE, playingPackage(awaitItem()))
+                cancelAndIgnoreRemainingEvents()
             }
         }
 
