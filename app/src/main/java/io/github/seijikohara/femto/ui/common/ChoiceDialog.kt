@@ -34,6 +34,7 @@ internal fun <T> ChoiceDialog(
     onDismissRequest = onDismiss,
     title = { Text(text = title) },
     text = {
+        DialogFullscreenEffect()
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
             options.forEach { (value, label) ->
                 Row(

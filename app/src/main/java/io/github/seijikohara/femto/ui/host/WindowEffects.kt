@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import io.github.seijikohara.femto.data.display.FullscreenSetting
 import io.github.seijikohara.femto.data.display.OrientationSetting
+import io.github.seijikohara.femto.ui.common.FullscreenHost
 import io.github.seijikohara.femto.ui.common.applyFullscreen
 
 /**
@@ -74,9 +75,14 @@ internal fun SystemWindowEffects(
 
 // Hide or show both the status and navigation bars per the fullscreen choice.
 // ON uses the transient-swipe behaviour so the bars reappear on a swipe and
-// auto-hide again, matching an immersive-sticky launcher experience.
-private fun Activity.applyFullscreen(setting: FullscreenSetting) =
-    WindowCompat.getInsetsController(window, window.decorView).applyFullscreen(setting == FullscreenSetting.ON)
+// auto-hide again, matching an immersive-sticky launcher experience. The
+// applied choice is also recorded on the host, which the dialogs it hosts
+// follow (DialogFullscreenEffect), so the applied value has this one home.
+private fun Activity.applyFullscreen(setting: FullscreenSetting) {
+    val on = setting == FullscreenSetting.ON
+    WindowCompat.getInsetsController(window, window.decorView).applyFullscreen(on)
+    (this as? FullscreenHost)?.fullscreen = on
+}
 
 // Dark or light icons in the status / navigation bars, driven from the theme
 // the app actually composed.

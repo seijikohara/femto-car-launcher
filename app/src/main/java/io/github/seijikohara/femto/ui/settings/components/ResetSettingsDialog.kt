@@ -35,6 +35,7 @@ import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.SettingsSectionId
 import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.DialogFullscreenEffect
 import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
@@ -125,6 +126,7 @@ internal fun ResetSettingsDialog(
         modifier = modifier,
         title = { Text(text = stringResource(R.string.settings_reset_dialog_title)) },
         text = {
+            DialogFullscreenEffect()
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f, fill = false)) {
                     ScrollEdgeDivider(scroll = scroll, forward = false)
