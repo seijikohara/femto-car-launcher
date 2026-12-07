@@ -25,8 +25,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The dashboard shell: the panel visibility flags drop the info pane while the map and the dock stay, and a card's
- * panel opens from the card and collapses back to it. `LocationReading.NoFix` keeps the map on its static fallback, as in
- * [PanelDismissTest].
+ * panel opens from the card and collapses back to it. `LocationReading.NoPermission` keeps the map on its static
+ * fallback, as in [PanelDismissTest].
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -37,7 +37,7 @@ class DashboardScaffoldTest {
 
     private val uiState =
         HomeUiState.Initial.copy(
-            locationReading = LocationReading.NoFix,
+            locationReading = LocationReading.NoPermission,
             weather = fakeWeatherSnapshot(),
             musicState = MusicCardState.Playing(fakeNowPlaying()),
         )
@@ -71,6 +71,29 @@ class DashboardScaffoldTest {
         rule.onNodeWithText(stringRes(R.string.map_unavailable)).assertDoesNotExist()
         rule.onNodeWithText(stringRes(R.string.map_permission_cta)).assertDoesNotExist()
         rule.onNodeWithText(stringRes(R.string.music_connect_cta)).assertDoesNotExist()
+    }
+
+    // After a head-unit reboot the first fix can take minutes; the map must not
+    // ask for a grant the user gave.
+    @Test
+    fun a_granted_location_without_a_fix_shows_no_grant_prompt() {
+        rule.setContent {
+            FemtoTheme {
+                TestDashboard(uiState = uiState.copy(locationReading = LocationReading.Searching))
+            }
+        }
+        rule.onNodeWithText(stringRes(R.string.map_waiting_for_fix)).assertIsDisplayed()
+        rule.onNodeWithText(stringRes(R.string.map_permission_cta)).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_missing_location_grant_shows_the_grant_prompt() {
+        rule.setContent {
+            FemtoTheme {
+                TestDashboard(uiState = uiState.copy(locationReading = LocationReading.NoPermission))
+            }
+        }
+        rule.onNodeWithText(stringRes(R.string.map_permission_cta)).assertIsDisplayed()
     }
 
     @Test

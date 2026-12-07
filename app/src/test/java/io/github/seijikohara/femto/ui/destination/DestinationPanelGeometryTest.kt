@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
  * geometry, and the panel's controls stay reachable at the automotive touch
  * floor from the 800x480 floor to the tall car portrait. The dashboard renders
  * in a box of the geometry's size inside a window large enough for the
- * biggest one, so one sandbox serves every parameter; `LocationReading.NoFix` keeps
+ * biggest one, so one sandbox serves every parameter; `LocationReading.NoPermission` keeps
  * the map on its static fallback (as in PanelDismissTest).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -55,7 +55,7 @@ internal class DestinationPanelGeometryTest(
                 Box(modifier = Modifier.requiredSize(geometry.widthDp.dp, geometry.heightDp.dp)) {
                     TestDashboard(
                         modifier = Modifier,
-                        uiState = DashboardFixtures.state.copy(locationReading = LocationReading.NoFix),
+                        uiState = DashboardFixtures.state.copy(locationReading = LocationReading.NoPermission),
                         onAction = { actions += it },
                         clock = DashboardFixtures.fixedClock,
                     )

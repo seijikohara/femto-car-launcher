@@ -68,16 +68,28 @@ internal sealed interface LocationReading {
     /** Not known yet: the location source has not spoken since the dashboard started. */
     data object Pending : LocationReading
 
-    /** The location source spoke without a fix: no location grant, or no fix has arrived yet. */
-    data object NoFix : LocationReading
+    /** The location source spoke without a fix, and location is not granted. */
+    data object NoPermission : LocationReading
+
+    /**
+     * The location source spoke without a fix, though location is granted: no fix has arrived yet, as after a
+     * head-unit reboot that left no last known position.
+     */
+    data object Searching : LocationReading
 
     data class Fix(
         val location: Location,
     ) : LocationReading
 }
 
-/** Return the reading of what the location source sent: the fix, or [LocationReading.NoFix] for null. */
-internal fun Location?.toLocationReading(): LocationReading = this?.let(LocationReading::Fix) ?: LocationReading.NoFix
+/**
+ * Return the reading of what the location source sent: the fix, or for null [LocationReading.Searching] when
+ * [locationGranted] and [LocationReading.NoPermission] otherwise. The source sends null for both, so the grant is read
+ * here, and only for null: a fix needs no check.
+ */
+internal fun Location?.toLocationReading(locationGranted: () -> Boolean): LocationReading =
+    this?.let(LocationReading::Fix)
+        ?: if (locationGranted()) LocationReading.Searching else LocationReading.NoPermission
 
 /**
  * The active route as the dashboard shows it: its [line] in travel order, what is left of it from the last fix, and

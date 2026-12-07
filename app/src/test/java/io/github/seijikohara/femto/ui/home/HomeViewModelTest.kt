@@ -4,6 +4,7 @@ package io.github.seijikohara.femto.ui.home
 
 import android.content.ComponentName
 import android.content.Intent
+import android.location.Location
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.music.MusicCommand
@@ -25,10 +26,12 @@ import io.github.seijikohara.femto.testfixtures.homeViewModel
 import io.github.seijikohara.femto.testfixtures.stubViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -150,6 +153,28 @@ class HomeViewModelTest {
                 viewModel.uiState.value.let { it.locationReading to it.musicState },
             )
         }
+
+    // The location source sends no fix both without the grant and before the
+    // first fix; only the first may show the map's grant prompt.
+    @Test
+    fun `no fix with location granted is searching, not a missing grant`() =
+        runTest {
+            assertEquals(
+                listOf(LocationReading.Searching, LocationReading.NoPermission),
+                listOf(true, false).map { granted -> settledLocation(flowOf(null), granted) },
+            )
+        }
+
+    // The location reading the dashboard settles on for [locationFlow], with location [granted] or not.
+    private fun TestScope.settledLocation(
+        locationFlow: Flow<Location?>,
+        granted: Boolean,
+    ): LocationReading {
+        val viewModel = homeViewModel(locationFlow = locationFlow, locationGranted = { granted })
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        return viewModel.uiState.value.locationReading
+    }
 
     @Test
     fun `a throwing source degrades only its own slot and never crashes the combine`() =

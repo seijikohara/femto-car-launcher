@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
  * body never does. Pins the TripPanel regression where the flyover's
  * surface-less root let body taps fall through to the catcher and close the
  * panel. Same Robolectric harness as [DashboardScreenshotTest]:
- * `LocationReading.NoFix` keeps the map on its static fallback.
+ * `LocationReading.NoPermission` keeps the map on its static fallback.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,7 +48,7 @@ class PanelDismissTest {
         setContent {
             FemtoTheme {
                 TestDashboard(
-                    uiState = DashboardFixtures.state.copy(locationReading = LocationReading.NoFix),
+                    uiState = DashboardFixtures.state.copy(locationReading = LocationReading.NoPermission),
                 )
             }
         }
