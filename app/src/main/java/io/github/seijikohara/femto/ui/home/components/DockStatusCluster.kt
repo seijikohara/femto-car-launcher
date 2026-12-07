@@ -372,7 +372,7 @@ private fun BatteryIndicator(
     ) {
         FemtoIcon(
             imageVector = batteryIconForLevel(percent = pct, charging = isCharging),
-            contentDescription = stringResource(R.string.status_battery),
+            contentDescription = batteryDescription(percent = pct, charging = isCharging),
             tint = if (isCharging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(StatusIconSize),
         )
@@ -386,3 +386,17 @@ private fun BatteryIndicator(
         )
     }
 }
+
+// The battery indicator's spoken label: the percent the caption shows, plus the
+// charging state the bolt glyph shows.
+@Composable
+private fun batteryDescription(
+    percent: Int?,
+    charging: Boolean,
+): String =
+    when {
+        percent == null && charging -> stringResource(R.string.status_battery_charging)
+        percent == null -> stringResource(R.string.status_battery)
+        charging -> stringResource(R.string.status_battery_level_charging, percent)
+        else -> stringResource(R.string.status_battery_level, percent)
+    }

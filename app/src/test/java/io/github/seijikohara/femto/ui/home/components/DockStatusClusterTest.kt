@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockStatusId
+import io.github.seijikohara.femto.data.system.SystemStatus
 import io.github.seijikohara.femto.testfixtures.RequestedWindowSizeRule
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
 import io.github.seijikohara.femto.testfixtures.stringRes
@@ -54,5 +55,34 @@ class DockStatusClusterTest {
         // Reset dock has no canMoveLeft/canMoveRight guard, so it always
         // renders once expanded — proof the menu actually opened.
         rule.onNodeWithText(stringRes(R.string.settings_reset_dock)).assertIsDisplayed()
+    }
+
+    // The battery indicator's label was a bare "Battery": a screen reader heard
+    // neither the level nor the charging state the icon and caption show.
+    @Test
+    fun battery_description_reads_the_percent() {
+        setCluster(fakeSystemStatus(batteryPercent = 78), DockStatusId.BATTERY)
+        rule
+            .onNodeWithContentDescription(stringRes(R.string.battery_percent, 78), substring = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun battery_description_reads_the_charging_state() {
+        setCluster(fakeSystemStatus(batteryPercent = 40, charging = true), DockStatusId.BATTERY)
+        rule
+            .onNodeWithContentDescription(stringRes(R.string.status_battery_level_charging, 40))
+            .assertIsDisplayed()
+    }
+
+    private fun setCluster(
+        status: SystemStatus,
+        id: DockStatusId,
+    ) {
+        rule.setContent {
+            FemtoTheme {
+                StatusCluster(status = status, vertical = false, order = listOf(id))
+            }
+        }
     }
 }
