@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.provider.Settings
 import android.util.Log
 import io.github.seijikohara.femto.BuildConfig
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.update.UpdateChannel
 import io.github.seijikohara.femto.data.update.releasePageUrl
@@ -21,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.shadows.ShadowToast
 import kotlin.test.assertEquals
 
 /**
@@ -219,6 +221,16 @@ class ExternalIntentsTest {
             listOf(false, null, listOf(Log.WARN to "no handler for $UNRESOLVED_ACTION: ActivityNotFoundException")),
             listOf(started, nextStarted(), ShadowLog.getLogsForTag("MainActivity").map { it.type to it.msg }),
         )
+    }
+
+    // With no browser installed, the release page row only logged a warning.
+    @Test
+    fun `a document no app can open says so`() {
+        shadowOf(activity.application).checkActivities(true)
+
+        intents.openDocument(SettingsDocument.RELEASE_PAGE)
+
+        assertEquals(activity.getString(R.string.open_link_no_app), ShadowToast.getTextOfLatestToast())
     }
 
     private fun nextStarted(): StartedIntent? = shadowOf(activity).nextStartedActivity?.let(::StartedIntent)

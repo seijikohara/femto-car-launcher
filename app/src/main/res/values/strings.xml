@@ -810,6 +810,8 @@
     <string name="settings_updates_auto_check_desc">Look for a new version once a day. Nothing downloads until you ask.</string>
     <string name="settings_updates_release_page">Open release page</string>
     <string name="settings_updates_release_page_desc">Download the latest version in a browser instead.</string>
+    <!-- Shown when a link row (the release page, the privacy policy, the terms) finds no app, such as a browser, to open it. -->
+    <string name="open_link_no_app">No app can open this link</string>
     <!-- %1$s = the version now running -->
     <string name="settings_updates_updated_to">Updated to %1$s</string>
     <string name="settings_updates_updated_to_desc">The new version is installed and running.</string>
