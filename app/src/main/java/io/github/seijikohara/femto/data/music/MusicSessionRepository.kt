@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.media3.session.MediaController as Media3Controller
@@ -180,23 +181,30 @@ internal class MusicSessionRepository(
         }, mainExecutor)
     }
 
-    fun stateFlow(): Flow<MusicCardState> = merge(sessionStateFlow(), forgettingAppsOnPackageChange())
+    fun stateFlow(): Flow<MusicCardState> =
+        merge(sessionStateFlow(), forgettingAppsOnPackageChange())
+            // The package-change watch hears nothing while the card is not collected, and the memos outlive the
+            // collection: an app updated while the launcher was away (from a store, or behind another app) would keep
+            // its old name and icon. Forgetting here, before the session watch starts, makes its first pass resolve
+            // each playing package once more.
+            .onStart { forgetApps() }
 
     /**
      * Forget the app names and icons whenever a package changes, while the card is collected; emit nothing. An update
      * can give an app a name or a decodable icon its earlier version lacked, and the memos would otherwise keep the
      * earlier result for the life of this repository. The session watch is not restarted: the next pass reads the
-     * names and icons again.
+     * names and icons again. A change made while the card is not collected is covered by [stateFlow], which forgets
+     * both memos each time its collection starts.
      */
     private fun forgettingAppsOnPackageChange(): Flow<Nothing> =
-        flow<Nothing> {
-            packageChanges.collect {
-                appLabels.forget()
-                sourceIcons.forget()
-            }
-        }
+        flow<Nothing> { packageChanges.collect { forgetApps() } }
             // The platform delivers the callback to a Handler of the registering thread, which needs a Looper.
             .flowOn(Dispatchers.Main.immediate)
+
+    private fun forgetApps() {
+        appLabels.forget()
+        sourceIcons.forget()
+    }
 
     private fun sessionStateFlow(): Flow<MusicCardState> =
         permissionFlow()

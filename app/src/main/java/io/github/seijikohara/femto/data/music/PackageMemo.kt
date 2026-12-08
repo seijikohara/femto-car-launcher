@@ -4,13 +4,15 @@ package io.github.seijikohara.femto.data.music
  * Remembers one value per package, a failed resolution (null) included: the session flow asks again on every playback
  * tick, and an app whose value cannot be resolved must not cost a PackageManager lookup each time.
  *
- * Two things drop the remembered values, after which each package resolves again on its next read: [forget], which the
- * owner calls when a package is added, updated or removed (an update can make a failed icon decodable or give an app
- * its name), and a change of [validity], which the memo checks on every read (the label memo passes the device locale
- * list, as an app's name follows the device language). A memo whose values hold under any condition keeps the default.
+ * Two things drop the remembered values, after which each package resolves again on its next read. The first is
+ * [forget]. The owner calls it each time the music card's collection starts, and on each package add, update or removal
+ * while the card is collected: an update can make a failed icon decodable or give an app its name, and an update made
+ * while the card was not collected reaches no package-change watch. The second is a change of [validity], which the
+ * memo checks on every read. The label memo passes the device locale list, so a language change drops its names, as
+ * an app's name follows the device language. A memo whose values hold under any condition keeps the default.
  *
  * Access is synchronized because the callers resolve on more than one thread (a collector restart can land on a
- * different pool thread mid-resolution, and the package-change signal arrives on Main). A plain map under a monitor is
+ * different pool thread mid-resolution, and the forget calls arrive on Main). A plain map under a monitor is
  * used instead of ConcurrentHashMap because a failure is stored as null, which ConcurrentHashMap forbids. The monitor
  * spans [resolve], so two concurrent first lookups of the same package resolve once.
  */

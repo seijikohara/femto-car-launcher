@@ -175,6 +175,45 @@ class MusicSessionRepositoryTest {
         }
 
     @Test
+    fun `a new collection names an app whose name could not be resolved before`() =
+        runTest {
+            // The app gets its name while the card is not collected (the launcher in the background), so no package
+            // change reaches the card: only the return can make it read the name again.
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+            val repository = repository()
+            repository.stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+
+            repository.stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a new collection decodes again an icon that could not be decoded before`() =
+        runTest {
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+            val repository = repository()
+            repository.stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).sourceIcon)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            // An update made while the card is not collected ships an icon the PackageManager can hand out.
+            shadowOf(application.packageManager).setApplicationIcon(PLAYING_PACKAGE, ColorDrawable(Color.RED))
+
+            repository.stateFlow().test {
+                assertNotNull(awaitPlaying(PLAYING_PACKAGE).sourceIcon)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `a language change names the playing app in the new language`() =
         runTest {
             installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)

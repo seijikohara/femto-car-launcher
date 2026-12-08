@@ -40,6 +40,9 @@ internal class SourceIcons(
      */
     internal fun sourceIconOf(packageName: String): ImageBitmap? = icons.valueOrNull(packageName)
 
-    /** Drop every decoded icon and failure, so each package decodes again on its next read (after a package change). */
+    /**
+     * Drop every decoded icon and failure, so each package decodes again on its next read (when the card's collection
+     * starts, and after a package change).
+     */
     internal fun forget() = icons.forget()
 }
