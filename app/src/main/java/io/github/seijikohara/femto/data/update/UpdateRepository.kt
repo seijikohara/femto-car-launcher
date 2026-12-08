@@ -661,7 +661,10 @@ internal class UpdateRepository internal constructor(
     // vehicle moved) sends no verdict, and would hold Installing for the rest
     // of the process. The platform's session decides the way out: while the
     // platform still holds it, its confirmation is shown; once it is gone, the
-    // verified file is offered again.
+    // verified file is offered again. A session that had asked for the user's
+    // confirmation ended like a cancelled one (onInstallCancelled), so the file
+    // is offered the same way, marked declined: Settings keeps offering the
+    // install dialog rather than switching to "Update to …".
     private suspend fun resume(installing: UpdateState.Installing) {
         // No session yet: the hand-off is under way, and its own outcome follows.
         val sessionId = installing.sessionId ?: return
@@ -669,8 +672,9 @@ internal class UpdateRepository internal constructor(
             installing.confirmation?.let { present(sessionId, it) }
             return
         }
-        claim { current -> UpdateState.Ready(installing.manifest, staging.apk).takeIf { current == installing } }
-            ?: return
+        val offeredAgain =
+            UpdateState.Ready(installing.manifest, staging.apk, declined = installing.confirmation != null)
+        claim { current -> offeredAgain.takeIf { current == installing } } ?: return
         syncPendingRecord()
     }
 

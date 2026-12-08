@@ -1140,11 +1140,13 @@ class UpdateRepositoryTest {
             assertEquals(1, installer.staged.size)
         }
 
+    // Marked declined, as a cancelled confirmation is: Settings keeps offering
+    // the install dialog, so the next tap opens a new one.
     @Test
     fun `install after the platform dropped the session offers the verified file again`() =
         runTest {
             val repository = readyRepository()
-            val ready = repository.state.value
+            val ready = repository.state.value as UpdateState.Ready
             repository.install()
             runCurrent()
             val confirmation = FakeInstallConfirmation()
@@ -1156,9 +1158,24 @@ class UpdateRepositoryTest {
             repository.install()
             runCurrent()
 
-            assertEquals(ready, repository.state.value)
+            assertEquals(ready.copy(declined = true), repository.state.value)
             assertNull(store.current.pendingInstallVersionCode)
             assertEquals(1, confirmation.shows)
+        }
+
+    @Test
+    fun `a session dropped before its confirmation arrived offers a plain install again`() =
+        runTest {
+            val repository = readyRepository()
+            val ready = repository.state.value
+            repository.install()
+            runCurrent()
+            installer.pending -= SESSION
+
+            repository.install()
+            runCurrent()
+
+            assertEquals(ready, repository.state.value)
         }
 
     @Test
