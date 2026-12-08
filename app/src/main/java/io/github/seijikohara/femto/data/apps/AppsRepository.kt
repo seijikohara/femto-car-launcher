@@ -8,17 +8,15 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.os.Process
-import android.os.UserHandle
 import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import io.github.seijikohara.femto.data.common.packageChanges
 import io.github.seijikohara.femto.data.common.survivingActivityStart
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -112,50 +110,7 @@ internal class AppsRepository(
      * open drawer refreshes itself after an uninstall completes or an install
      * lands. Registration lives only while the flow is collected.
      */
-    val packageChanges: Flow<Unit> =
-        callbackFlow {
-            val callback =
-                object : LauncherApps.Callback() {
-                    override fun onPackageRemoved(
-                        packageName: String?,
-                        user: UserHandle?,
-                    ) {
-                        trySend(Unit)
-                    }
-
-                    override fun onPackageAdded(
-                        packageName: String?,
-                        user: UserHandle?,
-                    ) {
-                        trySend(Unit)
-                    }
-
-                    override fun onPackageChanged(
-                        packageName: String?,
-                        user: UserHandle?,
-                    ) {
-                        trySend(Unit)
-                    }
-
-                    override fun onPackagesAvailable(
-                        packageNames: Array<out String>?,
-                        user: UserHandle?,
-                        replacing: Boolean,
-                    ) {
-                        trySend(Unit)
-                    }
-
-                    override fun onPackagesUnavailable(
-                        packageNames: Array<out String>?,
-                        user: UserHandle?,
-                        replacing: Boolean,
-                    ) {
-                        trySend(Unit)
-                    }
-                }
-            launcherApps.registerCallback(callback)
-            awaitClose { launcherApps.unregisterCallback(callback) }
-        }
+    val packageChanges: Flow<Unit> = launcherApps.packageChanges()
 
     /**
      * Resolve a package to its primary launcher activity, or null when the

@@ -11,9 +11,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCommand
+import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.performClickAndSettle
@@ -61,21 +63,29 @@ class NowPlayingPanelTest {
     @Test
     fun open_source_button_launches_the_session_package() {
         var launched: String? = null
-        rule.setContent {
-            FemtoTheme {
-                NowPlayingPanel(
-                    nowPlaying = fakeNowPlaying(),
-                    onCommand = {},
-                    onLaunchSource = { launched = it },
-                    onClose = {},
-                )
-            }
-        }
+        setPanel(fakeNowPlaying(appLabel = FAKE_MUSIC_APP_NAME), onLaunchSource = { launched = it })
         rule
-            .onNodeWithContentDescription(
-                stringRes(R.string.music_open_source, stringRes(R.string.music_now_playing)),
-            ).performClickAndSettle(rule)
+            .onNodeWithContentDescription(stringRes(R.string.music_open_source, FAKE_MUSIC_APP_NAME))
+            .performClickAndSettle(rule)
         assertEquals(FAKE_MUSIC_PACKAGE, launched)
+    }
+
+    @Test
+    fun open_source_button_names_the_music_app_when_the_app_has_no_known_name() {
+        setPanel(fakeNowPlaying(appLabel = null))
+        rule.onNodeWithContentDescription(stringRes(R.string.music_open_music_app)).assertExists()
+    }
+
+    @Test
+    fun top_bar_names_the_app_by_its_installed_name() {
+        setPanel(fakeNowPlaying(appLabel = FAKE_MUSIC_APP_NAME))
+        rule.onNodeWithText(FAKE_MUSIC_APP_NAME, substring = true, ignoreCase = true).assertExists()
+    }
+
+    @Test
+    fun top_bar_reads_now_playing_when_the_app_has_no_known_name() {
+        setPanel(fakeNowPlaying(appLabel = null))
+        rule.onNodeWithText(stringRes(R.string.music_now_playing), substring = true, ignoreCase = true).assertExists()
     }
 
     @Test
@@ -209,5 +219,19 @@ class NowPlayingPanelTest {
         }
         rule.onNodeWithText("Next Track").performClickAndSettle(rule)
         assertEquals(listOf<MusicCommand>(MusicCommand.SkipToQueueItem(42L)), commands)
+    }
+
+    private fun setPanel(
+        nowPlaying: NowPlaying,
+        onLaunchSource: (String) -> Unit = {},
+    ) = rule.setContent {
+        FemtoTheme {
+            NowPlayingPanel(
+                nowPlaying = nowPlaying,
+                onCommand = {},
+                onLaunchSource = onLaunchSource,
+                onClose = {},
+            )
+        }
     }
 }

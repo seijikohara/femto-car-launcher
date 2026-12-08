@@ -1,6 +1,9 @@
 package io.github.seijikohara.femto.testfixtures
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -9,8 +12,13 @@ import android.media.session.PlaybackState
 import android.os.Binder
 import android.provider.Settings
 import io.github.seijikohara.femto.data.music.ENABLED_NOTIFICATION_LISTENERS
+import io.github.seijikohara.femto.data.music.hasNotificationListenerAccess
 import io.github.seijikohara.femto.data.music.musicListenerComponent
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowMediaSessionManager
 import java.lang.reflect.Proxy
 
 /**
@@ -28,6 +36,49 @@ internal fun grantNotificationListenerAccess(context: Context) {
 /** Revoke the launcher's notification access, as switching it off in Settings does. */
 internal fun revokeNotificationListenerAccess(context: Context) {
     Settings.Secure.putString(context.contentResolver, ENABLED_NOTIFICATION_LISTENERS, "")
+}
+
+/**
+ * Install [packageName] under the name [label], as the user's music app is installed, so the PackageManager resolves
+ * its application label. A package not installed this way reads as uninstalled.
+ */
+internal fun installFakeApp(
+    context: Context,
+    packageName: String,
+    label: String,
+) = shadowOf(context.packageManager).installPackage(
+    PackageInfo().apply {
+        this.packageName = packageName
+        applicationInfo =
+            ApplicationInfo().apply {
+                this.packageName = packageName
+                nonLocalizedLabel = label
+            }
+    },
+)
+
+/**
+ * A [MediaSessionManager] that refuses the session enumeration and the session-set listener without notification
+ * access, as the platform does; Robolectric's own shadow answers both whatever the grant. Install it with
+ * `@Config(shadows = [ListenerGatedMediaSessionManager::class])`.
+ */
+@Implements(MediaSessionManager::class)
+internal class ListenerGatedMediaSessionManager : ShadowMediaSessionManager() {
+    @Implementation
+    override fun getActiveSessions(notificationListener: ComponentName?): List<MediaController> =
+        requireAccess().let { super.getActiveSessions(notificationListener) }
+
+    @Implementation
+    override fun addOnActiveSessionsChangedListener(
+        listener: MediaSessionManager.OnActiveSessionsChangedListener,
+        notificationListener: ComponentName?,
+    ) = requireAccess().let { super.addOnActiveSessionsChangedListener(listener, notificationListener) }
+
+    private fun requireAccess() {
+        if (!hasNotificationListenerAccess(RuntimeEnvironment.getApplication())) {
+            throw SecurityException("Missing permission to control media.")
+        }
+    }
 }
 
 /**

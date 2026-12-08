@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest in stateFlow.
+
 package io.github.seijikohara.femto.data.music
 
 import android.content.Context
+import android.content.pm.LauncherApps
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -14,15 +17,25 @@ import androidx.media3.common.Player
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.data.common.packageChanges
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.media3.session.MediaController as Media3Controller
 
@@ -38,6 +51,9 @@ internal class MusicSessionRepository(
     // process-wide trace outlives them.
     private val trace: SessionTraceSink = SessionTrace.processWide,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    // Emits when a package is added, updated or removed, which may change an
+    // app's name or icon. The session tests pass their own signal.
+    private val packageChanges: Flow<Unit> = checkNotNull(context.getSystemService<LauncherApps>()).packageChanges(),
 ) {
     private val sessionManager: MediaSessionManager = checkNotNull(context.getSystemService())
     private val audioManager: AudioManager = checkNotNull(context.getSystemService())
@@ -56,6 +72,16 @@ internal class MusicSessionRepository(
     private val traceFailureLogged = AtomicBoolean(false)
 
     private val sourceIcons = SourceIcons(context)
+
+    // The sessions' app names as installed, remembered per package (see
+    // appLabelsOf). A name is in the device language, which can change
+    // while this repository lives on (the Activity is recreated, the
+    // ViewModel is kept), so the names resolve again under a new locale list.
+    private val appLabels =
+        PackageMemo(
+            validity = { context.resources.configuration.locales },
+            resolve = PackageManagerMediaApps(context)::labelOrNull,
+        )
 
     // media3 controller over the watched primary session's platform token.
     // Shuffle / repeat have no platform-API surface (verified via javap against
@@ -158,9 +184,55 @@ internal class MusicSessionRepository(
     }
 
     fun stateFlow(): Flow<MusicCardState> =
-        combine(permissionFlow(), activeControllersFlow()) { hasPermission, controllers ->
-            if (hasPermission) controllers.toReading() else SessionsReading(hasPermission = false)
-        }.flowOn(Dispatchers.Main.immediate)
+        merge(sessionStateFlow(), forgettingAppsOnPackageChange())
+            // The package-change watch hears nothing while the card is not collected, and the memos outlive the
+            // collection: an app updated while the launcher was away (from a store, or behind another app) would keep
+            // its old name and icon. Forgetting here, before the session watch starts, makes its first pass resolve
+            // each playing package once more.
+            .onStart { forgetApps() }
+
+    /**
+     * Forget the app names and icons whenever a package changes, while the card is collected; emit nothing. An update
+     * can give an app a name or a decodable icon its earlier version lacked, and the memos would otherwise keep the
+     * earlier result for the life of this repository. The session watch is not restarted: the next pass reads the
+     * names and icons again. A change made while the card is not collected is covered by [stateFlow], which forgets
+     * both memos each time its collection starts.
+     *
+     * A failure of the watch (the platform rethrows a binder failure of the registration) ends only this flow, logged:
+     * in [merge] it would cancel the session watch too, and the dashboard would show the connect prompt to a user who
+     * granted access. The card keeps working; a package change no longer clears the memos until the next collection.
+     */
+    private fun forgettingAppsOnPackageChange(): Flow<Nothing> =
+        flow<Nothing> { packageChanges.collect { forgetApps() } }
+            // The platform delivers the callback to a Handler of the registering thread, which needs a Looper.
+            .flowOn(Dispatchers.Main.immediate)
+            .catch { e ->
+                if (e is CancellationException) throw e
+                Log.w(TAG, "package-change watch failed: ${e.javaClass.simpleName}")
+            }
+
+    private fun forgetApps() {
+        appLabels.forget()
+        sourceIcons.forget()
+    }
+
+    private fun sessionStateFlow(): Flow<MusicCardState> =
+        permissionFlow()
+            // The setting lists every app's listener, so it also changes when
+            // another app's access does; only a change of the launcher's own
+            // grant may restart the session watch below.
+            .distinctUntilChanged()
+            // A grant starts a fresh session watch: the platform refuses the
+            // enumeration and the listener registration without access, and
+            // nothing would repeat them in a watch started before the grant.
+            // Without access no session is inspected.
+            .flatMapLatest { hasPermission ->
+                if (hasPermission) {
+                    activeControllersFlow().map { controllers -> controllers.toReading(appLabelsOf(controllers)) }
+                } else {
+                    flowOf(SessionsReading(hasPermission = false))
+                }
+            }.flowOn(Dispatchers.Main.immediate)
             // Off Main from here: the last played track's store read and write,
             // its PackageManager lookups, and the icon decode are too heavy for
             // the frame thread. The session logic stays on Main (where
@@ -315,7 +387,7 @@ internal class MusicSessionRepository(
         /**
          * Re-read the priority-ordered session list and reconcile the watch set
          * against it. A failed enumeration — typically a SecurityException
-         * before the notification-listener grant — is logged so a silent "no
+         * when the notification-listener grant is missing — is logged so a silent "no
          * music" card stays diagnosable, and re-emits the sessions already
          * watched, which on the first pass is the empty list the card reads as
          * "nothing playing".
@@ -445,6 +517,21 @@ internal class MusicSessionRepository(
 
     private fun hasPermission(): Boolean = hasNotificationListenerAccess(context)
 
+    /**
+     * Return the installed name of each session's app, keyed by package; null for an app whose name cannot be
+     * resolved. The session pass runs on Main, and a PackageManager label read loads the other app's resources, so a
+     * package seen for the first time is resolved on the default dispatcher; once every package is known the pass reads
+     * the memo without leaving Main.
+     */
+    private suspend fun appLabelsOf(controllers: List<MediaController>): Map<String, String?> =
+        controllers.map { it.packageName }.toSet().let { packages ->
+            if (packages.all { it in appLabels }) {
+                packages.associateWith(appLabels::valueOrNull)
+            } else {
+                withContext(defaultDispatcher) { packages.associateWith(appLabels::valueOrNull) }
+            }
+        }
+
     /** A session and the playback state read from it in one pass, so no later step of the pass reads it again. */
     private class SessionRead(
         val controller: MediaController,
@@ -453,7 +540,8 @@ internal class MusicSessionRepository(
 
     /**
      * Build one pass of the reading, and the trace's record of it, from one read of each session. Only called with
-     * notification access: without it the card inspects no session (see [stateFlow]).
+     * notification access: without it the card inspects no session (see [stateFlow]). [labels] names each session's
+     * app (see [appLabelsOf]).
      *
      * A pass runs on Main on every playback tick, and [MediaController.getPlaybackState], [MediaController.getMetadata]
      * and [MediaController.getQueue] are binder calls (the packageName and the token are held locally). For N sessions,
@@ -466,13 +554,16 @@ internal class MusicSessionRepository(
      * One more metadata read when the first playing session is not the primary, and one per non-primary session after
      * each invalidation of [trackCache], which a metadata change or a membership change makes.
      */
-    private fun List<MediaController>.toReading(): SessionsReading {
+    private fun List<MediaController>.toReading(labels: Map<String, String?>): SessionsReading {
         val reads = map { SessionRead(it, it.playbackState) }
         val primary = selectPrimarySession(reads) { it.state }
         val primaryMetadata = primary?.controller?.metadata
         return SessionsReading(
             hasPermission = true,
-            nowPlaying = primary?.let { read -> primaryMetadata?.let { read.toNowPlaying(it) } },
+            nowPlaying =
+                primary?.let { read ->
+                    primaryMetadata?.let { read.toNowPlaying(it, labels[read.controller.packageName]) }
+                },
             sessionLive = primary != null,
             playing =
                 reads
@@ -530,7 +621,10 @@ internal class MusicSessionRepository(
     // A granted session can briefly expose no metadata (just connected, or a
     // metadata-less stream); the caller degrades that to NoActiveSession
     // upstream rather than render a blank, broken-looking card.
-    private fun SessionRead.toNowPlaying(metadata: MediaMetadata): NowPlaying {
+    private fun SessionRead.toNowPlaying(
+        metadata: MediaMetadata,
+        appLabel: String?,
+    ): NowPlaying {
         // The media3 controller trails the platform one (async connect); only
         // trust it for the package it was built for.
         val media3 = media3Controller?.takeIf { media3PackageName == controller.packageName }
@@ -538,9 +632,8 @@ internal class MusicSessionRepository(
             metadata = metadata,
             playbackState = state,
             packageName = controller.packageName,
-            fallbackTitle = {
-                sourceLabel(controller.packageName) ?: context.getString(R.string.music_now_playing)
-            },
+            fallbackTitle = { context.getString(R.string.music_now_playing) },
+            appLabel = appLabel,
             canShuffle = media3?.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE) ?: false,
             canRepeat = media3?.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE) ?: false,
             shuffleOn = media3?.shuffleModeEnabled ?: false,
