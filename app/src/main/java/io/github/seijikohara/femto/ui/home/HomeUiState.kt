@@ -20,7 +20,7 @@ import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 // recomposition on reference equality.
 @Immutable
 internal data class HomeUiState(
-    val location: Location?,
+    val locationReading: LocationReading,
     val address: ShortAddress?,
     val weather: WeatherSnapshot?,
     val musicState: MusicCardState,
@@ -40,13 +40,20 @@ internal data class HomeUiState(
     // a long press on the map then picks a destination.
     val routingAvailable: Boolean = false,
 ) {
+    /** The fix, or null while the position is not known yet or there is no fix. */
+    val location: Location?
+        get() = (locationReading as? LocationReading.Fix)?.location
+
     companion object {
+        // The location and the music start not known yet: until their sources
+        // speak, the dashboard cannot tell a missing grant from a slow source,
+        // and a cold start must not flash a grant prompt at a user who gave it.
         val Initial: HomeUiState =
             HomeUiState(
-                location = null,
+                locationReading = LocationReading.Pending,
                 address = null,
                 weather = null,
-                musicState = MusicCardState.NeedsPermission,
+                musicState = MusicCardState.Pending,
                 calendar = null,
                 systemStatus = SystemStatus.Initial,
                 tripState = TripState.Initial,
@@ -55,6 +62,34 @@ internal data class HomeUiState(
             )
     }
 }
+
+/** What the dashboard knows of the vehicle's position. */
+internal sealed interface LocationReading {
+    /** Not known yet: the location source has not spoken since the dashboard started. */
+    data object Pending : LocationReading
+
+    /** The location source spoke without a fix, and location is not granted. */
+    data object NoPermission : LocationReading
+
+    /**
+     * The location source spoke without a fix, though location is granted: no fix has arrived yet, as after a
+     * head-unit reboot that left no last known position.
+     */
+    data object Searching : LocationReading
+
+    data class Fix(
+        val location: Location,
+    ) : LocationReading
+}
+
+/**
+ * Return the reading of what the location source sent: the fix, or for null [LocationReading.Searching] when
+ * [locationGranted] and [LocationReading.NoPermission] otherwise. The source sends null for both, so the grant is read
+ * here, and only for null: a fix needs no check.
+ */
+internal fun Location?.toLocationReading(locationGranted: () -> Boolean): LocationReading =
+    this?.let(LocationReading::Fix)
+        ?: if (locationGranted()) LocationReading.Searching else LocationReading.NoPermission
 
 /**
  * The active route as the dashboard shows it: its [line] in travel order, what is left of it from the last fix, and

@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.testfixtures
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
 import io.github.seijikohara.femto.ui.home.HomeUiState
+import io.github.seijikohara.femto.ui.home.LocationReading
 
 /**
  * A fully populated dashboard state: every card has data, so a render exercises
@@ -17,7 +18,7 @@ internal fun fakeHomeUiState(weather: WeatherSnapshot? = fakeWeatherSnapshot()):
         // A fix is the gate for the map surface, the compass, the control column
         // and the self-marker — with none of them a render shows an empty region
         // that looks nothing like the running app.
-        location = fakeLocation(latitude = 37.7793, longitude = -122.4193),
+        locationReading = LocationReading.Fix(fakeLocation(latitude = 37.7793, longitude = -122.4193)),
         address = fakeAddress(locality = "San Francisco", region = "CA"),
         weather = weather,
         calendar = fakeCalendarSnapshot(),

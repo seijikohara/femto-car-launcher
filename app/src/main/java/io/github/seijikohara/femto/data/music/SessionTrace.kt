@@ -97,6 +97,9 @@ internal enum class CardKind {
 
     /** The prompt to grant notification access. */
     NO_ACCESS,
+
+    /** The bare card before the music source has spoken; the source itself never reports it. */
+    PENDING,
 }
 
 /**
@@ -129,6 +132,10 @@ internal fun MusicCardState.shown(): ShownCard =
 
         MusicCardState.NeedsPermission -> {
             ShownCard(CardKind.NO_ACCESS)
+        }
+
+        MusicCardState.Pending -> {
+            ShownCard(CardKind.PENDING)
         }
     }
 

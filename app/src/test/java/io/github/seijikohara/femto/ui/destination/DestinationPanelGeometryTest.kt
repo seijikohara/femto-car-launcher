@@ -19,6 +19,7 @@ import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.DashboardGeometry
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.ui.home.HomeAction
+import io.github.seijikohara.femto.ui.home.LocationReading
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -34,7 +35,7 @@ import kotlin.test.assertTrue
  * geometry, and the panel's controls stay reachable at the automotive touch
  * floor from the 800x480 floor to the tall car portrait. The dashboard renders
  * in a box of the geometry's size inside a window large enough for the
- * biggest one, so one sandbox serves every parameter; `location = null` keeps
+ * biggest one, so one sandbox serves every parameter; `LocationReading.NoPermission` keeps
  * the map on its static fallback (as in PanelDismissTest).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -54,7 +55,7 @@ internal class DestinationPanelGeometryTest(
                 Box(modifier = Modifier.requiredSize(geometry.widthDp.dp, geometry.heightDp.dp)) {
                     TestDashboard(
                         modifier = Modifier,
-                        uiState = DashboardFixtures.state.copy(location = null),
+                        uiState = DashboardFixtures.state.copy(locationReading = LocationReading.NoPermission),
                         onAction = { actions += it },
                         clock = DashboardFixtures.fixedClock,
                     )

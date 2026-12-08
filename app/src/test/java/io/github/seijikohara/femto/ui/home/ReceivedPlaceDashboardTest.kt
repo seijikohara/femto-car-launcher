@@ -28,7 +28,7 @@ import kotlin.test.assertEquals
  * and reports it handled (which empties the inbox), and a recomposition that
  * still carries the same place hands nothing over again. Without the report
  * the inbox would keep the place, and every recreation would reopen the panel.
- * The real panel host and ViewModel render here; `location = null` keeps the
+ * The real panel host and ViewModel render here; `LocationReading.NoPermission` keeps the
  * map on its static fallback (as in PanelDismissTest).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -49,7 +49,7 @@ class ReceivedPlaceDashboardTest {
             FemtoTheme {
                 TestDashboard(
                     modifier = Modifier,
-                    uiState = DashboardFixtures.state.copy(location = null),
+                    uiState = DashboardFixtures.state.copy(locationReading = LocationReading.NoPermission),
                     is24Hour = is24Hour,
                     onAction = { actions += it },
                     clock = DashboardFixtures.fixedClock,

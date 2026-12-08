@@ -35,6 +35,7 @@ import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.data.location.VehicleMotion
 import io.github.seijikohara.femto.data.location.arrivedStale
+import io.github.seijikohara.femto.data.location.hasLocationPermission
 import io.github.seijikohara.femto.data.location.isGpsFix
 import io.github.seijikohara.femto.data.location.vehicleMotionFlow
 import io.github.seijikohara.femto.data.music.AudioSpectrumRepository
@@ -94,6 +95,9 @@ internal class HomeViewModel(
     private val calendarFlow: Flow<CalendarSnapshot?>,
     private val systemStatusFlow: Flow<SystemStatus>,
     private val tripStateFlow: Flow<TripState>,
+    // Whether location is granted, read when the location source sends no fix:
+    // it tells the map's grant prompt from its wait for a first fix.
+    private val locationGranted: () -> Boolean,
     // The stores behind the dashboard's own controls: the map's zoom and north-up, and the dock's layout. Written in
     // viewModelScope, which an activity recreation does not cancel, so a change tapped just before one is kept.
     private val displayStore: DisplaySettingsStore,
@@ -144,7 +148,10 @@ internal class HomeViewModel(
     // Each source is caught individually: an uncaught exception in any one flow
     // (e.g. a SecurityException when a permission is revoked between check and
     // register) would otherwise cancel the shared combine and crash the HOME
-    // process. Catching per source degrades only that card to its initial value.
+    // process. Catching per source degrades only that card to its initial value;
+    // the location and the music, whose initial value is "not known yet", degrade
+    // to no fix (a grant prompt only when location is not granted) and to no
+    // access instead, since a failed source will not speak later.
     //
     // The fixes reach onGpsFix from this collection, the dashboard's own: the
     // route keeper adds no location request and hears nothing once the
@@ -156,16 +163,17 @@ internal class HomeViewModel(
                     fix
                         ?.takeIf { it.isGpsFix() && !it.arrivedStale(nowElapsedRealtimeNanos()) }
                         ?.let { routePort.onGpsFix(it.time) }
-                }.catchAsDefault(HOME_VIEW_MODEL_TAG, "location", HomeUiState.Initial.location),
+                }.catchAsDefault(HOME_VIEW_MODEL_TAG, "location", null)
+                .map { it.toLocationReading(locationGranted) },
             addressFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "address", HomeUiState.Initial.address),
             weatherFlow.catchAsDefault(HOME_VIEW_MODEL_TAG, "weather", HomeUiState.Initial.weather),
             // The card's last played track shows its attempt as resuming.
             musicStateFlow
-                .catchAsDefault(HOME_VIEW_MODEL_TAG, "music", HomeUiState.Initial.musicState)
+                .catchAsDefault(HOME_VIEW_MODEL_TAG, "music", MusicCardState.NeedsPermission)
                 .let(lastPlayedResume::overlay),
             updateOffer.badge,
-        ) { location, address, weather, music, badge ->
-            CoreSignals(location, address, weather, music, badge)
+        ) { locationReading, address, weather, music, badge ->
+            CoreSignals(locationReading, address, weather, music, badge)
         }
 
     // The active route followed along each fix, the choice card's auto-close, and what shapes the route.
@@ -205,7 +213,7 @@ internal class HomeViewModel(
                 .onCompletion { turnVoice.close() },
         ) { core, calendar, systemStatus, tripState, (route, offered) ->
             HomeUiState(
-                location = core.location,
+                locationReading = core.locationReading,
                 address = core.address,
                 weather = core.weather,
                 musicState = core.music,
@@ -465,7 +473,7 @@ internal class HomeViewModel(
 // update badge) so the two-stage combine stays within Kotlin's typed
 // (max-arity-5) combine overloads.
 private data class CoreSignals(
-    val location: Location?,
+    val locationReading: LocationReading,
     val address: ShortAddress?,
     val weather: WeatherSnapshot?,
     val music: MusicCardState,
@@ -545,6 +553,7 @@ internal val HomeViewModelFactory: ViewModelProvider.Factory =
                 calendarFlow = calendar.snapshotFlow(),
                 systemStatusFlow = systemStatus.statusFlow(),
                 tripStateFlow = locationGraph.tripState,
+                locationGranted = application::hasLocationPermission,
                 displayStore = displayPreferences,
                 dockStore = DockPreferences(application),
                 onlineFlow = systemStatus.onlineFlow(),

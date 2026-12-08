@@ -25,15 +25,18 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.LocateFixed
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MapPinOff
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.RoutePoint
+import io.github.seijikohara.femto.ui.home.LocationReading
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -48,7 +51,7 @@ import io.github.seijikohara.femto.ui.theme.attributionCredit
  */
 @Composable
 internal fun MapPanel(
-    location: Location?,
+    locationReading: LocationReading,
     mapConfig: MapConfig,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
@@ -90,30 +93,51 @@ internal fun MapPanel(
     Box(modifier = Modifier.fillMaxSize()) {
         // A location fix is the only gate: with it we have permission and a
         // centre point; without it the map has nothing to show, so fall back.
-        if (location != null) {
-            mapSurface?.invoke(location, mapConfig) ?: WebMapView(
-                location = location,
-                mapConfig = mapConfig,
-                onTap = onTap,
-                modifier = Modifier.fillMaxSize(),
-                recenterNonce = recenterNonce,
-                online = online,
-                onFollowChange = onFollowChange,
-                onBearingChange = onBearingChange,
-                onOpenLicenses = onOpenLicenses,
-                attributionBottomInset = attributionBottomInset,
-                route = route,
-                onLongPress = onLongPress,
-                onOverviewChange = onOverviewChange,
-                onTakesOverviewChange = onTakesOverviewChange,
-            )
-        } else {
-            ExposedMapRegion(mapConfig = mapConfig) {
-                MapNotice(
-                    titleRes = R.string.map_unavailable,
-                    hintRes = R.string.map_permission_cta,
+        when (locationReading) {
+            is LocationReading.Fix -> {
+                mapSurface?.invoke(locationReading.location, mapConfig) ?: WebMapView(
+                    location = locationReading.location,
+                    mapConfig = mapConfig,
+                    onTap = onTap,
                     modifier = Modifier.fillMaxSize(),
+                    recenterNonce = recenterNonce,
+                    online = online,
+                    onFollowChange = onFollowChange,
+                    onBearingChange = onBearingChange,
+                    onOpenLicenses = onOpenLicenses,
+                    attributionBottomInset = attributionBottomInset,
+                    route = route,
+                    onLongPress = onLongPress,
+                    onOverviewChange = onOverviewChange,
+                    onTakesOverviewChange = onTakesOverviewChange,
                 )
+            }
+
+            // Not known yet: this Surface's plain backdrop alone, as while the
+            // map loads. The no-fix notice asks for a grant, which a cold start
+            // must not show before the location source has spoken.
+            LocationReading.Pending -> {}
+
+            LocationReading.NoPermission -> {
+                ExposedMapRegion(mapConfig = mapConfig) {
+                    MapNotice(
+                        titleRes = R.string.map_unavailable,
+                        hintRes = R.string.map_permission_cta,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            // Granted, but no fix yet: after a head-unit reboot the first GPS fix
+            // can take minutes, and the grant line would ask for what is given.
+            LocationReading.Searching -> {
+                ExposedMapRegion(mapConfig = mapConfig) {
+                    MapNotice(
+                        titleRes = R.string.map_waiting_for_fix,
+                        icon = Lucide.LocateFixed,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -242,14 +266,16 @@ internal fun Attribution(
     }
 }
 
-// The notice of a map region with nothing to show: the no-location placeholder here and
-// the live-map failure notice (WebMapView), both centred by [ExposedMapRegion]. [reason]
-// is an optional debugging line under the hint.
+// The notice of a map region with nothing to show: the no-grant and wait-for-a-fix
+// placeholders here and the live-map failure notice (WebMapView), all centred by
+// [ExposedMapRegion]. [hintRes] is an optional line under the title, and [reason] an
+// optional debugging line under the hint.
 @Composable
 internal fun MapNotice(
     @StringRes titleRes: Int,
-    @StringRes hintRes: Int,
     modifier: Modifier = Modifier,
+    @StringRes hintRes: Int? = null,
+    icon: ImageVector = Lucide.MapPinOff,
     reason: String? = null,
 ) = Column(
     modifier = modifier.padding(32.dp),
@@ -257,7 +283,7 @@ internal fun MapNotice(
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     FemtoIcon(
-        imageVector = Lucide.MapPinOff,
+        imageVector = icon,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(40.dp),
@@ -269,13 +295,15 @@ internal fun MapNotice(
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = 8.dp),
     )
-    Text(
-        text = stringResource(hintRes),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(top = 4.dp),
-    )
+    if (hintRes != null) {
+        Text(
+            text = stringResource(hintRes),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
     if (reason != null) {
         Text(
             text = reason,

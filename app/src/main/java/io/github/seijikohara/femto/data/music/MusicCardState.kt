@@ -9,6 +9,12 @@ import androidx.compose.ui.graphics.ImageBitmap
  * track that played last, or the live track without conflating them.
  */
 internal sealed interface MusicCardState {
+    /**
+     * Not known yet: the music source has not spoken since the dashboard started. The source never emits it; it is the
+     * dashboard's state before the first reading.
+     */
+    data object Pending : MusicCardState
+
     data object NeedsPermission : MusicCardState
 
     data object NoActiveSession : MusicCardState

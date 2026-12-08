@@ -8,13 +8,13 @@ import android.text.format.DateFormat
 import android.util.Log
 import io.github.seijikohara.femto.data.clock.ClockTick
 import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
+import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import java.time.Instant
 import java.time.LocalDate
@@ -65,10 +65,14 @@ internal class CalendarRepository(
             // and the zone — not on the tick's minute. Keying the clock side on
             // that triple drops the old once-a-minute full 30-day Instances
             // scan (recurrence expansion included) while keeping the ≤1-minute
-            // pickup of a runtime grant or a timezone change that the per-tick
-            // rebuild provided.
-            clockFlow
-                .map { Triple(it.date, context.hasReadCalendarPermission(), zoneProvider()) }
+            // pickup of a timezone change that the per-tick rebuild provided.
+            // [SystemPermissionSignals.refreshes] re-reads the key as well, so
+            // a runtime grant shows the events at once instead of at the next
+            // minute tick; onStart(Unit) lets the first tick through alone.
+            combine(
+                clockFlow,
+                SystemPermissionSignals.refreshes.onStart { emit(Unit) },
+            ) { tick, _ -> Triple(tick.date, context.hasReadCalendarPermission(), zoneProvider()) }
                 .distinctUntilChanged(),
             calendarChangeFlow(context).onStart { emit(Unit) },
             hiddenCalendarIds,

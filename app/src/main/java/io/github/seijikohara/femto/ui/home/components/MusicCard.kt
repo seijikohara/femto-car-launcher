@@ -65,7 +65,8 @@ internal const val MUSIC_CARD_TAG = "music-card"
  *
  * The idle variants render in the same outer dimensions, reserved by measuring
  * an unplaced sample of the Playing layout (see `PlayingHeightReserve` in
- * `MusicCardStates.kt`): `NeedsPermission` is
+ * `MusicCardStates.kt`): `Pending` is the
+ * bare card (see [MusicPendingState]); `NeedsPermission` is
  * the connect CTA; `NoActiveSession` is a "nothing is playing" Play
  * affordance (tap resumes the last session via a media key, falling back to
  * launching the user's music app — see [MusicEmptyState]). `LastPlayed` is the
@@ -109,6 +110,10 @@ internal fun MusicCard(
         contentKey = { it::class },
     ) { shown ->
         when (shown) {
+            MusicCardState.Pending -> {
+                MusicPendingState(showAlbum = showAlbum)
+            }
+
             MusicCardState.NeedsPermission -> {
                 MusicConnectState(onConnect = onConnect, showAlbum = showAlbum)
             }

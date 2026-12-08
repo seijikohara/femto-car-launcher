@@ -44,6 +44,19 @@ private val NothingPlayingIconGap = 4.dp
 private val IdleHintGap = 4.dp
 private val IdleHintMaxWidth = 280.dp
 
+/**
+ * The card before the music source has spoken: the glass alone at the Playing card's height, with no prompt and no
+ * affordance. Until then the dashboard cannot tell a missing notification-access grant from a slow source, and a cold
+ * start must not ask a user who gave it.
+ */
+@Composable
+internal fun MusicPendingState(
+    // Forwarded to the height sample, as in the idle states below.
+    showAlbum: Boolean,
+) = PlayingHeightReserve(showAlbum = showAlbum) {
+    Box(modifier = Modifier.fillMaxWidth())
+}
+
 @Composable
 internal fun MusicConnectState(
     onConnect: () -> Unit,

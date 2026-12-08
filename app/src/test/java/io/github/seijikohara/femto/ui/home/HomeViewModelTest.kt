@@ -4,6 +4,7 @@ package io.github.seijikohara.femto.ui.home
 
 import android.content.ComponentName
 import android.content.Intent
+import android.location.Location
 import app.cash.turbine.test
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.music.MusicCommand
@@ -25,10 +26,12 @@ import io.github.seijikohara.femto.testfixtures.homeViewModel
 import io.github.seijikohara.femto.testfixtures.stubViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -132,6 +135,67 @@ class HomeViewModelTest {
             assertEquals(HomeUiState.Initial, viewModel.uiState.value, "the dashboard state still waits")
             assertFalse(viewModel.online.value)
         }
+
+    // A cold start draws the dashboard before its sources speak; a grant prompt
+    // there would ask a user who granted everything.
+    @Test
+    fun `before the sources speak the location and the music are not known yet`() =
+        runTest {
+            val viewModel =
+                homeViewModel(
+                    locationFlow = flow { awaitCancellation() },
+                    musicStateFlow = flow { awaitCancellation() },
+                )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(
+                LocationReading.Pending to MusicCardState.Pending,
+                viewModel.uiState.value.let { it.locationReading to it.musicState },
+            )
+        }
+
+    // The location source sends no fix both without the grant and before the
+    // first fix; only the first may show the map's grant prompt.
+    @Test
+    fun `no fix with location granted is searching, not a missing grant`() =
+        runTest {
+            assertEquals(
+                listOf(LocationReading.Searching, LocationReading.NoPermission),
+                listOf(true, false).map { granted -> settledLocation(flowOf(null), granted) },
+            )
+        }
+
+    // A failed source never speaks again: its slot must leave "not known yet"
+    // for a fixed fallback, the grant prompt only when the grant is missing.
+    @Test
+    fun `a throwing location source falls back by the grant, never to pending`() =
+        runTest {
+            val broken = flow<Location?> { throw SecurityException("location source broke") }
+            assertEquals(
+                listOf(LocationReading.Searching, LocationReading.NoPermission),
+                listOf(true, false).map { granted -> settledLocation(broken, granted) },
+            )
+        }
+
+    @Test
+    fun `a throwing music source falls back to no access, never to pending`() =
+        runTest {
+            val viewModel = homeViewModel(musicStateFlow = flow { throw SecurityException("music source broke") })
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(MusicCardState.NeedsPermission, viewModel.uiState.value.musicState)
+        }
+
+    // The location reading the dashboard settles on for [locationFlow], with location [granted] or not.
+    private fun TestScope.settledLocation(
+        locationFlow: Flow<Location?>,
+        granted: Boolean,
+    ): LocationReading {
+        val viewModel = homeViewModel(locationFlow = locationFlow, locationGranted = { granted })
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        return viewModel.uiState.value.locationReading
+    }
 
     @Test
     fun `a throwing source degrades only its own slot and never crashes the combine`() =

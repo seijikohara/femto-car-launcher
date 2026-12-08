@@ -202,7 +202,7 @@ internal fun DashboardScaffold(
     // above: changing them pushes camera padding through MapPanel's LaunchedEffect
     // and never recreates the WebView.
     MapPanel(
-        location = uiState.location,
+        locationReading = uiState.locationReading,
         mapConfig =
             settings.map.copy(
                 bottomSafeFraction = bottomSafeFraction,

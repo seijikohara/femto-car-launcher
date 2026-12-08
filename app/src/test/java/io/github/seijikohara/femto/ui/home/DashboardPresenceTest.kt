@@ -174,7 +174,7 @@ class DashboardPresenceTest {
         uiState = DashboardFixtures.state
         setDashboard()
 
-        rule.commit { uiState = uiState.copy(location = null) }
+        rule.commit { uiState = uiState.copy(locationReading = LocationReading.NoPermission) }
         val midExit = mapControls()
         rule.finishTransitions()
 
@@ -186,7 +186,7 @@ class DashboardPresenceTest {
         uiState = DashboardFixtures.state
         setDashboard(MotionTier.OFF)
 
-        rule.commit { uiState = uiState.copy(location = null) }
+        rule.commit { uiState = uiState.copy(locationReading = LocationReading.NoPermission) }
 
         assertEquals(0 to 0, mapControls())
     }
