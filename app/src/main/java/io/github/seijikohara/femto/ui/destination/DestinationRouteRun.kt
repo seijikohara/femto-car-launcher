@@ -55,6 +55,10 @@ import kotlinx.coroutines.withContext
  * driver confirms, as a missing tile does. An update never blocks a route:
  * with only newer data on offer, the driver may route with the stored data
  * ([useStoredData]). Nothing is checked in the background.
+ *
+ * A place another app hands over while a run is under way drops that run's
+ * route ([ActiveRouteStore.supersedeSearches]): the run takes its mark as it
+ * starts, and the mark travels with its two ends to the route's start.
  */
 internal class DestinationRouteRun(
     private val scope: CoroutineScope,
@@ -128,17 +132,25 @@ internal class DestinationRouteRun(
 
     // The conditions are read once, as the run starts, and travel with its two
     // ends through a download and a retry: a chip changed meanwhile is for the
-    // next route.
+    // next route. So does the search mark, taken at the driver's tap before
+    // anything suspends, so a place handed over at any point after it drops
+    // the route.
     fun start(
         target: PlaceTarget,
         origin: LastFix?,
-    ) = runRoute {
-        val conditions = conditionsStore.conditions.first()
-        startOrNull(origin)?.let { start ->
-            destinationOrNull(target)?.let { destination ->
-                RouteEnds(origin = start, destination = destination, conditions = conditions)
-                    .also { routeEnds = it }
-                    .let { route(it) }
+    ) = activeRoute.searchMark().let { searchMark ->
+        runRoute {
+            val conditions = conditionsStore.conditions.first()
+            startOrNull(origin)?.let { start ->
+                destinationOrNull(target)?.let { destination ->
+                    RouteEnds(
+                        origin = start,
+                        destination = destination,
+                        conditions = conditions,
+                        searchMark = searchMark,
+                    ).also { routeEnds = it }
+                        .let { route(it) }
+                }
             }
         }
     }
@@ -217,14 +229,16 @@ internal class DestinationRouteRun(
             is RouteResult.Found -> {
                 val computingMs = planner.lastRunOrNull()?.computingMs ?: 0L
                 val choosing = suggestOtherRoutesOrDelete(result)
-                val session = activeRoute.start(
-                    result.route,
-                    ends.destination,
-                    ends.conditions,
-                    result.reference,
-                    computingMs,
-                    choosing = choosing,
-                )
+                val session =
+                    activeRoute.startUnlessSuperseded(
+                        searchMark = ends.searchMark,
+                        route = result.route,
+                        destination = ends.destination,
+                        conditions = ends.conditions,
+                        reference = result.reference,
+                        computingMs = computingMs,
+                        choosing = choosing,
+                    ) ?: return superseded(result)
                 routeStep.value = RouteStep.Done
                 if (choosing) startCandidates(session, ends.origin)
                 // The new session replaced every earlier route, whose references no reroute reads again. The new
@@ -265,6 +279,16 @@ internal class DestinationRouteRun(
             found.reference?.delete()
             throw e
         }
+
+    // A place another app handed over while this route was being searched: the
+    // route never becomes the active one, and the reference the engine wrote for
+    // it goes with it, since no session holds it. The active route and its
+    // references stay. The entry comes back; the place reaches it once the
+    // dashboard is on screen.
+    private fun superseded(found: RouteResult.Found) {
+        found.reference?.delete()
+        routeStep.value = RouteStep.Idle
+    }
 
     // The weekly check: the installed tiles among [needed] whose check is due,
     // asked about one at a time with a conditional request, which costs the
@@ -349,6 +373,8 @@ private data class RouteEnds(
     val origin: RoutePoint,
     val destination: RoutePoint,
     val conditions: RouteConditions,
+    // The run's ActiveRouteStore.searchMark, taken as it started.
+    val searchMark: Long,
 )
 
 // What a confirmed download fetches: missing tiles, and installed tiles the

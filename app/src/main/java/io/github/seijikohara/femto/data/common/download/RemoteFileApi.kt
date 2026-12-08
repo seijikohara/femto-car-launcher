@@ -212,6 +212,10 @@ internal class RemoteFileApi(
         }
 
         return try {
+            // A resume reports the bytes the part already holds before the first
+            // byte of the body: the next report waits a full step past them, and
+            // until then the caller would show the download from 0.
+            if (from > 0) report(from)
             val receivedBytes =
                 from +
                     openForWriting(part, append = from > 0).use { output ->
