@@ -65,7 +65,7 @@ internal fun meridiemTime(
 internal fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
 
 /**
- * One formatter per locale for a 12-hour [skeleton] ("hm", "h"), in the
+ * One formatter per locale for a 12-hour [skeleton] ("hm", "hms", "h"), in the
  * locale's own pattern for it, because the meridiem word's place differs by
  * language: "1:08 PM" in English, "午後1:08" in Japanese. A 12-hour skeleton
  * yields a pattern with the plain AM/PM field ("a") in every locale;

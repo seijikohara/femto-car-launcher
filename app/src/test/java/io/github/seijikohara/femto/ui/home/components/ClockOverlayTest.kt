@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -53,9 +54,17 @@ class ClockOverlayTest {
     fun `in japanese the 12-hour clock puts the meridiem word before the digits`() {
         show(is24Hour = false, showSeconds = false)
 
-        val word = rule.onNodeWithText("午後").getUnclippedBoundsInRoot()
-        val digits = rule.onNodeWithText("1:17").getUnclippedBoundsInRoot()
+        val word = rule.onNodeWithText("午後", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val digits = rule.onNodeWithText("1:17", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(word.right <= digits.left, "the word $word is not before the digits $digits")
+    }
+
+    // A screen reader should stop once on the time, not on the word and the digits separately.
+    @Test
+    fun `the 12-hour clock is one accessibility node holding the digits and the word`() {
+        show(is24Hour = false, showSeconds = false)
+
+        rule.onNode(hasText("1:17", substring = true) and hasText("PM", substring = true)).assertExists()
     }
 
     @Test
@@ -95,8 +104,8 @@ class ClockOverlayTest {
         digits: String,
         word: String,
     ) {
-        val digitsBounds = rule.onNodeWithText(digits).getUnclippedBoundsInRoot()
-        val wordBounds = rule.onNodeWithText(word).getUnclippedBoundsInRoot()
+        val digitsBounds = rule.onNodeWithText(digits, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val wordBounds = rule.onNodeWithText(word, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(digitsBounds.right <= wordBounds.left, "the word $wordBounds is not after the digits $digitsBounds")
     }
 

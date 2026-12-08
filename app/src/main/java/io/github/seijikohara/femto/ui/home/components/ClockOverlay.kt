@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -84,13 +85,18 @@ internal fun ClockOverlay(
     // per second (or per minute when seconds are hidden), so the glass frame stays
     // put while only the time text dissolves on each tick — never a per-frame thrash.
     val face =
-        if (is24Hour) {
-            now
-                .format(if (showSeconds) ClockFormatter24 else ClockFormatter24NoSeconds)
-                .let { MeridiemTime(leading = "", digits = it, trailing = "") }
-        } else {
-            meridiemTime(now, showSeconds, locale)
-        }
+        ClockFace(
+            is24Hour = is24Hour,
+            time =
+                if (is24Hour) {
+                    now
+                        .format(if (showSeconds) ClockFormatter24 else ClockFormatter24NoSeconds)
+                        .let { MeridiemTime(leading = "", digits = it, trailing = "") }
+                } else {
+                    meridiemTime(now, showSeconds, locale)
+                },
+            reserve = reserve,
+        )
     Motion.ContentCrossfade(
         targetState = face,
         label = "clock",
@@ -114,15 +120,15 @@ internal fun ClockOverlay(
         // ink on the same line as the calendar day and weather temperature
         // (the shared hero-row contract; see CalendarCard.Head / WeatherCard.Head).
         val style = MaterialTheme.typography.dashboardHeroNumber()
-        if (is24Hour) {
+        if (shown.is24Hour) {
             Text(
-                text = shown.digits,
+                text = shown.time.digits,
                 style = style,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.singleLineBox(style),
             )
         } else {
-            MeridiemClockFace(face = shown, reserve = reserve, style = style)
+            MeridiemClockFace(face = shown.time, reserve = shown.reserve, style = style)
         }
     }
 }
@@ -137,7 +143,12 @@ private fun MeridiemClockFace(
     reserve: MeridiemReserve,
     style: TextStyle,
     modifier: Modifier = Modifier,
-) = Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+) = Row(
+    // One accessibility node, so a screen reader speaks the time as one phrase ("1:17 PM", "午後1:17") rather than
+    // stopping on the word and the digits separately.
+    modifier = modifier.semantics(mergeDescendants = true) {},
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+) {
     MeridiemWord(word = face.leading, samples = reserve.leading, contentAlignment = Alignment.CenterEnd)
     WidthReserve(
         sample = reserve.digits,
@@ -199,6 +210,14 @@ private fun ReserveEach(
         }
     }
 }
+
+// Everything one crossfade layer draws, so an outgoing layer keeps its own mode and
+// reserve when the user switches 12/24-hour or the language mid-fade.
+private data class ClockFace(
+    val is24Hour: Boolean,
+    val time: MeridiemTime,
+    val reserve: MeridiemReserve,
+)
 
 /**
  * The widest 12-hour face in [Locale]'s pattern, as width samples: [digits] is a two-digit hour with every digit an
