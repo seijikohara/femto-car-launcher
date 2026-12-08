@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 // DockEditMenu belongs to the status cluster alone (StatusCluster, its only
-// caller); nav buttons long-press into DockNavEditStrip instead. These tests pin
+// caller); nav buttons long-press into the dock's edit mode instead. These tests pin
 // its orientation-aware move labels directly, without needing a long-press
 // gesture to open it first.
 @RunWith(RobolectricTestRunner::class)

@@ -158,7 +158,7 @@ internal sealed interface HomeAction {
     ) : HomeAction
 
     /**
-     * The dock edit toolbar's Reset and the status long-press menu's "Reset dock" entry — same recovery path as
+     * The dock edit mode's Reset dock and the status long-press menu's "Reset dock" entry — same recovery path as
      * Settings.
      */
     data object ResetDock : HomeAction

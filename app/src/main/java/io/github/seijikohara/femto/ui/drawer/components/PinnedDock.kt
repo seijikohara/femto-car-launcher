@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.zIndex
@@ -33,6 +34,7 @@ import io.github.seijikohara.femto.ui.common.EditDoneButton
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.RemoveBadge
 import io.github.seijikohara.femto.ui.common.ReorderDragState
+import io.github.seijikohara.femto.ui.common.ReorderGrid
 import io.github.seijikohara.femto.ui.common.rememberReorderInputs
 import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.drawer.DrawerDimensions
@@ -80,6 +82,8 @@ internal fun PinnedDock(
     val drag = remember { ReorderDragState<String>() }
     val inputs = rememberReorderInputs(order = order, keyOf = { it.key }, revertTo = apps, onCommit = onReorder)
     val stepPx = with(LocalDensity.current) { (dimensions.tileWidth + FemtoDimens.GridGutter).toPx() }
+    // The row lays the pins out from the start edge, right to left in a right-to-left layout.
+    val layoutDirection = LocalLayoutDirection.current
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding =
@@ -109,7 +113,7 @@ internal fun PinnedDock(
                         // the finger; everyone else stays put (the swap
                         // animation is the position change itself).
                         .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer { translationX = if (dragging) drag.dragDelta else 0f }
+                        .graphicsLayer { translationX = if (dragging) drag.dragOffset.x else 0f }
                         // Immediate drag ONLY in edit mode (entered by the tile's
                         // long-press below), matching the dashboard dock: a plain
                         // press-drag on a tile reorders — no second long-press.
@@ -119,8 +123,8 @@ internal fun PinnedDock(
                                     state = drag,
                                     key = key,
                                     inputs = inputs,
-                                    stepPx = stepPx,
-                                    vertical = false,
+                                    grid = ReorderGrid(perLine = order.size, stepX = stepPx, stepY = 0f),
+                                    layoutDirection = layoutDirection,
                                 )
                             } else {
                                 Modifier

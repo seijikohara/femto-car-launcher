@@ -2,11 +2,13 @@ package io.github.seijikohara.femto.ui.drawer.components
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
@@ -70,16 +73,18 @@ class PinnedDockEditTest {
     private val unpinned = mutableListOf<ComponentName>()
     private val reordered = mutableListOf<List<String>>()
 
-    private fun setDock() {
+    private fun setDock(layoutDirection: LayoutDirection = LayoutDirection.Ltr) {
         rule.setContent {
-            FemtoTheme {
-                PinnedDock(
-                    apps = listOf(maps, music, phone),
-                    iconSize = ICON_SIZE,
-                    onLaunch = { launched += it },
-                    onUnpin = { unpinned += it },
-                    onReorder = { reordered += it },
-                )
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                FemtoTheme {
+                    PinnedDock(
+                        apps = listOf(maps, music, phone),
+                        iconSize = ICON_SIZE,
+                        onLaunch = { launched += it },
+                        onUnpin = { unpinned += it },
+                        onReorder = { reordered += it },
+                    )
+                }
             }
         }
         rule.waitForIdle()
@@ -123,6 +128,18 @@ class PinnedDockEditTest {
         val stepPx = with(rule.density) { (ICON_SIZE.dimensions().tileWidth + FemtoDimens.GridGutter).toPx() }
         val mapsTile = hasContentDescription("Maps")
         rule.dragInEditMode(press = mapsTile, drag = mapsTile, by = Offset(stepPx, 0f))
+
+        assertEquals(listOf(listOf("com.music/.Main", "com.maps/.Main", "com.phone/.Main")), reordered)
+    }
+
+    // Right to left, the row starts at the right edge: the slot after Maps lies to its left on the screen.
+    @Test
+    fun right_to_left_a_second_press_drag_one_step_left_commits_the_swapped_order() {
+        setDock(LayoutDirection.Rtl)
+
+        val stepPx = with(rule.density) { (ICON_SIZE.dimensions().tileWidth + FemtoDimens.GridGutter).toPx() }
+        val mapsTile = hasContentDescription("Maps")
+        rule.dragInEditMode(press = mapsTile, drag = mapsTile, by = Offset(-stepPx, 0f))
 
         assertEquals(listOf(listOf("com.music/.Main", "com.maps/.Main", "com.phone/.Main")), reordered)
     }
