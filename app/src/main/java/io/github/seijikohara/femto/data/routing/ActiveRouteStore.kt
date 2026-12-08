@@ -63,12 +63,21 @@ internal data class ActiveRoute(
  * reroute that finishes after the driver cleared the route or set a new one changes nothing. Each change is one atomic
  * update of the state, so a replace racing a clear cannot bring the old session back.
  *
+ * A route search starts its route through [startUnlessSuperseded], which drops the route when a place another app
+ * handed over arrived while the search ran ([supersedeSearches]).
+ *
  * The store holds the route in memory; [RoutePersistence] keeps it in files across a restart of the process and brings
  * it back through [restore]. The constructor stays open for JVM tests; production code shares [shared].
  */
 internal class ActiveRouteStore {
     private val mutableActive = MutableStateFlow<ActiveRoute?>(null)
     private val sessions = AtomicLong()
+
+    // Makes the check in startUnlessSuperseded one step with its start, against supersedeSearches.
+    private val searchLock = Any()
+
+    // How many times supersedeSearches has run; read and written under searchLock only.
+    private var supersessions = 0L
 
     /** The active route, or null when there is none. */
     val active: StateFlow<ActiveRoute?> = mutableActive.asStateFlow()
@@ -97,6 +106,43 @@ internal class ActiveRouteStore {
                     candidates = listOf(RouteCandidate(route, reference, computingMs)),
                     choosing = choosing,
                 )
+        }
+
+    /** Return the mark a route search takes as it starts, for [startUnlessSuperseded]. */
+    fun searchMark(): Long = synchronized(searchLock) { supersessions }
+
+    /**
+     * Keep every route search under way from becoming the active route: [startUnlessSuperseded] drops the route of a
+     * search that took its [searchMark] before this call. The active route stays as it is.
+     *
+     * A place another app hands over calls it as the place arrives. The dashboard stops the search only once it takes
+     * the place, after it is on screen again, and by then the search may have found its route.
+     */
+    fun supersedeSearches() {
+        synchronized(searchLock) { supersessions++ }
+    }
+
+    /**
+     * [start] the route a search found, unless [supersedeSearches] has run since the search took [searchMark]: then
+     * return null and change nothing.
+     *
+     * The check and the start are one step under the lock [supersedeSearches] takes too, whatever thread each runs
+     * on. A hand-off therefore lands either before the check, which drops the route, or after the start, when the
+     * route was active before the place arrived and stays like any active route.
+     */
+    fun startUnlessSuperseded(
+        searchMark: Long,
+        route: Route,
+        destination: RoutePoint,
+        conditions: RouteConditions,
+        reference: File?,
+        computingMs: Long,
+        choosing: Boolean,
+    ): Long? =
+        synchronized(searchLock) {
+            searchMark.takeIf { it == supersessions }?.let {
+                start(route, destination, conditions, reference, computingMs, choosing)
+            }
         }
 
     /**

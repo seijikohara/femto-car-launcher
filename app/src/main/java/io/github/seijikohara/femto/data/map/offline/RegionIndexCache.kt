@@ -24,8 +24,24 @@ internal class RegionIndexCache(
 
     private val indexEtagFile = indexCache.resolveSibling(indexCache.name + INDEX_ETAG_SUFFIX)
 
-    /** Fetch the region index, revalidated against the cached copy; null when neither yields a catalogue. */
-    suspend fun catalogOrNull(): RegionCatalog? = indexLock.withLock { fetchedCatalogOrNull() }
+    /**
+     * Fetch the region index, revalidated against the cached copy; null when neither yields a catalogue.
+     *
+     * While another call holds the lock for a fetch, the cached copy answers at once: that fetch holds the lock across
+     * its network read, which a stalled connection keeps for the client's whole read timeout. The fetch replaces the
+     * cached file by a rename, so a read beside it sees the old copy or the new one, never a mix. Without a cached copy
+     * that parses, the call waits for the lock and fetches as before.
+     */
+    suspend fun catalogOrNull(): RegionCatalog? =
+        if (indexLock.tryLock()) {
+            try {
+                fetchedCatalogOrNull()
+            } finally {
+                indexLock.unlock()
+            }
+        } else {
+            withContext(ioDispatcher) { cachedCatalogOrNull(sizes()) } ?: indexLock.withLock { fetchedCatalogOrNull() }
+        }
 
     private suspend fun fetchedCatalogOrNull(): RegionCatalog? {
         // Without the cached file a 304 would leave nothing to read, so its ETag goes only with it.

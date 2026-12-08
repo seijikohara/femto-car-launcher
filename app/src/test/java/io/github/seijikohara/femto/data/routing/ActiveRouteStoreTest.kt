@@ -205,6 +205,51 @@ class ActiveRouteStoreTest {
         assertNull(store.active.value)
     }
 
+    // --- A place handed over during a search -----------------------------------
+
+    @Test
+    fun `a search superseded after its mark starts no route`() {
+        val mark = store.searchMark()
+        store.supersedeSearches()
+
+        val session = startSearched(mark)
+
+        assertNull(session)
+        assertNull(store.active.value)
+    }
+
+    @Test
+    fun `a superseded search leaves the active route as it is`() {
+        val active = store.start(ROUTE, FakeRouteDestination, NO_CONDITIONS, FIRST_REFERENCE)
+        val mark = store.searchMark()
+        store.supersedeSearches()
+
+        startSearched(mark)
+
+        assertEquals(active to ROUTE, store.active.value?.let { it.session to it.route })
+    }
+
+    @Test
+    fun `a search marked after the last hand-off starts its route`() {
+        store.supersedeSearches()
+        val mark = store.searchMark()
+
+        val session = startSearched(mark)
+
+        assertEquals(assertNotNull(session) to REROUTED, store.active.value?.let { it.session to it.route })
+    }
+
+    private fun startSearched(mark: Long): Long? =
+        store.startUnlessSuperseded(
+            searchMark = mark,
+            route = REROUTED,
+            destination = FakeRouteDestination,
+            conditions = NO_CONDITIONS,
+            reference = SECOND_REFERENCE,
+            computingMs = 0L,
+            choosing = true,
+        )
+
     // --- A route kept across a restart ---------------------------------------
 
     @Test

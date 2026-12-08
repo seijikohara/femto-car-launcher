@@ -100,10 +100,12 @@ import kotlinx.coroutines.flow.first
  * a heuristic like the removed context-loss / readiness signals, so reacting to
  * it cannot misfire on a healthy map. The reaction stays inside the WebView: the
  * first death rebuilds it in place; repeated deaths on screen within
- * [RENDERER_DEATH_WINDOW_MS] stop the rebuild loop and show a static notice that
- * points back at the Settings Map section. The persisted backend is never rewritten.
- * Like the reloads, a rebuild waits for the launcher to be on screen, and a return
- * to the launcher at least [RENDERER_GIVE_UP_SETTLE_MS] after the give-up lifts it.
+ * [RENDERER_DEATH_WINDOW_MS] stop the rebuild loop and show a static notice with a
+ * Reload button, which on Google Maps also points at OpenStreetMap. The persisted
+ * backend is never rewritten. Like the reloads, a rebuild waits for the launcher to
+ * be on screen. Only a person lifts the stop: the notice's Reload, a change of the map
+ * provider or style, or a return to the launcher at least [RENDERER_GIVE_UP_SETTLE_MS]
+ * after the give-up.
  *
  * [ON_START][androidx.lifecycle.Lifecycle.Event.ON_START] resumes the WebView and
  * nudges the map to re-measure/repaint; the WebView is paused only on ON_STOP (a
@@ -217,12 +219,15 @@ internal fun WebMapView(
     // the disposal path and lifecycle observer must skip them.
     var rendererGeneration by remember { mutableIntStateOf(0) }
     var rendererGaveUp by remember { mutableStateOf(false) }
-    var lastRendererDeath by remember { mutableStateOf<String?>(null) }
     val rendererDeaths = remember { RendererDeathLog() }
     val crashedViews = remember { mutableSetOf<WebView>() }
     // A death's rebuild, due until the launcher is on screen (the renderer
     // effect beside the reload effect).
     var rendererRebuildDue by remember { mutableStateOf(false) }
+    // A person asked to bring the stopped map back: the notice's Reload, or a
+    // change of the map provider or style. The renderer effect carries it out
+    // once the launcher is on screen.
+    var rendererRecoveryAsked by remember { mutableStateOf(false) }
 
     // Connectivity-recovery reload. The map's data — the OSM tiles and their TileJSON,
     // sprite, glyphs and hosted styles, or the Google Maps script — comes from the
@@ -391,16 +396,31 @@ internal fun WebMapView(
             }
         }
     }
+    // A new provider or style is a new map, so it may not crash like the one
+    // that stopped: the change asks for the stop to lift. Keyed on the settings
+    // themselves, not the style they resolve to, so a light/dark flip that
+    // follows the app theme never lifts it.
+    LaunchedEffect(
+        mapConfig.backend,
+        mapConfig.style,
+        mapConfig.schemeLight,
+        mapConfig.schemeDark,
+        mapConfig.customStyleUrl,
+    ) {
+        if (rendererGaveUp) rendererRecoveryAsked = true
+    }
     // Renderer containment waits for the launcher like the reloads do
     // (liveReloadStep): a rebuild behind another app loads a page no one sees
     // (on Google, a billed map load), and there the system is likely to kill
     // it again to reclaim memory. So a death's rebuild runs while the launcher
-    // is on screen, and at once on its return. A return also lifts a give-up
-    // that tripped at least RENDERER_GIVE_UP_SETTLE_MS ago, so one bad stretch
-    // does not leave the map stopped until the app restarts; staying on screen
-    // never lifts it, because this effect restarts only on a lifecycle change
-    // or a death's rebuild.
-    LaunchedEffect(started, rendererRebuildDue) {
+    // is on screen, and at once on its return. A give-up lifts on a person's
+    // request (rendererRecoveryAsked), and on a return to the launcher at
+    // least RENDERER_GIVE_UP_SETTLE_MS after it tripped, so one bad stretch
+    // does not leave the map stopped until the app restarts. Staying on screen
+    // never lifts it by itself, because this effect restarts only on a
+    // lifecycle change, a death's rebuild or a request. The lift forgets the
+    // deaths, so the new map gets a rebuild of its own before it can stop.
+    LaunchedEffect(started, rendererRebuildDue, rendererRecoveryAsked) {
         when {
             !started -> {}
 
@@ -409,9 +429,10 @@ internal fun WebMapView(
                 rendererGeneration++
             }
 
-            rendererGaveUp && rendererDeaths.canLift(SystemClock.elapsedRealtime()) -> {
+            rendererGaveUp && (rendererRecoveryAsked || rendererDeaths.canLift(SystemClock.elapsedRealtime())) -> {
                 Log.i(TAG, "LIVE map renderer give-up lifted")
                 rendererGaveUp = false
+                rendererRecoveryAsked = false
                 rendererDeaths.clear()
                 rendererGeneration++
             }
@@ -476,22 +497,38 @@ internal fun WebMapView(
                         fatalDetail = pageFatal,
                     )
                 // A failed LIVE-map state (repeated renderer deaths on screen, or a fatal
-                // bridge event): a static notice pointing back at the Settings Map section
-                // until the map comes back — through a retry, a corrected setting, or,
-                // after a renderer give-up, a return to the launcher once its settle
-                // period has passed. Deliberately NOT an automatic fallback to another
-                // backend — an earlier auto-downgrade misfired on healthy devices and
-                // silently overrode the user's chosen backend, so the user stays in
-                // control here.
+                // bridge event): a static notice until the map comes back — through a
+                // retry, a corrected setting, the notice's Reload where it has one, or,
+                // after a renderer give-up, a new provider or style, or a return to the
+                // launcher once its settle period has passed. Deliberately NOT an automatic
+                // fallback to another backend — an earlier auto-downgrade misfired on
+                // healthy devices and silently overrode the user's chosen backend, so the
+                // user stays in control here.
+                //
+                // A page Reload is a person's fresh start, as a reconnect is: the backoff
+                // and its budget start over, and so does the host rotation, with the page
+                // that loads.
+                val onReload: (() -> Unit)? =
+                    when {
+                        rendererGaveUp -> {
+                            { rendererRecoveryAsked = true }
+                        }
+
+                        notice.reloadsPage -> {
+                            {
+                                Log.i(TAG, "LIVE map reload: on request")
+                                retryAttempts.intValue = 0
+                                tileHostRotation.intValue = 0
+                                reloadGeneration++
+                            }
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
                 ExposedMapRegion(mapConfig = mapConfig) {
-                    MapNotice(
-                        titleRes = notice.title,
-                        hintRes = notice.hint,
-                        // Why it failed is debugging detail, not driver-facing content.
-                        reason = (if (rendererGaveUp) lastRendererDeath else pageFatal).takeIf {
-                            BuildConfig.DEBUG
-                        },
-                    )
+                    MapNotice(titleRes = notice.title, hintRes = notice.hint, onReload = onReload)
                 }
             }
         }
@@ -524,7 +561,6 @@ internal fun WebMapView(
                             val description = if (crashed) "renderer crashed" else "renderer killed by the system"
                             Log.e(TAG, "WebView $description; contained")
                             crashedViews += view
-                            lastRendererDeath = description
                             // A kill behind another app is the system reclaiming
                             // memory, and nothing rebuilds while hidden, so it
                             // cannot loop: only deaths on screen feed the

@@ -5,8 +5,15 @@ import io.github.seijikohara.femto.data.common.atomicTempSibling
 import io.github.seijikohara.femto.data.common.download.ProbeResult
 import io.github.seijikohara.femto.data.common.download.RemoteFile
 import io.github.seijikohara.femto.data.common.syncToDiskCatching
+import io.github.seijikohara.femto.testfixtures.CallRecorder
+import io.github.seijikohara.femto.testfixtures.STALLED_BODY_LENGTH
+import io.github.seijikohara.femto.testfixtures.STALLED_SENT_BYTES
+import io.github.seijikohara.femto.testfixtures.StalledBodyServer
 import io.github.seijikohara.femto.testfixtures.TEST_USER_AGENT
+import io.github.seijikohara.femto.testfixtures.cancelOnceReady
+import io.github.seijikohara.femto.testfixtures.digitBytes
 import io.github.seijikohara.femto.testfixtures.loopbackUrl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -19,7 +26,9 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The region index; the region files go through the shared file transport, tested in `RemoteFileApiTest`. */
 class RegionFeedApiTest {
@@ -204,6 +213,33 @@ class RegionFeedApiTest {
             assertEquals("old", target.readText())
             assertFalse(target.atomicTempSibling().exists())
         }
+
+    // Real threads: the read blocks on a stalled body while the cancel arrives from another thread. The fetch must end
+    // at once, not at the read timeout: its caller holds the index lock until it does.
+    @Test
+    fun `a cancel during a stalled index body ends the fetch at once and keeps the cached file`() {
+        val sent = digitBytes(STALLED_SENT_BYTES)
+        StalledBodyServer(bodyLength = STALLED_BODY_LENGTH.toLong(), sentBytes = sent).use { stalled ->
+            val recorder = CallRecorder()
+            val api =
+                RegionFeedApi(
+                    client = recorder.client,
+                    userAgent = TEST_USER_AGENT,
+                    hostPrefix = stalled.url("/"),
+                    indexUrl = stalled.url("/index-v1.json"),
+                )
+            val target = cachedIndex("old")
+            val staging = target.atomicTempSibling()
+
+            val outcome =
+                cancelOnceReady(ready = { staging.length() == sent.size.toLong() }) { api.index(target, etag = null) }
+
+            assertIs<CancellationException>(outcome.exceptionOrNull())
+            assertTrue(recorder.calls.single().isCanceled())
+            assertEquals("old", target.readText())
+            assertEquals(listOf(target.name), target.parentFile?.list()?.toList())
+        }
+    }
 
     private fun newApi(
         indexUrl: String = server.loopbackUrl("/index-v1.json"),

@@ -12,6 +12,7 @@ import io.github.seijikohara.femto.MainActivity
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.places.ReceivedPlaceInbox
+import io.github.seijikohara.femto.data.routing.ActiveRouteStore
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +20,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -104,6 +106,18 @@ class ReceiveDestinationActivityTest {
         assertEquals(ComponentName(context, MainActivity::class.java), started.component)
         assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, started.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
         assertTrue(activity.isFinishing)
+    }
+
+    // The dashboard stops a route search only once it takes the place on screen, which can be after the search found
+    // its route; the arrival itself keeps that route from becoming the active one.
+    @Test
+    fun `a place's arrival supersedes the route searches under way`() {
+        val mark = ActiveRouteStore.shared.searchMark()
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Airport")
+
+        Robolectric.buildActivity(ReceiveDestinationActivity::class.java, share).create()
+
+        assertNotEquals(mark, ActiveRouteStore.shared.searchMark())
     }
 
     @Test

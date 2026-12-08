@@ -1604,6 +1604,35 @@ class DestinationViewModelTest {
             assertEquals(RouteStep.Failed(RouteFailure.DOWNLOAD_FAILED), viewModel.uiState.value.route)
         }
 
+    // An earlier download left a part of a tile the server no longer has. The
+    // offer sizes that tile at nothing, so the part's bytes must not count as
+    // finished when the next tile reports.
+    @Test
+    fun a_part_of_a_tile_now_gone_adds_nothing_to_the_progress() =
+        runTest {
+            val viewModel = subscribedViewModel(routingAvailable = true)
+            routing.offerTile(TILE, sizeBytes = TILE_BYTES)
+            routing.feed.stopsByUrl[routing.tileUrl(TILE)] =
+                FakeDownloadStop(TILE_BYTES / 4, TransferResult.Interrupted)
+            routing.tiles.fetch(TILE)
+            routing.goneTile(TILE)
+            routing.offerTile(EAST_TILE, sizeBytes = EAST_TILE_BYTES)
+            viewModel.onAction(DestinationAction.RouteTo(EAST_DESTINATION, ORIGIN))
+            advanceUntilIdle()
+            val gate = routing.feed.gateDownload()
+
+            viewModel.onAction(DestinationAction.ConfirmDownload)
+            advanceUntilIdle()
+
+            // The fake transport reports the eastern tile halfway, then waits at the gate.
+            assertEquals(
+                RouteStep.Downloading(EAST_TILE_BYTES / 2, EAST_TILE_BYTES),
+                viewModel.uiState.value.route,
+            )
+            gate.complete(Unit)
+            advanceUntilIdle()
+        }
+
     @Test
     fun confirmed_missing_and_newer_data_fetches_both_then_routes() =
         runTest {
@@ -1828,6 +1857,86 @@ class DestinationViewModelTest {
             assertEquals(
                 Triple(RouteStep.Idle, OTHER_DESTINATION, null),
                 viewModel.uiState.value.let { Triple(it.route, it.pickedPoint, activeRoute.active.value?.route) },
+            )
+        }
+
+    // The dashboard takes a handed-over place only once it is on screen again, and the search can find its route
+    // before that. The place's arrival (supersedeSearches, as the entrance calls it), not the panel's Receive, is what
+    // keeps the route from becoming the active one.
+    @Test
+    fun a_place_handed_over_during_a_search_drops_its_route_even_when_the_panel_takes_it_later() =
+        runTest {
+            val viewModel = subscribedViewModel(routingAvailable = true)
+            routing.installTile(TILE)
+            routing.engine.outcome = fakeEngineTrack()
+            routing.engine.writesReference = true
+            viewModel.onAction(DestinationAction.RouteTo(DESTINATION, ORIGIN))
+            assertEquals(RouteStep.Computing, viewModel.uiState.value.route)
+
+            activeRoute.supersedeSearches()
+            advanceUntilIdle()
+            val beforeThePanelTakesIt = activeRoute.active.value to viewModel.uiState.value.route
+            viewModel.onAction(DestinationAction.Receive(ReceivedPlace.Found(OTHER_DESTINATION, "Imabari Castle")))
+            advanceUntilIdle()
+
+            assertEquals(null to RouteStep.Idle, beforeThePanelTakesIt)
+            assertNull(activeRoute.active.value)
+            assertEquals(emptyList(), referenceFiles())
+        }
+
+    // The mark is the run's, taken at the tap: a download the driver confirmed before the place arrived does not
+    // renew it.
+    @Test
+    fun a_place_handed_over_during_a_download_drops_the_route_found_after_it() =
+        runTest {
+            val viewModel = subscribedViewModel(routingAvailable = true)
+            routing.offerTile(TILE, sizeBytes = TILE_BYTES)
+            routing.engine.outcome = fakeEngineTrack()
+            viewModel.onAction(DestinationAction.RouteTo(DESTINATION, ORIGIN))
+            advanceUntilIdle()
+            val gate = routing.feed.gateDownload()
+            viewModel.onAction(DestinationAction.ConfirmDownload)
+            advanceUntilIdle()
+
+            activeRoute.supersedeSearches()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertNull(activeRoute.active.value)
+        }
+
+    @Test
+    fun a_route_active_before_a_place_is_handed_over_stays() =
+        runTest {
+            val viewModel = subscribedViewModel(routingAvailable = true)
+            routing.installTile(TILE)
+            routing.engine.outcome = fakeEngineTrack()
+            viewModel.onAction(DestinationAction.RouteTo(DESTINATION, ORIGIN))
+            advanceUntilIdle()
+            val active = assertNotNull(activeRoute.active.value)
+
+            activeRoute.supersedeSearches()
+            viewModel.onAction(DestinationAction.Receive(ReceivedPlace.Found(OTHER_DESTINATION, "Imabari Castle")))
+            advanceUntilIdle()
+
+            assertEquals(active, activeRoute.active.value)
+        }
+
+    @Test
+    fun a_search_started_after_a_place_is_handed_over_finds_its_route() =
+        runTest {
+            val viewModel = subscribedViewModel(routingAvailable = true)
+            routing.installTile(TILE)
+            routing.engine.outcome = fakeEngineTrack()
+            activeRoute.supersedeSearches()
+            viewModel.onAction(DestinationAction.Receive(ReceivedPlace.Found(DESTINATION, "Imabari Castle")))
+
+            viewModel.onAction(DestinationAction.RouteTo(DESTINATION, ORIGIN))
+            advanceUntilIdle()
+
+            assertEquals(
+                RouteStep.Done to fakeRoute(),
+                viewModel.uiState.value.route to activeRoute.active.value?.route,
             )
         }
 

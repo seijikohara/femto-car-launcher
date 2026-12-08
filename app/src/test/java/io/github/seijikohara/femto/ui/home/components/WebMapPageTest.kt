@@ -257,9 +257,29 @@ class WebMapPageTest {
         }
     }
 
+    // Switching to OpenStreetMap is advice for the Google page only: on
+    // OpenStreetMap it would name the provider already in use.
+    @Test fun `a renderer give-up suggests OpenStreetMap only on Google Maps`() {
+        val notices =
+            listOf(false, true).map { google ->
+                liveMapNoticeText(
+                    rendererGaveUp = true,
+                    googleMapsKeyMissing = false,
+                    googleMapsBackend = google,
+                    customStyleActive = false,
+                    fatalDetail = null,
+                ).hint
+            }
+
+        assertEquals(
+            listOf(R.string.map_live_renderer_gone_hint_osm, R.string.map_live_renderer_gone_hint),
+            notices,
+        )
+    }
+
     @Test fun `other OSM failures keep the generic notice`() {
         assertEquals(
-            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint),
+            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint, reloadsPage = true),
             osmNotice(fatalDetail = NoWebglDetail),
         )
     }
@@ -282,18 +302,21 @@ class WebMapPageTest {
         val unreachable = TileHostUnreachableDetail
         val googleUnreachable = GoogleLoadFailedDetail
         val refused = TileHostRejectedDetail
-        val rendererGone = LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint)
+        val rendererGone = LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint_osm)
+        val googleRendererGone =
+            LiveMapNoticeText(R.string.map_live_renderer_gone, R.string.map_live_renderer_gone_hint)
         val noKey = LiveMapNoticeText(R.string.map_googlemaps_no_key, R.string.map_googlemaps_no_key_hint)
         val googleFailed = LiveMapNoticeText(R.string.map_googlemaps_failed, R.string.map_googlemaps_failed_hint)
         val customStyle = LiveMapNoticeText(R.string.map_custom_style_failed, R.string.map_custom_style_failed_hint)
         val unavailable = LiveMapNoticeText(R.string.map_live_data_unavailable, R.string.map_live_data_unavailable_hint)
         val dataRefused = LiveMapNoticeText(R.string.map_live_data_refused, R.string.map_live_data_refused_hint)
-        val initFailed = LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint)
+        val initFailed =
+            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint, reloadsPage = true)
         listOf(
             NoticeRow(gaveUp = true, fatal = null) to rendererGone,
             NoticeRow(gaveUp = true, fatal = unreachable) to rendererGone,
             NoticeRow(gaveUp = true, keyMissing = true, google = true, custom = true, fatal = googleUnreachable) to
-                rendererGone,
+                googleRendererGone,
             NoticeRow(keyMissing = true, google = true, fatal = null) to noKey,
             NoticeRow(keyMissing = true, google = true, fatal = googleUnreachable) to noKey,
             NoticeRow(keyMissing = true, google = true, custom = true, fatal = GoogleAuthFailureDetail) to noKey,

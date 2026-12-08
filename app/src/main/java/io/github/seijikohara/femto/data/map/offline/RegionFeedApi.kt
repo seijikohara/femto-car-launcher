@@ -2,7 +2,7 @@ package io.github.seijikohara.femto.data.map.offline
 
 import android.util.Log
 import io.github.seijikohara.femto.data.common.atomicTempSibling
-import io.github.seijikohara.femto.data.common.await
+import io.github.seijikohara.femto.data.common.awaitUse
 import io.github.seijikohara.femto.data.common.download.RemoteFileApi
 import io.github.seijikohara.femto.data.common.download.RemoteFileFeed
 import io.github.seijikohara.femto.data.common.download.copyChunks
@@ -62,7 +62,10 @@ internal class RegionFeedApi(
     ): IndexResult {
         val staging = target.atomicTempSibling()
         return try {
-            client.newCall(indexRequest(etag)).await().use { response ->
+            // A cancel also ends a read stalled on the body, which the body's copyChunks turns into the
+            // cancellation; without it the read, and the index lock its caller holds, would last until the read
+            // timeout.
+            client.newCall(indexRequest(etag)).awaitUse { response ->
                 when (val code = response.code) {
                     HTTP_NOT_MODIFIED -> IndexResult.NotModified
                     HTTP_OK if response.replacesIndex(staging, target) -> IndexResult.Fresh(response.etagOrNull())
