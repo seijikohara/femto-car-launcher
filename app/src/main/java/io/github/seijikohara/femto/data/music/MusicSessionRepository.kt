@@ -18,12 +18,14 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.common.packageChanges
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -195,11 +197,19 @@ internal class MusicSessionRepository(
      * earlier result for the life of this repository. The session watch is not restarted: the next pass reads the
      * names and icons again. A change made while the card is not collected is covered by [stateFlow], which forgets
      * both memos each time its collection starts.
+     *
+     * A failure of the watch (the platform rethrows a binder failure of the registration) ends only this flow, logged:
+     * in [merge] it would cancel the session watch too, and the dashboard would show the connect prompt to a user who
+     * granted access. The card keeps working; a package change no longer clears the memos until the next collection.
      */
     private fun forgettingAppsOnPackageChange(): Flow<Nothing> =
         flow<Nothing> { packageChanges.collect { forgetApps() } }
             // The platform delivers the callback to a Handler of the registering thread, which needs a Looper.
             .flowOn(Dispatchers.Main.immediate)
+            .catch { e ->
+                if (e is CancellationException) throw e
+                Log.w(TAG, "package-change watch failed: ${e.javaClass.simpleName}")
+            }
 
     private fun forgetApps() {
         appLabels.forget()

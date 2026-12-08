@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -209,6 +210,22 @@ class MusicSessionRepositoryTest {
 
             repository.stateFlow().test {
                 assertNotNull(awaitPlaying(PLAYING_PACKAGE).sourceIcon)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a package-change watch that fails leaves the card following the session`() =
+        runTest {
+            val playing = addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            // The registration fails, as one does when the platform rethrows a binder failure. Each await below fails
+            // the test on the error a failure that took the card down would end it with.
+            repository(packageChanges = flow { error("registration failed") }).stateFlow().test {
+                awaitPlaying(PLAYING_PACKAGE)
+                playing.pushPlaybackState(PlaybackState.STATE_PAUSED)
+
+                awaitPaused(PLAYING_PACKAGE)
                 cancelAndIgnoreRemainingEvents()
             }
         }
