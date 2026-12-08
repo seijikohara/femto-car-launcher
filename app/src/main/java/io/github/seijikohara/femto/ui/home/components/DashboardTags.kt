@@ -16,4 +16,5 @@ internal object DashboardTags {
     const val TURN_CARD = "dashboard-turn-card"
     const val TURN_CARD_VOICE = "dashboard-turn-card-voice"
     const val DOCK = "dashboard-dock"
+    const val DOCK_EDIT_TILE = "dashboard-dock-edit-tile"
 }

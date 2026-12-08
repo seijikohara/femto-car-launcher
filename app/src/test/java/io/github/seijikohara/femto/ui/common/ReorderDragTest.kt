@@ -69,13 +69,12 @@ class ReorderDragTest {
                                         .size(Tile)
                                         .graphicsLayer {
                                             translationX =
-                                                if (drag.draggingKey == id) drag.dragDelta else 0f
+                                                if (drag.draggingKey == id) drag.dragOffset.x else 0f
                                         }.reorderDrag(
                                             state = drag,
                                             key = id,
                                             inputs = inputs,
-                                            stepPx = stepPx,
-                                            vertical = false,
+                                            grid = ReorderGrid(columns = order.size, stepX = stepPx, stepY = 0f),
                                         ),
                             )
                         }

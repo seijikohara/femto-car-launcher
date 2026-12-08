@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.common
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -17,7 +18,14 @@ class ReorderDragStateTest {
     private fun dragB(vararg deltas: Float) {
         state.start("b")
         deltas.forEach { delta ->
-            state.dragBy(key = "b", delta = delta, touchSlop = SLOP, order = order, keyOf = { it }, stepPx = STEP)
+            state.dragBy(
+                key = "b",
+                delta = Offset(delta, 0f),
+                touchSlop = SLOP,
+                order = order,
+                keyOf = { it },
+                grid = ReorderGrid(columns = items.size, stepX = STEP, stepY = 0f),
+            )
         }
     }
 
@@ -25,7 +33,7 @@ class ReorderDragStateTest {
     fun `crossing half a slot swaps the held item and keeps the residual`() {
         dragB(30f, 30f)
         assertEquals(listOf("a", "c", "b", "d"), order.toList())
-        assertEquals(-40f, state.dragDelta)
+        assertEquals(Offset(-40f, 0f), state.dragOffset)
     }
 
     @Test
@@ -55,7 +63,7 @@ class ReorderDragStateTest {
         dragB(30f)
         state.end(order, { it }, committed::add)
         assertNull(state.draggingKey)
-        assertEquals(0f, state.dragDelta)
+        assertEquals(Offset.Zero, state.dragOffset)
     }
 
     @Test

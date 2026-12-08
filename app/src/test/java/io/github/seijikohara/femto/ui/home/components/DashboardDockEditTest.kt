@@ -19,13 +19,12 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
-import io.github.seijikohara.femto.testfixtures.dragInEditMode
+import io.github.seijikohara.femto.testfixtures.countOf
 import io.github.seijikohara.femto.testfixtures.fakeSystemStatus
 import io.github.seijikohara.femto.testfixtures.lift
 import io.github.seijikohara.femto.testfixtures.performClickAndSettle
 import io.github.seijikohara.femto.testfixtures.pressAndDrag
 import io.github.seijikohara.femto.ui.home.HomeAction
-import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -34,11 +33,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /**
  * The dashboard dock's edit mode: a long press on a nav button enters it, a tile's × badge hides the button, a drag
- * commits the new order, and the floating toolbar's Reset restores the dock. The drag detector exists only while
- * editing, so the drag is its own gesture after the long press has been released.
+ * commits the new order, within a row and across rows, Reset dock restores the dock, and Done brings the status
+ * cluster back in place of the edit actions. The drag detector exists only while editing, so the drag is its own
+ * gesture after the long press has been released.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,6 +55,18 @@ class DashboardDockEditTest {
     // The normal bar's Apps button takes a tap; the edit strip's Apps tile is an icon under its hide badge.
     private val normalApps = hasContentDescription(appsLabel) and hasClickAction()
     private val stripApps = hasContentDescription(appsLabel) and !hasClickAction()
+
+    // The edit strip's icon of [id], which sits at the centre of its tile.
+    private fun stripIcon(id: DockNavId) =
+        rule
+            .onNode(
+                hasContentDescription(context.getString(navSpecFor(id).labelRes)) and !hasClickAction(),
+                useUnmergedTree = true,
+            ).getBoundsInRoot()
+
+    // The strip's pitch from one tile to the next in a row, in px: the gap shrinks to fit the dock's width.
+    private fun stripPitchPx(): Float =
+        with(rule.density) { (stripIcon(DockNavId.MUSIC).left - stripIcon(DockNavId.APPS).left).toPx() }
 
     // Every action the dock dispatched, in order.
     private val actions = mutableListOf<HomeAction>()
@@ -102,10 +115,10 @@ class DashboardDockEditTest {
     @Test
     fun dragging_a_tile_one_step_right_dispatches_set_dock_nav_order() {
         setDock()
+        enterEditMode()
 
-        // The strip's pitch: one tap-target tile and the gap of a DockButtonMargin on each side.
-        val stepPx = with(rule.density) { (FemtoDimens.MinTouchTarget + FemtoDimens.DockButtonMargin * 2).toPx() }
-        rule.dragInEditMode(press = normalApps, drag = stripApps, by = Offset(stepPx, 0f))
+        rule.pressAndDrag(stripApps, Offset(stripPitchPx(), 0f))
+        rule.lift(stripApps)
 
         val swapped =
             DockNavId.entries.toMutableList().apply {
@@ -131,10 +144,11 @@ class DashboardDockEditTest {
             }
         }
         rule.waitForIdle()
-        val stepPx = with(rule.density) { (FemtoDimens.MinTouchTarget + FemtoDimens.DockButtonMargin * 2).toPx() }
-        rule.dragInEditMode(press = normalApps, drag = stripApps, by = Offset(stepPx, 0f))
-        val stripNavigation = hasContentDescription(context.getString(R.string.nav_navigation)) and !hasClickAction()
-        val navigationLeft = { rule.onNode(stripNavigation, useUnmergedTree = true).getBoundsInRoot().left }
+        enterEditMode()
+        val stepPx = stripPitchPx()
+        rule.pressAndDrag(stripApps, Offset(stepPx, 0f))
+        rule.lift(stripApps)
+        val navigationLeft = { stripIcon(DockNavId.NAVIGATION).left }
         val before = navigationLeft()
 
         // Apps now sits just before Navigation: crossing half a slot swaps the two while the finger is down.
@@ -146,12 +160,49 @@ class DashboardDockEditTest {
     }
 
     @Test
-    fun the_toolbar_reset_dispatches_reset_dock() {
+    fun reset_dock_dispatches_reset_dock() {
         setDock()
         enterEditMode()
 
         rule.onNodeWithText(context.getString(R.string.settings_reset_dock)).performClickAndSettle(rule)
 
         assertEquals(listOf<HomeAction>(HomeAction.ResetDock), actions)
+    }
+
+    @Test
+    fun the_edit_actions_take_the_status_cluster_place_until_done() {
+        setDock()
+        val wifi = hasContentDescription(context.getString(R.string.status_wifi_connected))
+
+        enterEditMode()
+        val editing = rule.countOf(wifi)
+        rule.onNodeWithText(context.getString(R.string.edit_done)).performClickAndSettle(rule)
+        val after = rule.countOf(wifi)
+
+        assertEquals(0 to 1, editing to after)
+    }
+
+    // A phone in portrait has no room for the seven tiles in one row, so they wrap.
+    @Test
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
+    fun dragging_a_tile_down_a_row_moves_it_to_the_slot_below() {
+        setDock()
+        enterEditMode()
+        val apps = stripIcon(DockNavId.APPS)
+        val below =
+            DockNavId.entries.firstOrNull { id ->
+                stripIcon(id).let { it.left == apps.left && it.top > apps.top }
+            }
+        assertNotNull(below, "no tile below Apps: the tiles do not wrap")
+
+        val rowPitchPx = with(rule.density) { (stripIcon(below).top - apps.top).toPx() }
+        rule.pressAndDrag(stripApps, Offset(0f, rowPitchPx))
+        rule.lift(stripApps)
+
+        val moved =
+            DockNavId.entries.toMutableList().apply {
+                add(DockNavId.entries.indexOf(below), removeAt(indexOf(DockNavId.APPS)))
+            }
+        assertEquals(listOf<HomeAction>(HomeAction.SetDockNavOrder(moved)), actions)
     }
 }

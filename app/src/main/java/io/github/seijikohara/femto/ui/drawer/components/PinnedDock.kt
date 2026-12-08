@@ -33,6 +33,7 @@ import io.github.seijikohara.femto.ui.common.EditDoneButton
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
 import io.github.seijikohara.femto.ui.common.RemoveBadge
 import io.github.seijikohara.femto.ui.common.ReorderDragState
+import io.github.seijikohara.femto.ui.common.ReorderGrid
 import io.github.seijikohara.femto.ui.common.rememberReorderInputs
 import io.github.seijikohara.femto.ui.common.reorderDrag
 import io.github.seijikohara.femto.ui.drawer.DrawerDimensions
@@ -109,7 +110,7 @@ internal fun PinnedDock(
                         // the finger; everyone else stays put (the swap
                         // animation is the position change itself).
                         .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer { translationX = if (dragging) drag.dragDelta else 0f }
+                        .graphicsLayer { translationX = if (dragging) drag.dragOffset.x else 0f }
                         // Immediate drag ONLY in edit mode (entered by the tile's
                         // long-press below), matching the dashboard dock: a plain
                         // press-drag on a tile reorders — no second long-press.
@@ -119,8 +120,7 @@ internal fun PinnedDock(
                                     state = drag,
                                     key = key,
                                     inputs = inputs,
-                                    stepPx = stepPx,
-                                    vertical = false,
+                                    grid = ReorderGrid(columns = order.size, stepX = stepPx, stepY = 0f),
                                 )
                             } else {
                                 Modifier

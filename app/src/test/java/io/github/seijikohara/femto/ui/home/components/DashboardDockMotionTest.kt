@@ -41,8 +41,8 @@ import kotlin.test.assertEquals
 /**
  * The dock's edit strip dissolves with the bar's normal content as edit mode ends, and the update dot fades in and out
  * on the Settings button. No settled frame shows a transition, so the clock is held and each assertion lands
- * mid-transition and after it. With motion off, each switch is immediate. Tapping Done in the edit toolbar ends edit
- * mode, as the user does; the clock runs again before each test ends, so the test ends idle.
+ * mid-transition and after it. With motion off, each switch is immediate. Tapping Done ends edit mode, as the user
+ * does; the clock runs again before each test ends, so the test ends idle.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
