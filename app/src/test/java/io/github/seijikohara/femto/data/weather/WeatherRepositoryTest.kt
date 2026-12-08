@@ -420,7 +420,9 @@ class WeatherRepositoryTest {
                 // refresh interval.
                 val served = assertNotNull(awaitItem())
                 assertEquals(listOf(WeatherOutcome.Cached), attempts.map { it.outcome })
-                assertTrue(Duration.between(served.fetchedAt, clock.instant()) >= Duration.ofSeconds(CACHE_READ_DELAY_S))
+                assertTrue(
+                    Duration.between(served.fetchedAt, clock.instant()) >= Duration.ofSeconds(CACHE_READ_DELAY_S),
+                )
                 awaitItem()
                 assertEquals(listOf(WeatherOutcome.Cached), attempts.map { it.outcome }, "a request on the minute tick")
                 awaitItem()
