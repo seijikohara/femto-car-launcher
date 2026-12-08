@@ -2,7 +2,6 @@ package io.github.seijikohara.femto
 
 import android.os.Bundle
 import android.text.format.DateFormat
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +14,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.seijikohara.femto.data.apps.AppsRepository
-import io.github.seijikohara.femto.data.common.isGranted
 import io.github.seijikohara.femto.data.display.AssistantLaunchSetting
 import io.github.seijikohara.femto.data.display.ClockSetting
 import io.github.seijikohara.femto.data.display.DisplayPreferences
@@ -49,7 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-class MainActivity : ComponentActivity() {
+class MainActivity : GrantWatchingActivity() {
     private val appsRepository by lazy { AppsRepository(this) }
     private val displayPreferences by lazy { DisplayPreferences(this) }
     private val dockPreferences by lazy { DockPreferences(this) }
@@ -88,13 +86,6 @@ class MainActivity : ComponentActivity() {
     private val notificationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             onNotificationAskResult(it)
-        }
-
-    // The same signal for a grant made outside the app, such as in the system
-    // Settings app, which no result callback reports (see onStart).
-    private val grantWatch =
-        GrantedSetWatch(RequestedRuntimePermissions, isGranted = { isGranted(it) }) {
-            SystemPermissionSignals.refreshes.tryEmit(Unit)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -261,14 +252,6 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-    }
-
-    // A return from the system Settings app starts the Activity again: a check
-    // there catches a grant made in it. A few checkSelfPermission calls, so the
-    // start stays lean.
-    override fun onStart() {
-        super.onStart()
-        grantWatch.check()
     }
 
     // Back on screen, by a notification tap, Home or a relaunch Android allowed:
