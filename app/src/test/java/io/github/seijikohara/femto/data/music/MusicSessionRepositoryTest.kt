@@ -1,6 +1,8 @@
 package io.github.seijikohara.femto.data.music
 
 import android.app.Application
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -8,8 +10,10 @@ import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FakeLastPlayedStore
+import io.github.seijikohara.femto.testfixtures.ListenerGatedMediaSessionManager
 import io.github.seijikohara.femto.testfixtures.ThrowingSessionTrace
 import io.github.seijikohara.femto.testfixtures.addFakeSession
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedKeeper
@@ -17,9 +21,16 @@ import io.github.seijikohara.femto.testfixtures.fakeLastPlayedTrack
 import io.github.seijikohara.femto.testfixtures.fakeMediaMetadata
 import io.github.seijikohara.femto.testfixtures.fakeSessionTrace
 import io.github.seijikohara.femto.testfixtures.grantNotificationListenerAccess
+import io.github.seijikohara.femto.testfixtures.installFakeApp
 import io.github.seijikohara.femto.testfixtures.pushMetadata
 import io.github.seijikohara.femto.testfixtures.pushPlaybackState
+import io.github.seijikohara.femto.testfixtures.revokeNotificationListenerAccess
 import io.github.seijikohara.femto.testfixtures.startPlaying
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -27,12 +38,16 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowMediaSessionManager
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -75,6 +90,180 @@ class MusicSessionRepositoryTest {
                 resumed.startPlaying()
 
                 assertEquals(RESUMED_PACKAGE, playingPackage(awaitItem()))
+            }
+        }
+
+    @Test
+    @Config(shadows = [ListenerGatedMediaSessionManager::class])
+    fun `a grant while the card is collected brings up the session already playing`() =
+        runTest {
+            // The user grants access from a shortcut while the dashboard stays
+            // collected, so nothing restarts the collection: the watch started
+            // before the grant was refused its enumeration and its listener.
+            revokeNotificationListenerAccess(application)
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertEquals(MusicCardState.NeedsPermission, awaitItem())
+
+                grantNotificationListenerAccess(application)
+
+                assertEquals(PLAYING_PACKAGE, playingPackage(awaitItem()))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the card names the playing app by its installed name`() =
+        runTest {
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the card has no name for an app whose name cannot be resolved`() =
+        runTest {
+            // Not installed, as a package the launcher cannot see reads too.
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a package change names an app whose name could not be resolved before`() =
+        runTest {
+            // The app reads as uninstalled when the card first meets it, then an install or update gives it a name.
+            val packageChanges = MutableSharedFlow<Unit>()
+            val playing = addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository(packageChanges = packageChanges).stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).appLabel)
+
+                installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+                packageChanges.emitToCollector()
+                playing.pushPlaybackState(PlaybackState.STATE_PAUSED)
+
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPaused(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a package change decodes again an icon that could not be decoded before`() =
+        runTest {
+            val packageChanges = MutableSharedFlow<Unit>()
+            val playing = addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository(packageChanges = packageChanges).stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).sourceIcon)
+
+                // An update ships an icon the PackageManager can hand out.
+                shadowOf(application.packageManager).setApplicationIcon(PLAYING_PACKAGE, ColorDrawable(Color.RED))
+                packageChanges.emitToCollector()
+                playing.pushPlaybackState(PlaybackState.STATE_PAUSED)
+
+                assertNotNull(awaitPaused(PLAYING_PACKAGE).sourceIcon)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a new collection names an app whose name could not be resolved before`() =
+        runTest {
+            // The app gets its name while the card is not collected (the launcher in the background), so no package
+            // change reaches the card: only the return can make it read the name again.
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+            val repository = repository()
+            repository.stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+
+            repository.stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a new collection decodes again an icon that could not be decoded before`() =
+        runTest {
+            addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+            val repository = repository()
+            repository.stateFlow().test {
+                assertNull(awaitPlaying(PLAYING_PACKAGE).sourceIcon)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            // An update made while the card is not collected ships an icon the PackageManager can hand out.
+            shadowOf(application.packageManager).setApplicationIcon(PLAYING_PACKAGE, ColorDrawable(Color.RED))
+
+            repository.stateFlow().test {
+                assertNotNull(awaitPlaying(PLAYING_PACKAGE).sourceIcon)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a package-change watch that fails leaves the card following the session`() =
+        runTest {
+            val playing = addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            // The registration fails, as one does when the platform rethrows a binder failure. Each await below fails
+            // the test on the error a failure that took the card down would end it with.
+            repository(packageChanges = flow { error("registration failed") }).stateFlow().test {
+                awaitPlaying(PLAYING_PACKAGE)
+                playing.pushPlaybackState(PlaybackState.STATE_PAUSED)
+
+                awaitPaused(PLAYING_PACKAGE)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a language change names the playing app in the new language`() =
+        runTest {
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+            val playing = addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).appLabel)
+
+                // The PackageManager names the app in the device language; the reinstall stands in for its name in
+                // the new one. No package change is signalled, so only the language can make the card read it again.
+                installFakeApp(application, PLAYING_PACKAGE, TRANSLATED_APP_NAME)
+                RuntimeEnvironment.setQualifiers("fr")
+                playing.pushPlaybackState(PlaybackState.STATE_PAUSED)
+
+                assertEquals(TRANSLATED_APP_NAME, awaitPaused(PLAYING_PACKAGE).appLabel)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a session that names no track is titled with its app's installed name`() =
+        runTest {
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+            sessionManager.addFakeSession(
+                application,
+                PLAYING_PACKAGE,
+                PlaybackState.STATE_PLAYING,
+                metadata = fakeMediaMetadata(artist = "A radio station"),
+            )
+
+            repository().stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).title)
+                cancelAndIgnoreRemainingEvents()
             }
         }
 
@@ -264,17 +453,35 @@ class MusicSessionRepositoryTest {
     private fun TestScope.repository(
         trace: SessionTraceSink = fakeSessionTrace(),
         lastPlayed: LastPlayedKeeper = fakeLastPlayedKeeper(),
+        packageChanges: Flow<Unit> = emptyFlow(),
     ) = MusicSessionRepository(
         application,
         lastPlayed,
         trace,
         defaultDispatcher = StandardTestDispatcher(testScheduler),
+        packageChanges = packageChanges,
     )
+
+    // Signal a package change once the card listens for it: a shared flow drops an emission nobody collects yet.
+    private suspend fun MutableSharedFlow<Unit>.emitToCollector() {
+        subscriptionCount.first { it > 0 }
+        emit(Unit)
+    }
 
     // Skip the emissions before the card shows [packageName]: the session watch
     // re-emits on callbacks this test does not drive, such as a media3 connect.
     private tailrec suspend fun ReceiveTurbine<MusicCardState>.awaitCard(packageName: String): Unit =
         if (playingPackage(awaitItem()) == packageName) Unit else awaitCard(packageName)
+
+    // The track the card shows once it shows [packageName], skipping as awaitCard does.
+    private tailrec suspend fun ReceiveTurbine<MusicCardState>.awaitPlaying(packageName: String): NowPlaying =
+        (awaitItem() as? MusicCardState.Playing)?.nowPlaying?.takeIf { it.packageName == packageName }
+            ?: awaitPlaying(packageName)
+
+    // The track the card shows once it shows [packageName] paused, skipping the emissions from before the pause.
+    private tailrec suspend fun ReceiveTurbine<MusicCardState>.awaitPaused(packageName: String): NowPlaying =
+        (awaitItem() as? MusicCardState.Playing)?.nowPlaying?.takeIf { it.packageName == packageName && !it.isPlaying }
+            ?: awaitPaused(packageName)
 
     // The latest snapshot's sessions in order, each with whether it is the one
     // on the card.
@@ -325,5 +532,6 @@ class MusicSessionRepositoryTest {
         const val PAUSED_PACKAGE = "com.example.paused"
         const val PLAYING_PACKAGE = "com.example.playing"
         const val RESUMED_PACKAGE = "com.example.resumed"
+        const val TRANSLATED_APP_NAME = "Musique"
     }
 }

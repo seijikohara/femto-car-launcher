@@ -15,7 +15,8 @@ internal const val FAKE_MUSIC_PACKAGE = "com.example.music"
 /**
  * Fictional track and a neutral package: the fixture appears in public imagery
  * (goldens, the docs site, the screenshot catalog), so it names no real artist,
- * work or vendor.
+ * work or vendor. [appLabel] defaults to none, so the card's eyebrow reads the
+ * generic "Now playing" the goldens were recorded with.
  */
 internal fun fakeNowPlaying(
     title: String = FAKE_TRACK_TITLE,
@@ -25,6 +26,7 @@ internal fun fakeNowPlaying(
     positionMs: Long = 92_000L,
     durationMs: Long = 281_000L,
     packageName: String = FAKE_MUSIC_PACKAGE,
+    appLabel: String? = null,
     canSeek: Boolean = false,
     canShuffle: Boolean = false,
     canRepeat: Boolean = false,
@@ -42,6 +44,7 @@ internal fun fakeNowPlaying(
         positionMs = positionMs,
         durationMs = durationMs,
         packageName = packageName,
+        appLabel = appLabel,
         canSeek = canSeek,
         canShuffle = canShuffle,
         canRepeat = canRepeat,

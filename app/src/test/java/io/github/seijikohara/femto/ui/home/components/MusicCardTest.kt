@@ -1,5 +1,8 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -8,8 +11,10 @@ import androidx.compose.ui.test.performClick
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.music.MusicCommand
+import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.SPECTRUM_BAND_COUNT
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.FAKE_TRACK_ALBUM
 import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
 import io.github.seijikohara.femto.testfixtures.endIdle
@@ -176,4 +181,53 @@ class MusicCardTest {
         }
         rule.onNodeWithText(FAKE_TRACK_ALBUM).assertDoesNotExist()
     }
+
+    @Test
+    fun eyebrow_names_the_app_by_its_installed_name() {
+        setPlayingCard(fakeNowPlaying(appLabel = FAKE_MUSIC_APP_NAME))
+
+        rule.onNodeWithText(FAKE_MUSIC_APP_NAME.uppercase(), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun open_action_names_the_app_by_its_installed_name() {
+        setPlayingCard(fakeNowPlaying(appLabel = FAKE_MUSIC_APP_NAME))
+
+        rule.onNode(hasClickLabel(stringRes(R.string.music_open_source, FAKE_MUSIC_APP_NAME))).assertExists()
+    }
+
+    @Test
+    fun eyebrow_reads_now_playing_when_the_app_has_no_known_name() {
+        setPlayingCard(fakeNowPlaying(appLabel = null))
+
+        rule.onNodeWithText(stringRes(R.string.music_now_playing).uppercase(), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun open_action_names_the_music_app_when_the_app_has_no_known_name() {
+        setPlayingCard(fakeNowPlaying(appLabel = null))
+
+        rule.onNode(hasClickLabel(stringRes(R.string.music_open_music_app))).assertExists()
+    }
+
+    private fun setPlayingCard(nowPlaying: NowPlaying) =
+        rule.setContent {
+            FemtoTheme {
+                MusicCard(
+                    state = MusicCardState.Playing(nowPlaying),
+                    onCommand = {},
+                    onConnect = {},
+                    onLaunchSource = {},
+                    onExpand = {},
+                    onPlay = {},
+                    onResume = {},
+                )
+            }
+        }
+
+    // The card-wide open-the-app tap is announced by its click label, not a content description.
+    private fun hasClickLabel(label: String) =
+        SemanticsMatcher("has the click label \"$label\"") { node ->
+            node.config.getOrNull(SemanticsActions.OnClick)?.label == label
+        }
 }

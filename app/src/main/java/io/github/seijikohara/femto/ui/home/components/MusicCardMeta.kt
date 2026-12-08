@@ -396,6 +396,22 @@ private fun EyebrowLine(
 }
 
 /**
+ * Return the name the eyebrow gives the app this track plays in: its installed name, or "Now playing" when that is
+ * unknown. Shared by the card and the full-screen player.
+ */
+@Composable
+internal fun NowPlaying.sourceName(): String = appLabel ?: stringResource(R.string.music_now_playing)
+
+/**
+ * Return the label of the action that opens the app this track plays in: "Open" and the app's installed name, or a
+ * generic wording when the name is unknown, which never reads "Open Now playing". Shared by the card and the
+ * full-screen player.
+ */
+@Composable
+internal fun NowPlaying.openSourceLabel(): String =
+    appLabel?.let { stringResource(R.string.music_open_source, it) } ?: stringResource(R.string.music_open_music_app)
+
+/**
  * The source app's own icon ahead of its name, in the card's eyebrow and the
  * Now playing panel's top bar; a generic music glyph stands in when the icon
  * could not be resolved (rare).
