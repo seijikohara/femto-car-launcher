@@ -22,6 +22,7 @@ import io.github.seijikohara.femto.testfixtures.FIRST_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.FakeLifecycleOwner
 import io.github.seijikohara.femto.testfixtures.GoogleAuthFailureDetail
 import io.github.seijikohara.femto.testfixtures.GoogleMapsTestConfig
+import io.github.seijikohara.femto.testfixtures.NoWebglDetail
 import io.github.seijikohara.femto.testfixtures.OVERRIDE_TILE_HOST
 import io.github.seijikohara.femto.testfixtures.SECOND_STYLE_URL
 import io.github.seijikohara.femto.testfixtures.TEST_FRAME_MS
@@ -525,6 +526,48 @@ class WebMapViewReloadTest {
         rule.onNodeWithText(stringRes(R.string.map_live_reload)).assertHeightIsAtLeast(FemtoDimens.MinTouchTarget)
     }
 
+    // The automatic retries of a map that can't start are bounded; once they
+    // are spent, only the notice's Reload brings the page back on screen, and
+    // the page it loads gets a fresh budget of its own.
+    @Test fun `the Reload of a map that can't start reloads it with its retries started over`() {
+        showMap()
+        repeat(MAX_LIVE_RELOAD_RETRIES) { attempt ->
+            reportFatal(NoWebglDetail)
+            advanceBy(liveReloadRetryDelayMs(attempt) + MARGIN_MS)
+        }
+        reportFatal(NoWebglDetail)
+        advanceBy(TEN_MINUTES_MS)
+        assertEquals(0, pages().size, "the retries are spent")
+        tapReload()
+        assertEquals(1, pages().size, "the Reload loads the page")
+        reportFatal(NoWebglDetail)
+        advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
+        assertEquals(1, pages().size, "the next failure retries on the first step")
+        rule.endIdle()
+    }
+
+    // The Reload stands while retries remain too, and starts the host rotation
+    // over: the page it loads reads the override first.
+    @Test fun `the Reload of a map that can't start loads from the first tile host`() {
+        showMap(config = MapConfig(tileHostOverride = OVERRIDE_TILE_HOST))
+        val hosts = mapTileHosts(OVERRIDE_TILE_HOST, BuildConfig.MAP_TILE_HOST)
+        reportFatal(NoWebglDetail)
+        advanceBy(liveReloadRetryDelayMs(0) + MARGIN_MS)
+        assertEquals(hosts[1], tileHostOf(page()), "the retry moved on to the next host")
+        reportFatal(NoWebglDetail)
+        tapReload()
+        assertEquals(hosts[0], tileHostOf(page()))
+        rule.endIdle()
+    }
+
+    // A Google page load is billed, and a failed Google page has its own notice.
+    @Test fun `a failed Google page offers no Reload`() {
+        showMap(config = GoogleMapsTestConfig)
+        reportFatal(GoogleAuthFailureDetail)
+        rule.onNodeWithText(stringRes(R.string.map_googlemaps_failed)).assertExists()
+        rule.onNodeWithText(stringRes(R.string.map_live_reload)).assertDoesNotExist()
+    }
+
     @Test fun `a new map provider lifts a renderer give-up`() {
         showMap()
         killRenderer(page())
@@ -686,7 +729,7 @@ class WebMapViewReloadTest {
         settle()
     }
 
-    // A tap on the give-up notice's Reload, and the frames it starts.
+    // A tap on the notice's Reload, and the frames it starts.
     private fun tapReload() {
         rule.onNodeWithText(stringRes(R.string.map_live_reload)).performClick()
         settle()

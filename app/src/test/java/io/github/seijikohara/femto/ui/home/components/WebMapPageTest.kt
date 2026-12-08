@@ -279,7 +279,7 @@ class WebMapPageTest {
 
     @Test fun `other OSM failures keep the generic notice`() {
         assertEquals(
-            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint),
+            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint, reloadsPage = true),
             osmNotice(fatalDetail = NoWebglDetail),
         )
     }
@@ -310,7 +310,8 @@ class WebMapPageTest {
         val customStyle = LiveMapNoticeText(R.string.map_custom_style_failed, R.string.map_custom_style_failed_hint)
         val unavailable = LiveMapNoticeText(R.string.map_live_data_unavailable, R.string.map_live_data_unavailable_hint)
         val dataRefused = LiveMapNoticeText(R.string.map_live_data_refused, R.string.map_live_data_refused_hint)
-        val initFailed = LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint)
+        val initFailed =
+            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint, reloadsPage = true)
         listOf(
             NoticeRow(gaveUp = true, fatal = null) to rendererGone,
             NoticeRow(gaveUp = true, fatal = unreachable) to rendererGone,

@@ -13,8 +13,8 @@
     <string name="map_live_renderer_gone_hint_osm">The map stopped after crashing several times in a row. Tap Reload to start it again.</string>
     <string name="map_live_reload">Reload</string>
     <string name="map_live_init_failed">Live map can\'t start</string>
-    <!-- Shown on OpenStreetMap only: a Google Maps page that fails gets map_googlemaps_failed_hint instead. Promises no retry: the bounded retries may be spent while it shows, and this notice has no Reload. -->
-    <string name="map_live_init_failed_hint">This device couldn\'t start the map. If it doesn\'t come back, restart the launcher or check Settings → Map.</string>
+    <!-- Shown on OpenStreetMap only: a Google Maps page that fails gets map_googlemaps_failed_hint instead. Promises no automatic retry, which may be spent while it shows; the notice's Reload is there in every state. -->
+    <string name="map_live_init_failed_hint">This device couldn\'t start the map. Tap Reload to try again, or check Settings → Map.</string>
     <string name="map_live_data_unavailable">Map data can\'t load</string>
     <string name="map_live_data_unavailable_hint">The map reloads by itself once its data can be reached again.</string>
     <string name="map_live_data_refused">Map server refused the map</string>

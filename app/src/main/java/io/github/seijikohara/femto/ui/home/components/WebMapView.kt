@@ -498,18 +498,37 @@ internal fun WebMapView(
                     )
                 // A failed LIVE-map state (repeated renderer deaths on screen, or a fatal
                 // bridge event): a static notice until the map comes back — through a
-                // retry, a corrected setting, or, after a renderer give-up, the notice's
-                // Reload, a new provider or style, or a return to the launcher once its
-                // settle period has passed. Deliberately NOT an automatic fallback to
-                // another backend — an earlier auto-downgrade misfired on healthy devices
-                // and silently overrode the user's chosen backend, so the user stays in
-                // control here.
+                // retry, a corrected setting, the notice's Reload where it has one, or,
+                // after a renderer give-up, a new provider or style, or a return to the
+                // launcher once its settle period has passed. Deliberately NOT an automatic
+                // fallback to another backend — an earlier auto-downgrade misfired on
+                // healthy devices and silently overrode the user's chosen backend, so the
+                // user stays in control here.
+                //
+                // A page Reload is a person's fresh start, as a reconnect is: the backoff
+                // and its budget start over, and so does the host rotation, with the page
+                // that loads.
+                val onReload: (() -> Unit)? =
+                    when {
+                        rendererGaveUp -> {
+                            { rendererRecoveryAsked = true }
+                        }
+
+                        notice.reloadsPage -> {
+                            {
+                                Log.i(TAG, "LIVE map reload: on request")
+                                retryAttempts.intValue = 0
+                                tileHostRotation.intValue = 0
+                                reloadGeneration++
+                            }
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
                 ExposedMapRegion(mapConfig = mapConfig) {
-                    MapNotice(
-                        titleRes = notice.title,
-                        hintRes = notice.hint,
-                        onReload = { rendererRecoveryAsked = true }.takeIf { rendererGaveUp },
-                    )
+                    MapNotice(titleRes = notice.title, hintRes = notice.hint, onReload = onReload)
                 }
             }
         }

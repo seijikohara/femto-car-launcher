@@ -133,10 +133,12 @@ private fun failureKind(failureDetail: String): String = failureDetail.substring
 internal val NetworkFailureKinds = setOf("tile-host-unreachable", "style-load-failed", "backend-load-failed")
 internal val RefusedFailureKinds = setOf("tile-host-rejected", "style-load-rejected")
 
-// The failure notice's title and hint.
+// The failure notice's title and hint. [reloadsPage] when the notice offers a
+// Reload that loads the failed page again with a fresh retry budget.
 internal data class LiveMapNoticeText(
     @StringRes val title: Int,
     @StringRes val hint: Int,
+    val reloadsPage: Boolean = false,
 )
 
 // Which notice replaces a failed live page. [fatalDetail] is the page's
@@ -186,8 +188,12 @@ internal fun liveMapNoticeText(
             LiveMapNoticeText(R.string.map_live_data_refused, R.string.map_live_data_refused_hint)
         }
 
+        // Its retries are bounded and may be spent while it shows, so the
+        // person gets a Reload in every state of it. OpenStreetMap only: the
+        // Google page took its own notice above, and each of its page loads is
+        // billed.
         else -> {
-            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint)
+            LiveMapNoticeText(R.string.map_live_init_failed, R.string.map_live_init_failed_hint, reloadsPage = true)
         }
     }
 
