@@ -30,6 +30,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -366,7 +367,9 @@ class WeatherRepositoryTest {
 
     // A cache-served forecast carries its original, older fetch time; the
     // refresh schedule ran on it and asked again on every minute tick while
-    // the disk cache stayed fresh.
+    // the disk cache stayed fresh. The disk cache dates its entry and judges
+    // its freshness by the wall clock, so the repository's clock here starts
+    // on the wall clock too, CACHE_READ_DELAY_S after the seeding fetch.
     @Test
     fun `schedules the refresh after a cache-served forecast on the request time`() =
         runTest(io) {
@@ -392,8 +395,10 @@ class WeatherRepositoryTest {
                 awaitItem()
                 cancelAndIgnoreRemainingEvents()
             }
+            val seededAt = Instant.ofEpochMilli(System.currentTimeMillis())
             val attempts = mutableListOf<WeatherAttempt>()
             val tick = ClockTick(LocalTime.NOON, LocalDate.of(2026, 5, 1))
+            val clock = virtualClock(start = seededAt.plusSeconds(CACHE_READ_DELAY_S))
 
             WeatherRepository(
                 api = newApi(),
@@ -405,17 +410,25 @@ class WeatherRepositoryTest {
                         delay(30.minutes)
                         emit(tick)
                     },
-                clock = virtualClock(),
+                clock = clock,
                 zoneProvider = { ZoneOffset.UTC },
                 ioDispatcher = io,
                 record = { attempts += it },
             ).snapshotFlow().test {
+                // The premise: the disk cache served the first refresh, and its
+                // forecast is CACHE_READ_DELAY_S old, past the 30-minute
+                // refresh interval.
+                val served = assertNotNull(awaitItem())
+                assertEquals(listOf(WeatherOutcome.Cached), attempts.map { it.outcome })
+                assertTrue(Duration.between(served.fetchedAt, clock.instant()) >= Duration.ofSeconds(CACHE_READ_DELAY_S))
                 awaitItem()
-                assertEquals(1, attempts.size)
+                assertEquals(listOf(WeatherOutcome.Cached), attempts.map { it.outcome }, "a request on the minute tick")
                 awaitItem()
-                assertEquals(1, attempts.size, "a request on the minute tick")
-                awaitItem()
-                assertEquals(2, attempts.size, "no request after the refresh interval")
+                assertEquals(
+                    listOf(WeatherOutcome.Cached, WeatherOutcome.Cached),
+                    attempts.map { it.outcome },
+                    "the request after the refresh interval",
+                )
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -730,17 +743,18 @@ class WeatherRepositoryTest {
 
     // NOW plus the virtual time the test has advanced, so a delay between two
     // fixes moves the repository's clock by exactly that much.
-    private fun virtualClock(): Clock = VirtualClock(io.scheduler)
+    private fun virtualClock(start: Instant = NOW): Clock = VirtualClock(io.scheduler, start)
 
     private class VirtualClock(
         private val scheduler: TestCoroutineScheduler,
+        private val start: Instant,
         private val zone: ZoneId = ZoneOffset.UTC,
     ) : Clock() {
         override fun getZone(): ZoneId = zone
 
-        override fun withZone(zone: ZoneId): Clock = VirtualClock(scheduler, zone)
+        override fun withZone(zone: ZoneId): Clock = VirtualClock(scheduler, start, zone)
 
-        override fun instant(): Instant = NOW.plusMillis(scheduler.currentTime)
+        override fun instant(): Instant = start.plusMillis(scheduler.currentTime)
     }
 
     private companion object {
