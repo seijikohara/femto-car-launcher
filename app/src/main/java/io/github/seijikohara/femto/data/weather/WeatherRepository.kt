@@ -96,14 +96,19 @@ internal class WeatherRepository(
         // A decoded answer can still hold a value the mapping cannot place (a
         // timestamp past the last year a local date holds); it ends as a failed
         // fetch does, instead of ending the weather flow for good.
+        // A cache-only answer keeps the time it first arrived, so the card's
+        // "as of" caption and the refresh age see how old the forecast is, not
+        // when the cache was read.
+        val now = clock.instant()
+        val fetchedAt = received.cachedAtMs?.let(Instant::ofEpochMilli) ?: now
         cached = runCatchingExceptionsUnlessCancelled {
-            received.forecast.toSnapshot(location, zone = zoneProvider(), now = clock.instant())
+            received.forecast.toSnapshot(location, zone = zoneProvider(), now = now, fetchedAt = fetchedAt)
         }.getOrElse { error ->
             Log.w(TAG, "forecast mapping failed: ${error.javaClass.simpleName}")
             return cached.also { recordOutcome(WeatherOutcome.Failed(error.javaClass.simpleName), attemptAt) }
         } ?: return cached.also { recordOutcome(WeatherOutcome.Failed(NO_USABLE_ENTRY), attemptAt) }
         lastFetchLocation = location
-        recordOutcome(if (received.fromCache) WeatherOutcome.Cached else WeatherOutcome.Fetched, attemptAt)
+        recordOutcome(if (received.cachedAtMs != null) WeatherOutcome.Cached else WeatherOutcome.Fetched, attemptAt)
         return cached
     }
 

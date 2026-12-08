@@ -323,6 +323,45 @@ class WeatherRepositoryTest {
             assertEquals(listOf(WeatherOutcome.Fetched, WeatherOutcome.Cached), attempts.map { it.outcome })
         }
 
+    // A cache-only answer was stamped with the time the cache was read, so the
+    // card's "as of" caption took an old forecast for a fresh one.
+    @Test
+    fun `dates a forecast the disk cache served by its original fetch`() =
+        runTest(io) {
+            client =
+                OkHttpClient
+                    .Builder()
+                    .cache(Cache(cacheDir.newFolder(), CACHE_BYTES))
+                    .build()
+            server.enqueue(
+                MockResponse()
+                    .setBody(MET_THREE_DAY_BODY)
+                    .setHeader("Expires", httpDate(Instant.now().plusSeconds(3600))),
+            )
+            // The disk cache keeps the system time of the network answer.
+            val beforeFetch = Instant.ofEpochMilli(System.currentTimeMillis())
+            val snapshots = mutableListOf<WeatherSnapshot?>()
+            listOf(NOW, NOW.plusSeconds(CACHE_READ_DELAY_S)).forEach { now ->
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(now, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                ).snapshotFlow().test {
+                    snapshots += awaitItem()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+            val afterFetch = Instant.ofEpochMilli(System.currentTimeMillis())
+
+            assertEquals(1, server.requestCount)
+            assertEquals(NOW, assertNotNull(snapshots[0]).fetchedAt)
+            val cachedAt = assertNotNull(snapshots[1]).fetchedAt
+            assertTrue(cachedAt in beforeFetch..afterFetch, "fetchedAt $cachedAt")
+        }
+
     @Test
     fun `records a refusal with the service's HTTP code`() =
         runTest(io) {
@@ -649,6 +688,9 @@ class WeatherRepositoryTest {
     private companion object {
         val NOW: Instant = Instant.parse("2026-05-01T05:32:00Z")
         const val CACHE_BYTES = 1L * 1024 * 1024
+
+        // The fresh start that reads the cache comes 50 minutes after the fetch.
+        const val CACHE_READ_DELAY_S = 50L * 60
 
         fun httpDate(instant: Instant): String =
             DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).format(instant)

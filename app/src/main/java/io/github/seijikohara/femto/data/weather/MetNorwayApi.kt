@@ -30,10 +30,15 @@ private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.4f
 
 /** What one forecast request brought: the [Received] forecast, or a [WeatherOutcome.NoForecast] saying why none. */
 internal sealed interface ForecastResult {
-    /** A [forecast], which the HTTP disk cache served without the network when [fromCache]. */
+    /**
+     * A [forecast]. [cachedAtMs] is set when the HTTP disk cache served it
+     * without the network: the epoch millis at which that cached answer first
+     * arrived from the network, so the forecast is dated by its own fetch
+     * rather than by this read.
+     */
     data class Received(
         val forecast: MetForecast,
-        val fromCache: Boolean,
+        val cachedAtMs: Long?,
     ) : ForecastResult
 }
 
@@ -118,8 +123,13 @@ internal class MetNorwayApi(
                             ForecastResult.Received(
                                 forecast = LenientJson.decodeFromString<MetForecast>(response.body.string()),
                                 // A revalidated (304) answer has both responses, so it
-                                // counts as a network contact; only a cache-only one does not.
-                                fromCache = response.networkResponse == null && response.cacheResponse != null,
+                                // counts as a network contact; only a cache-only one does
+                                // not. A cache-served response keeps the original
+                                // response's receive time (Response.receivedResponseAtMillis).
+                                cachedAtMs =
+                                    response.receivedResponseAtMillis.takeIf {
+                                        response.networkResponse == null && response.cacheResponse != null
+                                    },
                             )
                         }
                     }

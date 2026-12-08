@@ -75,7 +75,7 @@ class MetNorwayApiTest {
             // The second answer came from the cache: the ToS forbids repeating
             // a request before the Expires horizon, and none was made.
             assertEquals(1, server.requestCount)
-            assertEquals(listOf(false, true), listOf(first.fromCache, second.fromCache))
+            assertEquals(listOf(false, true), listOf(first.cachedAtMs != null, second.cachedAtMs != null))
         }
 
     @Test
