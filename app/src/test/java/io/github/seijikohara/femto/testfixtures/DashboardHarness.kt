@@ -90,10 +90,12 @@ internal fun DashboardForCapture(
     driverSide: DriverSide,
     uiState: HomeUiState = DashboardFixtures.state,
     dockPosition: DockPosition = DockPosition.BOTTOM,
+    is24Hour: Boolean = PreviewDashboardSettings.is24Hour,
 ) = RobolectricHaze {
     FemtoTheme(uiScale = uiScale, darkTheme = darkTheme) {
         TestDashboard(
             uiState = uiState,
+            is24Hour = is24Hour,
             dockPosition = dockPosition,
             driverSide = driverSide,
             clock = DashboardFixtures.fixedClock,

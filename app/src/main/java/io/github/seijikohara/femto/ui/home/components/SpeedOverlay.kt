@@ -535,10 +535,11 @@ private fun AddressRow(
  * digit count; a same-style sample re-measures with every one of them, and
  * '8' stays the safest widest digit on proportional faces (tabular faces
  * render all digits equal). The sample is cleared from semantics so screen
- * readers and tests see only the real value.
+ * readers and tests see only the real value. The hero clock reserves its
+ * digits and its meridiem word the same way ([ClockOverlay]).
  */
 @Composable
-private fun WidthReserve(
+internal fun WidthReserve(
     sample: String,
     style: TextStyle,
     modifier: Modifier = Modifier,
