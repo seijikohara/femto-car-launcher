@@ -16,19 +16,7 @@ private const val TIME_FORMAT_TAG = "TimeFormat"
 // format — see WeatherGlyph.forecastHourLabel.)
 private val ClockTimeFormatter24: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
-// The 12-hour form asks the locale for its pattern, because the meridiem word's
-// place differs by language: "1:08 PM" in English, "午後1:08" in Japanese. The
-// "hm" skeleton yields a pattern with the plain AM/PM field ("a") in every
-// locale. The fixed pattern stands in only if the platform returns something
-// java.time cannot parse.
-private val ClockTimeFormatter12 =
-    MeridiemFormatter { locale ->
-        runCatching { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "hm"), locale) }
-            .getOrElse {
-                Log.w(TIME_FORMAT_TAG, "no 12-hour pattern for the locale: ${it.javaClass.simpleName}")
-                DateTimeFormatter.ofPattern("h:mm a", locale)
-            }
-    }
+private val ClockTimeFormatter12 = MeridiemFormatter(skeleton = "hm", fallbackPattern = "h:mm a")
 
 internal fun clockTimeFormatter(
     is24Hour: Boolean,
@@ -36,17 +24,31 @@ internal fun clockTimeFormatter(
 ): DateTimeFormatter = if (is24Hour) ClockTimeFormatter24 else ClockTimeFormatter12.forLocale(locale)
 
 /**
- * One formatter per locale for a 12-hour form that prints the locale's AM/PM
- * word. A formatter built once per process keeps the language the process
- * started in, so the word would stay stale after the user changes the language.
- * Only the word follows the locale: `ofPattern` keeps `DecimalStyle.STANDARD`,
- * so the digits stay ASCII for every locale. The map is concurrent because any
+ * One formatter per locale for a 12-hour [skeleton] ("hm", "h"), in the
+ * locale's own pattern for it, because the meridiem word's place differs by
+ * language: "1:08 PM" in English, "午後1:08" in Japanese. A 12-hour skeleton
+ * yields a pattern with the plain AM/PM field ("a") in every locale;
+ * [fallbackPattern] stands in only if the platform returns something java.time
+ * cannot parse.
+ *
+ * A formatter built once per process keeps the language the process started
+ * in, so the word would stay stale after the user changes the language. Only
+ * the words follow the locale: `ofPattern` keeps `DecimalStyle.STANDARD`, so
+ * the digits stay ASCII for every locale. The map is concurrent because any
  * code of the package may call it, on any thread.
  */
 internal class MeridiemFormatter(
-    private val build: (Locale) -> DateTimeFormatter,
+    private val skeleton: String,
+    private val fallbackPattern: String,
 ) {
     private val byLocale = ConcurrentHashMap<Locale, DateTimeFormatter>()
 
-    fun forLocale(locale: Locale): DateTimeFormatter = byLocale.computeIfAbsent(locale, build)
+    fun forLocale(locale: Locale): DateTimeFormatter = byLocale.computeIfAbsent(locale, ::build)
+
+    private fun build(locale: Locale): DateTimeFormatter =
+        runCatching { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale) }
+            .getOrElse {
+                Log.w(TIME_FORMAT_TAG, "no 12-hour pattern for the locale: ${it.javaClass.simpleName}")
+                DateTimeFormatter.ofPattern(fallbackPattern, locale)
+            }
 }

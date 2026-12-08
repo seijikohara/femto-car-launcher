@@ -20,7 +20,7 @@ class MeridiemFormatterTest {
         val time = LocalTime.of(13, 8)
 
         assertEquals(
-            listOf("1:08 PM", "午後1:08", "1:08 م", "1 PM", "1 午後", "1 م"),
+            listOf("1:08 PM", "午後1:08", "1:08 م", "1 PM", "午後1時", "1 م"),
             listOf(
                 time.format(clockTimeFormatter(is24Hour = false, locale = Locale.US)),
                 time.format(clockTimeFormatter(is24Hour = false, locale = Locale.JAPAN)),
@@ -46,6 +46,16 @@ class MeridiemFormatterTest {
             "午前5:30",
             LocalTime.of(5, 30).format(clockTimeFormatter(is24Hour = false, locale = Locale.JAPANESE)),
         )
+    }
+
+    @Test
+    fun `the forecast hour puts the meridiem word where english places it`() {
+        assertEquals("5 AM", forecastHourLabel(LocalTime.of(5, 0), is24Hour = false, locale = Locale.ENGLISH))
+    }
+
+    @Test
+    fun `the forecast hour puts the meridiem word where japanese places it`() {
+        assertEquals("午前5時", forecastHourLabel(LocalTime.of(5, 0), is24Hour = false, locale = Locale.JAPANESE))
     }
 
     private companion object {
