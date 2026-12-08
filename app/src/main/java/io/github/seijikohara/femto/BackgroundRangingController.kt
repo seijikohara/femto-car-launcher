@@ -26,7 +26,8 @@ import kotlinx.coroutines.launch
  *
  * The notification grant is asked for at most once per process ([askLatch]),
  * when the setting is on, location is granted and the notification grant is
- * missing; turning the setting off re-arms one ask for the next opt-in. The
+ * missing. Turning the setting off re-arms one ask for the next opt-in, and so
+ * does an ask that never reached the user ([onNotificationAskResult]). The
  * latch outlives the Activity because the location grant lands on a fresh one:
  * the launcher asks for location only in onCreate, and a rotation recreates it.
  *
@@ -65,8 +66,9 @@ internal class BackgroundRangingController(
                 SystemPermissionSignals.rerunOnGrant(enabledFlow).collect { enabled ->
                     // A location-typed foreground service throws on Android 14+ if
                     // started without a location grant, so gate on it. The toggle
-                    // then takes effect on the next foreground once the user grants
-                    // location, rather than crashing the launcher here.
+                    // then takes effect at the next foreground return or permission
+                    // refresh after the user grants location, rather than crashing
+                    // the launcher here.
                     if (enabled && activity.hasLocationPermission()) {
                         ensurePostNotificationsPermission()
                         startBackgroundRanging()
@@ -89,7 +91,8 @@ internal class BackgroundRangingController(
 
     // The foreground service runs without it, but the ongoing trip notification
     // only shows once granted. Asked once per process, not at every start and
-    // return. A cold start may ask once more while the grant is still missing;
+    // return; turning the setting off, or an ask that never reached the user,
+    // re-arms it. A cold start may ask once more while the grant is still missing;
     // after a second denial Android itself answers without the dialog.
     // POST_NOTIFICATIONS is a runtime grant at the minSdk-33 floor, so no
     // SDK_INT guard is needed. The latch is claimed last, so an ask that waits
@@ -124,7 +127,10 @@ internal class NotificationAskLatch {
     /** Return true, and count the ask as made, unless one was made since the last [rearm]. */
     fun claim(): Boolean = !asked.also { asked = true }
 
-    /** Allow one more ask: the user turned the setting off, so a later turn on is a fresh opt-in. */
+    /**
+     * Allow one more ask: the user turned the setting off, so a later turn on is a fresh opt-in, or the last ask never
+     * reached the user (an empty result, see [onNotificationAskResult]).
+     */
     fun rearm() {
         asked = false
     }
