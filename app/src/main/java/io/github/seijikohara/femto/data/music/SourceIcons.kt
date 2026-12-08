@@ -13,9 +13,9 @@ private const val TAG = "SourceIcons"
 private const val SOURCE_ICON_PIXELS = 96
 
 /**
- * Source-app icons keyed by package, each decoded at most once, a failed decode included: the session flow re-emits
- * on every playback tick, and an icon is stable for the life of this cache. [decode] reads the icon of a package and
- * throws when it cannot.
+ * Source-app icons keyed by package, each decoded at most once until [forget], a failed decode included: the session
+ * flow re-emits on every playback tick, and an icon changes only when its package does. [decode] reads the icon of a
+ * package and throws when it cannot.
  */
 internal class SourceIcons(
     context: Context,
@@ -36,7 +36,10 @@ internal class SourceIcons(
     /**
      * Return a source package's launcher icon, or null when the package has no resolvable icon (uninstalled /
      * restricted), in which case the card shows a generic launch glyph. A failure is remembered like an icon, so the
-     * decode and its warn line run once per package.
+     * decode and its warn line run once per package until [forget].
      */
     internal fun sourceIconOf(packageName: String): ImageBitmap? = icons.valueOrNull(packageName)
+
+    /** Drop every decoded icon and failure, so each package decodes again on its next read (after a package change). */
+    internal fun forget() = icons.forget()
 }

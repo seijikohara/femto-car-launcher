@@ -33,6 +33,16 @@ class SourceIconsTest {
     }
 
     @Test
+    fun `a forgotten failure is decoded again on the next read`() {
+        failing.sourceIconOf(FAKE_MUSIC_PACKAGE)
+
+        failing.forget()
+        failing.sourceIconOf(FAKE_MUSIC_PACKAGE)
+
+        assertEquals(2, decodes)
+    }
+
+    @Test
     fun `a failed decode reads as no icon every time`() {
         assertNull(failing.sourceIconOf(FAKE_MUSIC_PACKAGE))
         assertNull(failing.sourceIconOf(FAKE_MUSIC_PACKAGE))

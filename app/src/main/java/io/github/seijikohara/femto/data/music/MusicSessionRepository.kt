@@ -3,6 +3,7 @@
 package io.github.seijikohara.femto.data.music
 
 import android.content.Context
+import android.content.pm.LauncherApps
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -16,6 +17,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.data.common.packageChanges
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,9 +26,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -44,6 +48,9 @@ internal class MusicSessionRepository(
     // process-wide trace outlives them.
     private val trace: SessionTraceSink = SessionTrace.processWide,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    // Emits when a package is added, updated or removed, which may change an
+    // app's name or icon. The session tests pass their own signal.
+    private val packageChanges: Flow<Unit> = checkNotNull(context.getSystemService<LauncherApps>()).packageChanges(),
 ) {
     private val sessionManager: MediaSessionManager = checkNotNull(context.getSystemService())
     private val audioManager: AudioManager = checkNotNull(context.getSystemService())
@@ -63,8 +70,8 @@ internal class MusicSessionRepository(
 
     private val sourceIcons = SourceIcons(context)
 
-    // The sessions' app names as installed, each resolved once per package
-    // (see appLabelsOf).
+    // The sessions' app names as installed, remembered per package (see
+    // appLabelsOf).
     private val appLabels = PackageMemo(PackageManagerMediaApps(context)::labelOrNull)
 
     // media3 controller over the watched primary session's platform token.
@@ -167,7 +174,25 @@ internal class MusicSessionRepository(
         }, mainExecutor)
     }
 
-    fun stateFlow(): Flow<MusicCardState> =
+    fun stateFlow(): Flow<MusicCardState> = merge(sessionStateFlow(), forgettingAppsOnPackageChange())
+
+    /**
+     * Forget the app names and icons whenever a package changes, while the card is collected; emit nothing. An update
+     * can give an app a name or a decodable icon its earlier version lacked, and the memos would otherwise keep the
+     * earlier result for the life of this repository. The session watch is not restarted: the next pass reads the
+     * names and icons again.
+     */
+    private fun forgettingAppsOnPackageChange(): Flow<Nothing> =
+        flow<Nothing> {
+            packageChanges.collect {
+                appLabels.forget()
+                sourceIcons.forget()
+            }
+        }
+            // The platform delivers the callback to a Handler of the registering thread, which needs a Looper.
+            .flowOn(Dispatchers.Main.immediate)
+
+    private fun sessionStateFlow(): Flow<MusicCardState> =
         permissionFlow()
             // The setting lists every app's listener, so it also changes when
             // another app's access does; only a change of the launcher's own
