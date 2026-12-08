@@ -2,23 +2,26 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +61,7 @@ import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.lineBoxHeight
 import io.github.seijikohara.femto.ui.theme.normalWeight
+import io.github.seijikohara.femto.ui.theme.rememberSharedFitStyle
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
 import kotlinx.coroutines.delay
@@ -148,9 +152,7 @@ internal fun WeatherCard(
                 },
             ) {
                 // The hourly forecast scrolls beneath the fixed hero.
-                shown.hourly.chunked(FORECAST_COLUMNS).forEach { rowHours ->
-                    ForecastRow(rowHours, shown.sunrise, shown.sunset, temperatureUnit, is24Hour)
-                }
+                ForecastGrid(shown.hourly, shown.sunrise, shown.sunset, temperatureUnit, is24Hour)
             }
         } else {
             EmptyState()
@@ -406,28 +408,65 @@ private fun Metric(
 // shows more rows before the region needs to scroll.
 private const val FORECAST_COLUMNS = 3
 
-// One forecast row: up to [FORECAST_COLUMNS] hour chips, padded with spacers on
-// a short final row so the columns stay aligned. One child of the WeatherCard
-// body's scrollable forecast Column.
+// The forecast hours as [ForecastRow]s, with one size for every hour label in
+// the card. A chip gets a third of the narrow card, so the labels shrink, and
+// the widest decides: the 12-hour "午後10時" or "오후 10시" runs a figure wider
+// than "午後9時", and sized alone it would settle a step smaller than the hour
+// beside it (see rememberSharedFitStyle).
 @Composable
-private fun ForecastRow(
-    rowHours: List<HourlyForecast>,
+private fun ForecastGrid(
+    hourly: List<HourlyForecast>,
     sunrise: LocalTime?,
     sunset: LocalTime?,
     temperatureUnit: TemperatureUnit,
     is24Hour: Boolean,
 ) {
+    val locale = LocalLocale.current.platformLocale
+    val labels = remember(hourly, is24Hour, locale) { hourly.map { forecastHourLabel(it.time, is24Hour, locale) } }
+    val baseStyle = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight)
+    val gapPx = with(LocalDensity.current) { FemtoDimens.ForecastChipGap.roundToPx() }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // A chip's width as the Row's weights hand it out, rounded down so the
+        // narrower of two neighbours still fits.
+        val chipWidthPx = (constraints.maxWidth - gapPx * (FORECAST_COLUMNS - 1)) / FORECAST_COLUMNS
+        val labelStyle = rememberSharedFitStyle(labels, baseStyle, chipWidthPx, ForecastLabelMinSize)
+        // The grid is one child of the card body's scrolling Column, so its rows
+        // keep that Column's rhythm between them.
+        Column(verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact)) {
+            hourly.zip(labels).chunked(FORECAST_COLUMNS).forEach { rowHours ->
+                ForecastRow(rowHours, labelStyle, sunrise, sunset, temperatureUnit)
+            }
+        }
+    }
+}
+
+// Glance metadata already sits below the body floor by design
+// (AGENTS.md#automotive-overrides); this is how far an hour label may shrink
+// before it ellipsizes instead.
+private val ForecastLabelMinSize = FemtoDimens.TextXs
+
+// One forecast row: up to [FORECAST_COLUMNS] hour chips, each paired with its
+// label, padded with spacers on a short final row so the columns stay aligned.
+@Composable
+private fun ForecastRow(
+    rowHours: List<Pair<HourlyForecast, String>>,
+    labelStyle: TextStyle,
+    sunrise: LocalTime?,
+    sunset: LocalTime?,
+    temperatureUnit: TemperatureUnit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(FemtoDimens.ForecastChipGap),
     ) {
-        rowHours.forEach { hour ->
+        rowHours.forEach { (hour, label) ->
             ForecastChip(
                 hour,
+                label,
+                labelStyle,
                 sunrise,
                 sunset,
                 temperatureUnit,
-                is24Hour,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -440,30 +479,31 @@ private fun ForecastRow(
 @Composable
 private fun ForecastChip(
     forecast: HourlyForecast,
+    label: String,
+    labelStyle: TextStyle,
     sunrise: LocalTime?,
     sunset: LocalTime?,
     temperatureUnit: TemperatureUnit,
-    is24Hour: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val glyphs = weatherGlyphs()
     val isDay = isDaylight(forecast.time, sunrise, sunset)
     // No cell background — the forecast reads as clean translucent columns on the
     // card's glass, consistent with the frameless overlays (an opaque chip box
-    // popped as a solid panel inside the glass).
+    // popped as a solid panel inside the glass). No side padding: the label
+    // takes the chip's whole width, and ForecastChipGap already parts the chips.
     Column(
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        // The shared size (ForecastGrid) as its own floor, so the label renders at
+        // exactly that size; a label too wide there ellipsizes.
         FitText(
-            // A chip gets a third of the narrow card; shrink the hour label
-            // (widest as the 12-hour "12 PM" form, or under a raised font
-            // scale) instead of letting the centered text clip at both edges.
-            text = forecastHourLabel(forecast.time, is24Hour, LocalLocale.current.platformLocale),
-            style = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight),
+            text = label,
+            style = labelStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            minFontSize = FemtoDimens.TextXs,
+            minFontSize = labelStyle.fontSize,
         )
         FemtoIcon(
             imageVector = glyphIconFor(forecast.code, isDay),

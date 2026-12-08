@@ -4,16 +4,21 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
+import kotlin.math.floor
 
 /**
  * Fit-to-width glance text — the SSOT for a single-line label that must stay
@@ -100,6 +105,66 @@ internal fun FitText(
 private fun TextStyle.aligned(textAlign: TextAlign?): TextStyle =
     if (textAlign != null) copy(textAlign = textAlign) else this
 
+/**
+ * Return [style] at the one size at which every label of [texts] fits a single
+ * line of [maxWidthPx]: the largest [FitText] step within
+ * `[minFontSize] .. style.fontSize`, or [minFontSize] when even the floor is too
+ * wide.
+ *
+ * Use this for sibling labels that sit side by side in equal slots, such as the
+ * weather card's forecast hours. Each [FitText] sizes its own text alone, so a
+ * wider label settles a step smaller than its neighbours, and the tiles read at
+ * mixed sizes. Sizing the whole set here gives every label the size of the widest
+ * one.
+ *
+ * Render each label with [FitText] given the result as its style and the
+ * result's own `fontSize` as `minFontSize`. Auto-size steps in pixels and can
+ * land one step below a size handed to it as the maximum (8.75 sp renders as
+ * 8.5 sp at a density of 1.2), which would pull the labels off the shared size
+ * unevenly; with the floor equal to the size, it renders exactly that size. A
+ * label still too wide there ellipsizes, as it would alone.
+ */
+@Composable
+internal fun rememberSharedFitStyle(
+    texts: List<String>,
+    style: TextStyle,
+    maxWidthPx: Int,
+    minFontSize: TextUnit = FemtoDimens.MinBodyTextSize,
+): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(texts, style, maxWidthPx, minFontSize, measurer, density) {
+        fun widthAt(
+            text: String,
+            fontSize: TextUnit,
+        ) = measurer
+            .measure(text, style.copy(fontSize = fontSize), softWrap = false, maxLines = 1, density = density)
+            .size.width
+        val ceiling = style.fontSize.takeOrElse { minFontSize }
+        // Each label is measured once: the sort key is computed per comparison
+        // otherwise, which costs a text layout each time. Widest first, so the
+        // check at each step usually stops at its first label.
+        val widestFirst =
+            texts
+                .distinct()
+                .map { it to widthAt(it, ceiling) }
+                .sortedByDescending { (_, width) -> width }
+                .map { (text, _) -> text }
+        // The steps of StepBased: whole steps up from the floor, never past the ceiling.
+        val steps = floor((ceiling.value - minFontSize.value) / FitStep.value).toInt().coerceAtLeast(0)
+        val fitted =
+            (steps downTo 0)
+                .map { (minFontSize.value + it * FitStep.value).sp }
+                .firstOrNull { size -> widestFirst.all { widthAt(it, size) <= maxWidthPx } }
+                ?: minFontSize
+        style.copy(fontSize = fitted)
+    }
+}
+
+// The auto-size step: the StepBased default, named so the shared sizing above
+// lands on the same sizes as FitText's own.
+internal val FitStep = 0.25.sp
+
 // The style's own size is the ceiling; fall back to the floor when a caller
 // passes a size-less style so StepBased always gets max >= min.
 private fun autoSizeWithin(
@@ -111,4 +176,5 @@ private fun autoSizeWithin(
         maxFontSize = style.fontSize.takeOrElse {
             minFontSize
         },
+        stepSize = FitStep,
     )

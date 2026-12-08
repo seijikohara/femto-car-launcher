@@ -10,6 +10,7 @@ import io.github.seijikohara.femto.testfixtures.RobolectricHaze
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.goldenPath
+import io.github.seijikohara.femto.ui.home.components.PreviewDashboardSettings
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -133,6 +134,16 @@ class DashboardScreenshotTest {
             uiState = DashboardFixtures.state.copy(musicState = fakeLastPlayedState()),
         )
 
+    // The 12-hour clock: the meridiem word beside the hero digits, after them
+    // in English and before them in Japanese, as each language's pattern puts it.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun dashboard_head_unit_12_hour() = capture("head-unit-853x512-12-hour", is24Hour = false)
+
+    @Test
+    @Config(qualifiers = "ja-" + DashboardGeometries.HEAD_UNIT_853X512)
+    fun dashboard_head_unit_12_hour_japanese() = capture("head-unit-853x512-12-hour-ja", is24Hour = false)
+
     // --- Route preview (issue #389 phase 3, nightly builds only): the speed
     // readout grows its route row under the address. The tests run the stable
     // build, where routing is off, so the state carries the route explicitly. ---
@@ -245,12 +256,19 @@ class DashboardScreenshotTest {
         driverSide: DriverSide = DriverSide.RIGHT,
         darkTheme: Boolean = false,
         uiState: HomeUiState = DashboardFixtures.state,
+        is24Hour: Boolean = PreviewDashboardSettings.is24Hour,
     ) {
         captureRoboImage(
             filePath = goldenPath("dashboard-$name"),
             roborazziOptions = ScreenshotCompareOptions,
         ) {
-            DashboardForCapture(uiScale = uiScale, darkTheme = darkTheme, driverSide = driverSide, uiState = uiState)
+            DashboardForCapture(
+                uiScale = uiScale,
+                darkTheme = darkTheme,
+                driverSide = driverSide,
+                uiState = uiState,
+                is24Hour = is24Hour,
+            )
         }
     }
 }
