@@ -77,11 +77,16 @@ internal sealed interface UpdateState {
     /**
      * [file] matched the manifest's size and SHA-256 when it was downloaded.
      * The hash is checked again right before the hand-off, so only a matching
-     * file is ever installed.
+     * file is ever installed. [declined] says the user cancelled the last
+     * install confirmation for it (or the platform abandoned its session):
+     * Settings then offers to show the install dialog again, as it does for a
+     * confirmation closed without an answer, so either way of closing the
+     * dialog leaves the same one-tap way back.
      */
     data class Ready(
         val manifest: UpdateManifest,
         val file: File,
+        val declined: Boolean = false,
     ) : UpdateState
 
     /**

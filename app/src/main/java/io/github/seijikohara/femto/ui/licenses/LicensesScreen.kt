@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.licenses
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,9 +48,13 @@ internal fun LicensesScreen(
 ) {
     val selected = uiState.selected
     if (selected != null) {
+        val backToList = { onAction(LicensesAction.ClearSelection) }
+        // The system Back returns to the list as the header's arrow does; the
+        // sheet's own Back handling would close the whole sheet instead.
+        BackHandler(onBack = backToList)
         LicenseDetail(
             item = selected,
-            onBack = { onAction(LicensesAction.ClearSelection) },
+            onBack = backToList,
             modifier = modifier,
         )
     } else {

@@ -3,6 +3,7 @@
 package io.github.seijikohara.femto.data.weather
 
 import app.cash.turbine.test
+import io.github.seijikohara.femto.data.clock.ClockTick
 import io.github.seijikohara.femto.testfixtures.MET_CURRENT_MINIMAL_BODY
 import io.github.seijikohara.femto.testfixtures.MET_CURRENT_PRECIP_BODY
 import io.github.seijikohara.femto.testfixtures.MET_OUT_OF_RANGE_TIME_BODY
@@ -18,19 +19,24 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -42,6 +48,9 @@ import kotlin.time.Duration.Companion.seconds
 class WeatherRepositoryTest {
     @get:Rule
     val server = MockWebServer()
+
+    @get:Rule
+    val cacheDir = TemporaryFolder()
 
     private lateinit var client: OkHttpClient
 
@@ -277,6 +286,153 @@ class WeatherRepositoryTest {
             }
 
             assertEquals(listOf(WeatherAttempt(WeatherOutcome.Fetched, NOW.toEpochMilli())), attempts)
+        }
+
+    // In airplane mode after a fresh start, the HTTP disk cache answered the
+    // first refresh without the network, and the report still said "fetched".
+    @Test
+    fun `records a forecast the disk cache served without the network as cached`() =
+        runTest(io) {
+            client =
+                OkHttpClient
+                    .Builder()
+                    .cache(Cache(cacheDir.newFolder(), CACHE_BYTES))
+                    .build()
+            server.enqueue(
+                MockResponse()
+                    .setBody(MET_THREE_DAY_BODY)
+                    .setHeader("Expires", httpDate(Instant.now().plusSeconds(3600))),
+            )
+            val attempts = mutableListOf<WeatherAttempt>()
+
+            // Two repositories over one disk cache: the second is the fresh
+            // start, whose refresh the unexpired cache entry answers.
+            repeat(2) {
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                    record = { attempts += it },
+                ).snapshotFlow().test {
+                    awaitItem()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+
+            assertEquals(1, server.requestCount)
+            assertEquals(listOf(WeatherOutcome.Fetched, WeatherOutcome.Cached), attempts.map { it.outcome })
+        }
+
+    // A cache-only answer was stamped with the time the cache was read, so the
+    // card's "as of" caption took an old forecast for a fresh one.
+    @Test
+    fun `dates a forecast the disk cache served by its original fetch`() =
+        runTest(io) {
+            client =
+                OkHttpClient
+                    .Builder()
+                    .cache(Cache(cacheDir.newFolder(), CACHE_BYTES))
+                    .build()
+            server.enqueue(
+                MockResponse()
+                    .setBody(MET_THREE_DAY_BODY)
+                    .setHeader("Expires", httpDate(Instant.now().plusSeconds(3600))),
+            )
+            // The disk cache keeps the system time of the network answer.
+            val beforeFetch = Instant.ofEpochMilli(System.currentTimeMillis())
+            val snapshots = mutableListOf<WeatherSnapshot?>()
+            listOf(NOW, NOW.plusSeconds(CACHE_READ_DELAY_S)).forEach { now ->
+                WeatherRepository(
+                    api = newApi(),
+                    locationFlow = flowOf(fakeLocation()),
+                    clockFlow = emptyFlow(),
+                    clock = Clock.fixed(now, ZoneOffset.UTC),
+                    zoneProvider = { ZoneOffset.UTC },
+                    ioDispatcher = io,
+                ).snapshotFlow().test {
+                    snapshots += awaitItem()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+            val afterFetch = Instant.ofEpochMilli(System.currentTimeMillis())
+
+            assertEquals(1, server.requestCount)
+            assertEquals(NOW, assertNotNull(snapshots[0]).fetchedAt)
+            val cachedAt = assertNotNull(snapshots[1]).fetchedAt
+            assertTrue(cachedAt in beforeFetch..afterFetch, "fetchedAt $cachedAt")
+        }
+
+    // A cache-served forecast carries its original, older fetch time; the
+    // refresh schedule ran on it and asked again on every minute tick while
+    // the disk cache stayed fresh. The disk cache dates its entry and judges
+    // its freshness by the wall clock, so the repository's clock here starts
+    // on the wall clock too, CACHE_READ_DELAY_S after the seeding fetch.
+    @Test
+    fun `schedules the refresh after a cache-served forecast on the request time`() =
+        runTest(io) {
+            client =
+                OkHttpClient
+                    .Builder()
+                    .cache(Cache(cacheDir.newFolder(), CACHE_BYTES))
+                    .build()
+            server.enqueue(
+                MockResponse()
+                    .setBody(MET_THREE_DAY_BODY)
+                    .setHeader("Expires", httpDate(Instant.now().plusSeconds(3600))),
+            )
+            // Seeds the disk cache, as the process before a fresh start did.
+            WeatherRepository(
+                api = newApi(),
+                locationFlow = flowOf(fakeLocation()),
+                clockFlow = emptyFlow(),
+                clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                zoneProvider = { ZoneOffset.UTC },
+                ioDispatcher = io,
+            ).snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+            val seededAt = Instant.ofEpochMilli(System.currentTimeMillis())
+            val attempts = mutableListOf<WeatherAttempt>()
+            val tick = ClockTick(LocalTime.NOON, LocalDate.of(2026, 5, 1))
+            val clock = virtualClock(start = seededAt.plusSeconds(CACHE_READ_DELAY_S))
+
+            WeatherRepository(
+                api = newApi(),
+                locationFlow = flowOf(fakeLocation()),
+                clockFlow =
+                    flow {
+                        delay(61.seconds)
+                        emit(tick)
+                        delay(30.minutes)
+                        emit(tick)
+                    },
+                clock = clock,
+                zoneProvider = { ZoneOffset.UTC },
+                ioDispatcher = io,
+                record = { attempts += it },
+            ).snapshotFlow().test {
+                // The premise: the disk cache served the first refresh, and its
+                // forecast is CACHE_READ_DELAY_S old, past the 30-minute
+                // refresh interval.
+                val served = assertNotNull(awaitItem())
+                assertEquals(listOf(WeatherOutcome.Cached), attempts.map { it.outcome })
+                assertTrue(
+                    Duration.between(served.fetchedAt, clock.instant()) >= Duration.ofSeconds(CACHE_READ_DELAY_S),
+                )
+                awaitItem()
+                assertEquals(listOf(WeatherOutcome.Cached), attempts.map { it.outcome }, "a request on the minute tick")
+                awaitItem()
+                assertEquals(
+                    listOf(WeatherOutcome.Cached, WeatherOutcome.Cached),
+                    attempts.map { it.outcome },
+                    "the request after the refresh interval",
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
@@ -589,20 +745,28 @@ class WeatherRepositoryTest {
 
     // NOW plus the virtual time the test has advanced, so a delay between two
     // fixes moves the repository's clock by exactly that much.
-    private fun virtualClock(): Clock = VirtualClock(io.scheduler)
+    private fun virtualClock(start: Instant = NOW): Clock = VirtualClock(io.scheduler, start)
 
     private class VirtualClock(
         private val scheduler: TestCoroutineScheduler,
+        private val start: Instant,
         private val zone: ZoneId = ZoneOffset.UTC,
     ) : Clock() {
         override fun getZone(): ZoneId = zone
 
-        override fun withZone(zone: ZoneId): Clock = VirtualClock(scheduler, zone)
+        override fun withZone(zone: ZoneId): Clock = VirtualClock(scheduler, start, zone)
 
-        override fun instant(): Instant = NOW.plusMillis(scheduler.currentTime)
+        override fun instant(): Instant = start.plusMillis(scheduler.currentTime)
     }
 
     private companion object {
         val NOW: Instant = Instant.parse("2026-05-01T05:32:00Z")
+        const val CACHE_BYTES = 1L * 1024 * 1024
+
+        // The fresh start that reads the cache comes 50 minutes after the fetch.
+        const val CACHE_READ_DELAY_S = 50L * 60
+
+        fun httpDate(instant: Instant): String =
+            DateTimeFormatter.RFC_1123_DATE_TIME.withZone(ZoneOffset.UTC).format(instant)
     }
 }

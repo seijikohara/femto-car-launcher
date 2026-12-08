@@ -1126,6 +1126,17 @@ class SettingsViewModelTest {
             )
         }
 
+    // Cancel on the system's install confirmation left "Downloaded and
+    // verified", while a tap outside it left "Show the install dialog again".
+    @Test
+    fun `a cancelled confirmation offers the install dialog again as one closed without an answer does`() =
+        runTest(dispatcher) {
+            assertEquals(
+                updatesFor(installingWithConfirmation()).step,
+                updatesFor(UpdateState.Ready(manifest, File("update.apk"), declined = true)).step,
+            )
+        }
+
     @Test
     fun `a failure that still names its offer offers a retry at the download's size`() =
         runTest(dispatcher) {

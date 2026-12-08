@@ -3,9 +3,9 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import io.github.seijikohara.femto.data.location.TrackPointEntity
-import io.github.seijikohara.femto.data.location.TripSummaryRow
 import io.github.seijikohara.femto.testfixtures.MainDispatcherRule
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
+import io.github.seijikohara.femto.testfixtures.fakeTripSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -28,7 +28,7 @@ class TripVizViewModelTest {
             var points = straightTrack(count = 10)
             val viewModel =
                 TripVizViewModel(
-                    tripSummaries = { listOf(summaryFor(TRIP_ID, points.size)) },
+                    tripSummaries = { listOf(fakeTripSummary(TRIP_ID, points.size)) },
                     pointsForTrip = { points },
                     currentTripId = { TRIP_ID },
                     computeDispatcher = StandardTestDispatcher(testScheduler),
@@ -54,22 +54,6 @@ class TripVizViewModelTest {
                     "(was $firstVertexCount, now ${reopened.geometry.vertexCount})",
             )
         }
-
-    private fun summaryFor(
-        tripId: Long,
-        pointCount: Int,
-    ) = TripSummaryRow(
-        tripId = tripId,
-        startMs = 0L,
-        endMs = pointCount * 1_000L,
-        pointCount = pointCount,
-        minLat = 35.0,
-        maxLat = 36.0,
-        minLon = 139.0,
-        maxLon = 140.0,
-        minAltitude = 20.0,
-        maxAltitude = 60.0,
-    )
 
     private fun straightTrack(count: Int): List<TrackPointEntity> =
         (0 until count).map { i ->

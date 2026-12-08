@@ -61,6 +61,7 @@ import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.MaximizePanel
+import io.github.seijikohara.femto.ui.common.OncePerOpening
 import io.github.seijikohara.femto.ui.common.dateTimeText
 import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
@@ -88,6 +89,11 @@ internal fun TripPanelRoute(
     val viewModel: TripVizViewModel = viewModel(factory = TripVizViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     BackHandler(onBack = onClose)
+
+    // The view model outlives the panel: without this, a panel closed on an
+    // older trip reopened on it instead of the current trip. Sent before the
+    // refresh below, which picks the trip to show.
+    OncePerOpening { viewModel.onAction(TripVizAction.ClearSelection) }
 
     // The VM is activity-scoped (obtained without a key), so refresh the trip
     // list every time the panel re-enters composition — otherwise reopening the

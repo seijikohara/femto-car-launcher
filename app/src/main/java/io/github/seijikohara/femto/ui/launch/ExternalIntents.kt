@@ -7,9 +7,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.core.net.toUri
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.MAIN_ACTIVITY_TAG
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.common.survivingActivityStart
 import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.destinationIntent
@@ -91,7 +93,12 @@ internal class ExternalIntents(
         val intent =
             Intent(Intent.ACTION_VIEW, url.toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        tryStart(intent)
+        // A tap on a link row that starts nothing must say so: a head unit
+        // without a browser otherwise gave no sign at all. Settings has no
+        // message surface of its own, so the message is a toast.
+        if (!tryStart(intent)) {
+            Toast.makeText(activity, R.string.open_link_no_app, Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun launchAppCategory(category: String) {

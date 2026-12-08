@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -49,7 +50,8 @@ import java.time.LocalTime
 
 /**
  * Calendar / weather maximize-panel goldens across a head-unit landscape and a
- * portrait geometry, plus the calendar card with its colour bars. Same
+ * portrait geometry, plus the calendar card with its colour bars, its centred
+ * hints and its free-day line. Same
  * recording flow as the music panel: goldens are
  * recorded on CI and committed from the artifact (macOS and Linux anti-alias
  * differently, so a local record would not match the CI runner).
@@ -112,6 +114,45 @@ class PanelScreenshotTest {
                 is24Hour = true,
                 onExpand = {},
                 modifier = Modifier.width(CALENDAR_CARD_WIDTH),
+            )
+        }
+
+    // The card's centred hints, on a card narrow enough that each wraps: a
+    // body-size message centred per line and inset by the card padding.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun calendar_card_permission_denied_head_unit() =
+        capture("calendar-card-head-unit-853x512-permission-denied") {
+            CalendarCard(
+                snapshot = fakeCalendarSnapshot(hasCalendarAccess = false),
+                is24Hour = true,
+                onExpand = {},
+                modifier = Modifier.size(HINT_CARD_WIDTH, STATE_CARD_HEIGHT),
+            )
+        }
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun calendar_card_query_failed_head_unit() =
+        capture("calendar-card-head-unit-853x512-query-failed") {
+            CalendarCard(
+                snapshot = fakeCalendarSnapshot(queryFailed = true),
+                is24Hour = true,
+                onExpand = {},
+                modifier = Modifier.size(HINT_CARD_WIDTH, STATE_CARD_HEIGHT),
+            )
+        }
+
+    // A free day: only today stays, carrying the agenda's no-events line.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun calendar_card_no_events_head_unit() =
+        capture("calendar-card-head-unit-853x512-no-events") {
+            CalendarCard(
+                snapshot = fakeCalendarSnapshot(days = listOf(DayCell(LocalDate.of(2026, 5, 1), "Fri", emptyList()))),
+                is24Hour = true,
+                onExpand = {},
+                modifier = Modifier.size(CALENDAR_CARD_WIDTH, STATE_CARD_HEIGHT),
             )
         }
 
@@ -321,6 +362,11 @@ class PanelScreenshotTest {
     private companion object {
         // A card wide enough that the titles wrap only where they are long.
         val CALENDAR_CARD_WIDTH = 320.dp
+
+        // A card narrow enough that the centred hints wrap, and a height for the
+        // state captures, whose content would otherwise fill the window.
+        val HINT_CARD_WIDTH = 180.dp
+        val STATE_CARD_HEIGHT = 160.dp
 
         val DefaultPlaces =
             listOf(

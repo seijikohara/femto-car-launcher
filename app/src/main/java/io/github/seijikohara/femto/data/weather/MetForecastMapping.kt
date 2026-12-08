@@ -15,13 +15,15 @@ private const val NOON_HOUR = 12
 /**
  * Map this Locationforecast response to the weather card's snapshot, or return
  * null when the first entry or its air temperature is missing. [zone] groups the
- * hours and days by the local calendar; [now] dates the sun times and stamps
- * [WeatherSnapshot.fetchedAt].
+ * hours and days by the local calendar; [now] dates the sun times, and
+ * [fetchedAt] stamps [WeatherSnapshot.fetchedAt] (an answer the disk cache
+ * served is older than [now]).
  */
 internal fun MetForecast.toSnapshot(
     location: Location,
     zone: ZoneId,
     now: Instant,
+    fetchedAt: Instant = now,
 ): WeatherSnapshot? {
     val first = properties.timeseries.firstOrNull() ?: return null
     val instant = first.data.instant.details
@@ -47,7 +49,7 @@ internal fun MetForecast.toSnapshot(
         sunset = sun.sunset,
         hourly = hourlySlice(properties.timeseries, zone),
         daily = dailyForecasts(properties.timeseries, zone),
-        fetchedAt = now,
+        fetchedAt = fetchedAt,
     )
 }
 

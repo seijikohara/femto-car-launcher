@@ -758,12 +758,12 @@ class UpdateRepositoryTest {
                 repository.onInstallCancelled(sessionId)
             })
             repository = readyRepository(installer = reportingInstaller)
-            val ready = repository.state.value
+            val ready = repository.state.value as UpdateState.Ready
 
             repository.install()
             runCurrent()
 
-            assertEquals(ready, repository.state.value)
+            assertEquals(ready.copy(declined = true), repository.state.value)
             assertNull(store.current.pendingInstallVersionCode)
         }
 
@@ -839,18 +839,20 @@ class UpdateRepositoryTest {
             assertNull(store.current.pendingInstallVersionCode)
         }
 
+    // Marked declined, so Settings offers the install dialog again, as for a
+    // confirmation closed without an answer.
     @Test
     fun `a dismissed confirmation offers the same file again`() =
         runTest {
             val repository = readyRepository()
-            val ready = repository.state.value
+            val ready = repository.state.value as UpdateState.Ready
             repository.install()
             runCurrent()
 
             repository.onInstallCancelled(SESSION)
             runCurrent()
 
-            assertEquals(ready, repository.state.value)
+            assertEquals(ready.copy(declined = true), repository.state.value)
             assertNull(store.current.pendingInstallVersionCode)
         }
 
@@ -1138,11 +1140,13 @@ class UpdateRepositoryTest {
             assertEquals(1, installer.staged.size)
         }
 
+    // One tap on "Show the install dialog again" must end in a confirmation
+    // even when the platform expired the session: the tap hands the verified
+    // file over again at once, rather than leaving a second tap to do it.
     @Test
-    fun `install after the platform dropped the session offers the verified file again`() =
+    fun `one tap after the platform dropped the session opens a new confirmation`() =
         runTest {
             val repository = readyRepository()
-            val ready = repository.state.value
             repository.install()
             runCurrent()
             val confirmation = FakeInstallConfirmation()
@@ -1153,19 +1157,22 @@ class UpdateRepositoryTest {
 
             repository.install()
             runCurrent()
+            val renewed = FakeInstallConfirmation()
+            repository.onConfirmationRequested(SESSION + 1, renewed)
+            runCurrent()
 
-            assertEquals(ready, repository.state.value)
-            assertNull(store.current.pendingInstallVersionCode)
+            assertEquals(listOf(SESSION, SESSION + 1), installer.committed)
+            assertEquals(UpdateState.Installing(newer, SESSION + 1, renewed), repository.state.value)
+            assertEquals(1, renewed.shows)
             assertEquals(1, confirmation.shows)
+            assertEquals(NEWER, store.current.pendingInstallVersionCode)
         }
 
     @Test
-    fun `the file offered again after a dropped session installs in a new session`() =
+    fun `a session dropped before its confirmation arrived is replaced on the next tap`() =
         runTest {
             val repository = installingRepository()
             installer.pending -= SESSION
-            repository.install()
-            runCurrent()
 
             repository.install()
             runCurrent()
@@ -1173,6 +1180,25 @@ class UpdateRepositoryTest {
             assertEquals(listOf(SESSION, SESSION + 1), installer.committed)
             assertEquals(UpdateState.Installing(newer, SESSION + 1), repository.state.value)
             assertEquals(NEWER, store.current.pendingInstallVersionCode)
+        }
+
+    // The fresh hand-off is the first one's path, checks included: a staged
+    // file damaged since it was verified is refused, not installed.
+    @Test
+    fun `a dropped session is not replaced from a damaged file`() =
+        runTest {
+            val repository = readyRepository()
+            val file = assertIs<UpdateState.Ready>(repository.state.value).file
+            repository.install()
+            runCurrent()
+            installer.pending -= SESSION
+            file.writeBytes(FakeApkBody.withFirstByteFlipped())
+
+            repository.install()
+            runCurrent()
+
+            assertEquals(listOf(SESSION), installer.committed)
+            assertEquals(UpdateState.Failed(UpdateFailure.VERIFY, newer), repository.state.value)
         }
 
     // --- the next start -----------------------------------------------------

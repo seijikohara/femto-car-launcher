@@ -208,16 +208,27 @@ internal class UpdateRepository internal constructor(
      * confirmation (again, or for the first time when it arrived while the
      * vehicle moved), though not within [CONFIRMATION_RESHOW_GUARD_MS] of the
      * last time it went up; once the platform no longer holds the session, it
-     * offers the verified file again ([UpdateState.Ready]).
+     * hands the verified file over again in a new session, so the same tap
+     * still ends in a confirmation.
      */
     fun install() {
-        val claimed = claim { current -> (current as? UpdateState.Ready)?.let { UpdateState.Installing(it.manifest) } }
+        val claimed = claimInstall()
         if (claimed != null) {
-            scope.launch { handOff(claimed.to) }
+            scope.launch { handOff(claimed) }
         } else {
-            (_state.value as? UpdateState.Installing)?.let { installing -> scope.launch { resume(installing) } }
+            (_state.value as? UpdateState.Installing)?.let { installing ->
+                scope.launch {
+                    // The tap asked for a confirmation: a session the platform
+                    // dropped is replaced through the first hand-off's own path,
+                    // with its checks, rather than left as a second tap's work.
+                    if (resume(installing)) claimInstall()?.let { handOff(it) }
+                }
+            }
         }
     }
+
+    private fun claimInstall(): UpdateState.Installing? =
+        claim { current -> (current as? UpdateState.Ready)?.let { UpdateState.Installing(it.manifest) } }?.to
 
     /**
      * The platform asks the user to confirm session [sessionId]. The
@@ -240,9 +251,12 @@ internal class UpdateRepository internal constructor(
         }
     }
 
-    /** The user declined session [sessionId]'s install, or it was abandoned: offer the same verified file again. */
+    /**
+     * The user declined session [sessionId]'s install, or it was abandoned:
+     * offer the same verified file again, marked [UpdateState.Ready.declined].
+     */
     override fun onInstallCancelled(sessionId: Int): Job? =
-        settleInstall(sessionId) { UpdateState.Ready(it, staging.apk) }
+        settleInstall(sessionId) { UpdateState.Ready(it, staging.apk, declined = true) }
 
     /**
      * The platform refused session [sessionId]'s install for [reason]. The
@@ -658,17 +672,23 @@ internal class UpdateRepository internal constructor(
     // vehicle moved) sends no verdict, and would hold Installing for the rest
     // of the process. The platform's session decides the way out: while the
     // platform still holds it, its confirmation is shown; once it is gone, the
-    // verified file is offered again.
-    private suspend fun resume(installing: UpdateState.Installing) {
+    // verified file is offered again. A session that had asked for the user's
+    // confirmation ended like a cancelled one (onInstallCancelled), so the file
+    // is offered the same way, marked declined: Settings keeps offering the
+    // install dialog rather than switching to "Update to …". Returns whether
+    // the file was offered again.
+    private suspend fun resume(installing: UpdateState.Installing): Boolean {
         // No session yet: the hand-off is under way, and its own outcome follows.
-        val sessionId = installing.sessionId ?: return
+        val sessionId = installing.sessionId ?: return false
         if (platformCall("looking up session $sessionId") { installer.isPending(sessionId) } == true) {
             installing.confirmation?.let { present(sessionId, it) }
-            return
+            return false
         }
-        claim { current -> UpdateState.Ready(installing.manifest, staging.apk).takeIf { current == installing } }
-            ?: return
+        val offeredAgain =
+            UpdateState.Ready(installing.manifest, staging.apk, declined = installing.confirmation != null)
+        claim { current -> offeredAgain.takeIf { current == installing } } ?: return false
         syncPendingRecord()
+        return true
     }
 
     // The installer fronts another process's API. A failure there fails this

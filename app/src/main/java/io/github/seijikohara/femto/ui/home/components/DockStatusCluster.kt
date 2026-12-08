@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,7 @@ import com.composables.icons.lucide.WifiZero
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.system.SystemStatus
+import io.github.seijikohara.femto.data.system.SystemStatusRepository
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -189,10 +191,7 @@ private fun StatusIndicator(
                     // withheld / no reading yet) degrades to the binary connected icon.
                     icon = level?.let { cellularIconForLevel(it) } ?: Lucide.Signal,
                     active = active,
-                    description =
-                        stringResource(
-                            if (active) R.string.status_cellular_connected else R.string.status_cellular_disconnected,
-                        ),
+                    description = cellularDescription(active = active, connected = connected, level = level),
                 )
             }
         }
@@ -372,7 +371,7 @@ private fun BatteryIndicator(
     ) {
         FemtoIcon(
             imageVector = batteryIconForLevel(percent = pct, charging = isCharging),
-            contentDescription = stringResource(R.string.status_battery),
+            contentDescription = batteryDescription(percent = pct, charging = isCharging),
             tint = if (isCharging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(StatusIconSize),
         )
@@ -383,6 +382,46 @@ private fun BatteryIndicator(
             style = MaterialTheme.typography.glanceCaption(),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            // The icon's description already says the percent, and the indicator
+            // merges its children into one node: the caption would read it twice.
+            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
+
+// The cellular indicator's spoken label. The icon lights on signal alone, but
+// "connected" also needs a validated cellular data network: with mobile data off
+// the radio still has signal, so the label then reads the signal level only.
+@Composable
+private fun cellularDescription(
+    active: Boolean,
+    connected: Boolean,
+    level: Int?,
+): String =
+    when {
+        active && connected -> {
+            stringResource(R.string.status_cellular_connected)
+        }
+
+        active && level != null -> {
+            stringResource(R.string.status_cellular_signal, level, SystemStatusRepository.MAX_SIGNAL_LEVEL)
+        }
+
+        else -> {
+            stringResource(R.string.status_cellular_disconnected)
+        }
+    }
+
+// The battery indicator's spoken label: the percent the caption shows, plus the
+// charging state the bolt glyph shows.
+@Composable
+private fun batteryDescription(
+    percent: Int?,
+    charging: Boolean,
+): String =
+    when {
+        percent == null && charging -> stringResource(R.string.status_battery_charging)
+        percent == null -> stringResource(R.string.status_battery)
+        charging -> stringResource(R.string.status_battery_level_charging, percent)
+        else -> stringResource(R.string.status_battery_level, percent)
+    }

@@ -68,6 +68,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.BackButton
 import io.github.seijikohara.femto.ui.common.ChoiceDialog
 import io.github.seijikohara.femto.ui.common.DialogButton
+import io.github.seijikohara.femto.ui.common.DialogFullscreenEffect
 import io.github.seijikohara.femto.ui.common.MessageDialog
 import io.github.seijikohara.femto.ui.common.SettingsSubheader
 import io.github.seijikohara.femto.ui.common.TrailingIcon
@@ -760,6 +761,7 @@ internal fun TextEntryDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
+            DialogFullscreenEffect()
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

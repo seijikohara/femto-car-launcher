@@ -21,7 +21,10 @@ internal fun MessageDialog(
 ) = AlertDialog(
     onDismissRequest = onDismiss,
     title = title?.let { { Text(text = it) } },
-    text = { Text(text = text) },
+    text = {
+        DialogFullscreenEffect()
+        Text(text = text)
+    },
     confirmButton = { DialogButton(label = confirmLabel, onClick = onConfirm) },
     dismissButton = dismissLabel?.let { { DialogButton(label = it, onClick = onDismiss) } },
 )
