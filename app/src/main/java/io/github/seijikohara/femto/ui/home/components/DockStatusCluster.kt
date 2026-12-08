@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -381,6 +382,9 @@ private fun BatteryIndicator(
             style = MaterialTheme.typography.glanceCaption(),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            // The icon's description already says the percent, and the indicator
+            // merges its children into one node: the caption would read it twice.
+            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }

@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -66,6 +67,16 @@ class DockStatusClusterTest {
         rule
             .onNodeWithContentDescription(stringRes(R.string.battery_percent, 78), substring = true)
             .assertIsDisplayed()
+    }
+
+    // The indicator merges its icon and caption into one node, so the caption's
+    // "78%" followed the description's: TalkBack read "Battery 78%, 78%".
+    @Test
+    fun battery_indicator_reads_the_percent_once() {
+        setCluster(fakeSystemStatus(batteryPercent = 78), DockStatusId.BATTERY)
+        rule
+            .onNodeWithContentDescription(stringRes(R.string.status_battery_level, 78))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
     }
 
     @Test
