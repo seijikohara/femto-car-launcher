@@ -195,8 +195,10 @@ class DashboardDockTest {
         rule.onNodeWithText(stringRes(R.string.status_gps_satellites, 9)).assertIsDisplayed()
     }
 
+    // The percent caption carries no semantics of its own (the icon's
+    // description says it), so the dock's percent is found through the label.
     @Test
-    fun renders_battery_percent_text() {
+    fun shows_the_battery_percent() {
         rule.setContent {
             FemtoTheme {
                 DashboardDock(
@@ -205,7 +207,7 @@ class DashboardDockTest {
                 )
             }
         }
-        rule.onNodeWithText(stringRes(R.string.battery_percent, 78)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(stringRes(R.string.status_battery_level, 78)).assertIsDisplayed()
     }
 
     @Test
