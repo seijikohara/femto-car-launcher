@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -7,12 +8,17 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.TestDashboard
 import io.github.seijikohara.femto.testfixtures.fakeHomeUiState
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.textLayoutOrNull
+import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.FitStep
+import io.github.seijikohara.femto.ui.theme.eyebrow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -56,6 +62,7 @@ internal class ForecastHourLabelFitTest(
     val rule = createComposeRule()
 
     private lateinit var measurer: TextMeasurer
+    private var ceiling: TextUnit = TextUnit.Unspecified
 
     @Test
     fun every_hour_label_reads_in_full() {
@@ -71,9 +78,7 @@ internal class ForecastHourLabelFitTest(
     fun every_hour_label_takes_one_size() {
         render()
 
-        // The layout input carries the style the label starts from, not the size
-        // auto-size settles on. A label that fits its width at that style keeps
-        // it, so one starting size that every label fits is one rendered size.
+        // The layout input carries the size the label rendered at.
         val layouts =
             hourLabels().map { (label, node) ->
                 label to assertNotNull(node.textLayoutOrNull(), "\"$label\" exposed no text layout")
@@ -86,11 +91,47 @@ internal class ForecastHourLabelFitTest(
         }
     }
 
+    @Test
+    fun every_hour_label_renders_at_the_largest_size_they_all_fit() {
+        render()
+
+        // Auto-size searches in pixels, so a size handed to it as both bounds is
+        // the only one it reproduces exactly: its step arithmetic otherwise lands
+        // a step below at some densities (8.75 sp renders 8.5 sp at 1.2). The
+        // labels share the largest 0.25 sp step, from the style's size down to
+        // the floor, at which the widest still fits the narrowest chip.
+        val layouts =
+            hourLabels().map { (label, node) ->
+                label to assertNotNull(node.textLayoutOrNull(), "\"$label\" exposed no text layout")
+            }
+        val slot = layouts.minOf { (_, layout) -> layout.layoutInput.constraints.maxWidth }
+        val floor = FemtoDimens.TextXs.value
+        val steps = ((ceiling.value - floor) / FitStep.value).toInt()
+        val expected =
+            (steps downTo 0)
+                .map { floor + it * FitStep.value }
+                .firstOrNull { size ->
+                    layouts.all { (label, layout) ->
+                        val style = layout.layoutInput.style.copy(fontSize = size.sp)
+                        measurer.measure(label, style, softWrap = false, maxLines = 1).size.width <= slot
+                    }
+                } ?: floor
+        layouts.forEach { (label, layout) ->
+            assertEquals(
+                expected,
+                layout.layoutInput.style.fontSize.value,
+                absoluteTolerance = 0.001f,
+                message = "\"$label\" renders at ${layout.layoutInput.style.fontSize}, not ${expected}sp",
+            )
+        }
+    }
+
     private fun render() {
         rule.setContent {
             FemtoTheme {
                 // Inside the theme, which sets the density the card measures at.
                 measurer = rememberTextMeasurer()
+                ceiling = MaterialTheme.typography.eyebrow().fontSize
                 TestDashboard(
                     uiState = fakeHomeUiState(weather = fakeWeatherSnapshot()),
                     is24Hour = false,
@@ -124,8 +165,14 @@ internal class ForecastHourLabelFitTest(
     companion object {
         // Languages whose 12-hour hour carries a meridiem word, before or after
         // the figure. The geometries: the reference head unit, the narrowest one,
-        // the 1280x720 head unit the cut labels were seen on, and both phone
-        // orientations.
+        // the 1280x720 head unit the cut labels were seen on, both phone
+        // orientations, and the reference head unit again at densities of 1.2 and
+        // 1.4, where the pixel arithmetic of auto-size steps rounds some sizes
+        // down: 12 sp renders as 11.75 sp at 1.4.
+        // The dpi values are 1.2 and 1.4 times the 160 dpi baseline.
+        private const val HEAD_UNIT_853X512_AT_DENSITY_1_2 = "w853dp-h512dp-192dpi"
+        private const val HEAD_UNIT_853X512_AT_DENSITY_1_4 = "w853dp-h512dp-224dpi"
+
         private val locales = listOf("en-rUS", "ja-rJP", "ko-rKR", "zh-rCN", "zh-rTW", "ar-rEG")
         private val geometries =
             listOf(
@@ -134,6 +181,8 @@ internal class ForecastHourLabelFitTest(
                 DashboardGeometries.MAINSTREAM_1280X720,
                 DashboardGeometries.PHONE_LANDSCAPE_915X412,
                 DashboardGeometries.PHONE_PORTRAIT_412X915,
+                HEAD_UNIT_853X512_AT_DENSITY_1_2,
+                HEAD_UNIT_853X512_AT_DENSITY_1_4,
             )
 
         @JvmStatic

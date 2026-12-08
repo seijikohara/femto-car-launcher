@@ -497,12 +497,13 @@ private fun ForecastChip(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        // Already sized to fit (ForecastGrid); FitText stays the safety valve.
+        // The shared size (ForecastGrid) as its own floor, so the label renders at
+        // exactly that size; a label too wide there ellipsizes.
         FitText(
             text = label,
             style = labelStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            minFontSize = ForecastLabelMinSize,
+            minFontSize = labelStyle.fontSize,
         )
         FemtoIcon(
             imageVector = glyphIconFor(forecast.code, isDay),
