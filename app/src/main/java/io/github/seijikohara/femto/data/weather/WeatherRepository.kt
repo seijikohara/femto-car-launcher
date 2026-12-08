@@ -44,6 +44,12 @@ internal class WeatherRepository(
     private var cached: WeatherSnapshot? = null
     private var lastFetchLocation: Location? = null
 
+    // When the request that produced [cached] left. The refresh schedule runs
+    // on this, not on the snapshot's fetchedAt: a forecast the disk cache
+    // served carries its original, older fetch time, and scheduling on that
+    // would re-read the cache on every tick while it stays fresh.
+    private var lastFetchAt: Instant? = null
+
     // Tracks the most recent refresh attempt regardless of outcome so an outage
     // (with or without an older cached snapshot) cannot retry faster than
     // MIN_RETRY_INTERVAL against api.met.no, which risks a throttle/ban.
@@ -97,7 +103,7 @@ internal class WeatherRepository(
         // timestamp past the last year a local date holds); it ends as a failed
         // fetch does, instead of ending the weather flow for good.
         // A cache-only answer keeps the time it first arrived, so the card's
-        // "as of" caption and the refresh age see how old the forecast is, not
+        // "as of" caption and stale check see how old the forecast is, not
         // when the cache was read.
         val now = clock.instant()
         val fetchedAt = received.cachedAtMs?.let(Instant::ofEpochMilli) ?: now
@@ -108,6 +114,7 @@ internal class WeatherRepository(
             return cached.also { recordOutcome(WeatherOutcome.Failed(error.javaClass.simpleName), attemptAt) }
         } ?: return cached.also { recordOutcome(WeatherOutcome.Failed(NO_USABLE_ENTRY), attemptAt) }
         lastFetchLocation = location
+        lastFetchAt = attemptAt
         recordOutcome(if (received.cachedAtMs != null) WeatherOutcome.Cached else WeatherOutcome.Fetched, attemptAt)
         return cached
     }
@@ -127,9 +134,10 @@ internal class WeatherRepository(
                 Duration.between(attempt, clock.instant()).abs() < MIN_RETRY_INTERVAL
             } == true
         if (throttled) return false
-        val snapshot = cached ?: return true
+        // Both are set with [cached], so neither is null once a forecast is held.
         val anchor = lastFetchLocation ?: return true
-        val ageOk = Duration.between(snapshot.fetchedAt, clock.instant()).abs() < REFRESH_INTERVAL
+        val fetchedAt = lastFetchAt ?: return true
+        val ageOk = Duration.between(fetchedAt, clock.instant()).abs() < REFRESH_INTERVAL
         val nearOk = anchor.distanceTo(location) < REFRESH_DISTANCE_M
         return !(ageOk && nearOk)
     }

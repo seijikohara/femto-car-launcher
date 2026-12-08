@@ -3,6 +3,7 @@
 package io.github.seijikohara.femto.data.weather
 
 import app.cash.turbine.test
+import io.github.seijikohara.femto.data.clock.ClockTick
 import io.github.seijikohara.femto.testfixtures.MET_CURRENT_MINIMAL_BODY
 import io.github.seijikohara.femto.testfixtures.MET_CURRENT_PRECIP_BODY
 import io.github.seijikohara.femto.testfixtures.MET_OUT_OF_RANGE_TIME_BODY
@@ -30,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -360,6 +362,62 @@ class WeatherRepositoryTest {
             assertEquals(NOW, assertNotNull(snapshots[0]).fetchedAt)
             val cachedAt = assertNotNull(snapshots[1]).fetchedAt
             assertTrue(cachedAt in beforeFetch..afterFetch, "fetchedAt $cachedAt")
+        }
+
+    // A cache-served forecast carries its original, older fetch time; the
+    // refresh schedule ran on it and asked again on every minute tick while
+    // the disk cache stayed fresh.
+    @Test
+    fun `schedules the refresh after a cache-served forecast on the request time`() =
+        runTest(io) {
+            client =
+                OkHttpClient
+                    .Builder()
+                    .cache(Cache(cacheDir.newFolder(), CACHE_BYTES))
+                    .build()
+            server.enqueue(
+                MockResponse()
+                    .setBody(MET_THREE_DAY_BODY)
+                    .setHeader("Expires", httpDate(Instant.now().plusSeconds(3600))),
+            )
+            // Seeds the disk cache, as the process before a fresh start did.
+            WeatherRepository(
+                api = newApi(),
+                locationFlow = flowOf(fakeLocation()),
+                clockFlow = emptyFlow(),
+                clock = Clock.fixed(NOW, ZoneOffset.UTC),
+                zoneProvider = { ZoneOffset.UTC },
+                ioDispatcher = io,
+            ).snapshotFlow().test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+            val attempts = mutableListOf<WeatherAttempt>()
+            val tick = ClockTick(LocalTime.NOON, LocalDate.of(2026, 5, 1))
+
+            WeatherRepository(
+                api = newApi(),
+                locationFlow = flowOf(fakeLocation()),
+                clockFlow =
+                    flow {
+                        delay(61.seconds)
+                        emit(tick)
+                        delay(30.minutes)
+                        emit(tick)
+                    },
+                clock = virtualClock(),
+                zoneProvider = { ZoneOffset.UTC },
+                ioDispatcher = io,
+                record = { attempts += it },
+            ).snapshotFlow().test {
+                awaitItem()
+                assertEquals(1, attempts.size)
+                awaitItem()
+                assertEquals(1, attempts.size, "a request on the minute tick")
+                awaitItem()
+                assertEquals(2, attempts.size, "no request after the refresh interval")
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test
