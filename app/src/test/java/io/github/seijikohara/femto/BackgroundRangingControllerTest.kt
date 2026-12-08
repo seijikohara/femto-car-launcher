@@ -9,7 +9,9 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -17,12 +19,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * The notification grant the trip notification needs is asked for once per process, while the setting is on and
  * location is granted, and once more after the user turns the setting off and on. The launcher asks for location only
  * in onCreate, so the location grant lands on a fresh Activity and controller. The notification grant is missing
- * throughout.
+ * throughout. The ask waits while the startup request for the dashboard permissions is in flight, because Android
+ * answers a second request with an empty result and no dialog.
  */
 @RunWith(RobolectricTestRunner::class)
 class BackgroundRangingControllerTest {
@@ -31,6 +35,18 @@ class BackgroundRangingControllerTest {
 
     // The test's own process: the process-wide latch would carry asks from one test to the next.
     private val askLatch = NotificationAskLatch()
+
+    private var dashboardRequestInFlight = false
+
+    // The Activities still alive: their collectors listen to the process-wide refresh signal, so each is destroyed
+    // before the next test can emit it.
+    private val liveActivities = mutableListOf<ActivityController<ComponentActivity>>()
+
+    @After
+    fun destroyLiveActivities() {
+        liveActivities.forEach { it.pause().stop().destroy() }
+        idle()
+    }
 
     // A rotation, or the Activity a cold start creates around the location dialog.
     @Test
@@ -76,18 +92,81 @@ class BackgroundRangingControllerTest {
         assertEquals(emptyList(), launcher.requests)
     }
 
+    @Test
+    fun `the ask waits for the dashboard request and follows its result`() {
+        grantLocation()
+        dashboardRequestInFlight = true
+        startActivity()
+        val whileInFlight = launcher.requests.toList()
+        dashboardRequestInFlight = false
+        refresh()
+
+        assertEquals(listOf(emptyList(), listOf(NOTIFICATION_REQUEST)), listOf(whileInFlight, launcher.requests))
+    }
+
+    // Android's answer to an overlapping or interrupted request: no dialog reached the user.
+    @Test
+    fun `an empty notification result lets the next return ask again`() {
+        grantLocation()
+        val activity = startActivity()
+        onNotificationAskResult(emptyMap(), askLatch)
+        idle()
+        returnToForeground(activity)
+
+        assertEquals(listOf(NOTIFICATION_REQUEST, NOTIFICATION_REQUEST), launcher.requests)
+    }
+
+    // An immediate re-ask would loop on a dialog the platform keeps answering empty.
+    @Test
+    fun `an empty notification result asks nothing at once`() {
+        grantLocation()
+        startActivity()
+        onNotificationAskResult(emptyMap(), askLatch)
+        idle()
+
+        assertEquals(listOf(NOTIFICATION_REQUEST), launcher.requests)
+    }
+
+    @Test
+    fun `a refresh while the setting is on keeps the ask spent`() {
+        grantLocation()
+        val activity = startActivity()
+        refresh()
+        returnToForeground(activity)
+
+        assertEquals(listOf(NOTIFICATION_REQUEST), launcher.requests)
+    }
+
+    @Test
+    fun `a refresh while the setting is on stops no service`() {
+        grantLocation()
+        startActivity()
+        refresh()
+
+        assertNull(shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStoppedService)
+    }
+
     private fun startActivity(): ActivityController<ComponentActivity> =
         Robolectric.buildActivity(ComponentActivity::class.java).also { activity ->
             activity.create()
-            BackgroundRangingController(activity.get(), launcher, { enabled }, askLatch).observeBackgroundRanging()
+            BackgroundRangingController(activity.get(), launcher, { dashboardRequestInFlight }, { enabled }, askLatch)
+                .observeBackgroundRanging()
             activity.start().resume()
+            liveActivities += activity
             idle()
         }
 
     private fun recreate(activity: ActivityController<ComponentActivity>): ActivityController<ComponentActivity> {
         activity.pause().stop().destroy()
+        liveActivities -= activity
         idle()
         return startActivity()
+    }
+
+    // What the dashboard result, or a grant found at a start, emits.
+    private fun refresh() {
+        SystemPermissionSignals.refreshes.tryEmit(Unit)
+        idle()
     }
 
     private fun returnToForeground(activity: ActivityController<ComponentActivity>) {

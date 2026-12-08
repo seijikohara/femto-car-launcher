@@ -20,18 +20,28 @@ import kotlinx.coroutines.launch
 /**
  * Drive [TripTrackingService] from the launcher's [activity]: start or stop it
  * with the background-ranging setting, and ask for the notification grant its
- * ongoing notification needs. [permissionsLauncher] is the Activity's own
- * launcher, registered before the Activity starts, as the platform requires.
+ * ongoing notification needs. [notificationLauncher] is the Activity's own
+ * launcher for that ask, registered before the Activity starts, as the platform
+ * requires; its result goes to [onNotificationAskResult].
  *
  * The notification grant is asked for at most once per process ([askLatch]),
  * when the setting is on, location is granted and the notification grant is
  * missing; turning the setting off re-arms one ask for the next opt-in. The
  * latch outlives the Activity because the location grant lands on a fresh one:
  * the launcher asks for location only in onCreate, and a rotation recreates it.
+ *
+ * Android shows one permission request at a time and answers a second one with
+ * an empty result, without a dialog. The ask therefore waits while
+ * [dashboardRequestInFlight], and re-runs on [SystemPermissionSignals.refreshes],
+ * which the dashboard result emits: a location grant made in the startup dialog
+ * leads to the ask as soon as that dialog closes.
  */
 internal class BackgroundRangingController(
     private val activity: ComponentActivity,
-    private val permissionsLauncher: ActivityResultLauncher<Array<String>>,
+    private val notificationLauncher: ActivityResultLauncher<Array<String>>,
+    // Whether the startup request for the dashboard permissions still waits for
+    // its result (see requestRuntimePermissions).
+    private val dashboardRequestInFlight: () -> Boolean,
     // The persisted opt-in. A function, so the location pipeline is built once
     // the Activity starts rather than in onCreate; tests pass their own flow.
     private val enabledFlow: () -> Flow<Boolean> = { LocationGraph.get(activity).backgroundRangingEnabled },
@@ -46,12 +56,13 @@ internal class BackgroundRangingController(
      * collection pauses without stopping a running service, which is the point —
      * the trip keeps accruing behind a navigation app. Returning to the
      * foreground re-asserts the toggle, restarting tracking after any
-     * out-of-process stop.
+     * out-of-process stop. A permission result re-asserts it too, so a grant
+     * made in a dialog takes effect without a foreground return.
      */
     fun observeBackgroundRanging() {
         activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                enabledFlow().collect { enabled ->
+                SystemPermissionSignals.rerunOnGrant(enabledFlow).collect { enabled ->
                     // A location-typed foreground service throws on Android 14+ if
                     // started without a location grant, so gate on it. The toggle
                     // then takes effect on the next foreground once the user grants
@@ -81,12 +92,26 @@ internal class BackgroundRangingController(
     // return. A cold start may ask once more while the grant is still missing;
     // after a second denial Android itself answers without the dialog.
     // POST_NOTIFICATIONS is a runtime grant at the minSdk-33 floor, so no
-    // SDK_INT guard is needed.
+    // SDK_INT guard is needed. The latch is claimed last, so an ask that waits
+    // for the dashboard request does not spend it.
     private fun ensurePostNotificationsPermission() {
-        if (!activity.hasPostNotificationsPermission() && askLatch.claim()) {
-            permissionsLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+        if (!activity.hasPostNotificationsPermission() && !dashboardRequestInFlight() && askLatch.claim()) {
+            notificationLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
         }
     }
+}
+
+/**
+ * Handle the result of the notification ask. An empty result is Android's answer to a request made while another one
+ * was showing, or to one interrupted: no dialog reached the user, so re-arm [askLatch] for the next trigger. Emit no
+ * refresh then, because the refresh would ask again at once and loop. Any other result is a grant or denial the user
+ * made, which permission-gated flows re-read.
+ */
+internal fun onNotificationAskResult(
+    grants: Map<String, Boolean>,
+    askLatch: NotificationAskLatch = NotificationAskLatch.processWide,
+) {
+    if (grants.isEmpty()) askLatch.rearm() else SystemPermissionSignals.refreshes.tryEmit(Unit)
 }
 
 /**
@@ -123,8 +148,8 @@ internal val DashboardPermissions: List<String> =
     )
 
 /**
- * Every runtime permission the launcher asks for through its permissions launcher: the dashboard's, and the one the
- * trip notification needs ([BackgroundRangingController]).
+ * Every runtime permission the launcher asks for: the dashboard's, through its startup request, and the one the trip
+ * notification needs, through [BackgroundRangingController]'s own launcher.
  */
 internal val RequestedRuntimePermissions: List<String> = DashboardPermissions + Manifest.permission.POST_NOTIFICATIONS
 
@@ -134,9 +159,14 @@ internal val RequestedRuntimePermissions: List<String> = DashboardPermissions + 
  * feeds [SystemPermissionSignals.refreshes] so permission-gated flows re-read
  * once a grant lands.
  *
- * Each permission is requested only if not already granted.
+ * Each permission is requested only if not already granted. [onLaunch] runs
+ * just before a request launches, so the caller can mark the request in flight
+ * before any result can land.
  */
-internal fun Context.requestRuntimePermissions(permissionsLauncher: ActivityResultLauncher<Array<String>>) {
+internal fun Context.requestRuntimePermissions(
+    permissionsLauncher: ActivityResultLauncher<Array<String>>,
+    onLaunch: () -> Unit,
+) {
     val needed =
         DashboardPermissions.filter { permission ->
             // API 31+ ignores a request that contains FINE without COARSE, so the
@@ -144,5 +174,8 @@ internal fun Context.requestRuntimePermissions(permissionsLauncher: ActivityResu
             !isGranted(permission) ||
                 (permission == Manifest.permission.ACCESS_COARSE_LOCATION && !hasFineLocationPermission())
         }
-    if (needed.isNotEmpty()) permissionsLauncher.launch(needed.toTypedArray())
+    if (needed.isNotEmpty()) {
+        onLaunch()
+        permissionsLauncher.launch(needed.toTypedArray())
+    }
 }

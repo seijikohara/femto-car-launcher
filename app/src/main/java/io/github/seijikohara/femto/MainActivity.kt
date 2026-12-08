@@ -70,11 +70,24 @@ class MainActivity : ComponentActivity() {
     // passes — whichever comes first. Main-thread only, like settingsReady.
     private var fontsReady = false
 
+    // Whether the startup request for the dashboard permissions still waits for
+    // its result. The notification ask waits for it (BackgroundRangingController):
+    // Android answers a request made meanwhile without a dialog. Main-thread only.
+    private var dashboardRequestInFlight = false
+
     // Emit on the process-wide refresh signal so permission-gated flows (e.g.
     // the Bluetooth dock indicator) re-read after a late runtime grant.
     private val permissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            dashboardRequestInFlight = false
             SystemPermissionSignals.refreshes.tryEmit(Unit)
+        }
+
+    // The trip notification's own launcher: its empty result re-arms the ask
+    // instead of refreshing (see onNotificationAskResult).
+    private val notificationLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            onNotificationAskResult(it)
         }
 
     // The same signal for a grant made outside the app, such as in the system
@@ -101,8 +114,9 @@ class MainActivity : ComponentActivity() {
             fontsReady = true
         }
         enableEdgeToEdge()
-        requestRuntimePermissions(permissionsLauncher)
-        BackgroundRangingController(this, permissionsLauncher).observeBackgroundRanging()
+        requestRuntimePermissions(permissionsLauncher) { dashboardRequestInFlight = true }
+        BackgroundRangingController(this, notificationLauncher, { dashboardRequestInFlight })
+            .observeBackgroundRanging()
         setContent {
             // User display settings override the locale/system defaults; the theme
             // + font feed FemtoTheme, the units + clock feed the dashboard.
