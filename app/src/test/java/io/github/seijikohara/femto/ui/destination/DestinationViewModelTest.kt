@@ -1604,6 +1604,35 @@ class DestinationViewModelTest {
             assertEquals(RouteStep.Failed(RouteFailure.DOWNLOAD_FAILED), viewModel.uiState.value.route)
         }
 
+    // An earlier download left a part of a tile the server no longer has. The
+    // offer sizes that tile at nothing, so the part's bytes must not count as
+    // finished when the next tile reports.
+    @Test
+    fun a_part_of_a_tile_now_gone_adds_nothing_to_the_progress() =
+        runTest {
+            val viewModel = subscribedViewModel(routingAvailable = true)
+            routing.offerTile(TILE, sizeBytes = TILE_BYTES)
+            routing.feed.stopsByUrl[routing.tileUrl(TILE)] =
+                FakeDownloadStop(TILE_BYTES / 4, TransferResult.Interrupted)
+            routing.tiles.fetch(TILE)
+            routing.goneTile(TILE)
+            routing.offerTile(EAST_TILE, sizeBytes = EAST_TILE_BYTES)
+            viewModel.onAction(DestinationAction.RouteTo(EAST_DESTINATION, ORIGIN))
+            advanceUntilIdle()
+            val gate = routing.feed.gateDownload()
+
+            viewModel.onAction(DestinationAction.ConfirmDownload)
+            advanceUntilIdle()
+
+            // The fake transport reports the eastern tile halfway, then waits at the gate.
+            assertEquals(
+                RouteStep.Downloading(EAST_TILE_BYTES / 2, EAST_TILE_BYTES),
+                viewModel.uiState.value.route,
+            )
+            gate.complete(Unit)
+            advanceUntilIdle()
+        }
+
     @Test
     fun confirmed_missing_and_newer_data_fetches_both_then_routes() =
         runTest {

@@ -700,6 +700,49 @@ class RoutingTileStoreTest {
             assertEquals(listOf(5L to 10L, 0L to 10L, 10L to 10L), reports)
         }
 
+    @Test
+    fun `a fetch the server answers gone takes back the bytes its part reported`() =
+        runTest {
+            val store = interruptedAfterFiveBytes()
+            server.enqueue(MockResponse().setResponseCode(404))
+            val reports = mutableListOf<Pair<Long, Long>>()
+
+            store.fetch(TILE) { receivedBytes, totalBytes -> reports += receivedBytes to totalBytes }
+
+            assertEquals(listOf(5L to 10L, 0L to 0L), reports)
+        }
+
+    // The refresh path has the same two round trips before the transport's first report as a fetch.
+    @Test
+    fun `a resumed refresh first reports the bytes its part holds, before it asks the server`() =
+        runTest {
+            val store = refreshInterruptedAfterFiveBytes()
+            val requestsBefore = server.requestCount
+            server.enqueue(headResponse(NEW_BYTES.size, NEW_ETAG))
+            server.enqueue(rangeResponse("bytes 5-9/10", NEW_BYTES.copyOfRange(5, 10), NEW_ETAG))
+            val reports = mutableListOf<Pair<Pair<Long, Long>, Int>>()
+
+            val result =
+                store.refresh(TILE) { receivedBytes, totalBytes ->
+                    reports += (receivedBytes to totalBytes) to server.requestCount - requestsBefore
+                }
+
+            assertEquals(TileRefreshResult.UPDATED, result)
+            assertEquals((5L to 10L) to 0, reports.first())
+        }
+
+    @Test
+    fun `a refresh the server answers not modified takes back the bytes its part reported`() =
+        runTest {
+            val store = refreshInterruptedAfterFiveBytes()
+            server.enqueue(MockResponse().setResponseCode(304))
+            val reports = mutableListOf<Pair<Long, Long>>()
+
+            store.refresh(TILE) { receivedBytes, totalBytes -> reports += receivedBytes to totalBytes }
+
+            assertEquals(listOf(5L to 10L, 0L to 0L), reports)
+        }
+
     // --- delete -----------------------------------------------------------------
 
     @Test
@@ -785,6 +828,19 @@ class RoutingTileStoreTest {
                 .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END),
         )
         return store().also { assertEquals(TileFetchResult.NETWORK_FAILED, it.fetch(TILE)) }
+    }
+
+    // An installed tile whose due refresh found a rebuilt file and got five of its ten bytes.
+    private suspend fun TestScope.refreshInterruptedAfterFiveBytes(): RoutingTileStore {
+        val store = installed()
+        now += ROUTING_TILE_CHECK_INTERVAL_MS
+        server.enqueue(headResponse(NEW_BYTES.size, NEW_ETAG))
+        server.enqueue(
+            fileResponse(NEW_BYTES.copyOf(5), NEW_ETAG)
+                .setHeader("Content-Length", NEW_BYTES.size)
+                .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END),
+        )
+        return store.also { assertEquals(TileRefreshResult.NETWORK_FAILED, it.refresh(TILE)) }
     }
 
     private fun routingDir(): File = File(tempFolder.root, "routing")

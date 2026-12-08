@@ -94,7 +94,8 @@ internal class RoutingTileStore(
 
     /**
      * Make sure the tile [name] is installed, downloading it when it is not; an installed tile asks nothing. A download
-     * reports the bytes the part holds so far and the file's size through [onProgress].
+     * reports the bytes the part holds so far and the file's size through [onProgress], and 0 of 0 when it ends without
+     * installing the tile.
      */
     suspend fun fetch(
         name: String,
@@ -289,6 +290,15 @@ internal class RoutingTileStore(
         kept: RemoteFile,
         onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit,
     ): TileRefreshResult =
+        reportingHeldPart(name, onProgress, installed = TileRefreshResult.UPDATED) { report ->
+            replaceIfChanged(name, kept, report)
+        }
+
+    private suspend fun replaceIfChanged(
+        name: String,
+        kept: RemoteFile,
+        onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit,
+    ): TileRefreshResult =
         when (val check = feed.revalidate(tileUrl(name), kept)) {
             // A tile the server no longer has keeps routing on the installed copy.
             RevalidationResult.NotModified, RevalidationResult.Gone -> {
@@ -330,25 +340,45 @@ internal class RoutingTileStore(
     private suspend fun download(
         name: String,
         onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit,
-    ): TileFetchResult {
-        reportHeldPart(name, onProgress)
-        return when (val probe = feed.probe(tileUrl(name))) {
+    ): TileFetchResult =
+        reportingHeldPart(name, onProgress, installed = TileFetchResult.INSTALLED) { report ->
+            probeAndInstall(name, report)
+        }
+
+    private suspend fun probeAndInstall(
+        name: String,
+        onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit,
+    ): TileFetchResult =
+        when (val probe = feed.probe(tileUrl(name))) {
             is ProbeResult.Found -> install(name, probe.file, onProgress)
             ProbeResult.Gone -> TileFetchResult.NO_DATA.also { files.stampChecked(name, null) }
             ProbeResult.SizeUnknown, ProbeResult.Unavailable -> TileFetchResult.NETWORK_FAILED
         }
-    }
 
+    // Run a download's [operation], which reports through the reporter it is given.
+    //
     // A part an earlier download left of its pending file is reported before the server is asked. The download
     // resumes from it when the server still has that file, so its bytes are what the part holds until then; the first
     // report of the transport would come only after the look at the file and the request for the rest. A part that
     // starts over is reported at 0 where it does (install, transfer).
-    private fun reportHeldPart(
+    //
+    // An operation that ends without the [installed] result takes back what it reported, at 0 of 0, whichever way it
+    // ended. A route adds each tile's last report to the bytes it has finished, and bytes that installed nothing are
+    // no progress there: a tile the server no longer has was sized at nothing, so its part would run the bar ahead.
+    private suspend fun <T> reportingHeldPart(
         name: String,
         onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit,
-    ) {
+        installed: T,
+        operation: suspend (report: (receivedBytes: Long, totalBytes: Long) -> Unit) -> T,
+    ): T {
+        var reportedBytes = 0L
+        val report = { receivedBytes: Long, totalBytes: Long ->
+            reportedBytes = receivedBytes
+            onProgress(receivedBytes, totalBytes)
+        }
         val heldBytes = files.partFile(name).length()
-        files.pendingOrNull(name)?.takeIf { heldBytes > 0 }?.let { pending -> onProgress(heldBytes, pending.sizeBytes) }
+        files.pendingOrNull(name)?.takeIf { heldBytes > 0 }?.let { pending -> report(heldBytes, pending.sizeBytes) }
+        return operation(report).also { result -> if (result != installed && reportedBytes > 0) onProgress(0, 0) }
     }
 
     // The part is resumed only when the pending record says it holds the start of [file]: the bytes of another file
@@ -363,7 +393,7 @@ internal class RoutingTileStore(
         val resumes = files.pendingOrNull(name) == file
         val discardsHeldBytes = !resumes && part.length() > 0
         val ready = resumes || (part.deletedOrAbsent() && files.writePending(name, file))
-        // The part's bytes may have been reported (reportHeldPart); the new file starts from 0.
+        // The part's bytes may have been reported (reportingHeldPart); the new file starts from 0.
         if (ready && discardsHeldBytes) onProgress(0, file.sizeBytes)
         return try {
             when {
