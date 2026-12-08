@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.data.places.ReceivedPlace
 import io.github.seijikohara.femto.data.places.ReceivedPlaceInbox
 import io.github.seijikohara.femto.data.places.readGeoUri
 import io.github.seijikohara.femto.data.places.readSharedText
+import io.github.seijikohara.femto.data.routing.ActiveRouteStore
 
 /**
  * The launcher's entrance for a destination from another app: a shared text
@@ -16,6 +17,12 @@ import io.github.seijikohara.femto.data.places.readSharedText
  * place, leaves it in [ReceivedPlaceInbox.shared], brings the dashboard
  * forward, and finishes. The dashboard opens the destination panel with the
  * place; nothing routes by itself.
+ *
+ * A route search under way is for a destination this place replaces, so the
+ * place stops its route from becoming the active one as the place arrives
+ * ([ActiveRouteStore.supersedeSearches]). The dashboard stops the search too,
+ * but only once it takes the place on screen, which can be after the search
+ * has found its route. A route already active stays.
  *
  * The dashboard's own `MainActivity#onCreate` stays as it was: the place
  * waits in the inbox, which a cold start reads once the dashboard is up.
@@ -26,6 +33,7 @@ class ReceiveDestinationActivity : Activity() {
         // A restored instance already handed its place over; reading it again would open the panel a second time.
         if (savedInstanceState == null) {
             intent.receivedPlaceOrNull()?.let { place ->
+                ActiveRouteStore.shared.supersedeSearches()
                 ReceivedPlaceInbox.shared.offer(place)
                 // MainActivity is singleTask, so this brings the launcher's existing task forward.
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

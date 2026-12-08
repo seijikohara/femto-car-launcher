@@ -304,7 +304,7 @@ class RemoteFileApiTest {
 
             assertEquals(TransferResult.Interrupted, result)
             assertContentEquals(FILE_BYTES, part.readBytes())
-            assertEquals(listOf(10L to LARGE_SIZE), progress)
+            assertEquals(listOf(5L to LARGE_SIZE, 10L to LARGE_SIZE), progress)
         }
 
     @Test
@@ -527,6 +527,20 @@ class RemoteFileApiTest {
             val steps = received.zipWithNext { previous, next -> next - previous }
             assertTrue(steps.dropLast(1).all { it >= DOWNLOAD_PROGRESS_STEP_BYTES }, "$received")
             assertTrue(steps.last() > 0, "$received")
+        }
+
+    // A report waits a full step past the last one, so without a first report of the part's bytes a resume would read
+    // as starting from 0 until that step arrived.
+    @Test
+    fun `a resume first reports the bytes the part already holds`() =
+        runTest {
+            val part = partHolding(FILE_BYTES.copyOf(5))
+            server.enqueue(rangeResponse("bytes 5-9/10", FILE_BYTES.copyOfRange(5, 10)))
+            val progress = mutableListOf<Pair<Long, Long>>()
+
+            downloadInto(part, onProgress = { received, total -> progress += received to total })
+
+            assertEquals(5L to 10L, progress.first())
         }
 
     @Test
