@@ -57,14 +57,16 @@ import io.github.seijikohara.femto.ui.theme.cardCta
 private val RemoveBadgeSize = 28.dp
 
 /**
- * The slots a reorderable collection lays out in, in px: [columns] slots to a row, [stepX] from one column to the next
- * and [stepY] from one row to the next. A step of zero holds the item on that axis: a single row of slots steps along
- * x only, a single column along y only.
+ * The slots a reorderable collection lays out in, in px: [perLine] slots fill a row before the next row starts, or,
+ * where [byColumn], a column before the next column starts; [stepX] from one column to the next and [stepY] from one
+ * row to the next. A step of zero holds the item on that axis: a single row of slots steps along x only, a single
+ * column along y only.
  */
 internal data class ReorderGrid(
-    val columns: Int,
+    val perLine: Int,
     val stepX: Float,
     val stepY: Float,
+    val byColumn: Boolean = false,
 ) {
     /** [delta] with the axes this grid holds the item on zeroed, so the held item follows the finger only where it moves. */
     fun along(delta: Offset): Offset = Offset(if (stepX > 0f) delta.x else 0f, if (stepY > 0f) delta.y else 0f)
@@ -73,7 +75,7 @@ internal data class ReorderGrid(
 /**
  * Advance a drag-reorder by one gesture frame: while the accumulated [dragDelta] has crossed more than half a slot of
  * [grid] along an axis, the dragged item at [fromIndex] moves one slot that way, and the delta is rebased on the new
- * slot. A slot past the last item, at the end of a short last row, is the last item's. Returns the (possibly)
+ * slot. A slot past the last item, at the end of a short last row (or column), is the last item's. Returns the (possibly)
  * reordered list and the residual delta. Pure, so the move math is JVM-unit-testable and shared by both docks whatever
  * the shape of their slots.
  */
@@ -83,14 +85,25 @@ internal fun <T> reorderByDrag(
     dragDelta: Offset,
     grid: ReorderGrid,
 ): Pair<List<T>, Offset> {
-    if (fromIndex !in items.indices || grid.columns < 1) return items to dragDelta
-    val lastRow = items.lastIndex / grid.columns
-    var column = fromIndex % grid.columns
-    var row = fromIndex / grid.columns
+    if (grid.byColumn) {
+        // A column-filled grid is a row-filled grid with its axes swapped.
+        val (reordered, residual) =
+            reorderByDrag(
+                items,
+                fromIndex,
+                Offset(dragDelta.y, dragDelta.x),
+                ReorderGrid(perLine = grid.perLine, stepX = grid.stepY, stepY = grid.stepX),
+            )
+        return reordered to Offset(residual.y, residual.x)
+    }
+    if (fromIndex !in items.indices || grid.perLine < 1) return items to dragDelta
+    val lastRow = items.lastIndex / grid.perLine
+    var column = fromIndex % grid.perLine
+    var row = fromIndex / grid.perLine
     var dx = dragDelta.x
     var dy = dragDelta.y
     if (grid.stepX > 0f) {
-        while (dx > grid.stepX / 2 && column < grid.columns - 1) {
+        while (dx > grid.stepX / 2 && column < grid.perLine - 1) {
             column++
             dx -= grid.stepX
         }
@@ -109,9 +122,9 @@ internal fun <T> reorderByDrag(
             dy += grid.stepY
         }
     }
-    val target = minOf(row * grid.columns + column, items.lastIndex)
+    val target = minOf(row * grid.perLine + column, items.lastIndex)
     // The residual stays measured from the slot the item lands in, so the held item stays under the finger.
-    dx += (column - target % grid.columns) * grid.stepX
+    dx += (column - target % grid.perLine) * grid.stepX
     val reordered = if (target == fromIndex) items else items.toMutableList().apply { add(target, removeAt(fromIndex)) }
     return reordered to Offset(dx, dy)
 }
@@ -297,6 +310,9 @@ private val EditChipPadding = 16.dp
 private val EditChipIconSize = 18.dp
 private val EditChipIconGap = 6.dp
 
+/** The height an [EditChip] takes: the tap-target floor. */
+internal val EditChipHeight: Dp = FemtoDimens.MinTouchTarget
+
 /** The width an [EditChip] takes with its label hidden: the tap-target square its icon centres in. */
 internal val EditIconChipWidth: Dp = maxOf(FemtoDimens.MinTouchTarget, EditChipPadding * 2 + EditChipIconSize)
 
@@ -320,7 +336,7 @@ internal fun EditChip(
 ) = Row(
     modifier =
         modifier
-            .defaultMinSize(minWidth = FemtoDimens.MinTouchTarget, minHeight = FemtoDimens.MinTouchTarget)
+            .defaultMinSize(minWidth = FemtoDimens.MinTouchTarget, minHeight = EditChipHeight)
             .clip(RoundedCornerShape(16.dp))
             .background(container)
             .clickable(onClick = onClick)

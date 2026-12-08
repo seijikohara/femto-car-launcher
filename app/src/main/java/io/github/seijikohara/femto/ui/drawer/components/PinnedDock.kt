@@ -120,7 +120,7 @@ internal fun PinnedDock(
                                     state = drag,
                                     key = key,
                                     inputs = inputs,
-                                    grid = ReorderGrid(columns = order.size, stepX = stepPx, stepY = 0f),
+                                    grid = ReorderGrid(perLine = order.size, stepX = stepPx, stepY = 0f),
                                 )
                             } else {
                                 Modifier

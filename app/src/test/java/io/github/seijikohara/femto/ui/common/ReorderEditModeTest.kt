@@ -7,10 +7,13 @@ import org.junit.Test
 private const val STEP = 100f
 
 // The four items in one row, as the drawer's pinned dock and a one-row dock lay them out.
-private val RowOfFour = ReorderGrid(columns = 4, stepX = STEP, stepY = 0f)
+private val RowOfFour = ReorderGrid(perLine = 4, stepX = STEP, stepY = 0f)
 
 // Seven items five to a row, as a dock that wraps its tiles lays them out: a b c d e / f g.
-private val GridOfFive = ReorderGrid(columns = 5, stepX = STEP, stepY = STEP)
+private val GridOfFive = ReorderGrid(perLine = 5, stepX = STEP, stepY = STEP)
+
+// Seven items four to a column, as a rail that wraps its tiles lays them out: a e / b f / c g / d.
+private val ColumnsOfFour = ReorderGrid(perLine = 4, stepX = STEP, stepY = STEP, byColumn = true)
 
 class ReorderEditModeTest {
     private val items = listOf("a", "b", "c", "d")
@@ -122,5 +125,31 @@ class ReorderEditModeTest {
             reorderByDrag(gridItems, fromIndex = 6, dragDelta = Offset(0f, 500f), grid = GridOfFive)
         assertEquals(gridItems, reordered)
         assertEquals(Offset(0f, 500f), residual)
+    }
+
+    @Test
+    fun `in a column-filled grid crossing half a slot down moves the item to the next slot`() {
+        val (reordered, residual) =
+            reorderByDrag(gridItems, fromIndex = 0, dragDelta = Offset(0f, 60f), grid = ColumnsOfFour)
+        assertEquals(listOf("b", "a", "c", "d", "e", "f", "g"), reordered)
+        assertEquals(Offset(0f, -40f), residual)
+    }
+
+    @Test
+    fun `in a column-filled grid crossing half a column across moves the item into the next column`() {
+        // b sits in row 1 of column 0; the slot beside it is f's.
+        val (reordered, residual) =
+            reorderByDrag(gridItems, fromIndex = 1, dragDelta = Offset(60f, 0f), grid = ColumnsOfFour)
+        assertEquals(listOf("a", "c", "d", "e", "f", "b", "g"), reordered)
+        assertEquals(Offset(-40f, 0f), residual)
+    }
+
+    @Test
+    fun `in a column-filled grid a slot past the last item lands on the last item`() {
+        // d sits at the foot of column 0; the slot beside it lies past g, the end of the short last column.
+        val (reordered, residual) =
+            reorderByDrag(gridItems, fromIndex = 3, dragDelta = Offset(60f, 0f), grid = ColumnsOfFour)
+        assertEquals(listOf("a", "b", "c", "e", "f", "g", "d"), reordered)
+        assertEquals(Offset(-40f, STEP), residual)
     }
 }

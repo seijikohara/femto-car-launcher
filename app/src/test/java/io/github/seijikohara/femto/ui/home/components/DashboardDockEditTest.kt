@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.dock.DockNavId
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.countOf
@@ -37,8 +39,8 @@ import kotlin.test.assertNotNull
 
 /**
  * The dashboard dock's edit mode: a long press on a nav button enters it, a tile's × badge hides the button, a drag
- * commits the new order, within a row and across rows, Reset dock restores the dock, and Done brings the status
- * cluster back in place of the edit actions. The drag detector exists only while editing, so the drag is its own
+ * commits the new order, within a row and across rows (on a side rail, across columns), Reset dock restores the dock,
+ * and Done brings the status cluster back in place of the edit actions, on the bar and the rail alike. The drag detector exists only while editing, so the drag is its own
  * gesture after the long press has been released.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -71,12 +73,13 @@ class DashboardDockEditTest {
     // Every action the dock dispatched, in order.
     private val actions = mutableListOf<HomeAction>()
 
-    private fun setDock() {
+    private fun setDock(position: DockPosition = DockPosition.BOTTOM) {
         rule.setContent {
             FemtoTheme {
                 DashboardDock(
                     systemStatus = fakeSystemStatus(),
                     onAction = { actions += it },
+                    position = position,
                 )
             }
         }
@@ -170,16 +173,51 @@ class DashboardDockEditTest {
     }
 
     @Test
-    fun the_edit_actions_take_the_status_cluster_place_until_done() {
-        setDock()
+    fun the_edit_actions_take_the_status_cluster_place_until_done() = assertStatusClusterReturns(DockPosition.BOTTOM)
+
+    // The head unit's rail is too short to keep its status cluster at rest; a phone's in portrait keeps it.
+    @Test
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
+    fun on_a_rail_the_edit_actions_take_the_status_cluster_place_until_done() =
+        assertStatusClusterReturns(DockPosition.LEFT)
+
+    // Done is labelled on the head unit's bar and an icon named Done on its rail.
+    private fun assertStatusClusterReturns(position: DockPosition) {
+        setDock(position)
         val wifi = hasContentDescription(context.getString(R.string.status_wifi_connected))
+        val done = context.getString(R.string.edit_done)
 
         enterEditMode()
         val editing = rule.countOf(wifi)
-        rule.onNodeWithText(context.getString(R.string.edit_done)).performClickAndSettle(rule)
+        rule.onNode((hasText(done) or hasContentDescription(done)) and hasClickAction()).performClickAndSettle(rule)
         val after = rule.countOf(wifi)
 
         assertEquals(0 to 1, editing to after)
+    }
+
+    // The head unit's rail has no room for the seven tiles in one column, so they wrap into a second.
+    @Test
+    fun on_a_rail_dragging_a_tile_across_a_column_moves_it_to_the_slot_beside() {
+        setDock(DockPosition.LEFT)
+        enterEditMode()
+        val first = DockNavId.entries.first()
+        val start = stripIcon(first)
+        val beside =
+            DockNavId.entries.firstOrNull { id ->
+                stripIcon(id).let { it.top == start.top && it.left > start.left }
+            }
+        assertNotNull(beside, "no tile beside $first: the tiles do not wrap into columns")
+
+        val columnPitchPx = with(rule.density) { (stripIcon(beside).left - start.left).toPx() }
+        val tile = hasContentDescription(context.getString(navSpecFor(first).labelRes)) and !hasClickAction()
+        rule.pressAndDrag(tile, Offset(columnPitchPx, 0f))
+        rule.lift(tile)
+
+        val moved =
+            DockNavId.entries.toMutableList().apply {
+                add(DockNavId.entries.indexOf(beside), removeAt(indexOf(first)))
+            }
+        assertEquals(listOf<HomeAction>(HomeAction.SetDockNavOrder(moved)), actions)
     }
 
     // A phone in portrait has no room for the seven tiles in one row, so they wrap.

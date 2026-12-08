@@ -24,7 +24,7 @@ class ReorderDragStateTest {
                 touchSlop = SLOP,
                 order = order,
                 keyOf = { it },
-                grid = ReorderGrid(columns = items.size, stepX = STEP, stepY = 0f),
+                grid = ReorderGrid(perLine = items.size, stepX = STEP, stepY = 0f),
             )
         }
     }

@@ -1,11 +1,13 @@
 package io.github.seijikohara.femto.ui.home
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.DockPosition
@@ -38,11 +41,12 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
 /**
- * The dock's edit mode keeps everything inside the dock. On the geometries and display sizes the dashboard goldens
- * use, with the plain dashboard, the route choice card and the turn card, every app tile and both edit actions (Reset
- * dock, Done) lie inside the dock and on the screen at the tap-target floor or above, and no tile's hide badge reaches
- * a neighbouring tile. Where the dock holds them in one row, the dock keeps its height and covers no overlay; where it
- * does not, it grows, and may cover the cards while editing. Every rectangle is compared on the screen, in px.
+ * The dock's edit mode keeps everything inside the dock, the bar and the side rail alike. On the geometries and display
+ * sizes the dashboard goldens use, with the plain dashboard, the route choice card and the turn card, every app tile
+ * and both edit actions (Reset dock, Done) lie inside the dock and on the screen at the tap-target floor or above, and
+ * no tile's hide badge reaches a neighbouring tile. Where the dock holds them in one row (a rail: one column), the dock
+ * keeps its thickness and covers no overlay; where it does not, it grows toward the map, and may cover the cards or
+ * the map controls while editing. Every rectangle is compared on the screen, in px.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -56,50 +60,109 @@ class DockEditModeLayoutTest {
 
     @Test
     @Config(qualifiers = DashboardGeometries.MAINSTREAM_1280X720)
-    fun `on the mainstream unit the dock holds the edit mode in one row`() = assertEditMode(oneRow = true)
+    fun `on the mainstream unit the dock holds the edit mode in one row`() = assertEditMode(keepsSize = true)
 
     @Test
     @Config(qualifiers = DashboardGeometries.PHONE_LANDSCAPE_915X412)
-    fun `on a phone in landscape the dock holds the edit mode in one row`() = assertEditMode(oneRow = true)
+    fun `on a phone in landscape the dock holds the edit mode in one row`() = assertEditMode(keepsSize = true)
 
     @Test
     @Config(qualifiers = DashboardGeometries.PHONE_LANDSCAPE_915X412)
     fun `on a phone in landscape at the small size the dock holds the edit mode in one row`() =
-        assertEditMode(oneRow = true, uiScale = UiScale.SMALL)
+        assertEditMode(keepsSize = true, uiScale = UiScale.SMALL)
 
     @Test
     @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
-    fun `on the head unit the dock holds the edit mode in one row`() = assertEditMode(oneRow = true)
+    fun `on the head unit the dock holds the edit mode in one row`() = assertEditMode(keepsSize = true)
 
     @Test
     @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
     fun `on the head unit at the large size the dock grows to hold the edit mode`() =
-        assertEditMode(oneRow = false, uiScale = UiScale.LARGE)
+        assertEditMode(keepsSize = false, uiScale = UiScale.LARGE)
 
     @Test
     @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
-    fun `on a phone in portrait the dock grows to hold the edit mode`() = assertEditMode(oneRow = false)
+    fun `on a phone in portrait the dock grows to hold the edit mode`() = assertEditMode(keepsSize = false)
 
     // A top dock grows down, toward the map, and stays on the screen.
     @Test
     @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
     fun `on a phone in portrait a top dock grows to hold the edit mode`() =
-        assertEditMode(oneRow = false, dockPosition = DockPosition.TOP)
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.TOP)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun `on the head unit a left rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.LEFT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun `on the head unit a right rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.RIGHT)
+
+    // The start rail sits on the right in a right-to-left layout and grows left, toward the map.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun `on the head unit a left rail in a right-to-left layout grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.LEFT, layoutDirection = LayoutDirection.Rtl)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun `on the head unit at the large size a left rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, uiScale = UiScale.LARGE, dockPosition = DockPosition.LEFT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun `on the head unit at the large size a right rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, uiScale = UiScale.LARGE, dockPosition = DockPosition.RIGHT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.MAINSTREAM_1280X720)
+    fun `on the mainstream unit a left rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.LEFT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.MAINSTREAM_1280X720)
+    fun `on the mainstream unit a right rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.RIGHT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.PHONE_LANDSCAPE_915X412)
+    fun `on a phone in landscape a left rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.LEFT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.PHONE_LANDSCAPE_915X412)
+    fun `on a phone in landscape a right rail grows to hold the edit mode`() =
+        assertEditMode(keepsSize = false, dockPosition = DockPosition.RIGHT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
+    fun `on a phone in portrait a left rail holds the edit mode in one column`() =
+        assertEditMode(keepsSize = true, dockPosition = DockPosition.LEFT)
+
+    @Test
+    @Config(qualifiers = DashboardGeometries.PHONE_PORTRAIT_412X915)
+    fun `on a phone in portrait a right rail holds the edit mode in one column`() =
+        assertEditMode(keepsSize = true, dockPosition = DockPosition.RIGHT)
 
     // Long-press into edit mode once, then check each dashboard state against the dock it leaves in edit mode.
     private fun assertEditMode(
-        oneRow: Boolean,
+        keepsSize: Boolean,
         uiScale: UiScale = UiScale.MEDIUM,
         dockPosition: DockPosition = DockPosition.BOTTOM,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
         rule.setContent {
-            FemtoTheme(uiScale = uiScale) {
-                TestDashboard(
-                    uiState = uiState,
-                    dockPosition = dockPosition,
-                    clock = DashboardFixtures.fixedClock,
-                    mapSurface = { _, _ -> },
-                )
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                FemtoTheme(uiScale = uiScale) {
+                    TestDashboard(
+                        uiState = uiState,
+                        dockPosition = dockPosition,
+                        clock = DashboardFixtures.fixedClock,
+                        mapSurface = { _, _ -> },
+                    )
+                }
             }
         }
         rule.waitForIdle()
@@ -109,18 +172,20 @@ class DockEditModeLayoutTest {
                 useUnmergedTree = true,
             ).performTouchInput { longClick() }
         rule.waitForIdle()
+        val rail = dockPosition == DockPosition.LEFT || dockPosition == DockPosition.RIGHT
         val failures =
             States.flatMap { (name, state) ->
                 uiState = state
                 rule.waitForIdle()
-                editModeFailures(name, oneRow)
+                editModeFailures(name, keepsSize, rail)
             }
         assertEquals(emptyList(), failures)
     }
 
     private fun editModeFailures(
         case: String,
-        oneRow: Boolean,
+        keepsSize: Boolean,
+        rail: Boolean,
     ): List<String> {
         val dockNode = rule.onNode(hasTestTag(DashboardTags.DOCK), useUnmergedTree = true).fetchSemanticsNode()
         val dock = dockNode.screenBounds()
@@ -174,16 +239,17 @@ class DockEditModeLayoutTest {
                     tiles.count { it.overlaps(badge) } == 1 && tiles.any { it.contains(badge) }
                 }
             } +
-            if (oneRow) oneRowFailures(case, dock, floor) else emptyList()
+            if (keepsSize) keptSizeFailures(case, dock, floor, rail) else emptyList()
     }
 
-    // The dock keeps its height and covers none of the overlays.
-    private fun oneRowFailures(
+    // The dock keeps its thickness, a rail's width or a bar's height, and covers none of the overlays.
+    private fun keptSizeFailures(
         case: String,
         dock: Rect,
         floor: Float,
+        rail: Boolean,
     ): List<String> =
-        listOfNotNull("$case: the dock $dock grew".takeUnless { dock.height == floor }) +
+        listOfNotNull("$case: the dock $dock grew".takeUnless { (if (rail) dock.width else dock.height) == floor }) +
             (DashboardCoverTags + DashboardTags.ROUTE_CHOICE + DashboardTags.TURN_CARD).mapNotNull { tag ->
                 "$case: the dock $dock covers $tag".takeIf {
                     rule

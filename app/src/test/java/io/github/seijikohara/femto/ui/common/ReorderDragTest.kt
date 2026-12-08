@@ -74,7 +74,7 @@ class ReorderDragTest {
                                             state = drag,
                                             key = id,
                                             inputs = inputs,
-                                            grid = ReorderGrid(columns = order.size, stepX = stepPx, stepY = 0f),
+                                            grid = ReorderGrid(perLine = order.size, stepX = stepPx, stepY = 0f),
                                         ),
                             )
                         }

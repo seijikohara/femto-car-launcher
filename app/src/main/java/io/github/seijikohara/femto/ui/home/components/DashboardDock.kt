@@ -43,14 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.composables.icons.lucide.Bluetooth
 import com.composables.icons.lucide.Globe
@@ -94,7 +87,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
-import kotlin.math.roundToInt
 
 /**
  * The dock's data-driven layout: which nav buttons and status indicators show,
@@ -294,6 +286,7 @@ internal fun DashboardDock(
             onAction = onAction,
             hazeState = hazeState,
             glassConfig = glassConfig,
+            position = position,
             modifier = modifier,
             dockConfig = dockConfig,
             updateBadge = updateBadge,
@@ -487,110 +480,105 @@ private fun VerticalDock(
     onAction: (HomeAction) -> Unit,
     hazeState: HazeState,
     glassConfig: GlassConfig,
+    position: DockPosition,
     modifier: Modifier = Modifier,
     dockConfig: DockConfig = DockConfig(),
     updateBadge: Boolean = false,
-) = Surface(
-    // Floating rounded glass rail, mirroring HorizontalDock on the width; on the
-    // Live backend the blur falls back to the tint.
-    modifier =
-        modifier
-            .width(FemtoDimens.DockThickness)
-            .glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
-    color = Color.Transparent,
-    contentColor = MaterialTheme.colorScheme.onSurface,
 ) {
     val visibleNav = dockConfig.visibleNav
-    // Long-press a nav button to edit; the rail swaps to the vertical reorder
-    // strip (drag + ×), keeping the status cluster in place. Back exits.
+    // Long-pressing a nav button flips the rail into edit mode (see
+    // VerticalDockEditor), which keeps everything inside the rail: the tiles take
+    // the nav's place and Reset dock / Done the status cluster's. Where one column
+    // cannot hold them the rail grows toward the map while editing. Done or the
+    // back gesture exits.
     var editing by remember { mutableStateOf(false) }
     BackHandler(enabled = editing) { editing = false }
-    // Both branches take the cluster gate from this one measured height, so edit
-    // mode cannot grow a cluster the rail drops at rest: below compactDockExtent
-    // the nav keeps the height either way (see dockShowsStatus). The rail's inner
-    // margin sits here rather than on each branch for the same reason — the height
-    // measured is the height the content gets.
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(vertical = 24.dp)) {
-        val showStatusCluster = dockShowsStatus(maxHeight, visibleNav.size, dockConfig.visibleStatus.size)
-        // The edit strip's status side, built here once: the strip draws the same
-        // divider + cluster as the normal rail without carrying the cluster's inputs.
-        val statusSide: @Composable () -> Unit = {
-            if (showStatusCluster) {
-                VerticalDockDivider()
-                StatusCluster(
-                    status = systemStatus,
-                    vertical = true,
-                    order = dockConfig.visibleStatus,
-                    onAction = onAction,
-                )
-            }
-        }
-        // Entering and leaving edit mode dissolves the rail's content in place;
-        // the toolbar below comes and goes at once.
-        Motion.ContentCrossfade(targetState = editing, label = "dockEdit") { editStrip ->
-            if (editStrip) {
-                DockNavEditStrip(
-                    dockConfig = dockConfig,
-                    onAction = onAction,
-                    statusSide = statusSide,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // The slot competing with the status cluster for height; centred so
-                    // the capped cluster below sits in the middle of its share instead
-                    // of hugging the leading edge on a tall rail — mirrors the
-                    // horizontal bar's weight-shared fallback, turned 90 degrees.
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
+    Surface(
+        // Floating rounded glass rail, mirroring HorizontalDock on the width; on the
+        // Live backend the blur falls back to the tint.
+        modifier =
+            modifier
+                // The rail's width at rest; only edit mode grows it, by whole
+                // columns of tiles (VerticalDockEditor).
+                .widthIn(min = FemtoDimens.DockThickness)
+                .glassChrome(MaterialTheme.shapes.large, hazeState, glassConfig),
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        // Both branches take the cluster gate from this one measured height, so edit
+        // mode cannot grow a cluster the rail drops at rest: below compactDockExtent
+        // the nav keeps the height either way (see dockShowsStatus). The rail's inner
+        // margin sits here rather than on each branch for the same reason — the height
+        // measured is the height the content gets.
+        BoxWithConstraints(modifier = Modifier.fillMaxHeight().padding(vertical = 24.dp)) {
+            val showStatusCluster = dockShowsStatus(maxHeight, visibleNav.size, dockConfig.visibleStatus.size)
+            // Entering and leaving edit mode dissolves the rail's content in place.
+            // Both layers hold to the hosting edge, the one a grown rail grows from,
+            // so the normal column fades where it rests.
+            Motion.ContentCrossfade(
+                targetState = editing,
+                label = "dockEdit",
+                contentAlignment = dockAlignment(position),
+            ) { editRail ->
+                if (editRail) {
+                    VerticalDockEditor(
+                        dockConfig = dockConfig,
+                        height = maxHeight,
+                        onAction = onAction,
+                        onDone = { editing = false },
+                        modifier = Modifier.fillMaxHeight(),
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.width(FemtoDimens.DockThickness).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            // Fill the slot up to the cap — see the horizontal bar's
-                            // matching comment above for the rationale.
-                            modifier =
-                                Modifier
-                                    .heightIn(max = FemtoDimens.DockNavClusterMaxWidth)
-                                    .fillMaxHeight(),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        // The slot competing with the status cluster for height; centred so
+                        // the capped cluster below sits in the middle of its share instead
+                        // of hugging the leading edge on a tall rail — mirrors the
+                        // horizontal bar's weight-shared fallback, turned 90 degrees.
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            // The same equal-weight sharing as the horizontal bar's fallback,
-                            // on the height instead of the width.
-                            visibleNav.forEach { id ->
-                                key(id) {
-                                    EditableNavButton(
-                                        id = id,
-                                        onAction = onAction,
-                                        onEnterEdit = { editing = true },
-                                        modifier = Modifier.weight(1f),
-                                        updateBadge = updateBadge,
-                                    )
+                            Column(
+                                // Fill the slot up to the cap — see the horizontal bar's
+                                // matching comment above for the rationale.
+                                modifier =
+                                    Modifier
+                                        .heightIn(max = FemtoDimens.DockNavClusterMaxWidth)
+                                        .fillMaxHeight(),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                // The same equal-weight sharing as the horizontal bar's fallback,
+                                // on the height instead of the width.
+                                visibleNav.forEach { id ->
+                                    key(id) {
+                                        EditableNavButton(
+                                            id = id,
+                                            onAction = onAction,
+                                            onEnterEdit = { editing = true },
+                                            modifier = Modifier.weight(1f),
+                                            updateBadge = updateBadge,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    if (showStatusCluster) {
-                        VerticalDockDivider()
-                        StatusCluster(
-                            status = systemStatus,
-                            vertical = true,
-                            order = dockConfig.visibleStatus,
-                            onAction = onAction,
-                            modifier = Modifier.padding(top = 20.dp),
-                        )
+                        if (showStatusCluster) {
+                            VerticalDockDivider()
+                            StatusCluster(
+                                status = systemStatus,
+                                vertical = true,
+                                order = dockConfig.visibleStatus,
+                                onAction = onAction,
+                                modifier = Modifier.padding(top = 20.dp),
+                            )
+                        }
                     }
                 }
             }
-        }
-        if (editing) {
-            DockEditToolbarPopup(
-                onReset = { onAction(HomeAction.ResetDock) },
-                onDone = { editing = false },
-            )
         }
     }
 }
@@ -673,7 +661,7 @@ private fun NavButton(
  * ([navSpecFor]); a long press enters the dock's edit mode ([onEnterEdit]),
  * where drag reorders and a × badge hides — the same edit-mode interaction the
  * drawer's pinned dock uses (see [HorizontalDockEditor] and, on a rail,
- * [DockNavEditStrip]). This replaces the former
+ * [VerticalDockEditor]). This replaces the former
  * long-press dropdown. `combinedClickable` (not a second gesture detector
  * layered over the tap) is the reliable tap-vs-long-press split here — see
  * [NavButton] — so the gesture never leaks through to the map behind or fires a
@@ -748,12 +736,12 @@ private fun HorizontalDockEditor(
     val pitch = with(LocalDensity.current) { (DockEditTileSize.roundToPx() + layout.gap.roundToPx()).toFloat() }
     val grid =
         ReorderGrid(
-            columns = layout.columns,
+            perLine = layout.columns,
             stepX = pitch,
             stepY = if (layout.tileRows(tileCount) > 1) pitch else 0f,
         )
     val tiles: @Composable (Modifier) -> Unit = { tilesModifier ->
-        DockEditTileGrid(columns = layout.columns, gap = layout.gap, modifier = tilesModifier) {
+        DockEditTileGrid(perLine = layout.columns, gap = layout.gap, modifier = tilesModifier) {
             reorder.order.forEach { id ->
                 key(id) { DockNavEditTile(id = id, reorder = reorder, grid = grid, onAction = onAction) }
             }
@@ -812,41 +800,67 @@ private fun HorizontalDockEditor(
 }
 
 // The hairline between the edit tiles and the edit actions where the two share a
-// row: the normal bar's nav / status seam, centred in DockEditSeparatorWidth.
+// row, or a column with [inColumn] (the rail): the normal dock's nav / status
+// seam, centred in DockEditSeparatorSpan along the line.
 @Composable
-private fun DockEditSeparator(modifier: Modifier = Modifier) =
-    Box(modifier = modifier.width(DockEditSeparatorWidth), contentAlignment = Alignment.Center) {
+private fun DockEditSeparator(
+    modifier: Modifier = Modifier,
+    inColumn: Boolean = false,
+) = Box(
+    modifier =
+        modifier.then(
+            if (inColumn) Modifier.height(DockEditSeparatorSpan) else Modifier.width(DockEditSeparatorSpan),
+        ),
+    contentAlignment = Alignment.Center,
+) {
+    if (inColumn) {
+        FemtoHorizontalDivider(modifier = Modifier.width(FemtoDividerLength))
+    } else {
         FemtoVerticalDivider(modifier = Modifier.height(FemtoDividerLength))
     }
+}
 
 // The dock's edit actions: Reset dock, which restores the default dock (nav AND
 // status, HomeAction.ResetDock), and Done, which leaves edit mode. [labelled] or
-// icons alone, which then name themselves to accessibility services.
+// icons alone, which then name themselves to accessibility services; side by side,
+// or one above the other where [stacked] (the foot of a rail's column).
 @Composable
 private fun DockEditActions(
     labelled: Boolean,
     onReset: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
-) = Row(
-    modifier = modifier,
-    horizontalArrangement = Arrangement.spacedBy(DockEditActionGap),
-    verticalAlignment = Alignment.CenterVertically,
+    stacked: Boolean = false,
 ) {
-    EditChip(
-        icon = Lucide.RotateCcw,
-        label = stringResource(R.string.settings_reset_dock),
-        container = MaterialTheme.colorScheme.surfaceContainerHighest,
-        content = MaterialTheme.colorScheme.onSurface,
-        onClick = onReset,
-        labelShown = labelled,
-    )
-    EditDoneButton(onClick = onDone, labelShown = labelled)
+    val actions: @Composable () -> Unit = {
+        EditChip(
+            icon = Lucide.RotateCcw,
+            label = stringResource(R.string.settings_reset_dock),
+            container = MaterialTheme.colorScheme.surfaceContainerHighest,
+            content = MaterialTheme.colorScheme.onSurface,
+            onClick = onReset,
+            labelShown = labelled,
+        )
+        EditDoneButton(onClick = onDone, labelShown = labelled)
+    }
+    if (stacked) {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(DockEditActionGap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { actions() }
+    } else {
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(DockEditActionGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { actions() }
+    }
 }
 
 /**
  * The edit mode's working nav order and its in-flight drag, shared by the bar's
- * editor and the rail's strip: a drop commits the new full nav order
+ * editor and the rail's editor: a drop commits the new full nav order
  * ([HomeAction.SetDockNavOrder]), hidden ids kept at their slots.
  */
 private class DockNavReorder(
@@ -878,36 +892,83 @@ private fun rememberDockNavReorder(
 }
 
 /**
- * The vertical rail's edit mode: fixed-pitch reorderable icon tiles with × (hide)
- * badges down the rail, replacing the normal nav column while keeping the
- * read-only status cluster ([statusSide], the caller's divider + cluster, drawn
- * after the tiles) where it was. Long-pressing a nav button enters it; dragging a
- * tile reorders and the × hides, as on the bar ([HorizontalDockEditor]); the
- * floating toolbar beside the rail ([DockEditToolbarPopup]) holds Reset dock and
- * Done, and the back gesture also exits. The tile pitch matches the pill's
- * per-button pitch.
+ * The side rail's edit mode, all inside the rail: [HorizontalDockEditor] turned
+ * 90 degrees. The nav buttons become reorderable icon tiles with × (hide) badges
+ * in the nav's place, and Reset dock and Done take the status cluster's place at
+ * the rail's bottom end; dragging a tile reorders, across columns too; Done
+ * ([onDone]) or the back gesture leaves.
+ *
+ * [railEditLayout] fits the tiles and the actions into [height], the rail's content
+ * height: one column at the rail's own width wherever it holds them, the tiles'
+ * gap shrunk toward its minimum and the actions stacked as icons at the column's
+ * foot. Where one column cannot hold them, the tiles wrap column by column and the
+ * rail grows by whole columns toward the map while editing, the actions at the
+ * foot of the last column or in a row across the columns' feet, labelled where the
+ * labels fit.
  */
 @Composable
-private fun DockNavEditStrip(
+private fun VerticalDockEditor(
     dockConfig: DockConfig,
+    height: Dp,
     onAction: (HomeAction) -> Unit,
-    statusSide: @Composable () -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val reorder = rememberDockNavReorder(dockConfig, onAction)
-    val stepPx = with(LocalDensity.current) { (DockEditTileSize + DockEditTileGapMax).toPx() }
-    val grid = ReorderGrid(columns = 1, stepX = 0f, stepY = stepPx)
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DockEditTileGapMax, Alignment.CenterVertically),
-    ) {
-        reorder.order.forEach { id ->
-            key(id) { DockNavEditTile(id = id, reorder = reorder, grid = grid, onAction = onAction) }
+    val tileCount = reorder.order.size
+    val layout =
+        railEditLayout(
+            height = height,
+            tileCount = tileCount,
+            labelledActions =
+                rememberEditChipWidth(stringResource(R.string.settings_reset_dock)) + DockEditActionGap +
+                    rememberEditChipWidth(stringResource(R.string.edit_done)),
+            iconActions = EditIconChipWidth * 2 + DockEditActionGap,
+        )
+    // The grid's pitch in whole pixels, as DockEditTileGrid places the tiles, so a
+    // drag steps exactly one slot. A single column steps along y only: the held
+    // tile stays in its column.
+    val pitch = with(LocalDensity.current) { (DockEditTileSize.roundToPx() + layout.gap.roundToPx()).toFloat() }
+    val grid =
+        ReorderGrid(
+            perLine = layout.rows,
+            stepX = if (layout.tileColumns(tileCount) > 1) pitch else 0f,
+            stepY = pitch,
+            byColumn = true,
+        )
+    Box(modifier = modifier) {
+        DockEditTileGrid(
+            perLine = layout.rows,
+            gap = layout.gap,
+            byColumn = true,
+            modifier = Modifier.align(Alignment.TopStart),
+        ) {
+            reorder.order.forEach { id ->
+                key(id) { DockNavEditTile(id = id, reorder = reorder, grid = grid, onAction = onAction) }
+            }
         }
-        // The read-only status cluster stays put (same divider + cluster as the
-        // normal rail). It keeps its own long-press DockEditMenu.
-        statusSide()
+        if (layout.actionsOwnRow) {
+            DockEditActions(
+                labelled = layout.labelled,
+                onReset = { onAction(HomeAction.ResetDock) },
+                onDone = onDone,
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
+        } else {
+            // The last column's tiles leave its foot the room for the actions.
+            Column(
+                modifier = Modifier.align(Alignment.BottomEnd).width(DockEditTileSize),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                DockEditSeparator(inColumn = true)
+                DockEditActions(
+                    labelled = false,
+                    onReset = { onAction(HomeAction.ResetDock) },
+                    onDone = onDone,
+                    stacked = true,
+                )
+            }
+        }
     }
 }
 
@@ -957,68 +1018,6 @@ private fun DockNavEditTile(
         onClick = { onAction(HomeAction.HideDockNav(id)) },
         modifier = Modifier.align(Alignment.TopEnd),
     )
-}
-
-// The rail's edit toolbar (Reset + Done) as a Popup anchored to the rail, beside
-// it on the map's side (DockToolbarPosition), so it never covers a slot of the
-// narrow rail. focusable=false so the drag / badges below keep receiving input;
-// the back gesture also exits.
-@Composable
-private fun DockEditToolbarPopup(
-    onReset: () -> Unit,
-    onDone: () -> Unit,
-) {
-    val density = LocalDensity.current
-    val position = remember(density) { DockToolbarPosition(gap = with(density) { DockToolbarGap.roundToPx() }) }
-    Popup(popupPositionProvider = position, properties = PopupProperties(focusable = false)) {
-        DockEditToolbar(onReset = onReset, onDone = onDone)
-    }
-}
-
-// The room between the rail and its edit toolbar, so the toolbar reads as the
-// rail's own.
-private val DockToolbarGap: Dp = 12.dp
-
-/**
- * Place the rail's edit toolbar [gap] px off the rail's edge that faces the map, centred on the rail's height. The
- * anchor is the rail, and the map lies toward the window's middle from a rail on either edge, which also holds in a
- * right-to-left layout, where the start rail sits on the right.
- */
-private class DockToolbarPosition(
-    private val gap: Int,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset =
-        IntOffset(
-            // Past the rail's far edge when the rail sits in the window's first half, else before its near edge.
-            x =
-                if (anchorBounds.left + anchorBounds.right < windowSize.width) {
-                    anchorBounds.right + gap
-                } else {
-                    anchorBounds.left - gap - popupContentSize.width
-                },
-            // Centred on the rail, rounded as Alignment centres.
-            y = anchorBounds.top + ((anchorBounds.height - popupContentSize.height) / 2f).roundToInt(),
-        )
-}
-
-// The rail's floating edit toolbar: the dock's edit actions, labelled, on a
-// surface of their own beside the rail, which has no room for them inline.
-@Composable
-private fun DockEditToolbar(
-    onReset: () -> Unit,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier,
-) = Surface(
-    modifier = modifier,
-    shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-) {
-    DockEditActions(labelled = true, onReset = onReset, onDone = onDone, modifier = Modifier.padding(6.dp))
 }
 
 // Wide dock: the fixed-margin pill fits, so the bar wraps its content to a compact

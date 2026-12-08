@@ -36,7 +36,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
  * indicator strands no action, and the Settings > Screen switch brings the
  * whole cluster back once nothing is left to long-press. The nav buttons keep
  * their floor and have their own affordance: a long press there opens the
- * dock's edit mode (HorizontalDockEditor, DockNavEditStrip on a rail), whose
+ * dock's edit mode (HorizontalDockEditor, VerticalDockEditor on a rail), whose
  * remove badge writes through
  * [io.github.seijikohara.femto.data.dock.DockSettingsStore.toggleNavHidden] —
  * which refuses the last visible button, so the dock always keeps one

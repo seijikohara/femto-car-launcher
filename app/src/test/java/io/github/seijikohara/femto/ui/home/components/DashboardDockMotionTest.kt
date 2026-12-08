@@ -10,9 +10,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -82,11 +82,13 @@ class DashboardDockMotionTest {
         rule.waitForIdle()
     }
 
-    // Long-press into edit mode with the clock running, then hold the clock and tap Done.
+    // Long-press into edit mode with the clock running, then hold the clock and tap Done, labelled on the bar and an
+    // icon named Done on a rail.
     private fun leaveEditMode() {
+        val done = context.getString(R.string.edit_done)
         rule.onNode(normalSettings, useUnmergedTree = true).performTouchInput { longClick() }
         rule.settleAndHoldClock()
-        rule.commit { rule.onNodeWithText(context.getString(R.string.edit_done)).performClick() }
+        rule.commit { rule.onNode((hasText(done) or hasContentDescription(done)) and hasClickAction()).performClick() }
     }
 
     private fun content() = rule.countOf(stripSettings) to rule.countOf(normalSettings)
@@ -117,9 +119,9 @@ class DashboardDockMotionTest {
         assertEquals(0 to 1, after)
     }
 
-    // On the rail the edit strip centres in the whole rail and the normal column in its slot above the status cluster,
-    // so a hide badge of the leaving strip can lie over a gap of the arriving rail: on a rail this tall, over the gap
-    // between the nav buttons and the cluster. A tap there must not hide a button.
+    // On the rail the edit tiles start at the rail's top and the normal column centres in its slot above the status
+    // cluster, so a hide badge of the leaving tiles can lie over a gap of the arriving rail: on a rail this tall, between
+    // two of its nav buttons. A tap there must not hide a button.
     @Test
     @Config(qualifiers = "w853dp-h1280dp-mdpi")
     fun `a tap on the leaving strip's hide badge does nothing and the arriving rail takes taps after`() {
@@ -187,8 +189,8 @@ class DashboardDockMotionTest {
     }
 
     private companion object {
-        // A rail that shows the status cluster and centres the strip so that a hide badge lies over the gap between
-        // the arriving nav buttons and the cluster (measured: rail heights 748 to 856 dp do).
+        // A rail that shows the status cluster and holds the edit tiles in one column, tall enough that a hide badge
+        // of the leaving tiles lies over a gap of the arriving rail (uncoveredHideBadge finds it).
         val GAPPED_RAIL_HEIGHT = 800.dp
     }
 }

@@ -2,6 +2,7 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.seijikohara.femto.ui.common.EditChipHeight
 import io.github.seijikohara.femto.ui.common.EditIconChipWidth
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,7 @@ private val IconsOnly = EditIconChipWidth * 2 + DockEditActionGap
 private fun oneRow(
     gap: Dp,
     actions: Dp,
-): Dp = DockEditTileSize * TILES + gap * (TILES - 1) + DockEditSeparatorWidth + actions
+): Dp = DockEditTileSize * TILES + gap * (TILES - 1) + DockEditSeparatorSpan + actions
 
 /**
  * How [dockEditLayout] fits the dock's edit mode into a width: fewest rows first, then labels. The tiles' gap shrinks
@@ -47,7 +48,7 @@ class DockEditLayoutTest {
         assertEquals(
             DockEditLayout(
                 columns = TILES,
-                gap = ((width - DockEditSeparatorWidth - IconsOnly - DockEditTileSize * TILES) / (TILES - 1))
+                gap = ((width - DockEditSeparatorSpan - IconsOnly - DockEditTileSize * TILES) / (TILES - 1))
                     .coerceAtMost(DockEditTileGapMax),
                 labelled = false,
                 actionsOwnRow = false,
@@ -83,6 +84,59 @@ class DockEditLayoutTest {
                 actionsOwnRow = true,
             ),
             dockEditLayout(width, TILES, Labelled, IconsOnly),
+        )
+    }
+
+    // A tall rail (a phone in portrait): one column, the icons stacked at its foot, at the widest gap.
+    @Test
+    fun `a tall rail holds the tiles and the stacked icons in one column`() =
+        assertEquals(
+            RailEditLayout(rows = TILES, gap = DockEditTileGapMax, labelled = false, actionsOwnRow = false),
+            railEditLayout(843.dp, TILES, Labelled, IconsOnly),
+        )
+
+    // The head unit's rail: the first column takes as many tiles as fit, and the icons end the second.
+    @Test
+    fun `a short rail fills its first column and stacks the icons at the foot of the last`() =
+        assertEquals(
+            RailEditLayout(
+                rows = 6,
+                gap = (440.dp - DockEditTileSize * 6) / 5,
+                labelled = false,
+                actionsOwnRow = false,
+            ),
+            railEditLayout(440.dp, TILES, Labelled, IconsOnly),
+        )
+
+    // The rail one column of tiles fits but the stacked icons do not: a second column, not icons wider than the rail.
+    @Test
+    fun `a rail one column of tiles fits still grows a column for the actions`() =
+        assertEquals(
+            RailEditLayout(rows = 6, gap = DockEditTileGapMax, labelled = false, actionsOwnRow = false),
+            railEditLayout(624.dp, TILES, Labelled, IconsOnly),
+        )
+
+    // Two full columns leave the last no room at its foot, and the row below them none for its tiles: a third column.
+    @Test
+    fun `a rail too short for the actions beside two columns takes a third`() =
+        assertEquals(
+            RailEditLayout(rows = 3, gap = DockEditTileGapMax, labelled = false, actionsOwnRow = false),
+            railEditLayout(340.dp, TILES, Labelled, IconsOnly),
+        )
+
+    // Eight tiles: five to a column leave the actions room neither at the third tile of the last column nor in a row
+    // below, and four to a column fill both columns, so the actions take the row across their feet.
+    @Test
+    fun `the actions take a row across the columns where the last column's foot has no room`() {
+        val height = 360.dp
+        assertEquals(
+            RailEditLayout(
+                rows = 4,
+                gap = (height - EditChipHeight - DockEditTileSize * 4) / 4,
+                labelled = false,
+                actionsOwnRow = true,
+            ),
+            railEditLayout(height, 8, Labelled, IconsOnly),
         )
     }
 }
