@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
@@ -131,7 +132,8 @@ internal fun <T> reorderByDrag(
 
 /**
  * The in-flight drag of one reorderable row or grid: the held item's
- * [draggingKey], its [dragOffset] from its slot since its last move, and whether
+ * [draggingKey], its [dragOffset] from its slot since its last move (on the
+ * screen's axes, as a graphics layer translates the item), and whether
  * the finger has passed the touch slop (only then does a drop commit or a
  * cancel revert). Callers remember it without keys: a drag that reorders changes
  * the row's source list, and a holder keyed on that list would reset the drag
@@ -151,8 +153,11 @@ internal class ReorderDragState<K> {
     }
 
     /**
-     * Add one frame's [delta] and move the [key] item through [order] for every
-     * half slot of [grid] it crosses ([reorderByDrag]).
+     * Add one frame's [delta], on the screen's axes, and move the [key] item
+     * through [order] for every half slot of [grid] it crosses ([reorderByDrag]).
+     * The slots run in [layoutDirection], right to left in a right-to-left
+     * layout, so the move counts them on x mirrored there while the offset stays
+     * on the screen's axes.
      */
     fun <T> dragBy(
         key: K,
@@ -161,16 +166,19 @@ internal class ReorderDragState<K> {
         order: SnapshotStateList<T>,
         keyOf: (T) -> K,
         grid: ReorderGrid,
+        layoutDirection: LayoutDirection,
     ) {
         dragOffset += delta
         if (dragOffset.getDistance() > touchSlop) travelled = true
         val index = order.indexOfFirst { keyOf(it) == key }
-        val (reordered, residual) = reorderByDrag(order.toList(), index, dragOffset, grid)
+        val (reordered, residual) =
+            reorderByDrag(order.toList(), index, dragOffset.inLayoutOrder(layoutDirection), grid)
         if (reordered.size == order.size && reordered != order.toList()) {
             order.clear()
             order.addAll(reordered)
         }
-        dragOffset = residual
+        // Mirroring is its own inverse: the residual returns to the screen's axes.
+        dragOffset = residual.inLayoutOrder(layoutDirection)
     }
 
     /** Commit [order]'s keys through [onCommit] if the drag travelled, then drop the held item. */
@@ -220,10 +228,17 @@ internal fun <T, K> rememberReorderInputs(
     onCommit: (List<K>) -> Unit,
 ): State<ReorderInputs<T, K>> = rememberUpdatedState(ReorderInputs(order, keyOf, revertTo, onCommit))
 
+// [this] with x counted in [layoutDirection]: mirrored in a right-to-left layout,
+// where the slots run right to left on the screen.
+private fun Offset.inLayoutOrder(layoutDirection: LayoutDirection): Offset =
+    if (layoutDirection == LayoutDirection.Rtl) Offset(-x, y) else this
+
 /**
  * Reorder the row of [inputs] by an immediate press-drag on the tile of [key]: the tile's item moves as it crosses
- * the slots of [grid], the row's commit callback receives the new key order on lift, and a cancelled drag restores the
- * row's revert list. [key] and [grid] are the detector's restart keys. The detector reads [inputs] at each event
+ * the slots of [grid], laid out in [layoutDirection], the row's commit callback receives the new key order on lift,
+ * and a cancelled drag restores the row's revert list. A pointer moves on the screen's axes whatever the layout
+ * direction, so the caller passes the direction its slots are placed in (LocalLayoutDirection where it composes the
+ * row). [key], [grid] and [layoutDirection] are the detector's restart keys. The detector reads [inputs] at each event
  * rather than capturing them at launch, so a drop that re-seeds the row neither restarts the detector nor leaves the
  * next drag of the same tile working on the old list.
  */
@@ -232,8 +247,9 @@ internal fun <T, K> Modifier.reorderDrag(
     key: K,
     inputs: State<ReorderInputs<T, K>>,
     grid: ReorderGrid,
+    layoutDirection: LayoutDirection,
 ): Modifier =
-    pointerInput(key, grid) {
+    pointerInput(key, grid, layoutDirection) {
         detectDragGestures(
             onDragStart = { state.start(key) },
             onDrag = { change, amount ->
@@ -246,6 +262,7 @@ internal fun <T, K> Modifier.reorderDrag(
                         order = row.order,
                         keyOf = row.keyOf,
                         grid = grid,
+                        layoutDirection = layoutDirection,
                     )
                 }
             },

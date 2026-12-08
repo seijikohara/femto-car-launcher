@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.zIndex
@@ -81,6 +82,8 @@ internal fun PinnedDock(
     val drag = remember { ReorderDragState<String>() }
     val inputs = rememberReorderInputs(order = order, keyOf = { it.key }, revertTo = apps, onCommit = onReorder)
     val stepPx = with(LocalDensity.current) { (dimensions.tileWidth + FemtoDimens.GridGutter).toPx() }
+    // The row lays the pins out from the start edge, right to left in a right-to-left layout.
+    val layoutDirection = LocalLayoutDirection.current
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding =
@@ -121,6 +124,7 @@ internal fun PinnedDock(
                                     key = key,
                                     inputs = inputs,
                                     grid = ReorderGrid(perLine = order.size, stepX = stepPx, stepY = 0f),
+                                    layoutDirection = layoutDirection,
                                 )
                             } else {
                                 Modifier

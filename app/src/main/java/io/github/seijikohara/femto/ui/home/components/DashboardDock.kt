@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -764,7 +765,10 @@ private fun HorizontalDockEditor(
                         .padding(horizontal = FemtoDimens.DockButtonMargin),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = if (fill) Modifier.weight(1f) else Modifier, contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = (if (fill) Modifier.weight(1f) else Modifier).aboveActionsWhileDragging(reorder),
+                    contentAlignment = Alignment.Center,
+                ) {
                     tiles(Modifier)
                 }
                 DockEditSeparator()
@@ -778,7 +782,7 @@ private fun HorizontalDockEditor(
                 verticalArrangement = Arrangement.spacedBy(layout.gap),
                 horizontalAlignment = Alignment.End,
             ) {
-                tiles(Modifier.align(Alignment.Start))
+                tiles(Modifier.align(Alignment.Start).aboveActionsWhileDragging(reorder))
                 actions()
             }
         }
@@ -786,7 +790,7 @@ private fun HorizontalDockEditor(
         else -> {
             // The last row of tiles is short enough for the actions to end it.
             Box(modifier = modifier.fillMaxWidth().padding(horizontal = FemtoDimens.DockButtonMargin)) {
-                tiles(Modifier.align(Alignment.TopStart))
+                tiles(Modifier.align(Alignment.TopStart).aboveActionsWhileDragging(reorder))
                 Row(
                     modifier = Modifier.align(Alignment.BottomEnd).height(FemtoDimens.DockThickness),
                     verticalAlignment = Alignment.CenterVertically,
@@ -869,6 +873,13 @@ private class DockNavReorder(
     val inputs: State<ReorderInputs<DockNavId, DockNavId>>,
 )
 
+// The tiles' zIndex orders the held tile above its neighbours only within the
+// tile grid. A drag past the last slot keeps the tile under the finger, over the
+// edit actions beside or below the grid, so while a tile is held the whole grid
+// draws above them.
+private fun Modifier.aboveActionsWhileDragging(reorder: DockNavReorder): Modifier =
+    zIndex(if (reorder.drag.draggingKey != null) 1f else 0f)
+
 @Composable
 private fun rememberDockNavReorder(
     dockConfig: DockConfig,
@@ -941,7 +952,7 @@ private fun VerticalDockEditor(
             perLine = layout.rows,
             gap = layout.gap,
             byColumn = true,
-            modifier = Modifier.align(Alignment.TopStart),
+            modifier = Modifier.align(Alignment.TopStart).aboveActionsWhileDragging(reorder),
         ) {
             reorder.order.forEach { id ->
                 key(id) { DockNavEditTile(id = id, reorder = reorder, grid = grid, onAction = onAction) }
@@ -999,7 +1010,13 @@ private fun DockNavEditTile(
                 val offset = if (reorder.drag.draggingKey == id) reorder.drag.dragOffset else Offset.Zero
                 translationX = offset.x
                 translationY = offset.y
-            }.reorderDrag(state = reorder.drag, key = id, inputs = reorder.inputs, grid = grid),
+            }.reorderDrag(
+                state = reorder.drag,
+                key = id,
+                inputs = reorder.inputs,
+                grid = grid,
+                layoutDirection = LocalLayoutDirection.current,
+            ),
 ) {
     val spec = navSpecFor(id)
     Box(

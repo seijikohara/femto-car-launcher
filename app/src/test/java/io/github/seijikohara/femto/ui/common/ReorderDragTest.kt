@@ -13,6 +13,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -75,6 +76,7 @@ class ReorderDragTest {
                                             key = id,
                                             inputs = inputs,
                                             grid = ReorderGrid(perLine = order.size, stepX = stepPx, stepY = 0f),
+                                            layoutDirection = LocalLayoutDirection.current,
                                         ),
                             )
                         }
