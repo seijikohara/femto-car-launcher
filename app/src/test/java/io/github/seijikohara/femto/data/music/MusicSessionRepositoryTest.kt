@@ -37,6 +37,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
@@ -169,6 +170,26 @@ class MusicSessionRepositoryTest {
                 playing.pushPlaybackState(PlaybackState.STATE_PAUSED)
 
                 assertNotNull(awaitPaused(PLAYING_PACKAGE).sourceIcon)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a language change names the playing app in the new language`() =
+        runTest {
+            installFakeApp(application, PLAYING_PACKAGE, FAKE_MUSIC_APP_NAME)
+            val playing = addSession(PLAYING_PACKAGE, PlaybackState.STATE_PLAYING)
+
+            repository().stateFlow().test {
+                assertEquals(FAKE_MUSIC_APP_NAME, awaitPlaying(PLAYING_PACKAGE).appLabel)
+
+                // The PackageManager names the app in the device language; the reinstall stands in for its name in
+                // the new one. No package change is signalled, so only the language can make the card read it again.
+                installFakeApp(application, PLAYING_PACKAGE, TRANSLATED_APP_NAME)
+                RuntimeEnvironment.setQualifiers("fr")
+                playing.pushPlaybackState(PlaybackState.STATE_PAUSED)
+
+                assertEquals(TRANSLATED_APP_NAME, awaitPaused(PLAYING_PACKAGE).appLabel)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -455,5 +476,6 @@ class MusicSessionRepositoryTest {
         const val PAUSED_PACKAGE = "com.example.paused"
         const val PLAYING_PACKAGE = "com.example.playing"
         const val RESUMED_PACKAGE = "com.example.resumed"
+        const val TRANSLATED_APP_NAME = "Musique"
     }
 }

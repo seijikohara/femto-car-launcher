@@ -71,8 +71,14 @@ internal class MusicSessionRepository(
     private val sourceIcons = SourceIcons(context)
 
     // The sessions' app names as installed, remembered per package (see
-    // appLabelsOf).
-    private val appLabels = PackageMemo(PackageManagerMediaApps(context)::labelOrNull)
+    // appLabelsOf). A name is in the device language, which can change
+    // while this repository lives on (the Activity is recreated, the
+    // ViewModel is kept), so the names resolve again under a new locale list.
+    private val appLabels =
+        PackageMemo(
+            validity = { context.resources.configuration.locales },
+            resolve = PackageManagerMediaApps(context)::labelOrNull,
+        )
 
     // media3 controller over the watched primary session's platform token.
     // Shuffle / repeat have no platform-API surface (verified via javap against
