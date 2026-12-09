@@ -65,7 +65,7 @@ class AsciiDigitsTest {
                 listOf(
                     asciiStringResource(R.string.battery_percent, 100),
                     asciiStringResource(R.string.settings_glass_opacity_value, 55),
-                    asciiStringResource(R.string.speed_altitude, 0),
+                    asciiStringResource(R.string.weather_nowcast_probability, "", 0),
                     asciiPluralStringResource(R.plurals.trip_viz_point_count, 12, 12),
                 )
         }
@@ -91,7 +91,11 @@ class AsciiDigitsTest {
     fun `an altitude in feet takes ASCII digits`() {
         var text = ""
         rule.setContent {
-            text = asciiStringResource(R.string.speed_altitude, SpeedUnit.MILES_PER_HOUR.altitudeValue(1_000.0))
+            text =
+                asciiStringResource(
+                    R.string.speed_altitude,
+                    SpeedUnit.MILES_PER_HOUR.altitudeValue(1_000.0).asReading(),
+                )
         }
         rule.waitForIdle()
 
