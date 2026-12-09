@@ -3,7 +3,7 @@ package io.github.seijikohara.femto.ui.home
 import android.content.res.Resources
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.home.components.spokenTurnDistance
-import io.github.seijikohara.femto.ui.home.components.turnText
+import io.github.seijikohara.femto.ui.home.components.spokenTurnText
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import kotlin.math.roundToInt
 
@@ -12,10 +12,10 @@ import kotlin.math.roundToInt
 private const val LABEL_STEP_METERS = 10
 
 /**
- * Return the sentence to speak for this prompt, with the distance in [speedUnit]'s family. The sentence reads the
- * app's string resources, which are English only today and so is the voice. When they are translated, this sentence
- * must keep reading the English ones, or the voice's language must follow the translation. The turn's text starts in lower case inside a sentence ("In 300 metres, turn left.") and keeps
- * its capital where it opens one ("Turn left.").
+ * Return the sentence to speak for this prompt, with the distance in [speedUnit]'s family. The voice speaks English
+ * only, so every piece of the sentence comes from the untranslated voice_* strings, never from a string the screen
+ * shows in the device's language. The turn's text starts in lower case inside a sentence ("In 300 metres, turn left.")
+ * and keeps its capital where it opens one ("Turn left.").
  */
 internal fun TurnPrompt.text(
     resources: Resources,
@@ -61,13 +61,13 @@ private fun TurnPrompt.finalText(resources: Resources): String =
         then != null -> {
             resources.getString(
                 R.string.voice_turn_final_then,
-                turnText(maneuver, resources),
+                spokenTurnText(maneuver, resources),
                 midSentence(then, resources),
             )
         }
 
         else -> {
-            resources.getString(R.string.voice_turn_final, turnText(maneuver, resources))
+            resources.getString(R.string.voice_turn_final, spokenTurnText(maneuver, resources))
         }
     }
 
@@ -75,7 +75,7 @@ private fun TurnPrompt.finalText(resources: Resources): String =
 private fun midSentence(
     maneuver: TurnManeuver,
     resources: Resources,
-): String = turnText(maneuver, resources).replaceFirstChar { it.lowercase() }
+): String = spokenTurnText(maneuver, resources).replaceFirstChar { it.lowercase() }
 
 /**
  * Return the prompt as the diagnostics report shows it: the stage and how far out it came, in whole metres rounded to

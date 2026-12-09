@@ -33,7 +33,7 @@ app/src/
 │   │       │   └── components/       # Area-private widgets
 │   │       ├── common/               # Widgets more than one area uses (sheet rows, dialogs, glass chrome, panel buttons)
 │   │       └── theme/                # FemtoTheme + tokens + PreviewLightDark
-│   └── res/                          # themes (values{,-night}/), strings (per-locale once locales are wired up), icon drawables, xml/
+│   └── res/                          # themes (values{,-night}/), strings (values/ in English plus one values-<language>/ per translation; rule in .claude/rules/design-system.md), icon drawables, xml/
 ├── nightly/...                       # nightly-channel overrides: app_name string + badged ic_launcher_foreground; sample tiles (assets/offline-bench/) for the nightly tile conversion benchmark; the resource boolean `offline_regions_enabled` (`res/values/bools.xml`), which shows the Saved map regions row in the nightly build only
 ├── test/...                          # JVM unit tests (runTest + TestDispatcher)
 └── androidTest/...                   # Checks that need a device; Compose UI tests run under Robolectric in test/
@@ -109,7 +109,7 @@ Every agent must read the matching rule file **before** editing files in its sco
 
 | Rule file | Scope | Topic |
 | --- | --- | --- |
-| `.claude/rules/design-system.md` | `ui/**/*.kt`, `res/**` | FemtoTheme, Material You color, shapes, elevation, typography, previews |
+| `.claude/rules/design-system.md` | `ui/**/*.kt`, `res/**` | FemtoTheme, Material You color, shapes, elevation, typography, previews, translations |
 | `.claude/rules/fonts.md` | `data/fonts/**`, `ui/fontpicker/**`, `ui/theme/**`, `MainActivity.kt` | Google Fonts slots, `FontRepository` SSOT, cache eviction, theme wiring |
 | `.claude/rules/permissions.md` | `AndroidManifest.xml` | Permission procedure + the audit-log table |
 | `.claude/rules/dependencies.md` | Gradle catalog + wrapper, `**/build.gradle.kts`, `settings.gradle.kts`, `webmap/package.json` + lockfile + workspace catalog | Version-catalog discipline, Compose BOM, lock-step rule, build-time endpoints |

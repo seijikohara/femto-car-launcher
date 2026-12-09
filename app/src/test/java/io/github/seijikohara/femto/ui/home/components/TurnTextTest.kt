@@ -31,11 +31,12 @@ class TurnTextTest {
         assertEquals(EXPECTED.values.toList(), texts())
     }
 
-    // The spoken sentences read the lines through the resources, with no composition to read them in.
+    // The spoken sentences read their own English lines through the resources, with no composition to read them in;
+    // in English they match the card's.
     @Test
-    fun `the lines read from the resources are the card's own`() {
+    fun `the spoken lines match the card's English lines`() {
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
-        assertEquals(EXPECTED.values.toList(), EXPECTED.keys.map { turnText(it, resources) })
+        assertEquals(EXPECTED.values.toList(), EXPECTED.keys.map { spokenTurnText(it, resources) })
     }
 
     @Test
