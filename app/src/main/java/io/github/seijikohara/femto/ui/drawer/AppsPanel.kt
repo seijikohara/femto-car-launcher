@@ -194,6 +194,9 @@ internal fun AppsPanel(
                                     .fillMaxSize()
                                     .padding(FemtoDimens.CardPadding)
                                     .testTag(APP_DRAWER_SEARCH_RESULTS_TEST_TAG),
+                            // The expanded search view draws its own always-visible divider
+                            // under the input, so a scroll-edge divider would double it.
+                            scrollEdges = false,
                         )
                     }
                 },

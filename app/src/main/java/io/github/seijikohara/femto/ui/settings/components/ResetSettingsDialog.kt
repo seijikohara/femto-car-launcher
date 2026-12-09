@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.settings.components
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +11,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,6 +33,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.SettingsSectionId
 import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.common.DialogFullscreenEffect
+import io.github.seijikohara.femto.ui.common.ScrollEdgeDivider
 import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
@@ -170,22 +168,6 @@ internal fun ResetSettingsDialog(
         },
     )
 }
-
-// The divider at one edge of the scrolling rows, shown only while the rows can
-// scroll past that edge. It always takes its place, so showing it never moves
-// the rows; the scroll position is read in the draw layer alone.
-@Composable
-private fun ScrollEdgeDivider(
-    scroll: ScrollState,
-    forward: Boolean,
-    modifier: Modifier = Modifier,
-) = HorizontalDivider(
-    modifier =
-        modifier.graphicsLayer {
-            val canScrollPast = if (forward) scroll.canScrollForward else scroll.canScrollBackward
-            alpha = if (canScrollPast) 1f else 0f
-        },
-)
 
 // Lays its cells out in as many equal columns as fit the width at the widest
 // cell's natural width (its label on one line), filling rows left to right; a
