@@ -100,6 +100,7 @@ internal class CalendarRepository(
         }
         return CalendarSnapshot(
             today = today,
+            locale = locale,
             weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
             monthLabel = monthYearLabel(today, locale),
             monthLabelFallbacks = monthLabelFallbacks(today, locale),

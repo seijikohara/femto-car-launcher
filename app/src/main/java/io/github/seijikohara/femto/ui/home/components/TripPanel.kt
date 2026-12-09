@@ -62,6 +62,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.MaximizePanel
 import io.github.seijikohara.femto.ui.common.OncePerOpening
 import io.github.seijikohara.femto.ui.common.dateTimeText
+import io.github.seijikohara.femto.ui.locale.LtrLayout
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.altitudeLabel
 import io.github.seijikohara.femto.ui.locale.altitudeValue
@@ -504,40 +505,45 @@ private fun FlyoverScrubBar(
     var drag by remember { mutableStateOf<Float?>(null) }
     val shown = (drag ?: progress).coerceIn(0f, 1f)
     val scrubLabel = stringResource(R.string.trip_viz_scrub)
-    Box(
-        modifier =
-            modifier
-                .height(FemtoDimens.MinTouchTarget)
-                .progressSemantics(shown)
-                .semantics {
-                    contentDescription = scrubLabel
-                    setProgress(label = scrubLabel) { target ->
-                        onScrub(target.coerceIn(0f, 1f))
-                        true
-                    }
-                }.pointerInput(Unit) {
-                    detectTapGestures { offset -> onScrub(fractionAt(offset.x)) }
-                }.pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset -> drag = fractionAt(offset.x) },
-                        onHorizontalDrag = { change, _ ->
-                            val f = fractionAt(change.position.x)
-                            drag = f
-                            onScrub(f)
-                            change.consume()
-                        },
-                        onDragEnd = { drag = null },
-                        onDragCancel = { drag = null },
-                    )
-                },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        ThinProgressTrack(
-            fraction = shown,
-            height = ScrubTrackHeight,
-            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-            fillColor = MaterialTheme.colorScheme.primary,
-        )
+    // Left to right in every layout direction, like the music progress: the
+    // flyover is a playback timeline, and the gestures count from the left edge
+    // (fractionAt), so a mirrored fill would sit opposite the finger.
+    LtrLayout {
+        Box(
+            modifier =
+                modifier
+                    .height(FemtoDimens.MinTouchTarget)
+                    .progressSemantics(shown)
+                    .semantics {
+                        contentDescription = scrubLabel
+                        setProgress(label = scrubLabel) { target ->
+                            onScrub(target.coerceIn(0f, 1f))
+                            true
+                        }
+                    }.pointerInput(Unit) {
+                        detectTapGestures { offset -> onScrub(fractionAt(offset.x)) }
+                    }.pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset -> drag = fractionAt(offset.x) },
+                            onHorizontalDrag = { change, _ ->
+                                val f = fractionAt(change.position.x)
+                                drag = f
+                                onScrub(f)
+                                change.consume()
+                            },
+                            onDragEnd = { drag = null },
+                            onDragCancel = { drag = null },
+                        )
+                    },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            ThinProgressTrack(
+                fraction = shown,
+                height = ScrubTrackHeight,
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                fillColor = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

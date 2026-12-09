@@ -53,6 +53,7 @@ import io.github.seijikohara.femto.ui.theme.rememberFirstFittingText
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 
 // The card's surface, whatever its state: the layout tests measure what the
 // state dissolve's layer hands the content against it.
@@ -209,6 +210,7 @@ private fun CalendarContent(
     visibleDays.forEach { day ->
         DayRow(
             day = day,
+            locale = snapshot.locale,
             isToday = day.date == snapshot.today,
             is24Hour = is24Hour,
             showColorBars = snapshot.multipleCalendarsVisible,
@@ -235,8 +237,10 @@ private data class CalendarHead(
 // an agenda-only refresh (same day number / weekday / month) never re-fires it.
 @Composable
 private fun FadingHead(snapshot: CalendarSnapshot) {
-    // The forms come from the snapshot, built with one locale, so a label never mixes languages.
-    val monthForms = remember(snapshot.monthLabels) { snapshot.monthLabels.map(String::uppercase) }
+    // The forms come from the snapshot, built with one locale, and take that locale's capitals, so a label never
+    // mixes languages.
+    val monthForms =
+        remember(snapshot.monthLabels, snapshot.locale) { snapshot.monthLabels.map { it.uppercase(snapshot.locale) } }
     Motion.ContentCrossfade(
         targetState = CalendarHead(snapshot.today.dayOfMonth, snapshot.weekday, monthForms, snapshot.monthLabel),
         label = "calendarHead",
@@ -301,18 +305,17 @@ private fun MonthLabel(
     val style = MaterialTheme.typography.eyebrowTight()
     BoxWithConstraints {
         val shown = rememberFirstFittingText(forms, style, constraints.maxWidth, FemtoDimens.GlanceTextSize)
-        // An abbreviated form drops the year or the month's name, so a screen reader is given the full label in
-        // its place. It replaces the node's text rather than adding a content description: a merged card (the head
-        // is read with its day and weekday as one item) speaks a content description instead of the text beside
-        // it, which would lose the day and weekday.
-        val spokenInPlace =
-            if (shown == forms.first()) Modifier else Modifier.semantics { text = AnnotatedString(spoken) }
+        // A screen reader is given the full label as written, whichever form is drawn: an abbreviated form drops the
+        // year or the month's name, and the drawn uppercase ("DECEMBER 2026") may be spelled out letter by letter.
+        // It replaces the node's text rather than adding a content description: a merged card (the head is read
+        // with its day and weekday as one item) speaks a content description instead of the text beside it, which
+        // would lose the day and weekday.
         FitText(
             text = shown,
             style = style,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             minFontSize = FemtoDimens.GlanceTextSize,
-            modifier = Modifier.testTag(CALENDAR_MONTH_TAG).then(spokenInPlace),
+            modifier = Modifier.testTag(CALENDAR_MONTH_TAG).semantics { text = AnnotatedString(spoken) },
         )
     }
 }
@@ -327,6 +330,7 @@ private val AgendaLineHeight = 18.sp
 @Composable
 private fun DayRow(
     day: DayCell,
+    locale: Locale,
     isToday: Boolean,
     is24Hour: Boolean,
     showColorBars: Boolean,
@@ -354,7 +358,7 @@ private fun DayRow(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        DayGutterWeekday(day = day, isToday = isToday)
+        DayGutterWeekday(day = day, locale = locale, isToday = isToday)
         Text(
             text = "${day.date.dayOfMonth}",
             style = MaterialTheme.typography.glanceMetric(lineHeight = AgendaLineHeight),
@@ -454,6 +458,7 @@ private fun CenteredHint(text: String) =
 internal val PreviewCalendarSnapshot =
     CalendarSnapshot(
         today = LocalDate.of(2026, 3, 30),
+        locale = Locale.ENGLISH,
         // The longest common English weekday / month exercise the head's
         // FitText fit-to-width on the narrow card.
         weekday = "Wednesday",

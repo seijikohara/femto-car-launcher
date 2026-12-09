@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.data.calendar
 import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 
 /**
  * Calendar surface for the dashboard.
@@ -21,6 +22,12 @@ import java.time.LocalTime
 @Immutable
 internal data class CalendarSnapshot(
     val today: LocalDate,
+    // The locale the repository wrote [weekday], the month labels and each day's
+    // [DayCell.weekdayLetter] in. A label drawn in capitals is uppercased by this
+    // locale's rules, not the root locale's (a Turkish "Ekim" draws "EKİM", not
+    // "EKIM"), nor the screen's current one, which a language switch can change
+    // before the next snapshot rewrites the labels.
+    val locale: Locale,
     val weekday: String,
     val monthLabel: String,
     // The shorter forms of [monthLabel] for a head too narrow for it, longest first:

@@ -46,6 +46,7 @@ import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.PanelIconToggleButton
 import io.github.seijikohara.femto.ui.common.PanelTopBar
 import io.github.seijikohara.femto.ui.locale.contentDirection
+import io.github.seijikohara.femto.ui.locale.uppercaseInResourceLanguage
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -364,7 +365,7 @@ private fun PlayingNextList(
     verticalArrangement = Arrangement.spacedBy(2.dp),
 ) {
     Text(
-        text = stringResource(R.string.music_playing_next).uppercase(),
+        text = stringResource(R.string.music_playing_next).uppercaseInResourceLanguage(),
         style = MaterialTheme.typography.eyebrow(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

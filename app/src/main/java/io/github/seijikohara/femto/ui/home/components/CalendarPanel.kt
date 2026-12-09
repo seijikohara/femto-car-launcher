@@ -42,6 +42,7 @@ import io.github.seijikohara.femto.ui.theme.eyebrow
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Full-screen calendar panel: a multi-day agenda over the live map.
@@ -114,6 +115,7 @@ internal fun CalendarPanel(
                 AgendaColumn(
                     days = panelDays,
                     today = snapshot.today,
+                    locale = snapshot.locale,
                     is24Hour = is24Hour,
                     showColorBars = snapshot.multipleCalendarsVisible,
                     modifier = Modifier.fillMaxWidth(),
@@ -127,6 +129,7 @@ internal fun CalendarPanel(
                     AgendaColumn(
                         days = left,
                         today = snapshot.today,
+                        locale = snapshot.locale,
                         is24Hour = is24Hour,
                         showColorBars = snapshot.multipleCalendarsVisible,
                         modifier = Modifier.weight(1f),
@@ -134,6 +137,7 @@ internal fun CalendarPanel(
                     AgendaColumn(
                         days = right,
                         today = snapshot.today,
+                        locale = snapshot.locale,
                         is24Hour = is24Hour,
                         showColorBars = snapshot.multipleCalendarsVisible,
                         modifier = Modifier.weight(1f),
@@ -174,6 +178,7 @@ internal fun List<DayCell>.splitAgendaColumns(): Pair<List<DayCell>, List<DayCel
 private fun AgendaColumn(
     days: List<DayCell>,
     today: LocalDate,
+    locale: Locale,
     is24Hour: Boolean,
     showColorBars: Boolean,
     modifier: Modifier = Modifier,
@@ -185,6 +190,7 @@ private fun AgendaColumn(
         AgendaDay(
             day = day,
             today = today,
+            locale = locale,
             isFirst = index == 0,
             is24Hour = is24Hour,
             showColorBars = showColorBars,
@@ -200,6 +206,7 @@ private fun AgendaColumn(
 private fun AgendaDay(
     day: DayCell,
     today: LocalDate,
+    locale: Locale,
     isFirst: Boolean,
     is24Hour: Boolean,
     showColorBars: Boolean,
@@ -231,7 +238,7 @@ private fun AgendaDay(
                 modifier = Modifier.width(44.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                DayGutterWeekday(day = current, isToday = isToday)
+                DayGutterWeekday(day = current, locale = locale, isToday = isToday)
                 Text(
                     text = "${current.date.dayOfMonth}",
                     style = MaterialTheme.typography.calendarWeekday(),
@@ -337,6 +344,7 @@ private fun CalendarPanelPreview() {
             snapshot =
                 CalendarSnapshot(
                     today = LocalDate.of(2026, 5, 1),
+                    locale = Locale.ENGLISH,
                     weekday = "Friday",
                     monthLabel = "May 2026",
                     days =

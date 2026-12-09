@@ -23,6 +23,7 @@ import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.eyebrow
+import java.util.Locale
 
 /**
  * Thin rounded vertical bar painted in a calendar's own color, used on the
@@ -100,15 +101,18 @@ internal fun EventTitleRow(
 /**
  * Render a day gutter's weekday in the locale's full short form ("MON", "月"),
  * never a hand-truncated stem: [FitText] shrinks the rare longer form (e.g.
- * "LUN.") into the narrow gutter instead. Today takes the primary tint.
+ * "LUN.") into the narrow gutter instead. Today takes the primary tint. The
+ * capitals follow [locale], the one the weekday was written in
+ * (`CalendarSnapshot.locale`).
  */
 @Composable
 internal fun DayGutterWeekday(
     day: DayCell,
+    locale: Locale,
     isToday: Boolean,
     modifier: Modifier = Modifier,
 ) = FitText(
-    text = day.weekdayLetter.uppercase(),
+    text = day.weekdayLetter.uppercase(locale),
     style = MaterialTheme.typography.eyebrow(),
     modifier = modifier,
     color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

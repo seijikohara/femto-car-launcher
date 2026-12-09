@@ -17,6 +17,7 @@ import io.github.seijikohara.femto.testfixtures.fakeHomeUiState
 import io.github.seijikohara.femto.testfixtures.shippedLanguages
 import io.github.seijikohara.femto.testfixtures.textLayoutOrNull
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -38,8 +39,9 @@ import kotlin.test.assertTrue
  * The month label sits beside the hero day number, and a two-digit day leaves it about 60 dp on the narrow head units:
  * a long label ("DECEMBER 2026") was ellipsized to "DECEMBER 2…" while the weekday above it already shrank to fit, and
  * shrinking alone cannot fit it. The label now gives way to the abbreviated month and year, then to the abbreviated
- * month, and a screen reader is still given the full label. The month under test is the widest of 2026 in the case's
- * language, on the 28th. Same harness as [ForecastHourLabelFitTest]: the full dashboard, so the column width comes from
+ * month, and a screen reader is given the full label as written, in normal case, whichever form is drawn. The month
+ * under test is the widest of 2026 in the case's language, on the 28th; the full-form case takes the narrowest on the
+ * 1st. Same harness as [ForecastHourLabelFitTest]: the full dashboard, so the column width comes from
  * the real grid.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -77,10 +79,22 @@ internal class CalendarHeadMonthFitTest(
 
         val node = monthNode()
         val shown = assertNotNull(node.textLayoutOrNull()).layoutInput.text.text
-        val full = monthYearLabel(today, locale)
-        // The full form on screen is uppercased and speaks as drawn; a shorter one speaks the label as written.
-        val expected = if (shown == full.uppercase()) shown else full
-        assertEquals(listOf(expected), readTexts(node), "\"$shown\" is drawn")
+        assertEquals(listOf(monthYearLabel(today, locale)), readTexts(node), "\"$shown\" is drawn")
+    }
+
+    // The full form is drawn in uppercase, which a screen reader may spell out letter by letter, so it speaks the
+    // label as written too. Where even the narrowest full label does not fit (Thai and Vietnamese, and Spanish on the
+    // narrowest unit) a shorter form is drawn, which the test above covers, so the case is skipped there.
+    @Test
+    fun a_screen_reader_is_given_the_label_in_normal_case_when_the_full_form_is_drawn() {
+        val day = narrowestMonth().atDay(1)
+        render(day)
+
+        val node = monthNode()
+        val full = monthYearLabel(day, locale)
+        val shown = assertNotNull(node.textLayoutOrNull()).layoutInput.text.text
+        assumeTrue("\"$shown\" is drawn, not the full form", shown == full.uppercase())
+        assertEquals(listOf(full), readTexts(node))
     }
 
     @Test
@@ -102,7 +116,7 @@ internal class CalendarHeadMonthFitTest(
         )
     }
 
-    private fun render() {
+    private fun render(date: LocalDate = today) {
         rule.setContent {
             FemtoTheme {
                 TestDashboard(
@@ -110,9 +124,10 @@ internal class CalendarHeadMonthFitTest(
                         fakeHomeUiState().copy(
                             calendar =
                                 fakeCalendarSnapshot(
-                                    today = today,
-                                    monthLabel = monthYearLabel(today, locale),
-                                    monthLabelFallbacks = monthLabelFallbacks(today, locale),
+                                    today = date,
+                                    locale = locale,
+                                    monthLabel = monthYearLabel(date, locale),
+                                    monthLabelFallbacks = monthLabelFallbacks(date, locale),
                                 ),
                         ),
                     mapSurface = { _, _ -> },
@@ -135,9 +150,13 @@ internal class CalendarHeadMonthFitTest(
 
     // The month of 2026 whose full label is the widest in the locale.
     private fun widestMonth(): YearMonth =
-        (1..MONTHS_PER_YEAR)
-            .map { YearMonth.of(2026, it) }
-            .maxBy { monthYearLabel(it.atDay(1), locale).uppercase().length }
+        monthsOf2026().maxBy { monthYearLabel(it.atDay(1), locale).uppercase().length }
+
+    // The month of 2026 whose full label is the narrowest in the locale.
+    private fun narrowestMonth(): YearMonth =
+        monthsOf2026().minBy { monthYearLabel(it.atDay(1), locale).uppercase().length }
+
+    private fun monthsOf2026(): List<YearMonth> = (1..MONTHS_PER_YEAR).map { YearMonth.of(2026, it) }
 
     internal data class Case(
         val language: ShippedLanguage,
