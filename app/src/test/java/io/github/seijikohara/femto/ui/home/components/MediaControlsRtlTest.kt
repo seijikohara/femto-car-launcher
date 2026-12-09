@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
+import io.github.seijikohara.femto.testfixtures.distanceTo
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -148,9 +149,6 @@ class MediaControlsRtlTest {
         color: Color,
         other: Color,
     ): Boolean = distanceTo(color) < distanceTo(other)
-
-    private fun Color.distanceTo(other: Color): Float =
-        listOf(red - other.red, green - other.green, blue - other.blue).sumOf { (it * it).toDouble() }.toFloat()
 
     private companion object {
         // Paused, so the position holds where the fixture puts it.
