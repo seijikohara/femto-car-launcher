@@ -339,16 +339,25 @@ internal class MusicSessionRepository(
                     watch.rewatch(controllers.orEmpty())
                 }
 
-            // The enumeration and the listener registration are guarded
-            // separately: a throwing enumeration must not skip the
-            // registration, or the subscription sees no session-set change for
-            // as long as it lives. Both calls are gated on the same
-            // notification-listener grant and both throw without it, so keeping
-            // them apart only rescues an enumeration that failed for some other
-            // reason.
-            watch.reenumerate()
+            // Listening comes before the enumeration: a session that joined
+            // between an enumeration and a later registration would be in
+            // neither, and the card would miss it until the session set changed
+            // again. The platform posts each change to the looper of the
+            // registering thread, Main here, so a change reported once the
+            // listener is registered rewatches only after this enumeration, and
+            // the latest report wins.
+            //
+            // The two calls are guarded separately (reenumerate guards its own
+            // read): a failed registration must not skip the enumeration, or the
+            // card starts with no session, and a throwing enumeration must not
+            // fail the subscription, or the listener goes with it and the card
+            // sees no session-set change until it is collected again. Both calls
+            // are gated on the same notification-listener grant and both throw
+            // without it, so keeping them apart only rescues a call that failed
+            // for some other reason.
             runCatching { sessionManager.addOnActiveSessionsChangedListener(sessionsListener, componentName) }
                 .onFailure { Log.w(TAG, "active-session listener registration failed", it) }
+            watch.reenumerate()
 
             awaitClose {
                 watch.stop()
