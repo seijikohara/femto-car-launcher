@@ -4,7 +4,6 @@ import android.content.ContentUris
 import android.content.Context
 import android.database.Cursor
 import android.provider.CalendarContract
-import android.text.format.DateFormat
 import android.util.Log
 import io.github.seijikohara.femto.data.clock.ClockTick
 import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
@@ -21,7 +20,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -103,7 +101,7 @@ internal class CalendarRepository(
         return CalendarSnapshot(
             today = today,
             weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
-            monthLabel = monthLabelOf(today, locale),
+            monthLabel = monthYearLabel(today, locale),
             days = days,
             hasCalendarAccess = granted,
             queryFailed = scan == null,
@@ -118,24 +116,6 @@ internal class CalendarRepository(
             multipleCalendarsVisible = (scan?.calendarIds?.size ?: 0) > 1,
         )
     }
-
-    /**
-     * Format the "month year" head label using the locale's preferred field
-     * order. `getBestDateTimePattern` resolves the skeleton "yMMMM" to e.g.
-     * "MMMM y" for en (March 2026) but a year-first pattern for ja / ko
-     * (2026年3月). A hand-joined "Month Year" string would force English
-     * ordering on every locale.
-     */
-    private fun monthLabelOf(
-        today: LocalDate,
-        locale: Locale,
-    ): String =
-        today.format(
-            DateTimeFormatter.ofPattern(
-                DateFormat.getBestDateTimePattern(locale, "yMMMM"),
-                locale,
-            ),
-        )
 
     /**
      * Build the `Instances` content URI for the `today .. today + WINDOW_DAYS`
