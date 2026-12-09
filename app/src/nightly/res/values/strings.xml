@@ -3,5 +3,5 @@
      src/main. The name has to be distinguishable in the home-app chooser,
      where both channels appear side by side. -->
 <resources>
-    <string name="app_name">Femto Nightly</string>
+    <string name="app_name" translatable="false">Femto Nightly</string>
 </resources>
