@@ -14,6 +14,7 @@ import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_APP_NAME
 import io.github.seijikohara.femto.testfixtures.FAKE_MUSIC_PACKAGE
 import io.github.seijikohara.femto.testfixtures.FakeLastPlayedStore
 import io.github.seijikohara.femto.testfixtures.ListenerGatedMediaSessionManager
+import io.github.seijikohara.femto.testfixtures.SessionJoiningAtRegistrationManager
 import io.github.seijikohara.femto.testfixtures.ThrowingSessionTrace
 import io.github.seijikohara.femto.testfixtures.addFakeSession
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedKeeper
@@ -109,6 +110,18 @@ class MusicSessionRepositoryTest {
                 grantNotificationListenerAccess(application)
 
                 assertEquals(PLAYING_PACKAGE, playingPackage(awaitItem()))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    @Config(shadows = [SessionJoiningAtRegistrationManager::class])
+    fun `a session that joins while the card starts listening reaches the card`() =
+        runTest {
+            // The listener is never told of the session, and nothing else changes later, so only a session read made
+            // after the registration can bring it to the card's first state.
+            repository().stateFlow().test {
+                assertEquals(FAKE_MUSIC_PACKAGE, playingPackage(awaitItem()))
                 cancelAndIgnoreRemainingEvents()
             }
         }

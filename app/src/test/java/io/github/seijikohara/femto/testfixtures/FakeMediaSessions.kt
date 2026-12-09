@@ -11,6 +11,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Binder
 import android.provider.Settings
+import androidx.core.content.getSystemService
 import io.github.seijikohara.femto.data.music.ENABLED_NOTIFICATION_LISTENERS
 import io.github.seijikohara.femto.data.music.hasNotificationListenerAccess
 import io.github.seijikohara.femto.data.music.musicListenerComponent
@@ -78,6 +79,26 @@ internal class ListenerGatedMediaSessionManager : ShadowMediaSessionManager() {
         if (!hasNotificationListenerAccess(RuntimeEnvironment.getApplication())) {
             throw SecurityException("Missing permission to control media.")
         }
+    }
+}
+
+/**
+ * A session manager where a session of [FAKE_MUSIC_PACKAGE] joins, already playing, just before the listener
+ * registration takes effect: the moment a session started by another process can fall into while a session watch sets
+ * itself up. The listener is not told about that session, so only a session read made after the registration sees it.
+ * Install it with `@Config(shadows = [SessionJoiningAtRegistrationManager::class])`.
+ */
+@Implements(MediaSessionManager::class)
+internal class SessionJoiningAtRegistrationManager : ShadowMediaSessionManager() {
+    @Implementation
+    override fun addOnActiveSessionsChangedListener(
+        listener: MediaSessionManager.OnActiveSessionsChangedListener,
+        notificationListener: ComponentName?,
+    ) {
+        val application = RuntimeEnvironment.getApplication()
+        checkNotNull(application.getSystemService<MediaSessionManager>())
+            .addFakeSession(application, FAKE_MUSIC_PACKAGE, PlaybackState.STATE_PLAYING)
+        super.addOnActiveSessionsChangedListener(listener, notificationListener)
     }
 }
 
