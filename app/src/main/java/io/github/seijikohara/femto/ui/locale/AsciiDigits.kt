@@ -31,10 +31,12 @@ internal fun Locale.withAsciiDigits(): Locale =
 
 /**
  * Return this text with every decimal digit in ASCII and the Arabic decimal and grouping separators (U+066B, U+066C) as
- * the dot and comma the Latin-digit data gives Arabic, for the text of a platform formatter that takes no locale and so
- * cannot be given [withAsciiDigits]: Android 13's `Formatter` writes its number with `String.format` in the default
- * locale, and `DateUtils` formats in the default locale. Everything else, the words and the order, stays the
- * platform's.
+ * the dot and comma the Latin-digit data gives Arabic, for the text of a platform formatter whose number no locale
+ * the app passes can reach, so [withAsciiDigits] cannot be given to it. On Android 13, `Formatter.formatShortFileSize`
+ * takes the unit, the "value unit" pattern and the bidi wrap from the context's locale, but writes the number in
+ * `formatBytes` with `String.format(roundFormat, result)`, which formats in the default format locale; and
+ * `DateUtils.formatDateTime` reads the context only for the 12/24-hour setting and formats through
+ * `DateIntervalFormat` in `ULocale.getDefault()`. Everything else, the words and the order, stays the platform's.
  */
 internal fun String.toAsciiDigits(): String =
     map { char ->
