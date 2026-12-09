@@ -31,8 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ExternalLink
-import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -53,6 +51,7 @@ import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.attributionCredit
@@ -98,7 +97,7 @@ internal fun WeatherPanel(
     onClose = onClose,
     actions = {
         PanelIconButton(
-            icon = Lucide.ExternalLink,
+            icon = MirroredIcons.OpenExternal,
             description = stringResource(R.string.weather_open_app),
             onClick = onOpenExternal,
         )

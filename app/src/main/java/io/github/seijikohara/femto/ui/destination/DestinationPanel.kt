@@ -15,8 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.composables.icons.lucide.ExternalLink
-import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -33,6 +31,7 @@ import io.github.seijikohara.femto.ui.destination.components.RouteStatus
 import io.github.seijikohara.femto.ui.destination.components.SavedPlaces
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
 
@@ -93,7 +92,7 @@ internal fun DestinationPanel(
     onClose = onClose,
     actions = {
         PanelIconButton(
-            icon = Lucide.ExternalLink,
+            icon = MirroredIcons.OpenExternal,
             description = stringResource(R.string.destination_open_maps),
             onClick = onOpenMaps,
         )

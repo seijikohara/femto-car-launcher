@@ -9,6 +9,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.Lucide
 
 /**
  * App-wide icon with a lighter stroke. The Lucide set bakes a fixed 2.0 stroke
@@ -30,14 +34,43 @@ internal fun FemtoIcon(
     Icon(imageVector = thinned, contentDescription = contentDescription, modifier = modifier, tint = tint)
 }
 
+/**
+ * The icons whose arrow points along the reading order, auto-mirrored ([autoMirrored]) so they point the other way in
+ * a right-to-left layout. An arrow that points at a physical direction (a turn, the compass, the map controls) or at
+ * time (the media transport's skip arrows) is drawn as it is and has no place here.
+ */
+internal object MirroredIcons {
+    /** Back: the arrow that leaves a screen or a search. */
+    val Back: ImageVector = Lucide.ArrowLeft.autoMirrored()
+
+    /** Forward: the chevron on a row that opens a screen deeper in. */
+    val Forward: ImageVector = Lucide.ChevronRight.autoMirrored()
+
+    /** Open elsewhere: the arrow out of a box on an action that opens another app or page. */
+    val OpenExternal: ImageVector = Lucide.ExternalLink.autoMirrored()
+}
+
+/**
+ * Return this icon marked auto-mirrored, which [Icon] draws flipped in a right-to-left layout: the Material
+ * `Icons.AutoMirrored` treatment for the Lucide set, which ships no mirrored variants.
+ */
+internal fun ImageVector.autoMirrored(): ImageVector = rebuilt(strokeWidth = null, autoMirror = true)
+
 // Lucide ships at a 2.0 stroke; 1.5 reads lighter while staying legible on a dim
 // head unit. One knob for the whole app's icon weight.
 private const val FEMTO_ICON_STROKE = 1.5f
 
 // Rebuild [this] with [width] as the stroke width on every stroked path, leaving
-// filled paths (no stroke) untouched. ImageVector is immutable, so the node tree
-// is copied through a fresh Builder.
+// filled paths (no stroke) untouched.
 private fun ImageVector.withStrokeWidth(width: Float): ImageVector =
+    rebuilt(strokeWidth = width, autoMirror = autoMirror)
+
+// Copy [this] with [autoMirror], and with [strokeWidth] on every stroked path unless it is null. ImageVector is
+// immutable, so the node tree is copied through a fresh Builder.
+private fun ImageVector.rebuilt(
+    strokeWidth: Float?,
+    autoMirror: Boolean,
+): ImageVector =
     ImageVector
         .Builder(
             name = name,
@@ -48,12 +81,12 @@ private fun ImageVector.withStrokeWidth(width: Float): ImageVector =
             tintColor = tintColor,
             tintBlendMode = tintBlendMode,
             autoMirror = autoMirror,
-        ).addThinnedNodes(root, width)
+        ).addThinnedNodes(root, strokeWidth)
         .build()
 
 private fun ImageVector.Builder.addThinnedNodes(
     group: VectorGroup,
-    width: Float,
+    width: Float?,
 ): ImageVector.Builder {
     group.forEach { node ->
         when (node) {
@@ -67,7 +100,7 @@ private fun ImageVector.Builder.addThinnedNodes(
                     stroke = node.stroke,
                     strokeAlpha = node.strokeAlpha,
                     // Only restroke outline icons; a filled path carries no stroke.
-                    strokeLineWidth = if (node.stroke != null) width else node.strokeLineWidth,
+                    strokeLineWidth = width?.takeIf { node.stroke != null } ?: node.strokeLineWidth,
                     strokeLineCap = node.strokeLineCap,
                     strokeLineJoin = node.strokeLineJoin,
                     strokeLineMiter = node.strokeLineMiter,

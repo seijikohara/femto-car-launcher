@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Repeat
@@ -50,6 +49,7 @@ import io.github.seijikohara.femto.ui.common.PanelTopBar
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
@@ -122,7 +122,7 @@ internal fun NowPlayingPanel(
                     titleLeading = { SourceIcon(nowPlaying.sourceIcon) },
                 ) {
                     PanelIconButton(
-                        icon = Lucide.ExternalLink,
+                        icon = MirroredIcons.OpenExternal,
                         description = nowPlaying.openSourceLabel(),
                         onClick = { onLaunchSource(nowPlaying.packageName) },
                     )

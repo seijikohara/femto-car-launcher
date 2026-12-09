@@ -60,8 +60,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.RotateCcw
 import io.github.seijikohara.femto.R
@@ -75,6 +73,7 @@ import io.github.seijikohara.femto.ui.common.TrailingIcon
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FitText
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.Motion
 import kotlin.math.roundToInt
 
@@ -640,7 +639,7 @@ internal fun ActionRow(
     modifier: Modifier = Modifier,
     summary: String? = null,
     summaryLiveRegion: Boolean = false,
-    icon: ImageVector = Lucide.ExternalLink,
+    icon: ImageVector = MirroredIcons.OpenExternal,
 ) = SettingsListItem(
     title = title,
     shapes = shapes,
@@ -668,7 +667,7 @@ internal fun DrillInRow(
     shapes = shapes,
     modifier = modifier,
     summary = summary,
-    icon = Lucide.ChevronRight,
+    icon = MirroredIcons.Forward,
 )
 
 // A destructive row: resetting or deleting one group of data (the dock, the

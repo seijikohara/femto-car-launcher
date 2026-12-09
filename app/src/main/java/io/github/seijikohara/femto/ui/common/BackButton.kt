@@ -16,11 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ArrowLeft
-import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 
 /**
  * Render the shared screen-header back arrow: a [FemtoDimens.MinTouchTarget]
@@ -40,7 +39,7 @@ internal fun BackButton(
     modifier = modifier.size(FemtoDimens.MinTouchTarget),
 ) {
     FemtoIcon(
-        imageVector = Lucide.ArrowLeft,
+        imageVector = MirroredIcons.Back,
         contentDescription = description,
         tint = tint,
         modifier = Modifier.size(FemtoDimens.ControlIconSize),

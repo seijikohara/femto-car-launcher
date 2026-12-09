@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.Route
@@ -44,6 +43,7 @@ import io.github.seijikohara.femto.ui.destination.StatusMessage
 import io.github.seijikohara.femto.ui.destination.statusMessageOrNull
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.drawerBody
 
 // The query field with its mic, the motion or voice line, Open in maps app
@@ -190,7 +190,7 @@ internal fun HandOffButton(
     enabled = enabled,
     modifier = modifier.fillMaxWidth().heightIn(min = FemtoDimens.MinTouchTarget),
 ) {
-    ButtonLabel(icon = Lucide.ExternalLink, text = stringResource(R.string.destination_navigate))
+    ButtonLabel(icon = MirroredIcons.OpenExternal, text = stringResource(R.string.destination_navigate))
 }
 
 // Show route under Open in maps app. The picked point's is always enabled: a point needs no text to route to.

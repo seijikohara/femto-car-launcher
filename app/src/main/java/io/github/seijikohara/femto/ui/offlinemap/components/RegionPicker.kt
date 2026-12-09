@@ -22,8 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.common.ScreenHeader
@@ -38,6 +36,7 @@ import io.github.seijikohara.femto.ui.offlinemap.RegionRow
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 
 private const val SUGGESTION_HEADER_KEY = "__suggestion_header__"
 
@@ -143,7 +142,7 @@ private fun PickerRow(
             }
 
             row.hasChildren && !row.saved -> {
-                TrailingIcon(Lucide.ChevronRight, modifier = Modifier.testTag(REGION_PICKER_CHEVRON_TAG))
+                TrailingIcon(MirroredIcons.Forward, modifier = Modifier.testTag(REGION_PICKER_CHEVRON_TAG))
             }
         }
     }
