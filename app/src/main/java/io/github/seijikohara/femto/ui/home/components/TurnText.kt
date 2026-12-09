@@ -86,8 +86,8 @@ private fun spokenUnitRes(
 
 /**
  * Return [value] with [decimals] decimals as the turn card writes every number: in ASCII digits whatever the locale,
- * since the card's sentence is English and its numbers read as one, with the separator [locale] uses beside those
- * digits.
+ * so the distance, the ring's exit label and the exit number in the line of text show one set of digits in every
+ * language, with the separator [locale] uses beside those digits.
  */
 internal fun cardNumber(
     value: Double,
@@ -108,8 +108,9 @@ internal fun cardNumber(
         .format(value)
 
 /**
- * Return the turn card's line of text for [maneuver]: "Turn left", "Take exit 2", "Destination". The exit number is a
- * plain integer; an ordinal would take its words from the device's language, not this sentence's.
+ * Return the turn card's line of text for [maneuver] in the device's language: "Turn left", "Take exit 2",
+ * "Destination" in English. The exit number is the plain integer the ring's label shows ([exitNumberText]), not an
+ * ordinal.
  */
 @Composable
 internal fun turnText(maneuver: TurnManeuver): String =
