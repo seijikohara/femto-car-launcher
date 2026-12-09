@@ -7,7 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
-import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
+import io.github.seijikohara.femto.testfixtures.climbingSCurveTrip
+import io.github.seijikohara.femto.testfixtures.selectedTripUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -55,21 +56,8 @@ class TripPanelAltitudeUnitTest {
         rule.setContent {
             FemtoTheme {
                 val palette = rememberTripScenePalette()
-                val geometry = requireNotNull(TripGeometry.from(climbingTrip()))
                 TripPanel(
-                    uiState =
-                        TripVizUiState(
-                            loading = false,
-                            trips = emptyList(),
-                            selectedTripId = TRIP_ID,
-                            selection =
-                                TripSelection(
-                                    tripId = TRIP_ID,
-                                    wireframe = TripWireframe.build(geometry, palette),
-                                    stats = geometry.stats,
-                                    geometry = geometry,
-                                ),
-                        ),
+                    uiState = selectedTripUiState(climbingSCurveTrip(tripId = TRIP_ID), palette, TRIP_ID),
                     onAction = {},
                     onClose = {},
                     palette = palette,
@@ -82,21 +70,8 @@ class TripPanelAltitudeUnitTest {
         rule.mainClock.advanceTimeBy(FRAME_MS)
     }
 
-    private fun climbingTrip() =
-        (0 until POINTS).map { i ->
-            fakeTrackPoint(
-                tripId = TRIP_ID,
-                timeMs = i * 10_000L,
-                latitude = 35.6580 + i * 0.0004,
-                longitude = 139.7016 + i * 0.0004,
-                speedMps = 10f,
-                altitudeM = 20.0 + i * 2.5,
-            )
-        }
-
     private companion object {
         const val TRIP_ID = 2L
-        const val POINTS = 60
         const val FRAME_MS = 100L
     }
 }

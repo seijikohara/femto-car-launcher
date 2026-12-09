@@ -9,6 +9,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.data.location.TrackPointEntity
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
+import io.github.seijikohara.femto.testfixtures.climbingSCurveTrip
 import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
 import io.github.seijikohara.femto.testfixtures.goldenPath
 import io.github.seijikohara.femto.ui.home.components.TripFlyoverFallback
@@ -58,7 +59,7 @@ class TripFlyoverScreenshotTest {
     private fun capture(
         name: String,
         darkTheme: Boolean,
-        trip: List<TrackPointEntity> = sCurveTrip(),
+        trip: List<TrackPointEntity> = climbingSCurveTrip(),
     ) {
         captureRoboImage(filePath = goldenPath(name), roborazziOptions = ScreenshotCompareOptions) {
             FemtoTheme(darkTheme = darkTheme) {
@@ -91,20 +92,6 @@ class TripFlyoverScreenshotTest {
                 latitude = 35.6580 + i * 0.0004,
                 speedMps = 6f + 10f * (0.5f + 0.5f * sin(i * 0.4f)),
                 altitudeM = null,
-            )
-        }
-
-    // The preview's climbing S-curve: exercises the speed gradient across its
-    // range, the elevation curtain, and the grid in one deterministic frame.
-    private fun sCurveTrip() =
-        (0 until 60).map { i ->
-            fakeTrackPoint(
-                tripId = 0L,
-                timeMs = i * 1_000L,
-                latitude = 35.6580 + i * 0.0004,
-                longitude = 139.7016 + 0.0008 * sin(i * 0.25),
-                speedMps = 6f + 10f * (0.5f + 0.5f * sin(i * 0.4f)),
-                altitudeM = 20.0 + i * 2.5,
             )
         }
 }
