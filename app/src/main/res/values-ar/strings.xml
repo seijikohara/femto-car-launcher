@@ -52,7 +52,7 @@
     <string name="trip_viz_duration_hm">%1$dس %2$dد</string>
     <string name="trip_viz_duration_ms">%1$dد %2$dث</string>
     <string name="trip_viz_duration_s">%1$dث</string>
-    <string name="speed_altitude">ارتفاع %1$d</string>
+    <string name="speed_altitude">ارتفاع %1$s</string>
     <string name="speed_metric_distance">المسافة</string>
     <string name="speed_metric_avg">متوسط</string>
     <string name="speed_route_arrival">وصول %1$s</string>
@@ -85,13 +85,13 @@
     <string name="turn_card_voice_off">التوجيهات الصوتية متوقفة</string>
     <string name="turn_card_description_then">%1$s بعد %2$s %3$s. ثم: %4$s.</string>
     <string name="weather_curve_now">الآن</string>
-    <string name="weather_high_low">أعلى %1$d° · أدنى %2$d°</string>
+    <string name="weather_high_low">أعلى %1$s · أدنى %2$s</string>
     <string name="weather_nowcast_rain_now">تمطر الآن</string>
     <string name="weather_nowcast_rain_at">مطر نحو %1$s</string>
     <string name="weather_nowcast_snow_now">تثلج الآن</string>
     <string name="weather_nowcast_snow_at">ثلج نحو %1$s</string>
     <string name="weather_nowcast_probability">%1$s · %2$d٪</string>
-    <string name="weather_curve_summary">درجة الحرارة خلال 24 ساعة بين %1$d° و%2$d°</string>
+    <string name="weather_curve_summary">درجة الحرارة خلال 24 ساعة بين %1$s و%2$s</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">الشمس</string>
     <string name="calendar_title">التقويم</string>

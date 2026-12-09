@@ -49,7 +49,7 @@
     <string name="trip_viz_duration_hm">%1$d h %2$d min</string>
     <string name="trip_viz_duration_ms">%1$d min %2$d s</string>
     <string name="trip_viz_duration_s">%1$d s</string>
-    <string name="speed_altitude">ALT. %1$d</string>
+    <string name="speed_altitude">ALT. %1$s</string>
     <string name="speed_metric_distance">DISTANCIA</string>
     <string name="speed_metric_avg">MEDIA</string>
     <string name="speed_route_arrival">Llegada %1$s</string>
@@ -82,13 +82,13 @@
     <string name="turn_card_voice_off">Indicaciones por voz desactivadas</string>
     <string name="turn_card_description_then">%1$s en %2$s %3$s. Luego: %4$s.</string>
     <string name="weather_curve_now">Ahora</string>
-    <string name="weather_high_low">Máx. %1$d° · Mín. %2$d°</string>
+    <string name="weather_high_low">Máx. %1$s · Mín. %2$s</string>
     <string name="weather_nowcast_rain_now">Llueve ahora</string>
     <string name="weather_nowcast_rain_at">Lluvia hacia las %1$s</string>
     <string name="weather_nowcast_snow_now">Nieva ahora</string>
     <string name="weather_nowcast_snow_at">Nieve hacia las %1$s</string>
     <string name="weather_nowcast_probability">%1$s · %2$d %%</string>
-    <string name="weather_curve_summary">Temperatura de 24 horas entre %1$d° y %2$d°</string>
+    <string name="weather_curve_summary">Temperatura de 24 horas entre %1$s y %2$s</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">SOL</string>
     <string name="calendar_title">Calendario</string>

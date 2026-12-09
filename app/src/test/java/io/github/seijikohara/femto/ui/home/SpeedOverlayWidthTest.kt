@@ -15,11 +15,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.width
+import io.github.seijikohara.femto.data.geocoding.ShortAddress
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.fakeAddress
 import io.github.seijikohara.femto.testfixtures.fakeTripState
 import io.github.seijikohara.femto.ui.home.components.SpeedOverlay
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -115,14 +117,14 @@ class SpeedOverlayWidthTest {
     fun `address length does not change the overlay width`() {
         setOverlay(stressFontSettings = false)
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText(SHORT_ADDRESS.displayString()).assertExists()
+        composeTestRule.onNodeWithText(SHORT_ADDRESS.shown()).assertExists()
         val shortAddressWidth = overlayWidth()
 
         address = LONG_ADDRESS
         Snapshot.sendApplyNotifications()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(LONG_ADDRESS.displayString()).assertExists()
+        composeTestRule.onNodeWithText(LONG_ADDRESS.shown()).assertExists()
         assertEquals(shortAddressWidth.value, overlayWidth().value, WIDTH_TOLERANCE_DP)
     }
 
@@ -154,4 +156,7 @@ class SpeedOverlayWidthTest {
                 line = "1-2-3 Some Extraordinarily Long Avenue Name, A Very Long District Name, Prefecture Name",
             )
     }
+
+    // The address as the overlay draws it, each name isolated for a right-to-left layout.
+    private fun ShortAddress.shown(): String = displayString(String::bidiIsolated)
 }

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.seijikohara.femto.data.calendar.DayCell
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.eyebrow
@@ -89,7 +90,7 @@ internal fun EventTitleRow(
     Text(
         text = title,
         modifier = Modifier.weight(1f),
-        style = style,
+        style = style.contentDirection(),
         color = textColor,
         maxLines = maxLines,
         overflow = overflow,

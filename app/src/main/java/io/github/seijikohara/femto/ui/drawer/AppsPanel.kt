@@ -45,7 +45,6 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.LayoutGrid
-import com.composables.icons.lucide.LayoutList
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import dev.chrisbanes.haze.HazeState
@@ -62,6 +61,7 @@ import io.github.seijikohara.femto.ui.drawer.components.AppItemActions
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.drawerBody
 import io.github.seijikohara.femto.ui.theme.eyebrow
@@ -322,7 +322,7 @@ private fun DisplayOptionsButton(
                 modifier = Modifier.sizeIn(minHeight = FemtoDimens.MinTouchTarget),
                 leadingIcon = {
                     FemtoIcon(
-                        imageVector = if (layout == DrawerLayout.GRID) Lucide.LayoutList else Lucide.LayoutGrid,
+                        imageVector = if (layout == DrawerLayout.GRID) MirroredIcons.ListLayout else Lucide.LayoutGrid,
                         contentDescription = null,
                     )
                 },

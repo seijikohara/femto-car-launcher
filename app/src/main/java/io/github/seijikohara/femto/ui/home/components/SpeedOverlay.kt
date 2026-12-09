@@ -60,6 +60,10 @@ import io.github.seijikohara.femto.ui.home.ActiveRouteState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.altitudeLabel
 import io.github.seijikohara.femto.ui.locale.altitudeValue
+import io.github.seijikohara.femto.ui.locale.asReading
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.formatTripDistance
 import io.github.seijikohara.femto.ui.locale.label
@@ -173,7 +177,7 @@ internal fun SpeedOverlay(
             ?: NO_SPEED_PLACEHOLDER
     val distance = speedUnit.tripDistanceFromMeters(tripState.distanceMeters)
     val avgSpeed = speedUnit.speedValue(tripState.avgSpeedMs.toFloat())
-    val shortAddress = address?.displayString().orEmpty()
+    val shortAddress = address?.displayString(String::bidiIsolated).orEmpty()
     // Altitude in the speed unit's length unit (metres or feet) from the fix when the chip reports it; null hides the
     // altitude readout rather than showing a misleading 0. hasAltitude() only says the HAL filled the field, not that
     // it filled it with a number, and Double.roundToInt() throws on NaN rather than saturating.
@@ -502,7 +506,8 @@ private fun AddressRow(
     ) { address ->
         Text(
             text = address,
-            style = rowCaptionStyle(tabularFigures = false),
+            // The geocoder's line, in whatever scripts the place's names are written in.
+            style = rowCaptionStyle(tabularFigures = false).contentDirection(),
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = RowToneAlpha),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -519,7 +524,7 @@ private fun AddressRow(
         // matching the shared dashboard value/unit treatment.
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = stringResource(R.string.speed_altitude, reading),
+                text = asciiStringResource(R.string.speed_altitude, reading.asReading()),
                 style = MaterialTheme.typography.eyebrow(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
                 maxLines = 1,

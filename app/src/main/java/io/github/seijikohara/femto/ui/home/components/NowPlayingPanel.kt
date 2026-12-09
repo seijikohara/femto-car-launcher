@@ -29,8 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ExternalLink
-import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Repeat
 import com.composables.icons.lucide.Repeat1
@@ -47,9 +45,11 @@ import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.PanelIconToggleButton
 import io.github.seijikohara.femto.ui.common.PanelTopBar
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
@@ -122,7 +122,7 @@ internal fun NowPlayingPanel(
                     titleLeading = { SourceIcon(nowPlaying.sourceIcon) },
                 ) {
                     PanelIconButton(
-                        icon = Lucide.ExternalLink,
+                        icon = MirroredIcons.OpenExternal,
                         description = nowPlaying.openSourceLabel(),
                         onClick = { onLaunchSource(nowPlaying.packageName) },
                     )
@@ -389,7 +389,7 @@ private fun PlayingNextList(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 FemtoIcon(
-                    imageVector = Lucide.ListMusic,
+                    imageVector = MirroredIcons.Queue,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(FemtoDimens.InlineIconSize),
@@ -397,7 +397,7 @@ private fun PlayingNextList(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = entry.title,
-                        style = MaterialTheme.typography.cardCta(),
+                        style = MaterialTheme.typography.cardCta().contentDirection(),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -405,7 +405,7 @@ private fun PlayingNextList(
                     entry.subtitle?.takeUnless { it.isBlank() }?.let { subtitle ->
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.cardMeta(),
+                            style = MaterialTheme.typography.cardMeta().contentDirection(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -439,7 +439,7 @@ private fun ExpandedMeta(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ScrollingText(
             text = title,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineLarge.contentDirection(),
             color = MaterialTheme.colorScheme.onSurface,
             scrolling = stationary,
             // At rest, portrait's narrow headline column needs a second line
@@ -474,7 +474,7 @@ private fun PanelMetaLine(
     modifier: Modifier = Modifier,
 ) = ScrollingText(
     text = text,
-    style = MaterialTheme.typography.titleLarge,
+    style = MaterialTheme.typography.titleLarge.contentDirection(),
     color = color,
     scrolling = scrolling,
     modifier = modifier.fillMaxWidth(),

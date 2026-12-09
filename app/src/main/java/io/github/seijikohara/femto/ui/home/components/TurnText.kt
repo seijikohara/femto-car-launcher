@@ -8,12 +8,12 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.ui.home.TurnManeuver
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.asciiDigitSymbols
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.shortDistanceFromMeters
 import io.github.seijikohara.femto.ui.locale.shortDistanceLabel
 import java.math.RoundingMode
 import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -85,26 +85,16 @@ private fun spokenUnitRes(
     }
 
 /**
- * Return [value] with [decimals] decimals as the turn card writes every number: in ASCII digits whatever the locale,
- * so the distance, the ring's exit label and the exit number in the line of text show one set of digits in every
- * language, with the separator [locale] uses beside those digits.
+ * Return [value] with [decimals] decimals as the turn card writes every number: in ASCII digits whatever the locale
+ * ([asciiDigitSymbols]), as every number the app draws is, with the separator [locale] uses beside those digits.
  */
 internal fun cardNumber(
     value: Double,
     decimals: Int,
     locale: Locale = Locale.getDefault(),
 ): String =
-    DecimalFormat(
-        if (decimals > 0) "0." + "0".repeat(decimals) else "0",
-        DecimalFormatSymbols
-            .getInstance(
-                Locale
-                    .Builder()
-                    .setLocale(locale)
-                    .setUnicodeLocaleKeyword("nu", "latn")
-                    .build(),
-            ).apply { zeroDigit = '0' },
-    ).apply { roundingMode = RoundingMode.HALF_UP }
+    DecimalFormat(if (decimals > 0) "0." + "0".repeat(decimals) else "0", asciiDigitSymbols(locale))
+        .apply { roundingMode = RoundingMode.HALF_UP }
         .format(value)
 
 /**

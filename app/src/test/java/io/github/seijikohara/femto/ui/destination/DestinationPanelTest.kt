@@ -38,6 +38,7 @@ import io.github.seijikohara.femto.testfixtures.TokyoStation
 import io.github.seijikohara.femto.testfixtures.destinationState
 import io.github.seijikohara.femto.testfixtures.fakeSavedPlace
 import io.github.seijikohara.femto.testfixtures.stringRes
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -119,7 +120,7 @@ class DestinationPanelTest {
 
         val onClick = rule.onNodeWithText("Office").fetchSemanticsNode().config[SemanticsActions.OnClick]
 
-        assertEquals("Open Office in maps app", onClick.label)
+        assertEquals("Open ${place("Office")} in maps app", onClick.label)
     }
 
     // A tap on a chip types nothing, so it works while moving, as a saved place does. Each chip asks for the other
@@ -215,7 +216,7 @@ class DestinationPanelTest {
     @Test
     fun stopped_a_saved_place_offers_delete() {
         setPanel(stationary = true)
-        rule.onNodeWithContentDescription("Delete Office").performClick()
+        rule.onNodeWithContentDescription("Delete ${place("Office")}").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.DeletePlace(office.id)), actions)
         rule.waitForIdle()
     }
@@ -223,13 +224,13 @@ class DestinationPanelTest {
     @Test
     fun moving_a_saved_place_offers_no_delete() {
         setPanel(stationary = false)
-        rule.onNodeWithContentDescription("Delete Office").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Delete ${place("Office")}").assertDoesNotExist()
     }
 
     @Test
     fun stopped_a_saved_place_offers_rename() {
         setPanel(stationary = true)
-        rule.onNodeWithContentDescription("Rename Office").performClick()
+        rule.onNodeWithContentDescription("Rename ${place("Office")}").performClick()
         assertEquals(listOf<DestinationAction>(DestinationAction.StartRename(office.id)), actions)
         rule.waitForIdle()
     }
@@ -237,7 +238,7 @@ class DestinationPanelTest {
     @Test
     fun moving_a_saved_place_offers_no_rename() {
         setPanel(stationary = false)
-        rule.onNodeWithContentDescription("Rename Office").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Rename ${place("Office")}").assertDoesNotExist()
     }
 
     // The title is the name; the line under it is what the place was saved as, and the buttons use the name too.
@@ -247,11 +248,11 @@ class DestinationPanelTest {
 
         rule.onNodeWithText("Work").assertIsDisplayed()
         rule.onNodeWithText("1st & Pike, Seattle").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Rename Work").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Delete Work").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Show route to Work").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Rename ${place("Work")}").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Delete ${place("Work")}").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Show route to ${place("Work")}").assertIsDisplayed()
         assertEquals(
-            "Open Work in maps app",
+            "Open ${place("Work")} in maps app",
             rule
                 .onNodeWithText("Work")
                 .fetchSemanticsNode()
@@ -279,9 +280,9 @@ class DestinationPanelTest {
         rule.onNodeWithContentDescription("Save name").assertIsDisplayed()
         rule.onNodeWithContentDescription("Cancel renaming").assertIsDisplayed()
         // The row is the field: no hand-off, rename or delete for that place, while the other row is unchanged.
-        rule.onNodeWithContentDescription("Rename Office").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Delete Office").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Rename Home").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Rename ${place("Office")}").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Delete ${place("Office")}").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Rename ${place("Home")}").assertIsDisplayed()
     }
 
     // No floating label (M3 would draw it in bodySmall); the placeholder carries what the place was saved as.
@@ -393,7 +394,8 @@ class DestinationPanelTest {
         setPanel(stationary = true, routeAvailable = true)
 
         val row = boundsOfText("Office")
-        listOf("Show route to Office", "Rename Office", "Delete Office").forEach { description ->
+        val office = place("Office")
+        listOf("Show route to $office", "Rename $office", "Delete $office").forEach { description ->
             val button = boundsOfDescription(description)
             assertTrue(button.top < row.bottom, "$description sits under the row: $button vs $row")
             assertTrue(button.left >= row.right - 1f, "$description overlaps the text: $button vs $row")
@@ -407,9 +409,9 @@ class DestinationPanelTest {
         setPanel(stationary = true, routeAvailable = true)
 
         val row = boundsOfText("Office")
-        val route = boundsOfDescription("Show route to Office")
-        val rename = boundsOfDescription("Rename Office")
-        val delete = boundsOfDescription("Delete Office")
+        val route = boundsOfDescription("Show route to ${place("Office")}")
+        val rename = boundsOfDescription("Rename ${place("Office")}")
+        val delete = boundsOfDescription("Delete ${place("Office")}")
         listOf(route, rename, delete).forEach { assertTrue(it.top >= row.bottom - 1f, "$it is not under $row") }
         assertTrue(route.right <= rename.left + 1f && rename.right <= delete.left + 1f, "order: $route $rename $delete")
         assertEquals(row.right, delete.right, 1f)
@@ -636,7 +638,7 @@ class DestinationPanelTest {
     fun without_routing_no_route_action_shows() {
         setPanel(stationary = true, query = "Imabari")
         rule.onNodeWithText("Show route").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Show route to Home").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Show route to ${place("Home")}").assertDoesNotExist()
     }
 
     @Test
@@ -653,7 +655,7 @@ class DestinationPanelTest {
     @Test
     fun moving_a_saved_place_still_routes() {
         setPanel(stationary = false, routeAvailable = true)
-        rule.onNodeWithContentDescription("Show route to Home").performClick()
+        rule.onNodeWithContentDescription("Show route to ${place("Home")}").performClick()
         assertEquals(DestinationAction.RouteTo(home.target, origin = FIX), actions.last())
         rule.waitForIdle()
     }
@@ -662,8 +664,8 @@ class DestinationPanelTest {
     fun without_a_geocoder_only_a_saved_point_offers_a_route() {
         setPanel(stationary = true, query = "Imabari", routeAvailable = true, geocoderAvailable = false)
         rule.onNodeWithText("Show route").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Show route to Office").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Show route to Home").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Show route to ${place("Office")}").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Show route to ${place("Home")}").assertIsDisplayed()
     }
 
     @Test
@@ -905,6 +907,9 @@ class DestinationPanelTest {
             visible = visible,
             onAction = { actions += it },
         )
+
+    // A place's title as the row's labels name it: isolated, so a right-to-left layout keeps it whole.
+    private fun place(title: String): String = title.bidiIsolated()
 }
 
 // The fix the panel holds; its age is the ViewModel's to judge, so any time serves.

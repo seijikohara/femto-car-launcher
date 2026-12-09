@@ -18,6 +18,7 @@ import io.github.seijikohara.femto.testfixtures.performClickAndSettle
 import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.home.components.MUSIC_ART_TAG
 import io.github.seijikohara.femto.ui.home.components.MusicCard
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -175,5 +176,7 @@ class MusicCardLastPlayedClickTest {
         }
     }
 
-    private fun resumeLabel(): String = stringRes(R.string.music_resume, fakeLastPlayedState().track.title)
+    // The title sits isolated in the label, as the card sets it.
+    private fun resumeLabel(): String =
+        stringRes(R.string.music_resume, fakeLastPlayedState().track.title.bidiIsolated())
 }

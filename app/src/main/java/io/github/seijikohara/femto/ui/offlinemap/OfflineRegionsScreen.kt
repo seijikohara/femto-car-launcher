@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Trash2
@@ -37,6 +36,7 @@ import io.github.seijikohara.femto.ui.offlinemap.components.RegionPicker
 import io.github.seijikohara.femto.ui.offlinemap.components.limitLabel
 import io.github.seijikohara.femto.ui.offlinemap.components.storageLimitLabel
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 
 /**
@@ -90,7 +90,7 @@ private fun RegionList(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TrailingIcon(Lucide.ChevronRight)
+        TrailingIcon(MirroredIcons.Forward)
     }
     uiState.download?.let { RegionDownloadRow(download = it, onAction = onAction) }
     uiState.saved.forEach { region ->

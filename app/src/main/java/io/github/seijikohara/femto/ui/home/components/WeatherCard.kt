@@ -41,6 +41,7 @@ import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassSurface
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.locale.degreesLabel
 import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.locale.label
@@ -240,7 +241,7 @@ private fun Head(
     temperatureUnit: TemperatureUnit,
     asOfLabel: String?,
 ) {
-    val tempLabel = "${temperatureUnit.displayDegrees(snapshot.tempC)}"
+    val tempLabel = temperatureUnit.displayDegrees(snapshot.tempC).asReading()
     val glyphs = weatherGlyphs()
     val tempStyle = MaterialTheme.typography.dashboardHeroNumber()
     Column(modifier = Modifier.fillMaxWidth()) {

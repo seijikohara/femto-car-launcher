@@ -47,7 +47,7 @@
     <string name="trip_viz_duration_hm">%1$d時%2$d分</string>
     <string name="trip_viz_duration_ms">%1$d分%2$d秒</string>
     <string name="trip_viz_duration_s">%1$d秒</string>
-    <string name="speed_altitude">海拔 %1$d</string>
+    <string name="speed_altitude">海拔 %1$s</string>
     <string name="speed_metric_distance">距離</string>
     <string name="speed_metric_avg">均速</string>
     <string name="speed_route_arrival">抵達 %1$s</string>
@@ -80,13 +80,13 @@
     <string name="turn_card_voice_off">語音提示已關閉</string>
     <string name="turn_card_description_then">%2$s %3$s後%1$s。然後：%4$s。</string>
     <string name="weather_curve_now">現在</string>
-    <string name="weather_high_low">高 %1$d° · 低 %2$d°</string>
+    <string name="weather_high_low">高 %1$s · 低 %2$s</string>
     <string name="weather_nowcast_rain_now">正在下雨</string>
     <string name="weather_nowcast_rain_at">約 %1$s 有雨</string>
     <string name="weather_nowcast_snow_now">正在下雪</string>
     <string name="weather_nowcast_snow_at">約 %1$s 有雪</string>
     <string name="weather_nowcast_probability">%1$s · %2$d%%</string>
-    <string name="weather_curve_summary">24 小時氣溫介於 %1$d° 和 %2$d° 之間</string>
+    <string name="weather_curve_summary">24 小時氣溫介於 %1$s 和 %2$s 之間</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">日照</string>
     <string name="calendar_title">日曆</string>

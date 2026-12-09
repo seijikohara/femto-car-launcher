@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +65,9 @@ import io.github.seijikohara.femto.ui.common.dateTimeText
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.altitudeLabel
 import io.github.seijikohara.femto.ui.locale.altitudeValue
+import io.github.seijikohara.femto.ui.locale.asReading
+import io.github.seijikohara.femto.ui.locale.asciiPluralStringResource
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.locale.odometerText
@@ -347,7 +349,7 @@ private fun TripChip(
                         if (trip.isCurrent) {
                             stringResource(R.string.trip_viz_current)
                         } else {
-                            pluralStringResource(R.plurals.trip_viz_point_count, trip.pointCount, trip.pointCount)
+                            asciiPluralStringResource(R.plurals.trip_viz_point_count, trip.pointCount, trip.pointCount)
                         },
                     style = MaterialTheme.typography.glanceCaption(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -402,10 +404,10 @@ private fun TripStatsRow(
         StatCell(
             label = stringResource(R.string.trip_viz_altitude),
             value =
-                stringResource(
+                asciiStringResource(
                     R.string.trip_viz_altitude_range,
-                    speedUnit.altitudeValue(stats.minAltitudeM),
-                    speedUnit.altitudeValue(stats.maxAltitudeM),
+                    speedUnit.altitudeValue(stats.minAltitudeM).asReading(),
+                    speedUnit.altitudeValue(stats.maxAltitudeM).asReading(),
                 ),
             unit = speedUnit.altitudeLabel(),
         )
@@ -434,9 +436,9 @@ internal fun tripDurationOf(millis: Long): TripDuration {
 private fun formatDuration(millis: Long): String {
     val (hours, minutes, seconds) = tripDurationOf(millis)
     return when {
-        hours > 0 -> stringResource(R.string.trip_viz_duration_hm, hours, minutes)
-        minutes > 0 -> stringResource(R.string.trip_viz_duration_ms, minutes, seconds)
-        else -> stringResource(R.string.trip_viz_duration_s, seconds)
+        hours > 0 -> asciiStringResource(R.string.trip_viz_duration_hm, hours, minutes)
+        minutes > 0 -> asciiStringResource(R.string.trip_viz_duration_ms, minutes, seconds)
+        else -> asciiStringResource(R.string.trip_viz_duration_s, seconds)
     }
 }
 

@@ -30,6 +30,7 @@ import com.composables.icons.lucide.Play
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.ui.common.glassChrome
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.cardCta
@@ -211,7 +212,7 @@ internal fun MusicLastPlayedState(
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         ResumeButton(
             resuming = state.resuming,
-            description = stringResource(R.string.music_resume, state.track.title),
+            description = stringResource(R.string.music_resume, state.track.title.bidiIsolated()),
             onClick = { onResume(state.track.packageName) },
         )
     }

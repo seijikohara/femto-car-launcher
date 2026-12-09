@@ -47,7 +47,7 @@
     <string name="trip_viz_duration_hm">%1$dj %2$dm</string>
     <string name="trip_viz_duration_ms">%1$dm %2$dd</string>
     <string name="trip_viz_duration_s">%1$dd</string>
-    <string name="speed_altitude">TINGGI %1$d</string>
+    <string name="speed_altitude">TINGGI %1$s</string>
     <string name="speed_metric_distance">JARAK</string>
     <string name="speed_metric_avg">RERATA</string>
     <string name="speed_route_arrival">Tiba %1$s</string>
@@ -80,13 +80,13 @@
     <string name="turn_card_voice_off">Petunjuk suara nonaktif</string>
     <string name="turn_card_description_then">%1$s dalam %2$s %3$s. Lalu: %4$s.</string>
     <string name="weather_curve_now">Kini</string>
-    <string name="weather_high_low">Maks %1$d° · Min %2$d°</string>
+    <string name="weather_high_low">Maks %1$s · Min %2$s</string>
     <string name="weather_nowcast_rain_now">Sedang hujan</string>
     <string name="weather_nowcast_rain_at">Hujan sekitar %1$s</string>
     <string name="weather_nowcast_snow_now">Sedang bersalju</string>
     <string name="weather_nowcast_snow_at">Salju sekitar %1$s</string>
     <string name="weather_nowcast_probability">%1$s · %2$d%%</string>
-    <string name="weather_curve_summary">Suhu 24 jam antara %1$d° dan %2$d°</string>
+    <string name="weather_curve_summary">Suhu 24 jam antara %1$s dan %2$s</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">SURYA</string>
     <string name="calendar_title">Kalender</string>

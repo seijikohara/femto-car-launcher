@@ -19,20 +19,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ExternalLink
-import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -46,12 +48,16 @@ import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.ScrollEdgeFrame
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.locale.asReading
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.locale.degreesLabel
 import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.attributionCredit
@@ -60,10 +66,12 @@ import io.github.seijikohara.femto.ui.theme.cardMeta
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.weatherDataColors
 import io.github.seijikohara.femto.ui.theme.weatherGlyphs
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * Full-screen weather panel, data-graphics first: a hero row (temperature,
@@ -97,7 +105,7 @@ internal fun WeatherPanel(
     onClose = onClose,
     actions = {
         PanelIconButton(
-            icon = Lucide.ExternalLink,
+            icon = MirroredIcons.OpenExternal,
             description = stringResource(R.string.weather_open_app),
             onClick = onOpenExternal,
         )
@@ -202,14 +210,14 @@ private fun Hero(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
-                text = "${temperatureUnit.displayDegrees(snapshot.tempC)}",
+                text = temperatureUnit.displayDegrees(snapshot.tempC).asReading(),
                 style = MaterialTheme.typography.bigNumber(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
             Text(
                 text = temperatureUnit.label(),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.contentDirection(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp, start = 2.dp),
             )
@@ -242,10 +250,10 @@ private fun Hero(
             snapshot.daily.firstOrNull()?.let { today ->
                 Text(
                     text =
-                        stringResource(
+                        asciiStringResource(
                             R.string.weather_high_low,
-                            temperatureUnit.displayDegrees(today.tempMaxC),
-                            temperatureUnit.displayDegrees(today.tempMinC),
+                            temperatureUnit.degreesLabel(today.tempMaxC),
+                            temperatureUnit.degreesLabel(today.tempMinC),
                         ),
                     style = MaterialTheme.typography.eyebrow(),
                     color = MaterialTheme.colorScheme.onSurface,
@@ -283,7 +291,7 @@ private fun NowcastLine(
         }
     val text =
         outlook.probabilityPercent
-            ?.let { stringResource(R.string.weather_nowcast_probability, base, it) }
+            ?.let { asciiStringResource(R.string.weather_nowcast_probability, base, it) }
             ?: base
     Text(
         text = text,
@@ -297,6 +305,32 @@ private fun NowcastLine(
 // Fixed label columns in the daily rows so the bars align into one shared
 // chart: weekday / glyph / low / bar / high / probability badge.
 private val DailyTempLabelWidth = 40.dp
+
+// The narrowest the daily list's weekday column gets: three letters of a short weekday.
+private val DailyWeekdayMinWidth = 44.dp
+
+/**
+ * Return the width of the daily list's weekday column: the widest of the seven weekdays [locale] writes in [style],
+ * and at least [DailyWeekdayMinWidth]. Measured once per locale and style, and the same for every row, so the
+ * columns of the list stay aligned. A language without a short weekday form (Arabic writes the full name) needs more
+ * than three letters' room.
+ */
+@Composable
+private fun weekdayColumnWidth(
+    locale: Locale,
+    style: androidx.compose.ui.text.TextStyle,
+): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(locale, style, density) {
+        val widest =
+            DayOfWeek.entries.maxOf { day ->
+                measurer.measure(day.getDisplayName(TextStyle.SHORT, locale), style, maxLines = 1).size.width
+            }
+        with(density) { widest.toDp() }.coerceAtLeast(DailyWeekdayMinWidth)
+    }
+}
+
 private val DailyBadgeWidth = 40.dp
 private val DailyBarHeight = 6.dp
 
@@ -345,6 +379,8 @@ private fun DailyRangeList(
     // would not recompose if the user changes the system locale mid-session.
     val locale = LocalLocale.current.platformLocale
     val scale = weekTempScaleOrNull(daily) ?: return
+    val weekdayStyle = MaterialTheme.typography.titleMedium
+    val weekdayWidth = weekdayColumnWidth(locale, weekdayStyle)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         daily.forEachIndexed { index, day ->
             Row(
@@ -354,9 +390,9 @@ private fun DailyRangeList(
             ) {
                 Text(
                     text = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = weekdayStyle,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.width(44.dp),
+                    modifier = Modifier.width(weekdayWidth),
                     maxLines = 1,
                 )
                 FemtoIcon(

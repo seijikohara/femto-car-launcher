@@ -1,15 +1,23 @@
 package io.github.seijikohara.femto.ui.common
 
+import android.content.Context
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import io.github.seijikohara.femto.ui.locale.toAsciiDigits
 
 /**
  * A download size in the device's locale, e.g. "45 MB": the update's size as
  * the Updates section's rows and the dashboard's update prompt state it.
  */
 @Composable
-internal fun fileSize(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
+internal fun fileSize(bytes: Long): String = fileSizeText(LocalContext.current, bytes)
+
+/** Return [bytes] as [fileSize] writes it, the platform's short file size with ASCII digits ([toAsciiDigits]). */
+internal fun fileSizeText(
+    context: Context,
+    bytes: Long,
+): String = Formatter.formatShortFileSize(context, bytes).toAsciiDigits()
 
 /**
  * Return the share of a download received so far, from 0 to 1, for its progress bar: 0 while the total is unknown

@@ -25,13 +25,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -142,7 +142,7 @@ private fun SearchInputField(
         leadingIcon = {
             if (expandedCopy) {
                 SearchIconButton(
-                    icon = Lucide.ArrowLeft,
+                    icon = MirroredIcons.Back,
                     description = stringResource(R.string.search_close),
                     onClick = onCollapse,
                 )

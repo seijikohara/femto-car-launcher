@@ -47,6 +47,8 @@ import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.data.places.capPlaceName
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.destination.DESTINATION_RENAME_TEST_TAG
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.drawerBody
@@ -187,7 +189,7 @@ internal fun SavedPlaceDisplayRow(
         if (routable) {
             PanelIconButton(
                 icon = Lucide.Route,
-                description = stringResource(R.string.destination_route_place, place.title),
+                description = stringResource(R.string.destination_route_place, place.title.bidiIsolated()),
                 onClick = onRoute,
                 tint = MaterialTheme.colorScheme.primary,
             )
@@ -195,12 +197,12 @@ internal fun SavedPlaceDisplayRow(
         if (editable) {
             PanelIconButton(
                 icon = Lucide.Pencil,
-                description = stringResource(R.string.destination_rename_place, place.title),
+                description = stringResource(R.string.destination_rename_place, place.title.bidiIsolated()),
                 onClick = onRenameStart,
             )
             PanelIconButton(
                 icon = Lucide.Trash2,
-                description = stringResource(R.string.destination_delete_place, place.title),
+                description = stringResource(R.string.destination_delete_place, place.title.bidiIsolated()),
                 onClick = onDelete,
             )
         }
@@ -244,7 +246,7 @@ private fun SavedPlaceInfo(
             // The row reads as the place's name; the label says the tap leaves the launcher.
             .clickable(
                 enabled = navigable,
-                onClickLabel = stringResource(R.string.destination_open_place, place.title),
+                onClickLabel = stringResource(R.string.destination_open_place, place.title.bidiIsolated()),
                 onClick = onNavigate,
             ).alpha(if (navigable) 1f else FemtoDimens.DisabledContentAlpha)
             .padding(horizontal = FemtoDimens.CardSectionGap),
@@ -260,14 +262,14 @@ private fun SavedPlaceInfo(
     Column(modifier = Modifier.weight(1f)) {
         Text(
             text = place.title,
-            style = MaterialTheme.typography.drawerBody(),
+            style = MaterialTheme.typography.drawerBody().contentDirection(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         place.detail?.let { detail ->
             Text(
                 text = detail,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.contentDirection(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

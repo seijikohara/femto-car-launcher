@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.map.offline.OfflineStorageLimit
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 
 // Decimal, like the limit itself (OfflineStorageLimit).
 private const val BYTES_PER_GB = 1_000_000_000L
@@ -18,4 +19,8 @@ internal fun storageLimitLabel(limit: OfflineStorageLimit): String =
  * the choice does rather than as a formatted file size.
  */
 @Composable
-internal fun limitLabel(bytes: Long): String = stringResource(R.string.offline_regions_limit_gb, bytes / BYTES_PER_GB)
+internal fun limitLabel(bytes: Long): String =
+    asciiStringResource(
+        R.string.offline_regions_limit_gb,
+        bytes / BYTES_PER_GB,
+    )

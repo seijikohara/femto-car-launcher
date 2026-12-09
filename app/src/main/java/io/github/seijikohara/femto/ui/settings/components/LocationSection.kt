@@ -5,7 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
@@ -13,6 +12,8 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.location.LocationQualitySetting
 import io.github.seijikohara.femto.data.location.TrackRetentionSetting
 import io.github.seijikohara.femto.data.location.TripAutoResetSetting
+import io.github.seijikohara.femto.ui.locale.asciiPluralStringResource
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.TrackExportState
@@ -66,7 +67,7 @@ internal fun LocationSection(
             SliderRow(
                 title = stringResource(R.string.settings_group_location_interval),
                 valueLabel =
-                    stringResource(R.string.settings_location_interval_value, uiState.location.intervalMillis),
+                    asciiStringResource(R.string.settings_location_interval_value, uiState.location.intervalMillis),
                 value = (uiState.location.intervalMillis / LOCATION_INTERVAL_STEP_MS).toInt(),
                 range = MIN_LOCATION_INTERVAL_STEPS..MAX_LOCATION_INTERVAL_STEPS,
                 onValueChange = { onAction(SettingsAction.SetLocationIntervalMillis(it * LOCATION_INTERVAL_STEP_MS)) },
@@ -78,7 +79,7 @@ internal fun LocationSection(
             SliderRow(
                 title = stringResource(R.string.settings_group_location_min_distance),
                 valueLabel =
-                    stringResource(
+                    asciiStringResource(
                         R.string.settings_location_min_distance_value,
                         uiState.location.minUpdateDistanceMeters,
                     ),
@@ -179,7 +180,7 @@ private fun trackExportSummary(state: TrackExportState): String =
         }
 
         is TrackExportState.Done -> {
-            pluralStringResource(
+            asciiPluralStringResource(
                 R.plurals.settings_track_export_done,
                 // Quantity selection saturates at Int.MAX_VALUE; the format
                 // argument keeps the exact long count.

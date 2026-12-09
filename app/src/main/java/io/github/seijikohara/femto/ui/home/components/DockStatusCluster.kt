@@ -49,6 +49,7 @@ import io.github.seijikohara.femto.data.dock.DockStatusId
 import io.github.seijikohara.femto.data.system.SystemStatus
 import io.github.seijikohara.femto.data.system.SystemStatusRepository
 import io.github.seijikohara.femto.ui.home.HomeAction
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.glanceCaption
@@ -343,7 +344,7 @@ private fun GpsIndicator(
             modifier = Modifier.size(StatusIconSize),
         )
         Text(
-            text = stringResource(R.string.status_gps_satellites, count),
+            text = asciiStringResource(R.string.status_gps_satellites, count),
             style = MaterialTheme.typography.glanceCaption(),
             color = tint,
             maxLines = 1,
@@ -378,7 +379,7 @@ private fun BatteryIndicator(
         Text(
             // Render an em-dash while the percent is unknown (cold start / battery-less
             // unit) so the cluster never reads as a dead 0% battery.
-            text = if (pct == null) MISSING_VALUE else stringResource(R.string.battery_percent, pct),
+            text = if (pct == null) MISSING_VALUE else asciiStringResource(R.string.battery_percent, pct),
             style = MaterialTheme.typography.glanceCaption(),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -404,7 +405,7 @@ private fun cellularDescription(
         }
 
         active && level != null -> {
-            stringResource(R.string.status_cellular_signal, level, SystemStatusRepository.MAX_SIGNAL_LEVEL)
+            asciiStringResource(R.string.status_cellular_signal, level, SystemStatusRepository.MAX_SIGNAL_LEVEL)
         }
 
         else -> {
@@ -422,6 +423,6 @@ private fun batteryDescription(
     when {
         percent == null && charging -> stringResource(R.string.status_battery_charging)
         percent == null -> stringResource(R.string.status_battery)
-        charging -> stringResource(R.string.status_battery_level_charging, percent)
-        else -> stringResource(R.string.status_battery_level, percent)
+        charging -> asciiStringResource(R.string.status_battery_level_charging, percent)
+        else -> asciiStringResource(R.string.status_battery_level, percent)
     }

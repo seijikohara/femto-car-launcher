@@ -116,10 +116,10 @@ internal fun SpeedUnit.tripDistanceFromMeters(meters: Double): Double =
 
 /**
  * Format a distance already in odometer units (km or miles) at one decimal, with
- * the locale's decimal separator: a whole number would hide the sub-unit progress
- * a slow trip shows.
+ * the locale's decimal separator and ASCII digits: a whole number would hide the
+ * sub-unit progress a slow trip shows.
  */
-internal fun formatTripDistance(value: Double): String = "%.1f".format(value)
+internal fun formatTripDistance(value: Double): String = "%.1f".formatWithAsciiDigits(value)
 
 /** Return a metre distance as the odometer reading in this unit, without the unit label. */
 internal fun SpeedUnit.odometerText(meters: Double): String = formatTripDistance(tripDistanceFromMeters(meters))
@@ -216,15 +216,16 @@ internal fun precipitationUnitLabel(speedUnit: SpeedUnit): String =
  * resolution, and rendering them at one decimal — as millimetres are — would
  * collapse every ordinary shower to "0.0".
  *
- * The number follows the user's locale, so a German driver reads "0,49".
+ * The decimal separator follows the user's locale, so a German driver reads
+ * "0,49"; the digits are ASCII in every locale.
  */
 internal fun precipitationValueLabel(
     mm: Double,
     speedUnit: SpeedUnit,
 ): String =
     when (speedUnit) {
-        SpeedUnit.MILES_PER_HOUR -> "%.2f".format(mm / MM_PER_INCH)
-        SpeedUnit.KILOMETERS_PER_HOUR -> "%.1f".format(mm)
+        SpeedUnit.MILES_PER_HOUR -> "%.2f".formatWithAsciiDigits(mm / MM_PER_INCH)
+        SpeedUnit.KILOMETERS_PER_HOUR -> "%.1f".formatWithAsciiDigits(mm)
     }
 
 /**
@@ -256,8 +257,8 @@ internal fun TemperatureUnit.fromCelsius(celsius: Double): Double =
  */
 internal fun TemperatureUnit.displayDegrees(celsius: Double): Int = fromCelsius(celsius).roundToInt()
 
-/** Return [displayDegrees] with a bare degree sign, for a reading printed without its scale. */
-internal fun TemperatureUnit.degreesLabel(celsius: Double): String = "${displayDegrees(celsius)}°"
+/** Return [displayDegrees] with a bare degree sign, for a reading printed without its scale ([asReading]). */
+internal fun TemperatureUnit.degreesLabel(celsius: Double): String = displayDegrees(celsius).asReading("°")
 
 internal fun TemperatureUnit.label(): String =
     when (this) {

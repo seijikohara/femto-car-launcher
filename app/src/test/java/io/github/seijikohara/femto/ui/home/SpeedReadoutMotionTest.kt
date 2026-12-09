@@ -40,6 +40,8 @@ import io.github.seijikohara.femto.testfixtures.finishTransitions
 import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import io.github.seijikohara.femto.ui.home.components.SpeedOverlay
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.asReading
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -308,14 +310,14 @@ class SpeedReadoutMotionTest {
         setReadout()
 
         rule.commit { address = ADDRESS }
-        val midDissolve = rule.countOf(hasText(NO_ADDRESS)) to rule.countOf(hasText(ADDRESS.displayString()))
+        val midDissolve = rule.countOf(hasText(NO_ADDRESS)) to rule.countOf(hasText(ADDRESS.shown()))
         rule.finishTransitions()
 
         assertEquals(
             listOf(1 to 1, 0 to 1),
             listOf(
                 midDissolve,
-                rule.countOf(hasText(NO_ADDRESS)) to rule.countOf(hasText(ADDRESS.displayString())),
+                rule.countOf(hasText(NO_ADDRESS)) to rule.countOf(hasText(ADDRESS.shown())),
             ),
         )
     }
@@ -328,7 +330,7 @@ class SpeedReadoutMotionTest {
 
         assertEquals(
             0 to 1,
-            rule.countOf(hasText(ADDRESS.displayString())) to rule.countOf(hasText(NEXT_ADDRESS.displayString())),
+            rule.countOf(hasText(ADDRESS.shown())) to rule.countOf(hasText(NEXT_ADDRESS.shown())),
         )
     }
 
@@ -337,8 +339,8 @@ class SpeedReadoutMotionTest {
     @Test
     fun `the address keeps its baseline and the readout its size through a dissolve`() {
         setReadout()
-        val baseline = baselines(ADDRESS.displayString()).single()
-        val places = listOf(ADDRESS.displayString(), NEXT_ADDRESS.displayString())
+        val baseline = baselines(ADDRESS.shown()).single()
+        val places = listOf(ADDRESS.shown(), NEXT_ADDRESS.shown())
         val reportsBefore = reported.size
 
         rule.commit { address = NEXT_ADDRESS }
@@ -351,7 +353,7 @@ class SpeedReadoutMotionTest {
         )
     }
 
-    private val altitude get() = context.getString(R.string.speed_altitude, ALTITUDE_M)
+    private val altitude get() = context.getString(R.string.speed_altitude, ALTITUDE_M.asReading())
 
     private fun fixWithAltitude() = Location("test").apply { altitude = ALTITUDE_M.toDouble() }
 
@@ -467,4 +469,7 @@ class SpeedReadoutMotionTest {
         // Frames a leaving part must stay composed for its fade to be seen at all.
         const val MIN_FADE_FRAMES = 3
     }
+
+    // The address as the overlay draws it, each name isolated for a right-to-left layout.
+    private fun ShortAddress.shown(): String = displayString(String::bidiIsolated)
 }
