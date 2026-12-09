@@ -642,20 +642,28 @@ internal fun WebMapView(
     //
     // The camera pushes once per fix: the page dates each push as a fix, and
     // one that stops hearing for about 10 s greys the vehicle as if the signal
-    // were lost and stops turning it. While the vehicle is drawn on the route
-    // line the key is the stamped point (cameraKey), which every fix renews
-    // even where fixes in a row match the same point, past the line's end or
-    // outside a corner. It is not keyed on the fix as well: the fix reaches the
-    // dashboard before the follow has placed it on the line, and a push then
-    // would send the last point a second time, which the page eases into as a
-    // stutter every second. The push comes when the follow's point arrives,
-    // with that fix's bearing.
+    // were lost and stops turning it. Off the route line the key is the fix
+    // with its boot-clock stamp (cameraKey), so a parked car whose GPS repeats
+    // the same position every second still pushes every fix; a push of the
+    // camera the page already aims at starts no move (followPushMoves in
+    // webmap/src/camera.ts). While the vehicle is drawn on the route line the
+    // key is the stamped point, which every fix renews even where fixes in a
+    // row match the same point, past the line's end or outside a corner. It is
+    // not keyed on the fix as well: the fix reaches the dashboard before the
+    // follow has placed it on the line, and a push then would send the last
+    // point a second time, which the page eases into as a stutter every
+    // second. The push comes when the follow's point arrives, with that fix's
+    // bearing.
     val fix = RoutePoint(location.latitude, location.longitude)
     val camera = cameraPosition(fix = fix, vehiclePosition = route.vehicle)
     LaunchedEffect(
         webView,
         pageReady.value,
-        cameraKey(fix = fix, vehiclePosition = route.vehicle),
+        cameraKey(
+            fix = fix,
+            fixElapsedRealtimeNanos = location.elapsedRealtimeNanos,
+            vehiclePosition = route.vehicle,
+        ),
         mapConfig.zoom,
         mapConfig.tiltDeg,
         mapConfig.markerPos,
@@ -929,11 +937,20 @@ internal fun cameraPosition(
 // What the camera push is keyed on, so it runs once per fix: the stamped point on
 // the route line while there is one, which a new fix renews even at the same
 // point and a fix the follow has not placed yet leaves as it is; else the fix's
-// latitude and longitude, as with no route.
+// position with its boot-clock stamp ([fixElapsedRealtimeNanos], the Location's
+// elapsedRealtimeNanos), so a fix that repeats the last position still renews
+// the key. A stationary GNSS chip holds the position still, and a key on the
+// position alone stopped the pushes until the page greyed the vehicle as lost.
 internal fun cameraKey(
     fix: RoutePoint,
+    fixElapsedRealtimeNanos: Long,
     vehiclePosition: OnLinePoint?,
-): Any = vehiclePosition ?: fix
+): Any = vehiclePosition ?: StampedFix(fix, fixElapsedRealtimeNanos)
+
+private data class StampedFix(
+    val point: RoutePoint,
+    val elapsedRealtimeNanos: Long,
+)
 
 internal const val TAG = "WebMapView"
 
