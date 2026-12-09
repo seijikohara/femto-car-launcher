@@ -109,9 +109,12 @@ internal class PlatformResumePort(
             }
 
             // Both calls throw without the grant; the flow then fails, and the attempt ends.
+            // Listening comes before the read: a session that joined between a read and a later registration would
+            // be in neither, and never heard. A change heard after the registration posts to this (main) thread's
+            // looper, so the listener's rewatch runs after this read and reconciles against a newer set.
             runCatching {
-                rewatch(sessionManager.getActiveSessions(listenerComponent))
                 sessionManager.addOnActiveSessionsChangedListener(sessionsListener, listenerComponent)
+                rewatch(sessionManager.getActiveSessions(listenerComponent))
             }.onFailure { error ->
                 release()
                 throw error

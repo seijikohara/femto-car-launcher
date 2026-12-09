@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.data.music
 
 import android.app.Application
+import android.content.ComponentName
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -20,11 +21,13 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowMediaController
+import org.robolectric.shadows.ShadowMediaSessionManager
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -98,6 +101,16 @@ class PlatformResumePortTest {
         }
 
     @Test
+    @Config(shadows = [SessionJoiningAtRegistrationManager::class])
+    fun `a session that joins while the watch starts listening is heard`() =
+        runTest {
+            port.sessions(FAKE_MUSIC_PACKAGE).test {
+                assertEquals(ResumeWatch(target = SessionPlayback.PLAYING), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun `revoking notification access ends the watch`() =
         runTest {
             port.sessions(FAKE_MUSIC_PACKAGE).test {
@@ -132,4 +145,23 @@ internal class RefusingCallbackShadowMediaController : ShadowMediaController() {
         callback: MediaController.Callback,
         handler: Handler?,
     ): Unit = throw IllegalStateException("callback refused")
+}
+
+/**
+ * A session manager where the remembered app's session joins, already playing, just before the listener registration
+ * takes effect: the moment a session started by another process can fall into while the watch sets itself up. The
+ * listener is not told about that session, so only a session read made after the registration sees it.
+ */
+@Implements(MediaSessionManager::class)
+internal class SessionJoiningAtRegistrationManager : ShadowMediaSessionManager() {
+    @Implementation
+    override fun addOnActiveSessionsChangedListener(
+        listener: MediaSessionManager.OnActiveSessionsChangedListener,
+        notificationListener: ComponentName?,
+    ) {
+        val application = RuntimeEnvironment.getApplication()
+        checkNotNull(application.getSystemService<MediaSessionManager>())
+            .addFakeSession(application, FAKE_MUSIC_PACKAGE, PlaybackState.STATE_PLAYING)
+        super.addOnActiveSessionsChangedListener(listener, notificationListener)
+    }
 }
