@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.drawer
 
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
 import io.github.seijikohara.femto.data.apps.key
 import io.github.seijikohara.femto.ui.common.FemtoHorizontalDivider
+import io.github.seijikohara.femto.ui.common.ScrollEdgeFrame
 import io.github.seijikohara.femto.ui.drawer.components.AlphabetIndexRail
 import io.github.seijikohara.femto.ui.drawer.components.AppItemActions
 import io.github.seijikohara.femto.ui.drawer.components.AppItemMenu
@@ -200,10 +202,8 @@ private fun ContentState(
             val effective = effectiveLayout(layout, query)
             val gridState = rememberLazyGridState()
             val listState = rememberLazyListState()
+            val scrollState: ScrollableState = if (effective == DrawerLayout.GRID) gridState else listState
             val scope = rememberCoroutineScope()
-            // The app list/grid flows continuously (no per-letter header breaking a
-            // row), inset from the rail's width so nothing scrolls under it.
-            val contentModifier = Modifier.fillMaxSize().padding(end = railInset)
             // The grid already insets a full-span item by its own ScreenPadding
             // contentPadding, so the embedded leading block drops its horizontal
             // padding there to stay column-aligned with the tiles; the list carries
@@ -230,32 +230,37 @@ private fun ContentState(
             // The leading block occupies one lazy slot ahead of the apps, so an
             // A-Z jump into the flat app index steps past it.
             val leadingOffset = if (leading != null) 1 else 0
-            when (effective) {
-                DrawerLayout.GRID -> {
-                    GridApps(
-                        matched,
-                        pinnedSet,
-                        hidden,
-                        dimensions,
-                        actions,
-                        modifier = contentModifier,
-                        state = gridState,
-                        leading = leading,
-                    )
-                }
+            // The app list/grid flows continuously (no per-letter header breaking a
+            // row), inset from the rail's width so nothing scrolls under it, and
+            // framed by a divider at each edge it can still scroll past.
+            ScrollEdgeFrame(scroll = scrollState, modifier = Modifier.fillMaxSize().padding(end = railInset)) {
+                when (effective) {
+                    DrawerLayout.GRID -> {
+                        GridApps(
+                            matched,
+                            pinnedSet,
+                            hidden,
+                            dimensions,
+                            actions,
+                            modifier = Modifier.fillMaxSize(),
+                            state = gridState,
+                            leading = leading,
+                        )
+                    }
 
-                DrawerLayout.LIST -> {
-                    ListApps(
-                        matched,
-                        pinnedSet,
-                        hidden,
-                        dimensions,
-                        sectionStarts,
-                        actions,
-                        modifier = contentModifier,
-                        state = listState,
-                        leading = leading,
-                    )
+                    DrawerLayout.LIST -> {
+                        ListApps(
+                            matched,
+                            pinnedSet,
+                            hidden,
+                            dimensions,
+                            sectionStarts,
+                            actions,
+                            modifier = Modifier.fillMaxSize(),
+                            state = listState,
+                            leading = leading,
+                        )
+                    }
                 }
             }
             if (showRail) {
