@@ -7,6 +7,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.ClockSetting
 import io.github.seijikohara.femto.data.display.SpeedUnitSetting
 import io.github.seijikohara.femto.data.display.TemperatureUnitSetting
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 
@@ -38,8 +39,9 @@ internal fun UnitsSection(
             options =
                 listOf(
                     TemperatureUnitSetting.AUTO to stringResource(R.string.settings_option_auto),
-                    TemperatureUnitSetting.CELSIUS to stringResource(R.string.settings_temp_celsius),
-                    TemperatureUnitSetting.FAHRENHEIT to stringResource(R.string.settings_temp_fahrenheit),
+                    TemperatureUnitSetting.CELSIUS to stringResource(R.string.settings_temp_celsius).bidiIsolated(),
+                    TemperatureUnitSetting.FAHRENHEIT to
+                        stringResource(R.string.settings_temp_fahrenheit).bidiIsolated(),
                 ),
             selected = uiState.display.temperatureUnit,
             onSelect = { onAction(SettingsAction.SetTemperatureUnit(it)) },

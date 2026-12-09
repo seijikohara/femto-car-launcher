@@ -8,6 +8,7 @@ import io.github.seijikohara.femto.testfixtures.fakeHomeUiState
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.textLayoutOrNull
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -80,9 +81,11 @@ class WeatherMetricFitTest {
     private fun assertNotClipped(reading: String) {
         // A miss here is the regression itself: the value and unit rendered as two
         // nodes, which is the shape that clips the unit out of the leftover width.
+        // The card isolates the unit for right-to-left layouts (valueWithUnit), so the text holds it isolated.
+        val shown = "${reading.substringBefore(' ')} ${reading.substringAfter(' ').bidiIsolated()}"
         val node =
             rule
-                .onNodeWithText(reading, useUnmergedTree = true)
+                .onNodeWithText(shown, useUnmergedTree = true)
                 .fetchSemanticsNode("\"$reading\" did not render as one reading")
         val layout = assertNotNull(node.textLayoutOrNull(), "\"$reading\" exposed no text layout")
 

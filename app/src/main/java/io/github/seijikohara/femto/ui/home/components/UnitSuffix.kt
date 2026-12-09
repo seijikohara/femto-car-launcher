@@ -8,6 +8,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import io.github.seijikohara.femto.ui.locale.bidiIsolated
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.strongWeight
 import io.github.seijikohara.femto.ui.theme.unitLabel
 
@@ -41,7 +43,8 @@ internal fun UnitSuffix(
     modifier: Modifier = Modifier,
 ) = Text(
     text = unit,
-    style = MaterialTheme.typography.unitLabel(),
+    // The unit's own letters set its direction, so "°C" keeps its order in a right-to-left layout.
+    style = MaterialTheme.typography.unitLabel().contentDirection(),
     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = UNIT_SUFFIX_ALPHA),
     maxLines = 1,
     modifier = modifier,
@@ -74,7 +77,8 @@ internal fun valueWithUnit(
         append(value)
         if (unit != null) {
             append(" ")
-            withStyle(unitSpan) { append(unit) }
+            // Isolated, so the unit keeps its own order beside the value in a right-to-left layout.
+            withStyle(unitSpan) { append(unit.bidiIsolated()) }
         }
     }
 }
