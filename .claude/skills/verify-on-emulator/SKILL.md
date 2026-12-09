@@ -63,6 +63,7 @@ Visual verification on the head-unit geometry. `$ARGUMENTS` names the screen or 
 ## Notes and former limitations
 
 - The live map WebView **renders on the emulator** (verified 2026-07 under both `-gpu host` and `swiftshader_indirect`); the old "GL surface cannot present" limitation no longer reproduces. A blank map is **not** expected — check the `-gpu` mode and logcat before suspecting a regression.
+- A map of one flat light-blue colour usually means the emulator's position is over water: at the follow zoom the view holds nothing but the water layer. Check the position with `adb shell dumpsys location`, then send a fix on land with `adb emu geo fix <longitude> <latitude>` (longitude first) before suspecting the renderer. DevTools' `Page.captureScreenshot` shows only the page background, so judge the map from `screencap`.
 - The Play system image has no `adb root`; runtime grants via `pm grant` still work.
 
 ## Report
