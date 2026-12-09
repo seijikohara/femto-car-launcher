@@ -95,7 +95,8 @@ internal const val APP_DRAWER_PROGRESS_TEST_TAG = "app-drawer-progress"
  * ranks/filters the flat list and steps the Recent row and A-Z rail aside (a
  * jump-to-letter rail over a relevance-ranked subset would be confusing). The
  * caller supplies [layout] and [iconSize] from the persisted drawer
- * preferences; the panel bar owns their toggles.
+ * preferences; the panel bar owns their toggles. The list or grid shows a divider at each edge it can still scroll
+ * past unless [scrollEdges] is false, for a host that draws its own seam above the content.
  */
 @Composable
 internal fun AppDrawerContent(
@@ -110,6 +111,7 @@ internal fun AppDrawerContent(
     onReorderPins: (List<String>) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    scrollEdges: Boolean = true,
 ) = when (uiState) {
     is AppDrawerUiState.Content -> {
         ContentState(
@@ -123,6 +125,7 @@ internal fun AppDrawerContent(
             recentApps = uiState.recentApps,
             actions = actions,
             onReorderPins = onReorderPins,
+            scrollEdges = scrollEdges,
             modifier = modifier,
         )
     }
@@ -154,6 +157,7 @@ private fun ContentState(
     recentApps: List<AppEntry>,
     actions: AppItemActions,
     onReorderPins: (List<String>) -> Unit,
+    scrollEdges: Boolean,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier.fillMaxSize()) {
     if (apps.isEmpty()) {
@@ -233,7 +237,11 @@ private fun ContentState(
             // The app list/grid flows continuously (no per-letter header breaking a
             // row), inset from the rail's width so nothing scrolls under it, and
             // framed by a divider at each edge it can still scroll past.
-            ScrollEdgeFrame(scroll = scrollState, modifier = Modifier.fillMaxSize().padding(end = railInset)) {
+            ScrollEdgeFrame(
+                scroll = scrollState,
+                modifier = Modifier.fillMaxSize().padding(end = railInset),
+                edges = scrollEdges,
+            ) {
                 when (effective) {
                     DrawerLayout.GRID -> {
                         GridApps(

@@ -28,6 +28,7 @@ import io.github.seijikohara.femto.ui.home.components.CalendarPanel
 import io.github.seijikohara.femto.ui.home.components.WeatherPanel
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -94,7 +95,14 @@ class MaximizePanelScrollEdgeTest {
     }
 
     @Test
-    fun `apps panel marks the bottom edge at rest and the top edge at the end`() {
+    fun `apps panel grid marks the bottom edge at rest and the top edge at the end`() =
+        assertAppsPanelEdges(DrawerLayout.GRID)
+
+    @Test
+    fun `apps panel list marks the bottom edge at rest and the top edge at the end`() =
+        assertAppsPanelEdges(DrawerLayout.LIST)
+
+    private fun assertAppsPanelEdges(layout: DrawerLayout) {
         val apps = (0 until APP_COUNT).map { fakeAppEntry(packageName = "com.app$it", label = "App %02d".format(it)) }
         rule.setContent {
             FemtoTheme {
@@ -102,7 +110,7 @@ class MaximizePanelScrollEdgeTest {
                     uiState =
                         AppsPanelUiState(
                             apps = AppDrawerUiState.Content(apps),
-                            options = DrawerOptions.Default.copy(layout = DrawerLayout.GRID),
+                            options = DrawerOptions.Default.copy(layout = layout),
                         ),
                     onAction = {},
                     onClose = {},
@@ -139,14 +147,17 @@ class MaximizePanelScrollEdgeTest {
 
     private fun scroller() = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
 
-    // Drawn when the divider's row differs from the backdrop at the same height just left of it, in the panel's side
-    // padding (which no content reaches).
+    // Drawn when the divider's row differs from the backdrop at the same height just left of it, half way into the
+    // panel's side padding ([FemtoDimens.CardPadding]), which no content reaches.
     private fun isDrawn(tag: String): Boolean {
         val bounds = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
         val y = bounds.center.y.toInt()
         val onDivider = bitmap.getPixel((bounds.left + bounds.width / 2).toInt(), y)
-        val backdrop = bitmap.getPixel((bounds.left - BACKDROP_OFFSET_PX).toInt(), y)
+        val backdrop = bitmap.getPixel(
+            (bounds.left - with(rule.density) { (FemtoDimens.CardPadding / 2).toPx() }).toInt(),
+            y,
+        )
         return onDivider != backdrop
     }
 
@@ -169,8 +180,5 @@ class MaximizePanelScrollEdgeTest {
 
         // Far beyond any content here, so the clamped scroll ends on the content's end.
         const val END_OF_CONTENT_PX = 100_000f
-
-        // Left of the divider, inside the 14 dp side padding of the panel.
-        const val BACKDROP_OFFSET_PX = 6f
     }
 }

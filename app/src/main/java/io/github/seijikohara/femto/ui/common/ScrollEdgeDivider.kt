@@ -49,15 +49,18 @@ internal fun ScrollEdgeDivider(
 /**
  * Frame a scrolling panel body with a [ScrollEdgeDivider] at each edge, so every maximize panel marks where its content
  * scrolls on in the same way. The body, which must scroll with [scroll], fills the space between the two dividers.
+ * With [edges] false the body fills [modifier]'s space alone and takes no divider, for a host that already draws its
+ * own seam at that edge.
  */
 @Composable
 internal fun ScrollEdgeFrame(
     scroll: ScrollableState,
     modifier: Modifier = Modifier,
+    edges: Boolean = true,
     content: @Composable () -> Unit,
 ) = Column(modifier = modifier) {
     val color = dividerColor()
-    ScrollEdgeDivider(scroll = scroll, forward = false, color = color)
+    if (edges) ScrollEdgeDivider(scroll = scroll, forward = false, color = color)
     Box(modifier = Modifier.weight(1f).fillMaxSize()) { content() }
-    ScrollEdgeDivider(scroll = scroll, forward = true, color = color)
+    if (edges) ScrollEdgeDivider(scroll = scroll, forward = true, color = color)
 }
