@@ -45,7 +45,15 @@ class DirectionalIconMirrorTest {
     @Test
     fun `every directional icon points the other way in a right-to-left layout`() {
         assertMirrored(
-            listOf(MirroredIcons.Back, MirroredIcons.Forward, MirroredIcons.OpenExternal).map { icon ->
+            listOf(
+                MirroredIcons.Back,
+                MirroredIcons.Forward,
+                MirroredIcons.OpenExternal,
+                MirroredIcons.SoundOn,
+                MirroredIcons.SoundOff,
+                MirroredIcons.Queue,
+                MirroredIcons.ListLayout,
+            ).map { icon ->
                 @Composable { IconOf(icon) }
             },
         )

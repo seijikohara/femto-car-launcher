@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Repeat
 import com.composables.icons.lucide.Repeat1
@@ -390,7 +389,7 @@ private fun PlayingNextList(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 FemtoIcon(
-                    imageVector = Lucide.ListMusic,
+                    imageVector = MirroredIcons.Queue,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(FemtoDimens.InlineIconSize),

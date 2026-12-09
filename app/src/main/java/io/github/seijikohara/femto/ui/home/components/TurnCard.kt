@@ -34,9 +34,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Volume2
-import com.composables.icons.lucide.VolumeX
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
@@ -52,6 +49,7 @@ import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FitText
+import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.Motion
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
 import io.github.seijikohara.femto.ui.theme.PreviewTextStress
@@ -163,7 +161,7 @@ internal fun TurnCard(
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = CardPaddingHorizontal),
                 ) { on ->
                     FemtoIcon(
-                        imageVector = if (on) Lucide.Volume2 else Lucide.VolumeX,
+                        imageVector = if (on) MirroredIcons.SoundOn else MirroredIcons.SoundOff,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(VoiceGlyphSize).testTag(DashboardTags.TURN_CARD_VOICE),

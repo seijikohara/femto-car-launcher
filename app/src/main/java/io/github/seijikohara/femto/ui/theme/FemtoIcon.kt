@@ -12,7 +12,11 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.LayoutList
+import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Volume2
+import com.composables.icons.lucide.VolumeX
 
 /**
  * App-wide icon with a lighter stroke. The Lucide set bakes a fixed 2.0 stroke
@@ -35,9 +39,11 @@ internal fun FemtoIcon(
 }
 
 /**
- * The icons whose arrow points along the reading order, auto-mirrored ([autoMirrored]) so they point the other way in
- * a right-to-left layout. An arrow that points at a physical direction (a turn, the compass, the map controls) or at
- * time (the media transport's skip arrows) is drawn as it is and has no place here.
+ * The icons whose arrow or lead points along the reading order, auto-mirrored ([autoMirrored]) so they point the other
+ * way in a right-to-left layout. The set follows the meanings Material mirrors in its own AutoMirrored icons: back,
+ * forward, open in new, the volume icons, the music queue and the list view. An arrow that points at a physical
+ * direction (a turn, the compass, the map controls) or at time (the media transport's skip arrows) is drawn as it is
+ * and has no place here, nor has an icon whose Material counterpart stays put (refresh, replay, route, search).
  */
 internal object MirroredIcons {
     /** Back: the arrow that leaves a screen or a search. */
@@ -48,6 +54,18 @@ internal object MirroredIcons {
 
     /** Open elsewhere: the arrow out of a box on an action that opens another app or page. */
     val OpenExternal: ImageVector = Lucide.ExternalLink.autoMirrored()
+
+    /** Sound on: the speaker with its waves running ahead of it (Material's VolumeUp). */
+    val SoundOn: ImageVector = Lucide.Volume2.autoMirrored()
+
+    /** Sound off: the speaker with a cross ahead of it (Material's VolumeOff). */
+    val SoundOff: ImageVector = Lucide.VolumeX.autoMirrored()
+
+    /** Queue: the list of tracks with the note at its end (Material's QueueMusic). */
+    val Queue: ImageVector = Lucide.ListMusic.autoMirrored()
+
+    /** List layout: the rows that lead with their item (Material's ViewList). */
+    val ListLayout: ImageVector = Lucide.LayoutList.autoMirrored()
 }
 
 /**
