@@ -246,8 +246,8 @@ private fun Hero(
                     text =
                         asciiStringResource(
                             R.string.weather_high_low,
-                            temperatureUnit.displayDegrees(today.tempMaxC),
-                            temperatureUnit.displayDegrees(today.tempMinC),
+                            temperatureUnit.degreesLabel(today.tempMaxC),
+                            temperatureUnit.degreesLabel(today.tempMinC),
                         ),
                     style = MaterialTheme.typography.eyebrow(),
                     color = MaterialTheme.colorScheme.onSurface,

@@ -80,13 +80,13 @@
     <string name="turn_card_voice_off">Đã tắt lời nhắc bằng giọng nói</string>
     <string name="turn_card_description_then">%1$s sau %2$s %3$s. Sau đó: %4$s.</string>
     <string name="weather_curve_now">Bây giờ</string>
-    <string name="weather_high_low">C %1$d° · T %2$d°</string>
+    <string name="weather_high_low">C %1$s · T %2$s</string>
     <string name="weather_nowcast_rain_now">Đang mưa</string>
     <string name="weather_nowcast_rain_at">Mưa khoảng %1$s</string>
     <string name="weather_nowcast_snow_now">Đang có tuyết</string>
     <string name="weather_nowcast_snow_at">Tuyết khoảng %1$s</string>
     <string name="weather_nowcast_probability">%1$s · %2$d%%</string>
-    <string name="weather_curve_summary">Nhiệt độ 24 giờ trong khoảng %1$d° đến %2$d°</string>
+    <string name="weather_curve_summary">Nhiệt độ 24 giờ trong khoảng %1$s đến %2$s</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">MẶT TRỜI</string>
     <string name="calendar_title">Lịch</string>

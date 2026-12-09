@@ -17,6 +17,7 @@ import io.github.seijikohara.femto.data.display.MAX_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MIN_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.ui.common.fileSize
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.locale.asciiPluralStringResource
 import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.settings.RoutingDataSummary
@@ -214,7 +215,8 @@ internal fun MapSection(
             item { shapes ->
                 SliderRow(
                     title = stringResource(R.string.settings_group_map_tilt),
-                    valueLabel = asciiStringResource(R.string.settings_map_tilt_value, uiState.display.mapTiltDeg),
+                    // A reading with its degree sign, written the same in every language (as on the dashboard).
+                    valueLabel = uiState.display.mapTiltDeg.asReading("°"),
                     value = uiState.display.mapTiltDeg,
                     range = MIN_MAP_TILT..MAX_MAP_TILT,
                     onValueChange = { onAction(SettingsAction.SetMapTilt(it)) },

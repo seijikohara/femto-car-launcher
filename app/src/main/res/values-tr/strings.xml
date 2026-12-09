@@ -81,13 +81,13 @@
     <string name="turn_card_voice_off">Sesli anonslar kapalı</string>
     <string name="turn_card_description_then">%2$s %3$s sonra %1$s. Ardından: %4$s.</string>
     <string name="weather_curve_now">Şimdi</string>
-    <string name="weather_high_low">Y %1$d° · D %2$d°</string>
+    <string name="weather_high_low">Y %1$s · D %2$s</string>
     <string name="weather_nowcast_rain_now">Şu an yağmurlu</string>
     <string name="weather_nowcast_rain_at">%1$s civarı yağmur</string>
     <string name="weather_nowcast_snow_now">Şu an karlı</string>
     <string name="weather_nowcast_snow_at">%1$s civarı kar</string>
     <string name="weather_nowcast_probability">%1$s · %%%2$d</string>
-    <string name="weather_curve_summary">24 saatlik sıcaklık %1$d° ile %2$d° arasında</string>
+    <string name="weather_curve_summary">24 saatlik sıcaklık %1$s ile %2$s arasında</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">GÜNEŞ</string>
     <string name="calendar_title">Takvim</string>

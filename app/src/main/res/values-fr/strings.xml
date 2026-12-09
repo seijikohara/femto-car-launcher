@@ -82,13 +82,13 @@
     <string name="turn_card_voice_off">Instructions vocales désactivées</string>
     <string name="turn_card_description_then">%1$s dans %2$s %3$s. Puis : %4$s.</string>
     <string name="weather_curve_now">Maint.</string>
-    <string name="weather_high_low">Max %1$d° · Min %2$d°</string>
+    <string name="weather_high_low">Max %1$s · Min %2$s</string>
     <string name="weather_nowcast_rain_now">Il pleut</string>
     <string name="weather_nowcast_rain_at">Pluie vers %1$s</string>
     <string name="weather_nowcast_snow_now">Il neige</string>
     <string name="weather_nowcast_snow_at">Neige vers %1$s</string>
     <string name="weather_nowcast_probability">%1$s · %2$d %%</string>
-    <string name="weather_curve_summary">Température sur 24 heures entre %1$d° et %2$d°</string>
+    <string name="weather_curve_summary">Température sur 24 heures entre %1$s et %2$s</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">SOLEIL</string>
     <string name="calendar_title">Agenda</string>

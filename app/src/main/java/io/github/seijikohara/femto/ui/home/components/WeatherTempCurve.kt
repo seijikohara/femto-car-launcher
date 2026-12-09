@@ -39,7 +39,7 @@ import io.github.seijikohara.femto.data.display.MotionTier
 import io.github.seijikohara.femto.data.weather.HourlyForecast
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.locale.asciiStringResource
-import io.github.seijikohara.femto.ui.locale.displayDegrees
+import io.github.seijikohara.femto.ui.locale.degreesLabel
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -111,8 +111,8 @@ internal fun WeatherTempCurve(
     val curveSummary =
         asciiStringResource(
             R.string.weather_curve_summary,
-            temperatureUnit.displayDegrees(geometry.tempsC.min().toDouble()),
-            temperatureUnit.displayDegrees(geometry.tempsC.max().toDouble()),
+            temperatureUnit.degreesLabel(geometry.tempsC.min().toDouble()),
+            temperatureUnit.degreesLabel(geometry.tempsC.max().toDouble()),
         )
 
     // One finite reveal per snapshot; anything below the STANDARD tier snaps —

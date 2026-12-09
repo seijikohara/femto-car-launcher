@@ -80,13 +80,13 @@
     <string name="turn_card_voice_off">음성 안내 사용 안함</string>
     <string name="turn_card_description_then">%2$s%3$s 앞에서 %1$s. 그다음: %4$s.</string>
     <string name="weather_curve_now">지금</string>
-    <string name="weather_high_low">최고 %1$d° · 최저 %2$d°</string>
+    <string name="weather_high_low">최고 %1$s · 최저 %2$s</string>
     <string name="weather_nowcast_rain_now">지금 비 내림</string>
     <string name="weather_nowcast_rain_at">%1$s경 비</string>
     <string name="weather_nowcast_snow_now">지금 눈 내림</string>
     <string name="weather_nowcast_snow_at">%1$s경 눈</string>
     <string name="weather_nowcast_probability">%1$s · %2$d%%</string>
-    <string name="weather_curve_summary">24시간 기온 %1$d°~%2$d°</string>
+    <string name="weather_curve_summary">24시간 기온 %1$s~%2$s</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">태양</string>
     <string name="calendar_title">캘린더</string>

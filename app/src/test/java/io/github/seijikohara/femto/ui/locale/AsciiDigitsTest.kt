@@ -64,7 +64,7 @@ class AsciiDigitsTest {
             texts =
                 listOf(
                     asciiStringResource(R.string.battery_percent, 100),
-                    asciiStringResource(R.string.settings_map_tilt_value, 55),
+                    asciiStringResource(R.string.settings_glass_opacity_value, 55),
                     asciiStringResource(R.string.speed_altitude, 0),
                     asciiPluralStringResource(R.plurals.trip_viz_point_count, 12, 12),
                 )

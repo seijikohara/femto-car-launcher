@@ -60,6 +60,24 @@ class ReadingBidiTest {
         assertEquals(readings, readings.map(drawnTexts()::getValue))
     }
 
+    // The Arabic line reads "high 2° · low -12°"; each reading keeps its degree sign after its digits.
+    @Test
+    fun `the high and low line keeps each reading together`() {
+        rightToLeft {
+            WeatherPanel(
+                snapshot = FROSTY,
+                temperatureUnit = TemperatureUnit.CELSIUS,
+                speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+                is24Hour = true,
+                onOpenExternal = {},
+                onClose = {},
+            )
+        }
+
+        val line = drawnTexts().entries.single { (shown, _) -> "·" in shown && "12" in shown }.value
+        assertTrue("2°" in line && "-12°" in line && "°2" !in line && "°12" !in line, "drawn $line")
+    }
+
     @Test
     fun `the weather card draws a frost's hero with the sign first`() {
         rightToLeft {

@@ -80,13 +80,13 @@
     <string name="turn_card_voice_off">คำแนะนำด้วยเสียงปิดอยู่</string>
     <string name="turn_card_description_then">%1$s ในอีก %2$s %3$s จากนั้น %4$s</string>
     <string name="weather_curve_now">ตอนนี้</string>
-    <string name="weather_high_low">สูง %1$d° · ต่ำ %2$d°</string>
+    <string name="weather_high_low">สูง %1$s · ต่ำ %2$s</string>
     <string name="weather_nowcast_rain_now">ฝนกำลังตก</string>
     <string name="weather_nowcast_rain_at">ฝนตกราว %1$s</string>
     <string name="weather_nowcast_snow_now">หิมะกำลังตก</string>
     <string name="weather_nowcast_snow_at">หิมะตกราว %1$s</string>
     <string name="weather_nowcast_probability">%1$s · %2$d%%</string>
-    <string name="weather_curve_summary">อุณหภูมิ 24 ชั่วโมงระหว่าง %1$d° ถึง %2$d°</string>
+    <string name="weather_curve_summary">อุณหภูมิ 24 ชั่วโมงระหว่าง %1$s ถึง %2$s</string>
     <string name="weather_metric_uv">UV</string>
     <string name="weather_tile_sun">ดวงอาทิตย์</string>
     <string name="calendar_title">ปฏิทิน</string>
