@@ -253,6 +253,12 @@ android {
         compose = true
         buildConfig = true
     }
+    // Android 13's per-app language setting lists only the languages a LocaleConfig names. AGP generates it from the
+    // res/values-* folders, so the folders stay the one list of languages; src/main/res/resources.properties names
+    // the language of the unqualified res/values.
+    androidResources {
+        generateLocaleConfig = true
+    }
     sourceSets {
         getByName("main") {
             // Serve the built web payload (webmap/dist/web/...) as assets/web/...;
