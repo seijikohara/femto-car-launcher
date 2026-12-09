@@ -48,7 +48,7 @@
     <string name="trip_viz_duration_hm">%1$d sa %2$d dk</string>
     <string name="trip_viz_duration_ms">%1$d dk %2$d sn</string>
     <string name="trip_viz_duration_s">%1$d sn</string>
-    <string name="speed_altitude">RAKIM %1$d</string>
+    <string name="speed_altitude">RAKIM %1$s</string>
     <string name="speed_metric_distance">MESAFE</string>
     <string name="speed_metric_avg">ORT.</string>
     <string name="speed_route_arrival">Varış %1$s</string>

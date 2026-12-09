@@ -47,7 +47,7 @@
     <string name="trip_viz_duration_hm">%1$d시간 %2$d분</string>
     <string name="trip_viz_duration_ms">%1$d분 %2$d초</string>
     <string name="trip_viz_duration_s">%1$d초</string>
-    <string name="speed_altitude">고도 %1$d</string>
+    <string name="speed_altitude">고도 %1$s</string>
     <string name="speed_metric_distance">거리</string>
     <string name="speed_metric_avg">평균</string>
     <string name="speed_route_arrival">도착 %1$s</string>

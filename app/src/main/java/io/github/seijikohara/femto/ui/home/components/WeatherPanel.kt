@@ -44,6 +44,7 @@ import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.ScrollEdgeFrame
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.locale.degreesLabel
@@ -203,7 +204,7 @@ private fun Hero(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
-                text = "${temperatureUnit.displayDegrees(snapshot.tempC)}",
+                text = temperatureUnit.displayDegrees(snapshot.tempC).asReading(),
                 style = MaterialTheme.typography.bigNumber(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

@@ -65,6 +65,7 @@ import io.github.seijikohara.femto.ui.common.dateTimeText
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.altitudeLabel
 import io.github.seijikohara.femto.ui.locale.altitudeValue
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.locale.asciiPluralStringResource
 import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.locale.distanceLabel
@@ -405,8 +406,8 @@ private fun TripStatsRow(
             value =
                 asciiStringResource(
                     R.string.trip_viz_altitude_range,
-                    speedUnit.altitudeValue(stats.minAltitudeM),
-                    speedUnit.altitudeValue(stats.maxAltitudeM),
+                    speedUnit.altitudeValue(stats.minAltitudeM).asReading(),
+                    speedUnit.altitudeValue(stats.maxAltitudeM).asReading(),
                 ),
             unit = speedUnit.altitudeLabel(),
         )

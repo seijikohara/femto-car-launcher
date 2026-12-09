@@ -13,6 +13,7 @@ import io.github.seijikohara.femto.testfixtures.performClickAndSettle
 import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -76,7 +77,7 @@ class WeatherCardTest {
     fun renders_rounded_temperature_for_celsius() {
         setCard(fakeWeatherSnapshot(tempC = 18.0))
         // The big temperature label is the rounded integer with no unit suffix.
-        rule.onNodeWithText("18").assertIsDisplayed()
+        rule.onNodeWithText(18.asReading()).assertIsDisplayed()
     }
 
     @Test

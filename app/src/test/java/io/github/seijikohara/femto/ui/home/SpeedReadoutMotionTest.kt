@@ -40,6 +40,7 @@ import io.github.seijikohara.femto.testfixtures.finishTransitions
 import io.github.seijikohara.femto.testfixtures.settleAndHoldClock
 import io.github.seijikohara.femto.ui.home.components.SpeedOverlay
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
@@ -352,7 +353,7 @@ class SpeedReadoutMotionTest {
         )
     }
 
-    private val altitude get() = context.getString(R.string.speed_altitude, ALTITUDE_M)
+    private val altitude get() = context.getString(R.string.speed_altitude, ALTITUDE_M.asReading())
 
     private fun fixWithAltitude() = Location("test").apply { altitude = ALTITUDE_M.toDouble() }
 

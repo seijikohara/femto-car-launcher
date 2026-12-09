@@ -14,6 +14,7 @@ import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.textLayoutOrNull
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.FemtoWeights
 import org.junit.Rule
@@ -84,7 +85,7 @@ class WeatherCardWeightTest {
         )
         assertEquals(
             raised,
-            fontWeightOf(composeTestRule.onNodeWithText("19°", useUnmergedTree = true)),
+            fontWeightOf(composeTestRule.onNodeWithText(19.asReading("°"), useUnmergedTree = true)),
             "forecast temperature",
         )
     }

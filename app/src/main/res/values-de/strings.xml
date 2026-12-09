@@ -48,7 +48,7 @@
     <string name="trip_viz_duration_hm">%1$d h %2$d min</string>
     <string name="trip_viz_duration_ms">%1$d min %2$d s</string>
     <string name="trip_viz_duration_s">%1$d s</string>
-    <string name="speed_altitude">HÖHE %1$d</string>
+    <string name="speed_altitude">HÖHE %1$s</string>
     <string name="speed_metric_distance">STRECKE</string>
     <string name="speed_metric_avg">Ø</string>
     <string name="speed_route_arrival">Ank. %1$s</string>

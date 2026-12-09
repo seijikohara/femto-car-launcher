@@ -10,6 +10,7 @@ import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
 import io.github.seijikohara.femto.testfixtures.climbingSCurveTrip
 import io.github.seijikohara.femto.testfixtures.selectedTripUiState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +39,7 @@ class TripPanelAltitudeUnitTest {
     fun the_envelope_reads_in_metres_for_the_metric_unit() {
         setPanel(SpeedUnit.KILOMETERS_PER_HOUR)
 
-        rule.onNodeWithText("20–168").assertIsDisplayed()
+        rule.onNodeWithText("${20.asReading()}–${168.asReading()}").assertIsDisplayed()
         rule.onNodeWithText("m").assertIsDisplayed()
     }
 
@@ -47,7 +48,7 @@ class TripPanelAltitudeUnitTest {
         // 20 m is 65.6 ft and 167.5 m is 549.5 ft.
         setPanel(SpeedUnit.MILES_PER_HOUR)
 
-        rule.onNodeWithText("66–550").assertIsDisplayed()
+        rule.onNodeWithText("${66.asReading()}–${550.asReading()}").assertIsDisplayed()
         rule.onNodeWithText("ft").assertIsDisplayed()
     }
 

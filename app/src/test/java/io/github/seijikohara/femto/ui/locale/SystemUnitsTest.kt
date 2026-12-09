@@ -160,7 +160,8 @@ class SystemUnitsTest {
 
     @Test
     fun `degreesLabel rounds a half degree up and adds the degree sign`() {
-        assertEquals("0°", TemperatureUnit.CELSIUS.degreesLabel(-0.5))
+        // The reading sits in a left-to-right isolate (U+2066 ... U+2069).
+        assertEquals("\u20660°\u2069", TemperatureUnit.CELSIUS.degreesLabel(-0.5))
     }
 
     @Test

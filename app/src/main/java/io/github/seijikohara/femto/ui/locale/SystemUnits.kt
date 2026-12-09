@@ -257,8 +257,8 @@ internal fun TemperatureUnit.fromCelsius(celsius: Double): Double =
  */
 internal fun TemperatureUnit.displayDegrees(celsius: Double): Int = fromCelsius(celsius).roundToInt()
 
-/** Return [displayDegrees] with a bare degree sign, for a reading printed without its scale. */
-internal fun TemperatureUnit.degreesLabel(celsius: Double): String = "${displayDegrees(celsius)}°"
+/** Return [displayDegrees] with a bare degree sign, for a reading printed without its scale ([asReading]). */
+internal fun TemperatureUnit.degreesLabel(celsius: Double): String = displayDegrees(celsius).asReading("°")
 
 internal fun TemperatureUnit.label(): String =
     when (this) {

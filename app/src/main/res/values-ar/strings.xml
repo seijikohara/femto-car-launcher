@@ -52,7 +52,7 @@
     <string name="trip_viz_duration_hm">%1$dس %2$dد</string>
     <string name="trip_viz_duration_ms">%1$dد %2$dث</string>
     <string name="trip_viz_duration_s">%1$dث</string>
-    <string name="speed_altitude">ارتفاع %1$d</string>
+    <string name="speed_altitude">ارتفاع %1$s</string>
     <string name="speed_metric_distance">المسافة</string>
     <string name="speed_metric_avg">متوسط</string>
     <string name="speed_route_arrival">وصول %1$s</string>

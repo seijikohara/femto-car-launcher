@@ -60,6 +60,7 @@ import io.github.seijikohara.femto.ui.home.ActiveRouteState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.altitudeLabel
 import io.github.seijikohara.femto.ui.locale.altitudeValue
+import io.github.seijikohara.femto.ui.locale.asReading
 import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.locale.bidiIsolated
 import io.github.seijikohara.femto.ui.locale.contentDirection
@@ -523,7 +524,7 @@ private fun AddressRow(
         // matching the shared dashboard value/unit treatment.
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = asciiStringResource(R.string.speed_altitude, reading),
+                text = asciiStringResource(R.string.speed_altitude, reading.asReading()),
                 style = MaterialTheme.typography.eyebrow(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
                 maxLines = 1,

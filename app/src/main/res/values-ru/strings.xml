@@ -51,7 +51,7 @@
     <string name="trip_viz_duration_hm">%1$d ч %2$d мин</string>
     <string name="trip_viz_duration_ms">%1$d мин %2$d с</string>
     <string name="trip_viz_duration_s">%1$d с</string>
-    <string name="speed_altitude">ВЫС %1$d</string>
+    <string name="speed_altitude">ВЫС %1$s</string>
     <string name="speed_metric_distance">ПУТЬ</string>
     <string name="speed_metric_avg">СР.</string>
     <string name="speed_route_arrival">Приб. %1$s</string>

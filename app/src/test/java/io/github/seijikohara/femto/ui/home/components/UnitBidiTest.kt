@@ -68,7 +68,8 @@ class UnitBidiTest {
                 .fetchSemanticsNodes()
                 .indices
                 .map { index -> nodes[index] }
-                .filter { node -> STANDALONE_TEMPERATURE.matches(node.shownText()) }
+                // The readings sit in isolates, which draw as nothing.
+                .filter { node -> STANDALONE_TEMPERATURE.matches(node.shownText().filterNot { it in ISOLATES }) }
                 .map { node -> node.drawnInRightToLeftLayout() }
         assertTrue(drawn.isNotEmpty(), "no temperature drawn on its own")
         assertTrue(drawn.all { it == "°C" || READING_ORDER.matches(it) }, "drawn $drawn")
@@ -88,6 +89,9 @@ class UnitBidiTest {
 
         // A temperature that is a Text of its own: the scale ("°C") or a reading ("18°").
         val STANDALONE_TEMPERATURE = Regex("°C|-?\\d+°")
+
+        // The isolate controls (LRI, RLI, FSI, PDI).
+        val ISOLATES = '\u2066'..'\u2069'
 
         // A reading drawn with its degree sign after the number.
         val READING_ORDER = Regex("-?\\d+°")
