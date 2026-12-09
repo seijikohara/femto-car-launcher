@@ -63,8 +63,9 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.ui.common.MaximizePanel
 import io.github.seijikohara.femto.ui.common.OncePerOpening
 import io.github.seijikohara.femto.ui.common.dateTimeText
-import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.altitudeLabel
+import io.github.seijikohara.femto.ui.locale.altitudeValue
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.label
 import io.github.seijikohara.femto.ui.locale.odometerText
@@ -74,7 +75,6 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.eyebrow
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.panelMetric
-import kotlin.math.roundToInt
 
 private const val PLAY_SECONDS = 22f
 
@@ -396,7 +396,7 @@ private fun TripStatsRow(
         unit = speedUnit.label(),
     )
     if (stats.hasAltitude) {
-        // The altitude envelope ("12–348 m"): the trip's lowest and highest
+        // The altitude envelope ("12–348 m", or in feet for imperial): the trip's lowest and highest
         // points, which read directly off the rendered elevation curtain —
         // unlike the previous cumulative-climb sum, which had no visual anchor.
         StatCell(
@@ -404,10 +404,10 @@ private fun TripStatsRow(
             value =
                 stringResource(
                     R.string.trip_viz_altitude_range,
-                    stats.minAltitudeM.roundToInt(),
-                    stats.maxAltitudeM.roundToInt(),
+                    speedUnit.altitudeValue(stats.minAltitudeM),
+                    speedUnit.altitudeValue(stats.maxAltitudeM),
                 ),
-            unit = ALTITUDE_UNIT,
+            unit = speedUnit.altitudeLabel(),
         )
     }
 }

@@ -57,8 +57,9 @@ import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.home.ActiveRouteState
-import io.github.seijikohara.femto.ui.locale.ALTITUDE_UNIT
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.altitudeLabel
+import io.github.seijikohara.femto.ui.locale.altitudeValue
 import io.github.seijikohara.femto.ui.locale.distanceLabel
 import io.github.seijikohara.femto.ui.locale.formatTripDistance
 import io.github.seijikohara.femto.ui.locale.label
@@ -173,11 +174,11 @@ internal fun SpeedOverlay(
     val distance = speedUnit.tripDistanceFromMeters(tripState.distanceMeters)
     val avgSpeed = speedUnit.speedValue(tripState.avgSpeedMs.toFloat())
     val shortAddress = address?.displayString().orEmpty()
-    // Altitude (metres) from the fix when the chip reports it; null hides the
-    // altitude readout rather than showing a misleading 0. hasAltitude() only
-    // says the HAL filled the field, not that it filled it with a number, and
-    // Double.roundToInt() throws on NaN rather than saturating.
-    val altitudeM = location?.takeIf { it.hasAltitude() && it.altitude.isFinite() }?.altitude?.roundToInt()
+    // Altitude in the speed unit's length unit (metres or feet) from the fix when the chip reports it; null hides the
+    // altitude readout rather than showing a misleading 0. hasAltitude() only says the HAL filled the field, not that
+    // it filled it with a number, and Double.roundToInt() throws on NaN rather than saturating.
+    val altitude =
+        location?.takeIf { it.hasAltitude() && it.altitude.isFinite() }?.altitude?.let(speedUnit::altitudeValue)
     Column(
         modifier =
             modifier
@@ -230,7 +231,8 @@ internal fun SpeedOverlay(
         ZeroIntrinsicWidth {
             AddressRow(
                 text = shortAddress.ifBlank { NO_ADDRESS_PLACEHOLDER },
-                altitudeM = altitudeM,
+                altitude = altitude,
+                altitudeUnit = speedUnit.altitudeLabel(),
             )
         }
         // The route row (issue #389 phase 3) follows the address row's divider
@@ -474,7 +476,8 @@ private fun SinceCell(timestamp: String) =
 @Composable
 private fun AddressRow(
     text: String,
-    altitudeM: Int?,
+    altitude: Int?,
+    altitudeUnit: String,
 ) = Row(
     // Fill the width the metric row won (the [ZeroIntrinsicWidth] wrapper keeps
     // this row's long strings out of the overlay's intrinsic vote), so a long
@@ -511,18 +514,18 @@ private fun AddressRow(
     // room). Hidden when the fix carries no altitude; it comes and goes by
     // fading only, taking its room at once and keeping it until it has faded,
     // and a leaving readout shows the last altitude it had.
-    Motion.PresenceOf(altitudeM, fadeOnly = true) { metres ->
-        // "ALT 42" + a dimmed trailing "m" on the label's baseline (altitude is
-        // always metres), matching the shared dashboard value/unit treatment.
+    Motion.PresenceOf(altitude, fadeOnly = true) { reading ->
+        // "ALT 42" + a dimmed trailing unit ("m" or "ft") on the label's baseline,
+        // matching the shared dashboard value/unit treatment.
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = stringResource(R.string.speed_altitude, metres),
+                text = stringResource(R.string.speed_altitude, reading),
                 style = MaterialTheme.typography.eyebrow(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = RowToneAlpha),
                 maxLines = 1,
                 modifier = Modifier.alignByBaseline(),
             )
-            UnitSuffix(ALTITUDE_UNIT, modifier = Modifier.alignByBaseline())
+            UnitSuffix(altitudeUnit, modifier = Modifier.alignByBaseline())
         }
     }
 }
