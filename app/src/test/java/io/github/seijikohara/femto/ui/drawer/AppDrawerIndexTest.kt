@@ -7,55 +7,80 @@ import kotlin.test.assertEquals
 class AppDrawerIndexTest {
     @Test
     fun `sectionKeyOf uppercases the leading letter`() {
-        assertEquals("M", sectionKeyOf("maps", Locale.ENGLISH))
-        assertEquals("M", sectionKeyOf("Music", Locale.ENGLISH))
+        assertEquals("M", ENGLISH.sectionKeyOf("maps"))
+        assertEquals("M", ENGLISH.sectionKeyOf("Music"))
     }
 
     @Test
     fun `sectionKeyOf uppercases the leading letter in the label's language`() =
-        assertEquals("İ", sectionKeyOf("imo", Locale.forLanguageTag("tr")))
+        assertEquals("İ", TURKISH.sectionKeyOf("imo"))
 
     @Test
-    fun `sectionKeyOf buckets a label with no leading letter under the shared key`() {
-        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("1Password", Locale.ENGLISH))
-        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("#Hashtag", Locale.ENGLISH))
-        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("", Locale.ENGLISH))
+    fun `sectionKeyOf files an accented letter under its base letter when the language does`() =
+        assertEquals("E", FRENCH.sectionKeyOf("Éclair"))
+
+    @Test
+    fun `sectionKeyOf keeps a letter of the language's own in its own section`() =
+        assertEquals("Ç", TURKISH.sectionKeyOf("Çay"))
+
+    // Root-locale lowercase sorted these I, İ, I, İ: the Turkish I and İ sections alternated, and the rail's I missed
+    // Instagram.
+    @Test
+    fun `Turkish labels that alternate I and İ sort into contiguous sections`() {
+        val sorted = TURKISH.sorted(listOf("Ibis Paint", "imo", "Instagram", "İş Bankası")) { it }
+
+        assertEquals(listOf("Ibis Paint", "Instagram", "imo", "İş Bankası"), sorted)
+        assertEquals(mapOf("I" to 0, "İ" to 2), sectionStartIndices(sorted, TURKISH) { it })
     }
 
     @Test
-    fun `sectionKeyOf trims leading whitespace before bucketing`() =
-        assertEquals("M", sectionKeyOf("  Maps", Locale.ENGLISH))
+    fun `French labels with an accented initial sort into one section`() {
+        val sorted = FRENCH.sorted(listOf("Edge", "Éclair", "Ebay", "Zoom")) { it }
+
+        assertEquals(listOf("Ebay", "Éclair", "Edge", "Zoom"), sorted)
+        assertEquals(mapOf("E" to 0, "Z" to 3), sectionStartIndices(sorted, FRENCH) { it })
+    }
+
+    @Test
+    fun `sectionKeyOf buckets a label with no leading letter under the shared key`() {
+        assertEquals(NON_LETTER_SECTION_KEY, ENGLISH.sectionKeyOf("1Password"))
+        assertEquals(NON_LETTER_SECTION_KEY, ENGLISH.sectionKeyOf("#Hashtag"))
+        assertEquals(NON_LETTER_SECTION_KEY, ENGLISH.sectionKeyOf(""))
+    }
+
+    @Test
+    fun `sectionKeyOf trims leading whitespace before bucketing`() = assertEquals("M", ENGLISH.sectionKeyOf("  Maps"))
 
     @Test
     fun `sectionStartIndices maps each bucket to its first item's flat index`() {
-        val indices = sectionStartIndices(listOf("alpha", "Amazon", "Bravo", "Charlie"), Locale.ENGLISH) { it }
+        val indices = sectionStartIndices(listOf("alpha", "Amazon", "Bravo", "Charlie"), ENGLISH) { it }
 
         assertEquals(mapOf("A" to 0, "B" to 2, "C" to 3), indices)
     }
 
     @Test
     fun `sectionStartIndices orders keys by first appearance, not alphabetically`() {
-        val indices = sectionStartIndices(listOf("Zebra", "Alpha", "Amazon"), Locale.ENGLISH) { it }
+        val indices = sectionStartIndices(listOf("Zebra", "Alpha", "Amazon"), ENGLISH) { it }
 
         assertEquals(listOf("Z", "A"), indices.keys.toList())
     }
 
     @Test
     fun `sectionStartIndices never emits a bucket with no items`() {
-        val indices = sectionStartIndices(listOf("Alpha", "Zebra"), Locale.ENGLISH) { it }
+        val indices = sectionStartIndices(listOf("Alpha", "Zebra"), ENGLISH) { it }
 
         assertEquals(mapOf("A" to 0, "Z" to 1), indices)
     }
 
     @Test
     fun `sectionStartIndices returns an empty map for an empty input`() =
-        assertEquals(emptyMap(), sectionStartIndices(emptyList<String>(), Locale.ENGLISH) { it })
+        assertEquals(emptyMap(), sectionStartIndices(emptyList<String>(), ENGLISH) { it })
 
     @Test
     fun `sectionStartIndices buckets a label with no leading letter under the shared key`() =
         assertEquals(
             mapOf("A" to 0, NON_LETTER_SECTION_KEY to 1, "Z" to 2),
-            sectionStartIndices(listOf("Alpha", "1Password", "Zebra"), Locale.ENGLISH) { it },
+            sectionStartIndices(listOf("Alpha", "1Password", "Zebra"), ENGLISH) { it },
         )
 
     @Test
@@ -82,5 +107,11 @@ class AppDrawerIndexTest {
     fun `letterIndexForOffset degrades to 0 for a not-yet-measured rail or no letters`() {
         assertEquals(0, letterIndexForOffset(offsetY = 100f, heightPx = 0f, letterCount = 4))
         assertEquals(0, letterIndexForOffset(offsetY = 100f, heightPx = 400f, letterCount = 0))
+    }
+
+    private companion object {
+        val ENGLISH = DrawerAlphabet(Locale.ENGLISH)
+        val FRENCH = DrawerAlphabet(Locale.FRENCH)
+        val TURKISH = DrawerAlphabet(Locale.forLanguageTag("tr"))
     }
 }

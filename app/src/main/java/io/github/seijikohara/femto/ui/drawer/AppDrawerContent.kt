@@ -169,8 +169,15 @@ private fun ContentState(
     // Hidden apps drop out of the grid and Recent row unless the user turned on
     // "Show hidden" (the display-options toggle) to reach an Unhide — the dock's
     // pins are independent and stay put. Filter before ranking so a hidden app
-    // never surfaces in search results either.
-    val visibleApps = remember(apps, hidden, showHidden) { withoutHidden(apps, hidden, showHidden) { it.key } }
+    // never surfaces in search results either. The apps sort here, where the
+    // language is known: the order and the A-Z sections come from one alphabet,
+    // so each section's apps sit together.
+    val locale = resourceLocale()
+    val alphabet = remember(locale) { DrawerAlphabet(locale) }
+    val visibleApps =
+        remember(apps, hidden, showHidden, alphabet) {
+            alphabet.sorted(withoutHidden(apps, hidden, showHidden) { it.key }) { it.label }
+        }
     val visibleRecent =
         remember(recentApps, hidden, showHidden) { withoutHidden(recentApps, hidden, showHidden) { it.key } }
     // Prefix matches rank before substring matches; an empty query shows everything.
@@ -184,10 +191,9 @@ private fun ContentState(
     // computed once here so the Recent row above and the grid/list + rail
     // below agree on whether the rail is showing, and inset by the same
     // width when it is — see IndexRailWidth.
-    val locale = resourceLocale()
     val sectionIndex: Map<String, Int> =
-        remember(matched, isSearching, locale) {
-            if (isSearching) emptyMap() else sectionStartIndices(matched, locale) { it.label }
+        remember(matched, isSearching, alphabet) {
+            if (isSearching) emptyMap() else sectionStartIndices(matched, alphabet) { it.label }
         }
     // A single bucket (or none) means nothing to jump between.
     val showRail = sectionIndex.size > 1
@@ -203,7 +209,13 @@ private fun ContentState(
         } else {
             val dimensions = iconSize.dimensions()
             val letters = remember(sectionIndex) { sectionIndex.keys.toList() }
-            val sectionStarts = remember(sectionIndex) { sectionIndex.values.toSet() }
+            // Each section's first index to its letter, so a row's marker shows the rail's letter.
+            val sectionStarts = remember(sectionIndex) {
+                sectionIndex.entries.associate { (letter, index) ->
+                    index to
+                        letter
+                }
+            }
             // A query forces the list layout so labels stay readable while searching.
             val effective = effectiveLayout(layout, query)
             val gridState = rememberLazyGridState()
@@ -406,7 +418,7 @@ private fun ListApps(
     pinnedSet: Set<String>,
     hidden: Set<String>,
     dimensions: DrawerDimensions,
-    sectionStarts: Set<Int>,
+    sectionStarts: Map<Int, String>,
     actions: AppItemActions,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
@@ -419,9 +431,7 @@ private fun ListApps(
     }
     itemsIndexed(items = apps, key = { _, entry -> entry.key }) { index, entry ->
         Column {
-            if (index in sectionStarts) {
-                InlineLetterMarker(letter = sectionKeyOf(entry.label, resourceLocale()))
-            }
+            sectionStarts[index]?.let { letter -> InlineLetterMarker(letter = letter) }
             DrawerAppItem(
                 entry = entry,
                 layout = DrawerLayout.LIST,
