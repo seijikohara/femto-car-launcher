@@ -33,6 +33,7 @@ import com.composables.icons.lucide.SkipForward
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.MusicCommand
 import io.github.seijikohara.femto.ui.common.PanelIconButtonShape
+import io.github.seijikohara.femto.ui.locale.LtrLayout
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -44,7 +45,7 @@ private val SkipIconSize = 32.dp
  * The music card's elapsed / total row around a flat Material progress line
  * (the Expressive gap and stop dot). Flat on purpose, not the wavy
  * indicator: a rippling line draws the eye on a dashboard the driver only
- * glances at.
+ * glances at. Left to right in every layout direction ([LtrLayout]).
  */
 @Composable
 internal fun Progress(
@@ -59,19 +60,21 @@ internal fun Progress(
         remember(livePosition, durationMs) {
             { playbackFraction(livePosition.value, durationMs) }
         }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PlaybackTimeLabel(livePosition.value)
-        LinearProgressIndicator(
-            progress = progress,
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.outlineVariant,
-        )
-        PlaybackTimeLabel(durationMs)
+    LtrLayout {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PlaybackTimeLabel(livePosition.value)
+            LinearProgressIndicator(
+                progress = progress,
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.outlineVariant,
+            )
+            PlaybackTimeLabel(durationMs)
+        }
     }
 }
 
@@ -79,7 +82,9 @@ internal fun Progress(
  * Skip previous / play-pause / skip next. Every button stays unfilled so the
  * spectrum background shows across the whole strip; play / pause keeps its
  * hierarchy through the accent tint, the larger glyph and the centre position
- * instead of a filled container, which hid the busiest centre bands.
+ * instead of a filled container, which hid the busiest centre bands. The
+ * buttons keep their left-to-right order in every layout direction
+ * ([LtrLayout]); the caller's modifier keeps the caller's direction.
  *
  * The row measures its width and picks one of three layouts (see
  * [transportGapPx]), so the Material button group never reaches its overflow
@@ -127,31 +132,33 @@ internal fun TransportRow(
                 preferredGapPx = gap.roundToPx(),
             )
         }
-    if (fittedGapPx != null) {
-        ButtonGroup(
-            // Unreachable: the gap above always leaves room for every button.
-            overflowIndicator = {},
-            horizontalArrangement = Arrangement.spacedBy(with(density) { fittedGapPx.toDp() }),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            transportItem { interactionSource, itemModifier ->
-                SkipButton(Lucide.SkipBack, previousLabel, onPrevious, itemModifier, interactionSource)
+    LtrLayout {
+        if (fittedGapPx != null) {
+            ButtonGroup(
+                // Unreachable: the gap above always leaves room for every button.
+                overflowIndicator = {},
+                horizontalArrangement = Arrangement.spacedBy(with(density) { fittedGapPx.toDp() }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                transportItem { interactionSource, itemModifier ->
+                    SkipButton(Lucide.SkipBack, previousLabel, onPrevious, itemModifier, interactionSource)
+                }
+                transportItem { interactionSource, itemModifier ->
+                    PlayPauseButton(isPlaying, playPauseLabel, onPlayPause, itemModifier, interactionSource)
+                }
+                transportItem { interactionSource, itemModifier ->
+                    SkipButton(Lucide.SkipForward, nextLabel, onNext, itemModifier, interactionSource)
+                }
             }
-            transportItem { interactionSource, itemModifier ->
-                PlayPauseButton(isPlaying, playPauseLabel, onPlayPause, itemModifier, interactionSource)
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SkipButton(icon = Lucide.SkipBack, description = previousLabel, onClick = onPrevious)
+                PlayPauseButton(isPlaying = isPlaying, description = playPauseLabel, onClick = onPlayPause)
+                SkipButton(icon = Lucide.SkipForward, description = nextLabel, onClick = onNext)
             }
-            transportItem { interactionSource, itemModifier ->
-                SkipButton(Lucide.SkipForward, nextLabel, onNext, itemModifier, interactionSource)
-            }
-        }
-    } else {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SkipButton(icon = Lucide.SkipBack, description = previousLabel, onClick = onPrevious)
-            PlayPauseButton(isPlaying = isPlaying, description = playPauseLabel, onClick = onPlayPause)
-            SkipButton(icon = Lucide.SkipForward, description = nextLabel, onClick = onNext)
         }
     }
 }

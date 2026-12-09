@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.locale.LtrLayout
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 
 private val SeekTrackHeight = 6.dp
@@ -43,6 +44,8 @@ private val SeekTrackHeight = 6.dp
  * carries `progressSemantics` plus a `SetProgress` accessibility action, both
  * mapped through the same [seekTargetMs] the gestures use, so an accessibility
  * service can read the current position and drive a seek without a pointer.
+ * Left to right in every layout direction ([LtrLayout]), so the fill, the
+ * thumb and the gesture mapping ([fractionAt] counts from the left) agree.
  */
 @Composable
 internal fun PlaybackSeekBar(
@@ -103,45 +106,47 @@ internal fun PlaybackSeekBar(
         } else {
             Modifier
         }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PlaybackTimeLabel(shownMs)
-        // The gesture surface is a full MinTouchTarget tall; the 6 dp visual
-        // track centres inside it so the automotive tap floor holds without a
-        // visually heavy bar.
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .height(FemtoDimens.MinTouchTarget)
-                    .then(gestureModifier),
-            contentAlignment = Alignment.CenterStart,
+    LtrLayout {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ThinProgressTrack(
-                fraction = fraction,
-                height = SeekTrackHeight,
-                trackColor = MaterialTheme.colorScheme.outlineVariant,
-                fillColor = MaterialTheme.colorScheme.primary,
-            )
-            if (canSeek) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(fraction),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
+            PlaybackTimeLabel(shownMs)
+            // The gesture surface is a full MinTouchTarget tall; the 6 dp visual
+            // track centres inside it so the automotive tap floor holds without a
+            // visually heavy bar.
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(FemtoDimens.MinTouchTarget)
+                        .then(gestureModifier),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                ThinProgressTrack(
+                    fraction = fraction,
+                    height = SeekTrackHeight,
+                    trackColor = MaterialTheme.colorScheme.outlineVariant,
+                    fillColor = MaterialTheme.colorScheme.primary,
+                )
+                if (canSeek) {
                     Box(
-                        modifier =
-                            Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                    )
+                        modifier = Modifier.fillMaxWidth(fraction),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
                 }
             }
+            PlaybackTimeLabel(durationMs)
         }
-        PlaybackTimeLabel(durationMs)
     }
 }
 

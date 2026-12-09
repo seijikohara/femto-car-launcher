@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.locale
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -70,3 +71,15 @@ internal fun TextStyle.contentDirection(): TextStyle =
                 }
             },
     )
+
+/**
+ * Lay [content] out left to right whatever the layout's direction: the media transport (previous, play / pause, next)
+ * and the playback progress, which Material's bidirectionality guidance leaves unmirrored because they follow the
+ * direction of the tape, not the direction of reading. Only the transport and the progress go in here; the layout
+ * around them (the metadata, the art, the shuffle and repeat toggles) keeps the layout's direction. A text inside lays
+ * its paragraph out left to right too, which the times beside the progress need: they are ASCII digits in either
+ * direction, and the elapsed time stays at the end the progress fills from.
+ */
+@Composable
+internal fun LtrLayout(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)
