@@ -447,9 +447,9 @@ private fun tripStartTimestamp(
         }
     }
 
-// "Since / 8:04" — when the current reset-to-reset trip began (the wall-clock
+// "SINCE / 8:04" — when the current reset-to-reset trip began (the wall-clock
 // time of its first GPS fix, also the track log's first point for the trip). A
-// compact two-line cell (the "Since" key over the timestamp, the same key-over-
+// compact two-line cell (the "SINCE" key over the timestamp, the same key-over-
 // value shape as the distance / average cells) placed just before the reset
 // button, so the trip-start time sits at the speed/distance height rather than
 // spreading across a row below. Only shown once the trip has a start time; it is

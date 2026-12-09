@@ -29,7 +29,7 @@
     <string name="map_zoom_in_desc">Vergrößern</string>
     <string name="map_zoom_out_desc">Verkleinern</string>
     <string name="speed_reset_trip">Fahrt zurücksetzen</string>
-    <string name="speed_trip_since_label">Seit</string>
+    <string name="speed_trip_since_label">SEIT</string>
     <string name="speed_expand_trip">Fahrt-Überflug öffnen</string>
     <string name="trip_viz_empty">Noch keine Fahrten aufgezeichnet</string>
     <string name="trip_viz_preparing">Überflug wird vorbereitet…</string>
