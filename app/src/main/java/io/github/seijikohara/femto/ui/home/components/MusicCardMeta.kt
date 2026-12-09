@@ -41,6 +41,7 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.trackKey
 import io.github.seijikohara.femto.ui.common.expandOnClick
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -468,7 +469,7 @@ private fun MetaLine(
 ) { lineText ->
     ScrollingText(
         text = lineText,
-        style = style,
+        style = style.contentDirection(),
         color = color,
         scrolling = marquee,
         modifier = Modifier.singleLineBox(style),

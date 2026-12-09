@@ -23,6 +23,7 @@ import io.github.seijikohara.femto.ui.destination.DestinationAction
 import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.StatusMessage
 import io.github.seijikohara.femto.ui.destination.coordinateLabel
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.drawerBody
@@ -64,7 +65,7 @@ internal fun PickedPointEntry(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = uiState.pickedLabel.ifEmpty { point.coordinateLabel() },
-                style = MaterialTheme.typography.drawerBody(),
+                style = MaterialTheme.typography.drawerBody().contentDirection(),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

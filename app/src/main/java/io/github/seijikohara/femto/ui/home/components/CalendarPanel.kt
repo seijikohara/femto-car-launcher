@@ -29,6 +29,7 @@ import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.MaximizePanel
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.ScrollEdgeFrame
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.MirroredIcons
@@ -290,7 +291,7 @@ private fun AgendaEvent(
         Text(
             text = location,
             modifier = gutterIndent,
-            style = MaterialTheme.typography.cardMeta(),
+            style = MaterialTheme.typography.cardMeta().contentDirection(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

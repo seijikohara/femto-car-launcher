@@ -46,6 +46,7 @@ import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.PanelIconToggleButton
 import io.github.seijikohara.femto.ui.common.PanelTopBar
+import io.github.seijikohara.femto.ui.locale.contentDirection
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -397,7 +398,7 @@ private fun PlayingNextList(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = entry.title,
-                        style = MaterialTheme.typography.cardCta(),
+                        style = MaterialTheme.typography.cardCta().contentDirection(),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -405,7 +406,7 @@ private fun PlayingNextList(
                     entry.subtitle?.takeUnless { it.isBlank() }?.let { subtitle ->
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.cardMeta(),
+                            style = MaterialTheme.typography.cardMeta().contentDirection(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -439,7 +440,7 @@ private fun ExpandedMeta(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ScrollingText(
             text = title,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineLarge.contentDirection(),
             color = MaterialTheme.colorScheme.onSurface,
             scrolling = stationary,
             // At rest, portrait's narrow headline column needs a second line
@@ -474,7 +475,7 @@ private fun PanelMetaLine(
     modifier: Modifier = Modifier,
 ) = ScrollingText(
     text = text,
-    style = MaterialTheme.typography.titleLarge,
+    style = MaterialTheme.typography.titleLarge.contentDirection(),
     color = color,
     scrolling = scrolling,
     modifier = modifier.fillMaxWidth(),
