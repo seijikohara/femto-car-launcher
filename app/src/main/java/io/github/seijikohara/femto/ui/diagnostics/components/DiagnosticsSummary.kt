@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
@@ -23,6 +22,7 @@ import io.github.seijikohara.femto.data.diagnostics.issueCount
 import io.github.seijikohara.femto.ui.diagnostics.DiagnosticsAction
 import io.github.seijikohara.femto.ui.diagnostics.DiagnosticsUiState
 import io.github.seijikohara.femto.ui.diagnostics.TileBenchmarkUi
+import io.github.seijikohara.femto.ui.locale.asciiPluralStringResource
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 
 /**
@@ -87,7 +87,7 @@ private fun SummaryLine(
     when {
         issueCount > 0 -> {
             Text(
-                text = pluralStringResource(R.plurals.diagnostics_summary_issues, issueCount, issueCount),
+                text = asciiPluralStringResource(R.plurals.diagnostics_summary_issues, issueCount, issueCount),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.error,
             )

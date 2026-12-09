@@ -8,6 +8,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import io.github.seijikohara.femto.data.music.NowPlaying
+import io.github.seijikohara.femto.ui.locale.formatWithAsciiDigits
 import io.github.seijikohara.femto.ui.theme.progressCaption
 import kotlinx.coroutines.delay
 
@@ -71,7 +72,7 @@ internal fun formatMillis(ms: Long): String {
     val totalSeconds = ms / 1000
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
+    return "%d:%02d".formatWithAsciiDigits(minutes, seconds)
 }
 
 /** The elapsed or total time beside a progress line, as m:ss. */

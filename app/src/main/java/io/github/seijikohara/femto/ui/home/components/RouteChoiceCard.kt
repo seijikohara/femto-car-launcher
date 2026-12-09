@@ -53,7 +53,9 @@ import io.github.seijikohara.femto.ui.common.glassChrome
 import io.github.seijikohara.femto.ui.home.CandidateSummary
 import io.github.seijikohara.femto.ui.home.RouteChoiceState
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.locale.distanceLabel
+import io.github.seijikohara.femto.ui.locale.withAsciiDigits
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -273,7 +275,7 @@ private fun CandidateTile(
                     .padding(horizontal = TilePaddingHorizontal, vertical = TilePaddingVertical),
         ) {
             Text(
-                text = stringResource(R.string.route_choice_candidate, tile.number),
+                text = asciiStringResource(R.string.route_choice_candidate, tile.number),
                 style = MaterialTheme.typography.titleSmall,
                 color = contentColor,
                 modifier = Modifier.padding(end = SelectedMarkClearance),
@@ -334,8 +336,9 @@ private fun NoOtherRoute(modifier: Modifier = Modifier) =
     }
 
 /**
- * Return [durationSeconds] as a travel time in [locale]'s units of [width], rounded to the minute and at least one
- * minute: "18 min", or "1 hr, 5 min" from an hour on, with no "0 min" on the hour; "1h 5m" in the narrow width.
+ * Return [durationSeconds] as a travel time in [locale]'s units of [width] and ASCII digits, rounded to the minute and
+ * at least one minute: "18 min", or "1 hr, 5 min" from an hour on, with no "0 min" on the hour; "1h 5m" in the narrow
+ * width.
  */
 internal fun travelTimeText(
     durationSeconds: Int,
@@ -346,7 +349,9 @@ internal fun travelTimeText(
         listOfNotNull(
             Measure(minutes / MINUTES_PER_HOUR, MeasureUnit.HOUR).takeIf { minutes >= MINUTES_PER_HOUR },
             Measure(minutes % MINUTES_PER_HOUR, MeasureUnit.MINUTE).takeIf { minutes % MINUTES_PER_HOUR != 0 },
-        ).let { measures -> MeasureFormat.getInstance(locale, width).formatMeasures(*measures.toTypedArray()) }
+        ).let { measures ->
+            MeasureFormat.getInstance(locale.withAsciiDigits(), width).formatMeasures(*measures.toTypedArray())
+        }
     }
 
 private const val HALF_MINUTE_SECONDS = 30

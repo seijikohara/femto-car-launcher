@@ -29,6 +29,7 @@ import io.github.seijikohara.femto.data.update.UpdateChannel
 import io.github.seijikohara.femto.data.update.UpdateFailure
 import io.github.seijikohara.femto.ui.common.dateTimeText
 import io.github.seijikohara.femto.ui.common.fileSize
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.settings.AvailableVersion
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsDocument
@@ -354,7 +355,7 @@ private fun DownloadingRow(
     // accessibility services itself.
     SegmentTitle(
         title = title,
-        summary = stringResource(R.string.settings_updates_update_downloading, (fraction * 100).roundToInt()),
+        summary = asciiStringResource(R.string.settings_updates_update_downloading, (fraction * 100).roundToInt()),
     )
     FemtoLinearProgressIndicator(
         progress = { fraction },

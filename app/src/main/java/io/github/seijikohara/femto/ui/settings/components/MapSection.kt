@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.R
@@ -18,6 +17,8 @@ import io.github.seijikohara.femto.data.display.MAX_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MIN_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.ui.common.fileSize
+import io.github.seijikohara.femto.ui.locale.asciiPluralStringResource
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.settings.RoutingDataSummary
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsDocument
@@ -213,7 +214,7 @@ internal fun MapSection(
             item { shapes ->
                 SliderRow(
                     title = stringResource(R.string.settings_group_map_tilt),
-                    valueLabel = stringResource(R.string.settings_map_tilt_value, uiState.display.mapTiltDeg),
+                    valueLabel = asciiStringResource(R.string.settings_map_tilt_value, uiState.display.mapTiltDeg),
                     value = uiState.display.mapTiltDeg,
                     range = MIN_MAP_TILT..MAX_MAP_TILT,
                     onValueChange = { onAction(SettingsAction.SetMapTilt(it)) },
@@ -223,7 +224,7 @@ internal fun MapSection(
             item { shapes ->
                 SliderRow(
                     title = stringResource(R.string.settings_group_map_zoom),
-                    valueLabel = stringResource(R.string.settings_map_zoom_value, uiState.display.mapZoom),
+                    valueLabel = asciiStringResource(R.string.settings_map_zoom_value, uiState.display.mapZoom),
                     value = uiState.display.mapZoom,
                     range = MIN_MAP_ZOOM..MAX_MAP_ZOOM,
                     onValueChange = { onAction(SettingsAction.SetMapZoom(it)) },
@@ -242,7 +243,10 @@ internal fun MapSection(
             item { shapes ->
                 SliderRow(
                     title = stringResource(R.string.settings_group_map_marker_pos),
-                    valueLabel = stringResource(R.string.settings_map_marker_pos_value, uiState.display.mapMarkerPos),
+                    valueLabel = asciiStringResource(
+                        R.string.settings_map_marker_pos_value,
+                        uiState.display.mapMarkerPos,
+                    ),
                     value = uiState.display.mapMarkerPos,
                     range = MIN_MAP_MARKER_POS..MAX_MAP_MARKER_POS,
                     onValueChange = { onAction(SettingsAction.SetMapMarkerPos(it)) },
@@ -316,7 +320,7 @@ private fun routingDataSummary(routing: RoutingDataSummary): String =
     if (routing.tileCount == 0) {
         stringResource(R.string.settings_map_routing_data_none)
     } else {
-        pluralStringResource(
+        asciiPluralStringResource(
             R.plurals.settings_map_routing_data_summary,
             routing.tileCount,
             routing.tileCount,

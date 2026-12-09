@@ -42,6 +42,7 @@ import io.github.seijikohara.femto.data.diagnostics.SectionPayload
 import io.github.seijikohara.femto.data.diagnostics.health
 import io.github.seijikohara.femto.data.diagnostics.issues
 import io.github.seijikohara.femto.ui.common.PanelIconButtonShape
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
@@ -106,7 +107,7 @@ internal fun SectionId.title(): String =
 
         // The tail length is unknowable from the id alone; SectionHeader
         // reformats with the real count once the LogTail payload arrives.
-        SectionId.LOGS -> stringResource(R.string.diagnostics_section_logs, 0)
+        SectionId.LOGS -> asciiStringResource(R.string.diagnostics_section_logs, 0)
     }
 
 @Composable
@@ -119,7 +120,7 @@ private fun SectionHeader(
     val logTail = section.payload as? SectionPayload.LogTail
     val title =
         logTail
-            ?.let { stringResource(R.string.diagnostics_section_logs, it.lines.size) }
+            ?.let { asciiStringResource(R.string.diagnostics_section_logs, it.lines.size) }
             ?: section.id.title()
     val toggleDescription =
         stringResource(

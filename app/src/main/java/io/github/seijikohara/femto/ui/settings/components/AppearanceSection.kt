@@ -34,6 +34,7 @@ import io.github.seijikohara.femto.data.display.MapColorScheme
 import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.data.display.ThemeMode
 import io.github.seijikohara.femto.data.fonts.FontSlot
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MAX_FONT_SIZE
@@ -201,7 +202,7 @@ internal fun AppearanceSection(
         item { shapes ->
             SliderRow(
                 title = stringResource(R.string.settings_group_glass_blur),
-                valueLabel = stringResource(R.string.settings_glass_blur_value, uiState.display.glassBlurRadius),
+                valueLabel = asciiStringResource(R.string.settings_glass_blur_value, uiState.display.glassBlurRadius),
                 value = uiState.display.glassBlurRadius,
                 range = MIN_GLASS_BLUR..MAX_GLASS_BLUR,
                 onValueChange = { onAction(SettingsAction.SetGlassBlurRadius(it)) },
@@ -211,7 +212,7 @@ internal fun AppearanceSection(
         item { shapes ->
             SliderRow(
                 title = stringResource(R.string.settings_group_glass_opacity),
-                valueLabel = stringResource(R.string.settings_glass_opacity_value, uiState.display.glassTintScale),
+                valueLabel = asciiStringResource(R.string.settings_glass_opacity_value, uiState.display.glassTintScale),
                 value = uiState.display.glassTintScale,
                 range = MIN_GLASS_OPACITY..MAX_GLASS_OPACITY,
                 onValueChange = { onAction(SettingsAction.SetGlassTintScale(it)) },
@@ -240,7 +241,7 @@ internal fun AppearanceSection(
             SliderRow(
                 title = stringResource(R.string.settings_group_glass_shadow_intensity),
                 valueLabel =
-                    stringResource(
+                    asciiStringResource(
                         R.string.settings_glass_shadow_intensity_value,
                         uiState.display.glassShadowIntensity,
                     ),
@@ -254,7 +255,7 @@ internal fun AppearanceSection(
             SliderRow(
                 title = stringResource(R.string.settings_group_glass_shadow_size),
                 valueLabel =
-                    stringResource(R.string.settings_glass_shadow_size_value, uiState.display.glassShadowSizeDp),
+                    asciiStringResource(R.string.settings_glass_shadow_size_value, uiState.display.glassShadowSizeDp),
                 value = uiState.display.glassShadowSizeDp,
                 range = MIN_GLASS_SHADOW_SIZE..MAX_GLASS_SHADOW_SIZE,
                 onValueChange = { onAction(SettingsAction.SetGlassShadowSizeDp(it)) },
@@ -282,7 +283,7 @@ internal fun AppearanceSection(
         item { shapes ->
             SliderRow(
                 title = stringResource(R.string.settings_group_font_size),
-                valueLabel = stringResource(R.string.settings_font_size_value, uiState.display.fontBaseSizeSp),
+                valueLabel = asciiStringResource(R.string.settings_font_size_value, uiState.display.fontBaseSizeSp),
                 value = uiState.display.fontBaseSizeSp,
                 range = MIN_FONT_SIZE..MAX_FONT_SIZE,
                 onValueChange = { onAction(SettingsAction.SetFontBaseSizeSp(it)) },
@@ -295,7 +296,7 @@ internal fun AppearanceSection(
                 // Show the resulting body (normal-tier) weight number, resolved through the
                 // same FemtoWeights.of ladder the theme applies, rather than re-deriving it.
                 valueLabel =
-                    stringResource(
+                    asciiStringResource(
                         R.string.settings_font_weight_value,
                         FemtoWeights.of(uiState.display.fontWeightStep).normal.weight,
                     ),
@@ -309,7 +310,7 @@ internal fun AppearanceSection(
             SliderRow(
                 title = stringResource(R.string.settings_group_font_spacing),
                 valueLabel =
-                    stringResource(
+                    asciiStringResource(
                         R.string.settings_font_spacing_value,
                         uiState.display.fontLetterSpacingCentiEm / CENTI_EM_PER_EM,
                     ),

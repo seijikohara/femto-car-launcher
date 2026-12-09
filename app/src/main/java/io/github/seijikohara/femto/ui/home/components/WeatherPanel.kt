@@ -46,6 +46,7 @@ import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.common.ScrollEdgeFrame
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.locale.asciiStringResource
 import io.github.seijikohara.femto.ui.locale.degreesLabel
 import io.github.seijikohara.femto.ui.locale.displayDegrees
 import io.github.seijikohara.femto.ui.locale.label
@@ -242,7 +243,7 @@ private fun Hero(
             snapshot.daily.firstOrNull()?.let { today ->
                 Text(
                     text =
-                        stringResource(
+                        asciiStringResource(
                             R.string.weather_high_low,
                             temperatureUnit.displayDegrees(today.tempMaxC),
                             temperatureUnit.displayDegrees(today.tempMinC),
@@ -283,7 +284,7 @@ private fun NowcastLine(
         }
     val text =
         outlook.probabilityPercent
-            ?.let { stringResource(R.string.weather_nowcast_probability, base, it) }
+            ?.let { asciiStringResource(R.string.weather_nowcast_probability, base, it) }
             ?: base
     Text(
         text = text,

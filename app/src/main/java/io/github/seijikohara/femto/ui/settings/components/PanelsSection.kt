@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -37,6 +36,7 @@ import io.github.seijikohara.femto.data.calendar.CalendarInfo
 import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.common.DialogFullscreenEffect
 import io.github.seijikohara.femto.ui.common.MessageDialog
+import io.github.seijikohara.femto.ui.locale.asciiPluralStringResource
 import io.github.seijikohara.femto.ui.settings.SettingsAction
 import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.settings.VideoFileSummary
@@ -234,7 +234,7 @@ private fun visibleCalendarsSummary(
 
         else -> {
             val shown = calendars.count { it.id !in hiddenIds }
-            pluralStringResource(R.plurals.settings_visible_calendars_count, shown, shown, calendars.size)
+            asciiPluralStringResource(R.plurals.settings_visible_calendars_count, shown, shown, calendars.size)
         }
     }
 
