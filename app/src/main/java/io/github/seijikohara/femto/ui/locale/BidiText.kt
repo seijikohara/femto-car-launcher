@@ -1,7 +1,12 @@
 package io.github.seijikohara.femto.ui.locale
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 // Unicode's isolates and their end (UAX #9): the text between them takes its direction from its own first strong
 // letter (first-strong) or runs left to right (left-to-right), and the bidi algorithm orders it as one neutral block
@@ -43,5 +48,25 @@ internal fun Int.asReading(sign: String = ""): String = "$LEFT_TO_RIGHT_ISOLATE$
  * such as a track or event title or a place name. Left to the default, a `Text` lays its paragraph out in the layout's
  * direction, so in a right-to-left layout a Latin title that starts with a bracket or ends with a slash would have that
  * bracket or slash moved to its other end. A text with no strong letter of its own keeps the layout's direction.
+ *
+ * The direction orders the characters only; the alignment follows the layout. A start (or unset) alignment would
+ * follow the text's own direction and set a Latin title against the left edge of an Arabic card, out of line with the
+ * times, bars and lines beside it, so it is pinned to the layout's start edge: left in a left-to-right layout, right
+ * in a right-to-left one. A centred or end alignment stays as the style sets it.
  */
-internal fun TextStyle.contentDirection(): TextStyle = copy(textDirection = TextDirection.Content)
+@Composable
+@ReadOnlyComposable
+internal fun TextStyle.contentDirection(): TextStyle =
+    copy(
+        textDirection = TextDirection.Content,
+        textAlign =
+            when (textAlign) {
+                TextAlign.Start, TextAlign.Unspecified -> {
+                    if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
+                }
+
+                else -> {
+                    textAlign
+                }
+            },
+    )

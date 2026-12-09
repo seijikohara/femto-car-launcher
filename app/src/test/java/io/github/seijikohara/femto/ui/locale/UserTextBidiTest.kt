@@ -22,6 +22,7 @@ import io.github.seijikohara.femto.testfixtures.drawnInRightToLeftLayout
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedTrack
 import io.github.seijikohara.femto.testfixtures.fakeTripState
+import io.github.seijikohara.femto.testfixtures.textLayout
 import io.github.seijikohara.femto.ui.destination.components.SavedPlaceDisplayRow
 import io.github.seijikohara.femto.ui.home.components.EventTitleRow
 import io.github.seijikohara.femto.ui.home.components.MusicCard
@@ -58,6 +59,30 @@ class UserTextBidiTest {
         }
 
         assertEquals(EVENT_TITLE, rule.onNodeWithText(EVENT_TITLE).drawnInRightToLeftLayout())
+    }
+
+    // The title keeps its own order, but its alignment follows the layout, so it lines up with the time, the colour bar
+    // and the location beside and under it.
+    @Test
+    fun `an event title aligns to the right edge of its column in a right-to-left layout`() {
+        rightToLeft {
+            EventTitleRow(
+                title = EVENT_TITLE,
+                color = 0,
+                showColorBar = false,
+                style = MaterialTheme.typography.bodyLarge,
+                textColor = Color.Unspecified,
+                modifier = Modifier.width(320.dp),
+            )
+        }
+
+        val layout = rule.onNodeWithText(EVENT_TITLE).textLayout()
+        assertEquals(
+            layout.size.width.toFloat(),
+            layout.getLineRight(0),
+            absoluteTolerance = 1f,
+            "line ${layout.getLineLeft(0)}..${layout.getLineRight(0)}",
+        )
     }
 
     @Test
