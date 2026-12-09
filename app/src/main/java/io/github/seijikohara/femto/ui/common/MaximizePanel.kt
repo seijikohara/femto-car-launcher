@@ -24,6 +24,7 @@ import com.composables.icons.lucide.Lucide
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.ui.locale.uppercaseInResourceLanguage
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.eyebrow
 
@@ -91,7 +92,7 @@ internal fun PanelTopBar(
     )
     titleLeading?.invoke()
     Text(
-        text = title.uppercase(),
+        text = title.uppercaseInResourceLanguage(),
         style = MaterialTheme.typography.eyebrow(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,

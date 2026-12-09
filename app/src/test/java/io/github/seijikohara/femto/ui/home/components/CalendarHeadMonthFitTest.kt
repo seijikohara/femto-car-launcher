@@ -125,6 +125,7 @@ internal class CalendarHeadMonthFitTest(
                             calendar =
                                 fakeCalendarSnapshot(
                                     today = date,
+                                    locale = locale,
                                     monthLabel = monthYearLabel(date, locale),
                                     monthLabelFallbacks = monthLabelFallbacks(date, locale),
                                 ),

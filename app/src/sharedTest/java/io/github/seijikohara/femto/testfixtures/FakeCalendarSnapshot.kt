@@ -5,9 +5,13 @@ import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 
 internal fun fakeCalendarSnapshot(
     today: LocalDate = LocalDate.of(2026, 5, 1),
+    // The locale the labels below are written in; a caller that passes labels of
+    // another language passes their locale with them.
+    locale: Locale = Locale.ENGLISH,
     weekday: String = "Friday",
     monthLabel: String = "May 2026",
     monthLabelFallbacks: List<String> = emptyList(),
@@ -36,6 +40,7 @@ internal fun fakeCalendarSnapshot(
 ): CalendarSnapshot =
     CalendarSnapshot(
         today = today,
+        locale = locale,
         weekday = weekday,
         monthLabel = monthLabel,
         monthLabelFallbacks = monthLabelFallbacks,

@@ -58,6 +58,7 @@ import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassPanelSurface
 import io.github.seijikohara.femto.ui.common.PanelIconButton
 import io.github.seijikohara.femto.ui.drawer.components.AppItemActions
+import io.github.seijikohara.femto.ui.locale.uppercaseInResourceLanguage
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -248,7 +249,7 @@ private fun AppsTopBar(
         searchField(Modifier.weight(1f))
     } else {
         Text(
-            text = stringResource(R.string.nav_apps).uppercase(),
+            text = stringResource(R.string.nav_apps).uppercaseInResourceLanguage(),
             style = MaterialTheme.typography.eyebrow(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

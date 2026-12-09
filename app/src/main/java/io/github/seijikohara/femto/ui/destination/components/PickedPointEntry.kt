@@ -24,6 +24,7 @@ import io.github.seijikohara.femto.ui.destination.DestinationUiState
 import io.github.seijikohara.femto.ui.destination.StatusMessage
 import io.github.seijikohara.femto.ui.destination.coordinateLabel
 import io.github.seijikohara.femto.ui.locale.contentDirection
+import io.github.seijikohara.femto.ui.locale.uppercaseInResourceLanguage
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.drawerBody
@@ -47,7 +48,7 @@ internal fun PickedPointEntry(
     verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
 ) {
     Text(
-        text = stringResource(R.string.destination_picked_point).uppercase(),
+        text = stringResource(R.string.destination_picked_point).uppercaseInResourceLanguage(),
         style = MaterialTheme.typography.eyebrow(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

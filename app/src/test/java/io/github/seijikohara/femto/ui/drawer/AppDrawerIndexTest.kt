@@ -1,55 +1,61 @@
 package io.github.seijikohara.femto.ui.drawer
 
 import org.junit.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 
 class AppDrawerIndexTest {
     @Test
     fun `sectionKeyOf uppercases the leading letter`() {
-        assertEquals("M", sectionKeyOf("maps"))
-        assertEquals("M", sectionKeyOf("Music"))
+        assertEquals("M", sectionKeyOf("maps", Locale.ENGLISH))
+        assertEquals("M", sectionKeyOf("Music", Locale.ENGLISH))
     }
+
+    @Test
+    fun `sectionKeyOf uppercases the leading letter in the label's language`() =
+        assertEquals("İ", sectionKeyOf("imo", Locale.forLanguageTag("tr")))
 
     @Test
     fun `sectionKeyOf buckets a label with no leading letter under the shared key`() {
-        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("1Password"))
-        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("#Hashtag"))
-        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf(""))
+        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("1Password", Locale.ENGLISH))
+        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("#Hashtag", Locale.ENGLISH))
+        assertEquals(NON_LETTER_SECTION_KEY, sectionKeyOf("", Locale.ENGLISH))
     }
 
     @Test
-    fun `sectionKeyOf trims leading whitespace before bucketing`() = assertEquals("M", sectionKeyOf("  Maps"))
+    fun `sectionKeyOf trims leading whitespace before bucketing`() =
+        assertEquals("M", sectionKeyOf("  Maps", Locale.ENGLISH))
 
     @Test
     fun `sectionStartIndices maps each bucket to its first item's flat index`() {
-        val indices = sectionStartIndices(listOf("alpha", "Amazon", "Bravo", "Charlie")) { it }
+        val indices = sectionStartIndices(listOf("alpha", "Amazon", "Bravo", "Charlie"), Locale.ENGLISH) { it }
 
         assertEquals(mapOf("A" to 0, "B" to 2, "C" to 3), indices)
     }
 
     @Test
     fun `sectionStartIndices orders keys by first appearance, not alphabetically`() {
-        val indices = sectionStartIndices(listOf("Zebra", "Alpha", "Amazon")) { it }
+        val indices = sectionStartIndices(listOf("Zebra", "Alpha", "Amazon"), Locale.ENGLISH) { it }
 
         assertEquals(listOf("Z", "A"), indices.keys.toList())
     }
 
     @Test
     fun `sectionStartIndices never emits a bucket with no items`() {
-        val indices = sectionStartIndices(listOf("Alpha", "Zebra")) { it }
+        val indices = sectionStartIndices(listOf("Alpha", "Zebra"), Locale.ENGLISH) { it }
 
         assertEquals(mapOf("A" to 0, "Z" to 1), indices)
     }
 
     @Test
     fun `sectionStartIndices returns an empty map for an empty input`() =
-        assertEquals(emptyMap(), sectionStartIndices(emptyList<String>()) { it })
+        assertEquals(emptyMap(), sectionStartIndices(emptyList<String>(), Locale.ENGLISH) { it })
 
     @Test
     fun `sectionStartIndices buckets a label with no leading letter under the shared key`() =
         assertEquals(
             mapOf("A" to 0, NON_LETTER_SECTION_KEY to 1, "Z" to 2),
-            sectionStartIndices(listOf("Alpha", "1Password", "Zebra")) { it },
+            sectionStartIndices(listOf("Alpha", "1Password", "Zebra"), Locale.ENGLISH) { it },
         )
 
     @Test

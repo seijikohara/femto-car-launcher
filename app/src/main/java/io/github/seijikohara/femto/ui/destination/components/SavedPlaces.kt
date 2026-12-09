@@ -15,6 +15,7 @@ import io.github.seijikohara.femto.data.places.PlaceTarget
 import io.github.seijikohara.femto.data.places.SavedPlace
 import io.github.seijikohara.femto.ui.destination.DestinationAction
 import io.github.seijikohara.femto.ui.destination.RenameDraft
+import io.github.seijikohara.femto.ui.locale.uppercaseInResourceLanguage
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.eyebrow
 
@@ -39,7 +40,7 @@ internal fun SavedPlaces(
     verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGap),
 ) {
     Text(
-        text = stringResource(R.string.destination_saved_places).uppercase(),
+        text = stringResource(R.string.destination_saved_places).uppercaseInResourceLanguage(),
         style = MaterialTheme.typography.eyebrow(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

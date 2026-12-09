@@ -42,6 +42,7 @@ import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.trackKey
 import io.github.seijikohara.femto.ui.common.expandOnClick
 import io.github.seijikohara.femto.ui.locale.contentDirection
+import io.github.seijikohara.femto.ui.locale.uppercaseInResourceLanguage
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.Motion
@@ -387,7 +388,7 @@ private fun EyebrowLine(
     ) {
         SourceIcon(sourceIcon)
         Text(
-            text = source.uppercase(),
+            text = source.uppercaseInResourceLanguage(),
             style = MaterialTheme.typography.eyebrow(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

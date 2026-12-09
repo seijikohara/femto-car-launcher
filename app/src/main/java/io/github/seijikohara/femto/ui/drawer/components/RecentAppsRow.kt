@@ -31,6 +31,7 @@ import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.key
 import io.github.seijikohara.femto.ui.drawer.DrawerDimensions
 import io.github.seijikohara.femto.ui.drawer.dimensions
+import io.github.seijikohara.femto.ui.locale.uppercaseInResourceLanguage
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import io.github.seijikohara.femto.ui.theme.PreviewLightDark
@@ -95,7 +96,7 @@ internal fun DrawerSectionHeader(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = FemtoDimens.ScreenPadding,
 ) = Text(
-    text = text.uppercase(),
+    text = text.uppercaseInResourceLanguage(),
     style = MaterialTheme.typography.titleSmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier =

@@ -52,6 +52,7 @@ import io.github.seijikohara.femto.ui.drawer.components.FloatingLetterIndicator
 import io.github.seijikohara.femto.ui.drawer.components.IndexRailWidth
 import io.github.seijikohara.femto.ui.drawer.components.PinnedDock
 import io.github.seijikohara.femto.ui.drawer.components.RecentAppsRow
+import io.github.seijikohara.femto.ui.locale.resourceLocale
 import io.github.seijikohara.femto.ui.theme.FemtoCircularProgressIndicator
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
 import io.github.seijikohara.femto.ui.theme.drawerBody
@@ -183,9 +184,10 @@ private fun ContentState(
     // computed once here so the Recent row above and the grid/list + rail
     // below agree on whether the rail is showing, and inset by the same
     // width when it is — see IndexRailWidth.
+    val locale = resourceLocale()
     val sectionIndex: Map<String, Int> =
-        remember(matched, isSearching) {
-            if (isSearching) emptyMap() else sectionStartIndices(matched) { it.label }
+        remember(matched, isSearching, locale) {
+            if (isSearching) emptyMap() else sectionStartIndices(matched, locale) { it.label }
         }
     // A single bucket (or none) means nothing to jump between.
     val showRail = sectionIndex.size > 1
@@ -418,7 +420,7 @@ private fun ListApps(
     itemsIndexed(items = apps, key = { _, entry -> entry.key }) { index, entry ->
         Column {
             if (index in sectionStarts) {
-                InlineLetterMarker(letter = sectionKeyOf(entry.label))
+                InlineLetterMarker(letter = sectionKeyOf(entry.label, resourceLocale()))
             }
             DrawerAppItem(
                 entry = entry,

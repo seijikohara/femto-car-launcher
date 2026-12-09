@@ -1,20 +1,28 @@
 package io.github.seijikohara.femto.ui.drawer
 
+import java.util.Locale
+
 /** Bucket for a label with no leading letter (digits, symbols, emoji). */
 internal const val NON_LETTER_SECTION_KEY = "#"
 
 /**
- * The alphabetical bucket [label] belongs in: its uppercased first letter, or
- * [NON_LETTER_SECTION_KEY]. Mirrors the standard Android launcher fast-scroll
- * index (bucket by leading letter; everything else shares one bucket).
+ * The alphabetical bucket [label] belongs in: its first letter in capitals by
+ * [locale]'s rules, or [NON_LETTER_SECTION_KEY]. Mirrors the standard Android
+ * launcher fast-scroll index (bucket by leading letter; everything else shares
+ * one bucket). [locale] is the language the label is written in, the one the
+ * app's resources resolve in: an app's name and the drawn letter follow it, so a
+ * Turkish "i" heads the "İ" bucket rather than the root locale's "I".
  */
-internal fun sectionKeyOf(label: String): String =
+internal fun sectionKeyOf(
+    label: String,
+    locale: Locale,
+): String =
     label
         .trim()
         .firstOrNull()
         ?.takeIf { it.isLetter() }
-        ?.uppercaseChar()
-        ?.toString() ?: NON_LETTER_SECTION_KEY
+        ?.toString()
+        ?.uppercase(locale) ?: NON_LETTER_SECTION_KEY
 
 /**
  * The flat-list index of the first item in each alphabetical bucket present in
@@ -29,11 +37,12 @@ internal fun sectionKeyOf(label: String): String =
  */
 internal fun <T> sectionStartIndices(
     items: List<T>,
+    locale: Locale,
     labelOf: (T) -> String,
 ): Map<String, Int> {
     val indices = LinkedHashMap<String, Int>()
     items.forEachIndexed { index, item ->
-        val key = sectionKeyOf(labelOf(item))
+        val key = sectionKeyOf(labelOf(item), locale)
         if (key !in indices) indices[key] = index
     }
     return indices
