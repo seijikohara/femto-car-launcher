@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.ui.home.components
 import android.content.Context
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.routing.TurnKind
 import io.github.seijikohara.femto.ui.home.TurnManeuver
 import org.junit.Rule
@@ -12,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
-/** The turn card's line of text for every manoeuvre, in English whatever the device's language. */
+/** The turn card's line of text for every manoeuvre, in the device's language, with its numbers in ASCII digits. */
 @RunWith(RobolectricTestRunner::class)
 class TurnTextTest {
     @get:Rule
@@ -23,19 +24,25 @@ class TurnTextTest {
         assertEquals(EXPECTED.values.toList(), texts())
     }
 
-    // The app ships English strings only: under a device language that writes native digits, the sentence stays
-    // English and the exit number in it stays in ASCII digits, as every number on the card does.
+    // Under a device language that writes native digits, the line follows the language and the exit number in it
+    // stays in ASCII digits, as every number on the card does: the expected line is the translation formatted with the
+    // ASCII number, so a native-digit "٢" fails the comparison.
     @Test
     @Config(qualifiers = "ar-rEG")
-    fun `under a native-digit locale the texts are the same English sentences with ASCII digits`() {
-        assertEquals(EXPECTED.values.toList(), texts())
+    fun `under a native-digit locale the exit number stays in ASCII digits`() {
+        val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        assertEquals(
+            EXITS.map { resources.getString(R.string.turn_card_roundabout_exit, it.exitNumber.toString()) },
+            texts(EXITS),
+        )
     }
 
-    // The spoken sentences read the lines through the resources, with no composition to read them in.
+    // The spoken sentences read their own English lines through the resources, with no composition to read them in;
+    // in English they match the card's.
     @Test
-    fun `the lines read from the resources are the card's own`() {
+    fun `the spoken lines match the card's English lines`() {
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
-        assertEquals(EXPECTED.values.toList(), EXPECTED.keys.map { turnText(it, resources) })
+        assertEquals(EXPECTED.values.toList(), EXPECTED.keys.map { spokenTurnText(it, resources) })
     }
 
     @Test
@@ -49,14 +56,20 @@ class TurnTextTest {
         )
     }
 
-    private fun texts(): List<String> {
+    private fun texts(maneuvers: Collection<TurnManeuver> = EXPECTED.keys): List<String> {
         var texts = emptyList<String>()
-        rule.setContent { texts = EXPECTED.keys.map { turnText(it) } }
+        rule.setContent { texts = maneuvers.map { turnText(it) } }
         rule.waitForIdle()
         return texts
     }
 
     private companion object {
+        val EXITS: List<TurnManeuver.Turn> =
+            listOf(
+                TurnManeuver.Turn(TurnKind.ROUNDABOUT_COUNTERCLOCKWISE, exitNumber = 2),
+                TurnManeuver.Turn(TurnKind.ROUNDABOUT_CLOCKWISE, exitNumber = 12),
+            )
+
         val EXPECTED: Map<TurnManeuver, String> =
             linkedMapOf(
                 TurnManeuver.Turn(TurnKind.STRAIGHT) to "Continue straight",

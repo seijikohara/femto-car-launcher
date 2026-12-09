@@ -1,5 +1,6 @@
 <resources>
-    <string name="app_name">Femto Car Launcher</string>
+    <!-- Not translated: the product name. -->
+    <string name="app_name" translatable="false">Femto Car Launcher</string>
     <string name="music_listener_label">Femto music session listener</string>
 
     <!-- Map panel -->
@@ -27,7 +28,8 @@
     <string name="map_custom_style_failed_hint">Check the Style URL under Settings → Appearance → Map color, or clear it to return to the Standard scheme.</string>
     <string name="calendar_query_failed">Calendar couldn\'t be read</string>
     <string name="font_download_failed">Download failed — tap to retry</string>
-    <string name="map_attribution">© OpenStreetMap · OpenMapTiles · OpenFreeMap</string>
+    <!-- Not translated: the credits name the sources as they name themselves. -->
+    <string name="map_attribution" translatable="false">© OpenStreetMap · OpenMapTiles · OpenFreeMap</string>
     <string name="map_attribution_terrain">Terrain © Mapterhorn</string>
     <!-- Accessibility label of the map and weather credits' tap target. -->
     <string name="attribution_open_licenses">Open licenses and credits</string>
@@ -52,8 +54,8 @@
     <string name="trip_viz_duration">DURATION</string>
     <string name="trip_viz_max_speed">MAX</string>
     <string name="trip_viz_altitude">ALT</string>
-    <!-- Altitude envelope, lowest to highest (en dash), e.g. "12–348". -->
-    <string name="trip_viz_altitude_range">%1$d–%2$d</string>
+    <!-- Altitude envelope, lowest to highest (en dash), e.g. "12–348". Not translated: numbers and a dash only. -->
+    <string name="trip_viz_altitude_range" translatable="false">%1$d–%2$d</string>
     <string name="trip_viz_play">Play flyover</string>
     <string name="trip_viz_pause">Pause flyover</string>
     <string name="trip_viz_replay">Replay from start</string>
@@ -92,8 +94,8 @@
     <string name="turn_card_keep_left">Keep left</string>
     <string name="turn_card_keep_right">Keep right</string>
     <string name="turn_card_u_turn">Make a U-turn</string>
-    <!-- %1$s = the roundabout's exit to take, counted from the entry, as a plain number in ASCII digits: no ordinal,
-         whose words would follow the device's language rather than this sentence's, and no native digits, which the
+    <!-- %1$s = the roundabout's exit to take, counted from the entry, as a plain number in ASCII digits in every
+         language: the same number the ring's label on the card shows, so no ordinal and no native digits, which the
          device's language would give a %d. -->
     <string name="turn_card_roundabout_exit">Take exit %1$s</string>
     <!-- A roundabout whose exit the routing data does not give. -->
@@ -112,22 +114,40 @@
     <string name="turn_card_voice_off">Spoken prompts off</string>
     <!-- The same, when the card shows the turn after next: %4$s = that turn's line of text ("Turn right"). -->
     <string name="turn_card_description_then">%1$s in %2$s %3$s. Then: %4$s.</string>
-    <!-- The voice_* strings are spoken by the text-to-speech engine and never shown. In the advance sentences %1$s is
-         the distance's value ("300"), %2$s its unit spelled out and %3$s the turn's line of text in lower case ("turn
-         left"); %4$s is the line of the turn that follows closely, also in lower case. -->
-    <string name="voice_turn_advance">In %1$s %2$s, %3$s.</string>
-    <string name="voice_turn_advance_then">In %1$s %2$s, %3$s, then %4$s.</string>
+    <!-- The voice_* strings are spoken by the text-to-speech engine and never shown. They stay English in every
+         language, because the voice speaks through an English voice only (data/voice/PlatformSpeech.kt); a sentence
+         therefore never splices in a string the screen shows. In the advance sentences %1$s is the distance's value
+         ("300"), %2$s its unit spelled out and %3$s the turn's line of text in lower case ("turn left"); %4$s is the
+         line of the turn that follows closely, also in lower case. -->
+    <string name="voice_turn_advance" translatable="false">In %1$s %2$s, %3$s.</string>
+    <string name="voice_turn_advance_then" translatable="false">In %1$s %2$s, %3$s, then %4$s.</string>
     <!-- In the final sentences %1$s is the turn's line of text with its capital ("Turn left") and %2$s the next
          turn's in lower case. -->
-    <string name="voice_turn_final">%1$s.</string>
-    <string name="voice_turn_final_then">%1$s, then %2$s.</string>
-    <string name="voice_arrive_advance">In %1$s %2$s, you will reach your destination.</string>
-    <string name="voice_arrive_final">You have arrived.</string>
+    <string name="voice_turn_final" translatable="false">%1$s.</string>
+    <string name="voice_turn_final_then" translatable="false">%1$s, then %2$s.</string>
+    <string name="voice_arrive_advance" translatable="false">In %1$s %2$s, you will reach your destination.</string>
+    <string name="voice_arrive_final" translatable="false">You have arrived.</string>
     <!-- The distance's unit as a spoken word: an engine would spell "m" or "ft" letter by letter. -->
-    <string name="voice_unit_metres">metres</string>
-    <string name="voice_unit_feet">feet</string>
-    <string name="voice_unit_kilometres">kilometres</string>
-    <string name="voice_unit_miles">miles</string>
+    <string name="voice_unit_metres" translatable="false">metres</string>
+    <string name="voice_unit_feet" translatable="false">feet</string>
+    <string name="voice_unit_kilometres" translatable="false">kilometres</string>
+    <string name="voice_unit_miles" translatable="false">miles</string>
+    <!-- The turn's line of text, the same words as the turn card's turn_card_* lines in English. -->
+    <string name="voice_maneuver_straight" translatable="false">Continue straight</string>
+    <string name="voice_maneuver_left" translatable="false">Turn left</string>
+    <string name="voice_maneuver_right" translatable="false">Turn right</string>
+    <string name="voice_maneuver_slight_left" translatable="false">Turn slightly left</string>
+    <string name="voice_maneuver_slight_right" translatable="false">Turn slightly right</string>
+    <string name="voice_maneuver_sharp_left" translatable="false">Turn sharply left</string>
+    <string name="voice_maneuver_sharp_right" translatable="false">Turn sharply right</string>
+    <string name="voice_maneuver_keep_left" translatable="false">Keep left</string>
+    <string name="voice_maneuver_keep_right" translatable="false">Keep right</string>
+    <string name="voice_maneuver_u_turn" translatable="false">Make a U-turn</string>
+    <!-- %1$s = the roundabout's exit number in ASCII digits, as in turn_card_roundabout_exit. -->
+    <string name="voice_maneuver_roundabout_exit" translatable="false">Take exit %1$s</string>
+    <string name="voice_maneuver_roundabout_enter" translatable="false">Enter the roundabout</string>
+    <string name="voice_maneuver_exit" translatable="false">Take the exit</string>
+    <string name="voice_maneuver_arrive" translatable="false">Destination</string>
 
     <!-- Weather curve axis label for the first (current) hour. -->
     <string name="weather_curve_now">Now</string>
@@ -359,8 +379,9 @@
     <string name="status_bluetooth_off">Bluetooth off</string>
     <string name="status_gps_fixed">GPS fixed</string>
     <string name="status_gps_searching">GPS searching</string>
-    <!-- Count of satellites used in the current GPS fix, shown under the footer's satellite icon. -->
-    <string name="status_gps_satellites">%1$d</string>
+    <!-- Count of satellites used in the current GPS fix, shown under the footer's satellite icon. Not translated: a
+         bare number. -->
+    <string name="status_gps_satellites" translatable="false">%1$d</string>
     <string name="status_battery">Battery</string>
     <string name="status_battery_charging">Battery charging</string>
     <!-- Battery indicator's spoken label; %1$d = the battery percent. -->
@@ -432,14 +453,16 @@
     <string name="settings_subheader_glass">Glass</string>
     <string name="settings_group_glass_blur">Blur radius</string>
     <string name="settings_group_glass_opacity">Glass opacity</string>
-    <string name="settings_glass_blur_value">%1$d dp</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_glass_blur_value" translatable="false">%1$d dp</string>
     <string name="settings_glass_opacity_value">%1$d%%</string>
     <string name="settings_group_glass_border">Panel border</string>
     <string name="settings_group_glass_shadow">Panel shadow</string>
     <string name="settings_group_glass_shadow_intensity">Shadow intensity</string>
     <string name="settings_glass_shadow_intensity_value">%1$d%%</string>
     <string name="settings_group_glass_shadow_size">Shadow size</string>
-    <string name="settings_glass_shadow_size_value">%1$d dp</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_glass_shadow_size_value" translatable="false">%1$d dp</string>
     <string name="settings_group_orientation">Orientation</string>
     <string name="settings_orientation_landscape">Landscape</string>
     <string name="settings_orientation_portrait">Portrait</string>
@@ -476,17 +499,21 @@
     <string name="settings_group_font_latin">Latin font</string>
     <string name="settings_group_font_cjk">CJK fallback</string>
     <string name="settings_group_font_size">Font size</string>
-    <string name="settings_font_size_value">%1$d sp</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_font_size_value" translatable="false">%1$d sp</string>
     <string name="settings_group_font_weight">Font weight</string>
-    <string name="settings_font_weight_value">%1$d</string>
+    <!-- Not translated: a bare number. -->
+    <string name="settings_font_weight_value" translatable="false">%1$d</string>
     <string name="settings_group_font_spacing">Letter spacing</string>
-    <string name="settings_font_spacing_value">%1$.2f em</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_font_spacing_value" translatable="false">%1$.2f em</string>
     <string name="settings_font_system">System default</string>
     <string name="settings_group_system">System</string>
     <string name="font_picker_search_hint">Search Google Fonts</string>
     <string name="font_picker_system">System default</string>
     <string name="font_picker_system_desc">Use the device\'s built-in font</string>
-    <string name="font_picker_subtitle_cjk">%1$s · CJK</string>
+    <!-- Not translated: a font family name and the technical term CJK. -->
+    <string name="font_picker_subtitle_cjk" translatable="false">%1$s · CJK</string>
     <string name="font_picker_selected">Selected</string>
     <string name="font_picker_loading">Loading Google Fonts…</string>
     <string name="font_picker_error">Could not load the font list. Check the connection and reopen.</string>
@@ -510,10 +537,12 @@
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_pink">Pink</string>
     <string name="settings_subheader_map_color">Map color</string>
-    <string name="settings_speed_km">km/h</string>
-    <string name="settings_speed_mi">mph</string>
-    <string name="settings_temp_celsius">°C</string>
-    <string name="settings_temp_fahrenheit">°F</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_speed_km" translatable="false">km/h</string>
+    <string name="settings_speed_mi" translatable="false">mph</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_temp_celsius" translatable="false">°C</string>
+    <string name="settings_temp_fahrenheit" translatable="false">°F</string>
     <string name="settings_clock_12">12-hour</string>
     <string name="settings_clock_24">24-hour</string>
     <string name="settings_group_clock_seconds">Show seconds</string>
@@ -529,12 +558,14 @@
     <string name="settings_group_map_scheme_dark">Dark scheme</string>
     <string name="settings_map_scheme_standard">Standard</string>
     <string name="settings_map_scheme_accent">Accent (app color)</string>
-    <string name="settings_map_scheme_positron">Positron</string>
-    <string name="settings_map_scheme_bright">Bright</string>
-    <string name="settings_map_scheme_liberty">Liberty</string>
-    <string name="settings_map_scheme_dark_matter">Dark Matter</string>
-    <string name="settings_map_scheme_dark">Dark</string>
-    <string name="settings_map_scheme_fiord">Fiord</string>
+    <!-- Not translated: Positron, Bright, Liberty, Dark Matter, Dark and Fiord are the names the map styles are
+         published under. -->
+    <string name="settings_map_scheme_positron" translatable="false">Positron</string>
+    <string name="settings_map_scheme_bright" translatable="false">Bright</string>
+    <string name="settings_map_scheme_liberty" translatable="false">Liberty</string>
+    <string name="settings_map_scheme_dark_matter" translatable="false">Dark Matter</string>
+    <string name="settings_map_scheme_dark" translatable="false">Dark</string>
+    <string name="settings_map_scheme_fiord" translatable="false">Fiord</string>
     <string name="settings_map_scheme_custom">Custom style URL</string>
     <string name="settings_map_custom_style_url">Style URL</string>
     <string name="settings_map_custom_style_url_unset">Not set — the Standard scheme shows until you enter one</string>
@@ -545,8 +576,10 @@
     <string name="settings_map_custom_style_url_clear">Clear</string>
     <string name="settings_group_map_tilt">Map tilt</string>
     <string name="settings_group_map_zoom">Map zoom</string>
-    <string name="settings_map_tilt_value">%1$d°</string>
-    <string name="settings_map_zoom_value">z%1$d</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_map_tilt_value" translatable="false">%1$d°</string>
+    <!-- Not translated: the zoom level as map tools write it. -->
+    <string name="settings_map_zoom_value" translatable="false">z%1$d</string>
     <string name="settings_group_map_marker_pos">Marker position</string>
     <string name="settings_map_marker_pos_value">%1$d%%</string>
     <string name="settings_group_map_north_up">North up</string>
@@ -661,7 +694,8 @@
     <string name="offline_regions_offer_network">The file could not be checked. Check the connection and try again.</string>
     <string name="offline_regions_offer_size_unknown">The server did not report the file\'s size, so it is not downloaded.</string>
     <string name="settings_map_backend">Map provider</string>
-    <string name="settings_map_backend_osm">OpenStreetMap</string>
+    <!-- Not translated: a product name. -->
+    <string name="settings_map_backend_osm" translatable="false">OpenStreetMap</string>
     <string name="settings_map_scheme_osm_only_note">Map color schemes apply to OpenStreetMap only</string>
     <string name="settings_map_backend_googlemaps">Google Maps (requires API key)</string>
     <string name="settings_google_maps_key">Google Maps API key</string>
@@ -692,10 +726,12 @@
     <string name="settings_location_quality_balanced">Balanced</string>
     <string name="settings_location_quality_low">Low power</string>
     <string name="settings_group_location_interval">Update interval</string>
-    <string name="settings_location_interval_value">%1$d ms</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_location_interval_value" translatable="false">%1$d ms</string>
     <string name="settings_location_interval_desc">How often position updates are requested. Shorter is smoother; longer reduces load on slow head units. Many GNSS chips cap at one update per second regardless.</string>
     <string name="settings_group_location_min_distance">Minimum distance</string>
-    <string name="settings_location_min_distance_value">%1$d m</string>
+    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
+    <string name="settings_location_min_distance_value" translatable="false">%1$d m</string>
     <string name="settings_location_min_distance_desc">Skip updates closer than this to the last position; 0 delivers every fix.</string>
     <string name="settings_group_background_ranging">Background ranging</string>
     <string name="settings_background_ranging_desc">Keep measuring distance and average speed while you use another app, such as navigation. Runs continuous GPS with an ongoing notification, so it uses more power.</string>
@@ -763,12 +799,14 @@
     <!-- Settings: Updates section -->
     <string name="settings_updates_version">Installed version</string>
     <!-- %1$s = the running version name, %2$s = its channel (e.g. "Stable channel") -->
-    <string name="settings_updates_version_summary">%1$s · %2$s</string>
+    <!-- Not translated: placeholders and a separator only. -->
+    <string name="settings_updates_version_summary" translatable="false">%1$s · %2$s</string>
     <string name="settings_updates_channel_stable">Stable channel</string>
     <string name="settings_updates_channel_nightly">Nightly channel</string>
     <string name="settings_updates_available">Available version</string>
-    <!-- %1$s = the offered version name, %2$s = its download size, e.g. "45.3 MB" -->
-    <string name="settings_updates_available_summary">%1$s · %2$s</string>
+    <!-- %1$s = the offered version name, %2$s = its download size, e.g. "45.3 MB". Not translated: placeholders and a
+         separator only. -->
+    <string name="settings_updates_available_summary" translatable="false">%1$s · %2$s</string>
     <!-- The same, for the build the user skipped (Skip this version) -->
     <string name="settings_updates_available_summary_skipped">%1$s · %2$s · Skipped</string>
     <string name="settings_updates_up_to_date">Up to date</string>
@@ -860,7 +898,8 @@
     <string name="diagnostics_section_performance">Performance</string>
     <string name="diagnostics_section_storage">Storage</string>
     <string name="diagnostics_section_input">Input</string>
-    <string name="diagnostics_section_webview">WebView</string>
+    <!-- Not translated: the name of the Android component. -->
+    <string name="diagnostics_section_webview" translatable="false">WebView</string>
     <string name="diagnostics_section_map">Map</string>
     <string name="diagnostics_section_settings">Settings</string>
     <string name="diagnostics_section_logs">Recent warnings (%1$d)</string>
