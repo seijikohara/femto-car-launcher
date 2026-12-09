@@ -29,7 +29,7 @@
     <string name="map_zoom_in_desc">Aumentar zoom</string>
     <string name="map_zoom_out_desc">Diminuir zoom</string>
     <string name="speed_reset_trip">Zerar viagem</string>
-    <string name="speed_trip_since_label">Desde</string>
+    <string name="speed_trip_since_label">DESDE</string>
     <string name="speed_expand_trip">Abrir sobrevoo da viagem</string>
     <string name="trip_viz_empty">Nenhuma viagem registrada ainda</string>
     <string name="trip_viz_preparing">Preparando sobrevoo…</string>

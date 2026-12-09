@@ -10,6 +10,7 @@ internal fun fakeCalendarSnapshot(
     today: LocalDate = LocalDate.of(2026, 5, 1),
     weekday: String = "Friday",
     monthLabel: String = "May 2026",
+    monthLabelFallbacks: List<String> = emptyList(),
     days: List<DayCell> =
         listOf(
             DayCell(
@@ -37,6 +38,7 @@ internal fun fakeCalendarSnapshot(
         today = today,
         weekday = weekday,
         monthLabel = monthLabel,
+        monthLabelFallbacks = monthLabelFallbacks,
         days = days,
         hasCalendarAccess = hasCalendarAccess,
         queryFailed = queryFailed,

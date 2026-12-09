@@ -11,10 +11,12 @@ import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
@@ -137,9 +139,7 @@ internal fun rememberSharedFitStyle(
         fun widthAt(
             text: String,
             fontSize: TextUnit,
-        ) = measurer
-            .measure(text, style.copy(fontSize = fontSize), softWrap = false, maxLines = 1, density = density)
-            .size.width
+        ) = measurer.singleLineWidth(text, style, fontSize, density)
         val ceiling = style.fontSize.takeOrElse { minFontSize }
         // Each label is measured once: the sort key is computed per comparison
         // otherwise, which costs a text layout each time. Widest first, so the
@@ -160,6 +160,45 @@ internal fun rememberSharedFitStyle(
         style.copy(fontSize = fitted)
     }
 }
+
+/**
+ * Return the first of [texts] that fits one line of [maxWidthPx] at [minFontSize], or the last one when none does, so
+ * a caller lists its forms longest first and ends on the one that must always show.
+ *
+ * A form counts as fitting at the floor, not at the style's design size, because [FitText] shrinks a form down to that
+ * floor before it ellipsizes: a longer form that fits once shrunk is preferred over a shorter one at full size. Render
+ * the result with [FitText] given the same style and floor.
+ *
+ * Use this for a label with shorter spellings, such as a month and year that gives way to an abbreviation in a narrow
+ * column. Measure once per width, as [rememberSharedFitStyle] does, so a recomposition does not lay the text out again.
+ */
+@Composable
+internal fun rememberFirstFittingText(
+    texts: List<String>,
+    style: TextStyle,
+    maxWidthPx: Int,
+    minFontSize: TextUnit = FemtoDimens.MinBodyTextSize,
+): String {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(texts, style, maxWidthPx, minFontSize, measurer, density) {
+        firstThatFits(texts) { text -> measurer.singleLineWidth(text, style, minFontSize, density) <= maxWidthPx }
+    }
+}
+
+/** Return the first of [candidates] for which [fits] holds, or the last one when none does. */
+internal fun <T> firstThatFits(
+    candidates: List<T>,
+    fits: (T) -> Boolean,
+): T = candidates.firstOrNull(fits) ?: candidates.last()
+
+// One line, no wrap: the width a label needs at [fontSize], as FitText's auto-size would lay it out.
+private fun TextMeasurer.singleLineWidth(
+    text: String,
+    style: TextStyle,
+    fontSize: TextUnit,
+    density: Density,
+): Int = measure(text, style.copy(fontSize = fontSize), softWrap = false, maxLines = 1, density = density).size.width
 
 // The auto-size step: the StepBased default, named so the shared sizing above
 // lands on the same sizes as FitText's own.

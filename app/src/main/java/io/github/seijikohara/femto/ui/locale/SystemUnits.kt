@@ -145,8 +145,15 @@ internal fun SpeedUnit.shortDistanceLabel(): String =
         SpeedUnit.MILES_PER_HOUR -> "ft"
     }
 
-/** Altitude unit label: altitude reads in metres whatever the speed unit. */
-internal const val ALTITUDE_UNIT = "m"
+/**
+ * Return an altitude in metres as the whole number shown in the unit paired with this speed unit (metres or feet).
+ * The conversion happens before the rounding, so an imperial reading is the nearest foot, not a rounded metre
+ * converted afterwards.
+ */
+internal fun SpeedUnit.altitudeValue(meters: Double): Int = shortDistanceFromMeters(meters).roundToInt()
+
+/** Altitude unit label paired with this speed unit: the short-distance unit, since altitude reads in metres or feet. */
+internal fun SpeedUnit.altitudeLabel(): String = shortDistanceLabel()
 
 internal fun SpeedUnit.label(): String =
     when (this) {

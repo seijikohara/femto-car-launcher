@@ -7,14 +7,11 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
-import io.github.seijikohara.femto.testfixtures.fakeTrackPoint
+import io.github.seijikohara.femto.testfixtures.climbingSCurveTrip
 import io.github.seijikohara.femto.testfixtures.goldenPath
-import io.github.seijikohara.femto.ui.home.components.TripGeometry
+import io.github.seijikohara.femto.testfixtures.selectedTripUiState
 import io.github.seijikohara.femto.ui.home.components.TripListItem
 import io.github.seijikohara.femto.ui.home.components.TripPanel
-import io.github.seijikohara.femto.ui.home.components.TripSelection
-import io.github.seijikohara.femto.ui.home.components.TripVizUiState
-import io.github.seijikohara.femto.ui.home.components.TripWireframe
 import io.github.seijikohara.femto.ui.home.components.rememberTripScenePalette
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
@@ -27,7 +24,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.TimeZone
-import kotlin.math.sin
 
 /**
  * Golden for the trip panel's head-up display over the flyover: the collapse
@@ -64,20 +60,18 @@ class TripPanelHudScreenshotTest {
         rule.setContent {
             FemtoTheme(darkTheme = true) {
                 val palette = rememberTripScenePalette()
-                val geometry = requireNotNull(TripGeometry.from(sCurveTrip()))
                 TripPanel(
                     uiState =
-                        TripVizUiState(
-                            loading = false,
-                            trips = TRIPS,
-                            selectedTripId = CURRENT_TRIP_ID,
-                            selection =
-                                TripSelection(
+                        selectedTripUiState(
+                            trip =
+                                climbingSCurveTrip(
                                     tripId = CURRENT_TRIP_ID,
-                                    wireframe = TripWireframe.build(geometry, palette),
-                                    stats = geometry.stats,
-                                    geometry = geometry,
+                                    startMs = CURRENT_TRIP_START_MS,
+                                    stepMs = 10_000L,
                                 ),
+                            palette = palette,
+                            tripId = CURRENT_TRIP_ID,
+                            trips = TRIPS,
                         ),
                     onAction = {},
                     onClose = {},
@@ -94,20 +88,6 @@ class TripPanelHudScreenshotTest {
             roborazziOptions = ScreenshotCompareOptions,
         )
     }
-
-    // The flyover golden's climbing S-curve, ten seconds a point so the
-    // duration stat reads in minutes.
-    private fun sCurveTrip() =
-        (0 until 60).map { i ->
-            fakeTrackPoint(
-                tripId = CURRENT_TRIP_ID,
-                timeMs = CURRENT_TRIP_START_MS + i * 10_000L,
-                latitude = 35.6580 + i * 0.0004,
-                longitude = 139.7016 + 0.0008 * sin(i * 0.25),
-                speedMps = 6f + 10f * (0.5f + 0.5f * sin(i * 0.4f)),
-                altitudeM = 20.0 + i * 2.5,
-            )
-        }
 
     private companion object {
         const val CURRENT_TRIP_ID = 2L

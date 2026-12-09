@@ -271,4 +271,23 @@ class SystemUnitsTest {
             )
         }
     }
+
+    @Test
+    fun `altitude reads in metres for the metric unit`() {
+        assertEquals(100, SpeedUnit.KILOMETERS_PER_HOUR.altitudeValue(100.3))
+        assertEquals("m", SpeedUnit.KILOMETERS_PER_HOUR.altitudeLabel())
+    }
+
+    @Test
+    fun `altitude reads in feet for the imperial unit`() {
+        assertEquals(329, SpeedUnit.MILES_PER_HOUR.altitudeValue(100.3))
+        assertEquals("ft", SpeedUnit.MILES_PER_HOUR.altitudeLabel())
+    }
+
+    @Test
+    fun `imperial altitude rounds after the conversion`() {
+        // 100.3 m is 329.07 ft; converting the rounded 100 m would read 328.
+        assertEquals(329, SpeedUnit.MILES_PER_HOUR.altitudeValue(100.3))
+        assertNotEquals(SpeedUnit.MILES_PER_HOUR.altitudeValue(100.0), SpeedUnit.MILES_PER_HOUR.altitudeValue(100.3))
+    }
 }

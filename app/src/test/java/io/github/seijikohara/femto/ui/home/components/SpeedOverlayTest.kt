@@ -76,6 +76,41 @@ class SpeedOverlayTest {
     }
 
     @Test
+    fun shows_the_altitude_in_metres_for_the_metric_unit() {
+        setOverlay(SpeedUnit.KILOMETERS_PER_HOUR, altitudeM = 100.3)
+
+        rule.onNodeWithText(stringRes(R.string.speed_altitude, 100)).assertIsDisplayed()
+        rule.onNodeWithText("m").assertIsDisplayed()
+        rule.onAllNodesWithText("ft").assertCountEquals(0)
+    }
+
+    @Test
+    fun shows_the_altitude_in_feet_for_the_imperial_unit() {
+        // 100.3 m is 329.07 ft; rounding the metres first would read 328.
+        setOverlay(SpeedUnit.MILES_PER_HOUR, altitudeM = 100.3)
+
+        rule.onNodeWithText(stringRes(R.string.speed_altitude, 329)).assertIsDisplayed()
+        rule.onNodeWithText("ft").assertIsDisplayed()
+        rule.onAllNodesWithText("m").assertCountEquals(0)
+    }
+
+    private fun setOverlay(
+        speedUnit: SpeedUnit,
+        altitudeM: Double,
+    ) = rule.setContent {
+        FemtoTheme {
+            SpeedOverlay(
+                location = fakeLocation(altitudeM = altitudeM),
+                address = fakeAddress(),
+                tripState = fakeTripState(),
+                speedUnit = speedUnit,
+                is24Hour = true,
+                onReset = {},
+            )
+        }
+    }
+
+    @Test
     fun reset_button_invokes_on_reset_callback() {
         var resetCount = 0
         rule.setContent {
