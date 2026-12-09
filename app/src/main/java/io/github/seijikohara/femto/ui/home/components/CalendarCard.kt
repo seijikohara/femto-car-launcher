@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,7 +34,6 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
-import io.github.seijikohara.femto.data.calendar.monthLabelFallbacks
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.common.GlassSurface
 import io.github.seijikohara.femto.ui.common.expandOnClick
@@ -225,19 +226,19 @@ private data class CalendarHead(
     // Longest first: the full month and year, the abbreviated month and year, the
     // abbreviated month alone. The head shows the first one its slot has room for.
     val monthForms: List<String>,
+    // The full month and year as written, which a screen reader speaks whatever form
+    // the slot shows.
+    val monthSpoken: String,
 )
 
 // Fades only the head on a date change, keyed on its own displayed identity so
 // an agenda-only refresh (same day number / weekday / month) never re-fires it.
 @Composable
 private fun FadingHead(snapshot: CalendarSnapshot) {
-    val locale = LocalLocale.current.platformLocale
-    val monthForms =
-        remember(snapshot.today, snapshot.monthLabel, locale) {
-            (listOf(snapshot.monthLabel) + monthLabelFallbacks(snapshot.today, locale)).map(String::uppercase)
-        }
+    // The forms come from the snapshot, built with one locale, so a label never mixes languages.
+    val monthForms = remember(snapshot.monthLabels) { snapshot.monthLabels.map(String::uppercase) }
     Motion.ContentCrossfade(
-        targetState = CalendarHead(snapshot.today.dayOfMonth, snapshot.weekday, monthForms),
+        targetState = CalendarHead(snapshot.today.dayOfMonth, snapshot.weekday, monthForms, snapshot.monthLabel),
         label = "calendarHead",
     ) { head ->
         Head(head)
@@ -281,7 +282,7 @@ private fun Head(head: CalendarHead) =
                 color = MaterialTheme.colorScheme.onSurface,
                 minFontSize = FemtoDimens.GlanceTextSize,
             )
-            MonthLabel(head.monthForms)
+            MonthLabel(head.monthForms, head.monthSpoken)
         }
     }
 
@@ -291,17 +292,27 @@ private fun Head(head: CalendarHead) =
 // any size the floor allows, so the label gives way to the abbreviated month and
 // year, then to the abbreviated month alone, before it would ellipsize.
 @Composable
-private fun MonthLabel(forms: List<String>) {
+private fun MonthLabel(
+    forms: List<String>,
+    spoken: String,
+) {
     // Tight leading, so the month packs directly under the weekday inside the digit
     // band instead of adding a padded line box below it.
     val style = MaterialTheme.typography.eyebrowTight()
     BoxWithConstraints {
+        val shown = rememberFirstFittingText(forms, style, constraints.maxWidth, FemtoDimens.GlanceTextSize)
+        // An abbreviated form drops the year or the month's name, so a screen reader is given the full label in
+        // its place. It replaces the node's text rather than adding a content description: a merged card (the head
+        // is read with its day and weekday as one item) speaks a content description instead of the text beside
+        // it, which would lose the day and weekday.
+        val spokenInPlace =
+            if (shown == forms.first()) Modifier else Modifier.semantics { text = AnnotatedString(spoken) }
         FitText(
-            text = rememberFirstFittingText(forms, style, constraints.maxWidth, FemtoDimens.GlanceTextSize),
+            text = shown,
             style = style,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             minFontSize = FemtoDimens.GlanceTextSize,
-            modifier = Modifier.testTag(CALENDAR_MONTH_TAG),
+            modifier = Modifier.testTag(CALENDAR_MONTH_TAG).then(spokenInPlace),
         )
     }
 }

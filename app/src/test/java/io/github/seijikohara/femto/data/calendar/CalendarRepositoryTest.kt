@@ -554,6 +554,24 @@ class CalendarRepositoryTest {
             assertTrue(enLabel != jaLabel)
         }
 
+    @Test
+    fun builds_every_month_label_form_from_the_one_locale() =
+        runTest {
+            val today = LocalDate.of(2026, 12, 9)
+            val snapshot =
+                CalendarRepository(
+                    application,
+                    clockFlow = flowOf(ClockTick(LocalTime.NOON, today)),
+                    hiddenCalendarIds = flowOf(emptySet()),
+                    localeProvider = { Locale.GERMANY },
+                    ioDispatcher = StandardTestDispatcher(testScheduler),
+                ).snapshotFlow().first()!!
+
+            // Dezember / Dez. / Dez: German throughout. A form built with the device's
+            // other language would read "December 2026" or "Dec 2026" beside it.
+            assertEquals(listOf("Dezember 2026", "Dez. 2026", "Dez"), snapshot.monthLabels)
+        }
+
     /**
      * A single all-day Instances row whose BEGIN is UTC midnight of
      * [EVENT_DATE].

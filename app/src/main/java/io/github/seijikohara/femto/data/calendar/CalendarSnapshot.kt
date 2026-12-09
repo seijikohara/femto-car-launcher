@@ -23,6 +23,11 @@ internal data class CalendarSnapshot(
     val today: LocalDate,
     val weekday: String,
     val monthLabel: String,
+    // The shorter forms of [monthLabel] for a head too narrow for it, longest first:
+    // the abbreviated month and year, then the abbreviated month alone. The
+    // repository builds them with the locale of [monthLabel], so one snapshot never
+    // mixes languages; empty for a snapshot built without them (previews, tests).
+    val monthLabelFallbacks: List<String> = emptyList(),
     val days: List<DayCell>,
     // false means READ_CALENDAR is denied, so the list carries no real data
     // and the card shows the denial message instead.
@@ -43,6 +48,9 @@ internal data class CalendarSnapshot(
     // granted and the provider query held. The full-screen calendar panel opens
     // only on such a snapshot; a denied or failed one has nothing for it to show.
     val hasAgenda: Boolean get() = hasCalendarAccess && !queryFailed
+
+    // Every form of the month label, the full one first: what the head chooses from.
+    val monthLabels: List<String> get() = listOf(monthLabel) + monthLabelFallbacks
 
     // Days worth showing on the compact dashboard card: those with events,
     // plus today even when free. The card is short on room, so it skips every

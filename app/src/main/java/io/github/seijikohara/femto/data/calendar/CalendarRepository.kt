@@ -102,6 +102,7 @@ internal class CalendarRepository(
             today = today,
             weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
             monthLabel = monthYearLabel(today, locale),
+            monthLabelFallbacks = monthLabelFallbacks(today, locale),
             days = days,
             hasCalendarAccess = granted,
             queryFailed = scan == null,
