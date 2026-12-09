@@ -1,5 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -7,6 +9,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.dock.DockNavId
@@ -245,14 +248,17 @@ class DashboardDockTest {
     private fun setDock(
         dockConfig: DockConfig = DockConfig(),
         onAction: (HomeAction) -> Unit = {},
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
         rule.setContent {
             FemtoTheme {
-                DashboardDock(
-                    systemStatus = fakeSystemStatus(),
-                    onAction = onAction,
-                    dockConfig = dockConfig,
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                    DashboardDock(
+                        systemStatus = fakeSystemStatus(),
+                        onAction = onAction,
+                        dockConfig = dockConfig,
+                    )
+                }
             }
         }
     }
@@ -286,6 +292,22 @@ class DashboardDockTest {
         rule.onNodeWithContentDescription(stringRes(R.string.status_wifi_connected)).performTouchInput { longClick() }
         rule.onNodeWithText(stringRes(R.string.drawer_move_left)).performClickAndSettle(rule)
         assertEquals(HomeAction.MoveDockStatus(DockStatusId.WIFI, -1), lastAction)
+    }
+
+    @Test
+    fun in_a_right_to_left_layout_move_left_moves_the_status_indicator_toward_the_visual_left() {
+        var lastAction: HomeAction? = null
+        setDock(onAction = { lastAction = it }, layoutDirection = LayoutDirection.Rtl)
+        // Right to left, the row runs from the right: Bluetooth, one step later than Wi-Fi, sits on Wi-Fi's left, so
+        // "Move left" swaps Wi-Fi with it, one step later.
+        val wifi = rule.onNodeWithContentDescription(stringRes(R.string.status_wifi_connected))
+        val bluetooth = rule.onNodeWithContentDescription(stringRes(R.string.status_bluetooth_connected))
+        assertTrue(bluetooth.getUnclippedBoundsInRoot().right <= wifi.getUnclippedBoundsInRoot().left)
+
+        wifi.performTouchInput { longClick() }
+        rule.onNodeWithText(stringRes(R.string.drawer_move_left)).performClickAndSettle(rule)
+
+        assertEquals(HomeAction.MoveDockStatus(DockStatusId.WIFI, 1), lastAction)
     }
 
     @Test

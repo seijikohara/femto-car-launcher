@@ -12,7 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import com.composables.icons.lucide.ArrowDown
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ArrowRight
@@ -31,7 +33,9 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
  * Move left / Move right (Move up / Move down when [vertical] — the two rail
  * dock positions reorder along the vertical axis, so a left/right label and
  * arrow would point the wrong way) reorder within the visible order, omitted
- * (not greyed) at the edge the direction cannot reach; Hide drops the
+ * (not greyed) at the edge the direction cannot reach. Left and right are the
+ * screen's: a right-to-left row runs from the right, so there Move left takes
+ * the item one step later in the order; Hide drops the
  * indicator, with no last-one guard — the cluster is read-only, so hiding every
  * indicator strands no action, and the Settings > Screen switch brings the
  * whole cluster back once nothing is left to long-press. The nav buttons keep
@@ -60,6 +64,35 @@ internal fun DockEditMenu(
     // vertically, so there onMoveLeft/onMoveRight (a -1/+1 reorder) move the
     // indicator up/down, not left/right.
     vertical: Boolean = false,
+) {
+    // onMoveLeft / onMoveRight are the -1 / +1 steps in the order, which point the other way on screen in a
+    // right-to-left row; the items follow the screen, so their labels and arrows say where the item goes.
+    val mirrored = !vertical && LocalLayoutDirection.current == LayoutDirection.Rtl
+    DockEditMenuItems(
+        expanded = expanded,
+        onDismiss = onDismiss,
+        canMoveLeft = if (mirrored) canMoveRight else canMoveLeft,
+        canMoveRight = if (mirrored) canMoveLeft else canMoveRight,
+        onMoveLeft = if (mirrored) onMoveRight else onMoveLeft,
+        onMoveRight = if (mirrored) onMoveLeft else onMoveRight,
+        onHide = onHide,
+        onResetDock = onResetDock,
+        vertical = vertical,
+    )
+}
+
+// The menu itself, with the moves already in the screen's left and right.
+@Composable
+private fun DockEditMenuItems(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    canMoveLeft: Boolean,
+    canMoveRight: Boolean,
+    onMoveLeft: () -> Unit,
+    onMoveRight: () -> Unit,
+    onHide: () -> Unit,
+    onResetDock: () -> Unit,
+    vertical: Boolean,
 ) = DropdownMenuPopup(
     expanded = expanded,
     onDismissRequest = onDismiss,
