@@ -28,15 +28,36 @@ class CameraPositionTest {
     @Test
     fun `two fixes matched to the same point of the line give the camera two keys`() {
         assertNotEquals(
-            cameraKey(fix = FIX, vehiclePosition = OnLinePoint(ON_LINE, fixElapsedMs = 1_000L)),
-            cameraKey(fix = NEXT_FIX, vehiclePosition = OnLinePoint(ON_LINE, fixElapsedMs = 2_000L)),
+            cameraKey(
+                fix = FIX,
+                fixElapsedRealtimeNanos = FIX_NANOS,
+                vehiclePosition = OnLinePoint(ON_LINE, fixElapsedMs = 1_000L),
+            ),
+            cameraKey(
+                fix = NEXT_FIX,
+                fixElapsedRealtimeNanos = NEXT_FIX_NANOS,
+                vehiclePosition = OnLinePoint(ON_LINE, fixElapsedMs = 2_000L),
+            ),
         )
     }
 
+    // A parked car: many GNSS chips hold the position still while stationary, so fixes a second apart repeat the same
+    // coordinates. Each must still reach the page, or it greys the vehicle 10 s later as if the signal were lost.
     @Test
-    fun `without a point on the line the camera keys on the fix's position, as before`() {
-        assertEquals(cameraKey(fix = FIX, vehiclePosition = null), cameraKey(fix = FIX.copy(), vehiclePosition = null))
-        assertNotEquals(cameraKey(fix = FIX, vehiclePosition = null), cameraKey(fix = NEXT_FIX, vehiclePosition = null))
+    fun `without a point on the line two fixes at the same position give the camera two keys`() {
+        assertNotEquals(
+            cameraKey(fix = FIX, fixElapsedRealtimeNanos = FIX_NANOS, vehiclePosition = null),
+            cameraKey(fix = FIX.copy(), fixElapsedRealtimeNanos = NEXT_FIX_NANOS, vehiclePosition = null),
+        )
+    }
+
+    // A recomposition without a new fix must not push the camera again.
+    @Test
+    fun `without a point on the line the same fix keeps the key`() {
+        assertEquals(
+            cameraKey(fix = FIX, fixElapsedRealtimeNanos = FIX_NANOS, vehiclePosition = null),
+            cameraKey(fix = FIX.copy(), fixElapsedRealtimeNanos = FIX_NANOS, vehiclePosition = null),
+        )
     }
 
     // The fix reaches the dashboard before the follow has placed it on the line. A push then would send the last
@@ -46,8 +67,8 @@ class CameraPositionTest {
         val drawn = OnLinePoint(ON_LINE, fixElapsedMs = 1_000L)
 
         assertEquals(
-            cameraKey(fix = FIX, vehiclePosition = drawn),
-            cameraKey(fix = NEXT_FIX, vehiclePosition = drawn),
+            cameraKey(fix = FIX, fixElapsedRealtimeNanos = FIX_NANOS, vehiclePosition = drawn),
+            cameraKey(fix = NEXT_FIX, fixElapsedRealtimeNanos = NEXT_FIX_NANOS, vehiclePosition = drawn),
         )
     }
 
@@ -55,5 +76,7 @@ class CameraPositionTest {
         val FIX = RoutePoint(latitude = 35.6581, longitude = 139.7017)
         val NEXT_FIX = RoutePoint(latitude = 35.65811, longitude = 139.70171)
         val ON_LINE = RoutePoint(latitude = 35.65805, longitude = 139.70172)
+        const val FIX_NANOS = 1_000_000_000L
+        const val NEXT_FIX_NANOS = 2_000_000_000L
     }
 }
