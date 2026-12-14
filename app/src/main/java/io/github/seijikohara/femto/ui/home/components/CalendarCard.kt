@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -349,10 +352,20 @@ private val AgendaGutterWidth = 28.dp
 // The gap between the events of one day; days are a section gap apart.
 private val AgendaEventGap = 3.dp
 
+// The gap between the date gutter and the event beside it.
+private val AgendaGutterGap = 10.dp
+
 // One agenda row: a fixed-width date gutter on the left (today tinted primary),
 // on the day's first row only, and one event on the right, or the no-events
-// line for a free today. [topGap] is the space above the row, inside it, so the
-// row's bottom edge is where the card may end.
+// line for a free today. [topGap] is the space above the row, inside it.
+//
+// The rows stack as the days did when each was one row of a gutter beside its
+// events: the events of a day 3 dp apart, the next day a section gap below the
+// taller of the gutter and the day's events. So on the first row of a day with
+// more events, the gutter overhangs the row (the next event follows the first
+// one, not the gutter) and reports the bottom the scrolling column must keep
+// whole (KeepWholeBottom); a day with one row holds its gutter inside the row,
+// so the next day starts below it.
 @Composable
 private fun AgendaRow(
     day: DayCell,
@@ -363,41 +376,66 @@ private fun AgendaRow(
     isToday: Boolean,
     is24Hour: Boolean,
     showColorBars: Boolean,
-) = Row(
+) = Layout(
+    contents =
+        listOf(
+            {
+                if (firstOfDay) {
+                    DayGutter(day = day, locale = locale, isToday = isToday)
+                } else {
+                    Spacer(modifier = Modifier.width(AgendaGutterWidth))
+                }
+            },
+            {
+                if (event == null) {
+                    // Only today can reach here (free days are filtered out upstream);
+                    // an explicit line beats a bare dash for the one row that stays.
+                    Text(
+                        text = stringResource(R.string.calendar_no_events),
+                        style = MaterialTheme.typography.glanceBody(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        maxLines = 1,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    EventRow(
+                        // Event times honour the user's 12/24-hour clock setting, matching
+                        // the dashboard clock rather than always printing 24-hour; "All
+                        // day" in the same slot marks the untimed events.
+                        time =
+                            event.time?.format(clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale))
+                                ?: stringResource(R.string.calendar_all_day),
+                        title = event.title,
+                        color = event.color,
+                        showColorBar = showColorBars,
+                    )
+                }
+            },
+        ),
     modifier = Modifier.fillMaxWidth().padding(top = topGap),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-    verticalAlignment = Alignment.Top,
-) {
-    if (firstOfDay) {
-        DayGutter(day = day, locale = locale, isToday = isToday)
-    } else {
-        Spacer(modifier = Modifier.width(AgendaGutterWidth))
+    measurePolicy = agendaRowMeasurePolicy(gutterOverhangs = firstOfDay && day.events.size > 1),
+)
+
+// The gutter at its own size, the line beside it in the width left after the
+// gutter and AgendaGutterGap, both top-aligned.
+private fun agendaRowMeasurePolicy(gutterOverhangs: Boolean) =
+    MultiContentMeasurePolicy { (gutterMeasurables, lineMeasurables), constraints ->
+        val gutter = gutterMeasurables.single().measure(Constraints())
+        val lineStart = gutter.width + AgendaGutterGap.roundToPx()
+        val line =
+            lineMeasurables
+                .single()
+                .measure(Constraints(maxWidth = (constraints.maxWidth - lineStart).coerceAtLeast(0)))
+        val keepWhole = maxOf(gutter.height, line.height)
+        layout(
+            width = constraints.maxWidth,
+            height = if (gutterOverhangs) line.height else keepWhole,
+            alignmentLines = mapOf(KeepWholeBottom to keepWhole),
+        ) {
+            gutter.placeRelative(0, 0)
+            line.placeRelative(lineStart, 0)
+        }
     }
-    if (event == null) {
-        // Only today can reach here (free days are filtered out upstream);
-        // an explicit line beats a bare dash for the one row that stays.
-        Text(
-            text = stringResource(R.string.calendar_no_events),
-            style = MaterialTheme.typography.glanceBody(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-    } else {
-        EventRow(
-            // Event times honour the user's 12/24-hour clock setting, matching
-            // the dashboard clock rather than always printing 24-hour; "All
-            // day" in the same slot marks the untimed events.
-            time =
-                event.time?.format(clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale))
-                    ?: stringResource(R.string.calendar_all_day),
-            title = event.title,
-            color = event.color,
-            showColorBar = showColorBars,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
 
 // The weekday over the day numeral, today's on a faint tinted pill.
 @Composable
@@ -444,12 +482,11 @@ private fun EventRow(
     title: String,
     color: Int,
     showColorBar: Boolean,
-    modifier: Modifier = Modifier,
 ) = Column(
     // Time above, title below: the side-by-side row made a wrapping title
     // hang after the time at an unnatural break, while the two-line stack
     // wraps from the text column's left edge.
-    modifier = modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(1.dp),
 ) {
     Text(

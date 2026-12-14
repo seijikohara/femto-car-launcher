@@ -3,6 +3,7 @@ package io.github.seijikohara.femto.ui.home.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -119,19 +120,13 @@ class CalendarWeatherPairTest {
     }
 
     @Test
-    fun `the height sample matches the weather card's data state at the glance rows`() {
+    fun `the height sample matches a stale weather card at the glance rows and a fresh one fits inside it`() {
         rule.setContent {
             FemtoTheme {
                 Column {
-                    // Left to size itself, as nothing raises its height to the sample's.
-                    WeatherCard(
-                        snapshot = freshWeather(),
-                        temperatureUnit = TemperatureUnit.CELSIUS,
-                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
-                        is24Hour = true,
-                        onExpand = {},
-                        modifier = Modifier.width(CardWidth),
-                    )
+                    // Each left to size itself, as nothing raises its height to the sample's.
+                    LooseWeatherCard(fakeWeatherSnapshot(), STALE_TAG)
+                    LooseWeatherCard(freshWeather(), FRESH_TAG)
                     Box(Modifier.width(CardWidth).testTag(SAMPLE_TAG)) {
                         WeatherHeightSample(TemperatureUnit.CELSIUS, SpeedUnit.KILOMETERS_PER_HOUR, is24Hour = true)
                     }
@@ -139,7 +134,10 @@ class CalendarWeatherPairTest {
             }
         }
         rule.waitForIdle()
-        assertEquals(heightOf(SAMPLE_TAG), heightOf(WEATHER_CARD_TAG))
+        val sample = heightOf(SAMPLE_TAG)
+        val fresh = heightOf(FRESH_TAG)
+        assertEquals(sample, heightOf(STALE_TAG))
+        assertTrue(fresh < sample, "fresh $fresh, sample $sample")
     }
 
     @Test
@@ -150,14 +148,32 @@ class CalendarWeatherPairTest {
         rule.onAllNodesWithContentDescription(stringRes(R.string.weather_expand)).assertCountEquals(1)
     }
 
+    // A weather card at the pair's card width, left to size its height.
+    @Composable
+    private fun LooseWeatherCard(
+        snapshot: WeatherSnapshot,
+        tag: String,
+    ) = Box(Modifier.width(CardWidth).testTag(tag)) {
+        WeatherCard(
+            snapshot = snapshot,
+            temperatureUnit = TemperatureUnit.CELSIUS,
+            speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+            is24Hour = true,
+            onExpand = {},
+        )
+    }
+
     private companion object {
         const val SAMPLE_TAG = "weather-height-sample"
+        const val STALE_TAG = "stale-weather-card"
+        const val FRESH_TAG = "fresh-weather-card"
 
         val ColumnWidth = 412.dp
         val CardGap = 12.dp
         val CardWidth = (ColumnWidth - CardGap) / 2
 
-        // Fetched now, so the card shows no stale caption, and a day of hours, more than the glance rows hold.
+        // The fixture's fetch time lies in the past, so its card shows the stale caption; this one is fetched now, so
+        // the card shows none, and a day of hours, more than the glance rows hold.
         fun freshWeather(): WeatherSnapshot = fakeWeatherSnapshot(fetchedAt = Instant.now())
 
         val Today: LocalDate = LocalDate.of(2026, 5, 1)

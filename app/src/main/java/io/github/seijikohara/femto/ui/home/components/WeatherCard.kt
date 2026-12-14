@@ -192,10 +192,12 @@ private fun WeatherData(
 /**
  * A measured-only sample of the weather card's data state at [FORECAST_GLANCE_ROWS] forecast rows: the same content
  * the card draws for data ([WeatherData]: the inset, the head with its metrics, the gap and the rows), over a
- * placeholder forecast of exactly that many rows and no stale caption. The dashboard measures it at the weather card's
- * width to learn the height the card takes at a glance, whatever state the card is in, and never places it, so it is
- * neither drawn nor hit-testable; its semantics are cleared, so no test or screen reader finds it either. The values
- * do not matter: every line of the head, the metrics and the chips is one line of a fixed line height.
+ * placeholder forecast of exactly that many rows. The head carries the stale "as of" caption, its tallest form, so the
+ * glance rows still fit whole once the data goes stale, and the card's height does not change when it does: a fresh
+ * head leaves that one line's height blank below the rows. The dashboard measures it at the weather card's width to
+ * learn the height the card takes at a glance, whatever state the card is in, and never places it, so it is neither
+ * drawn nor hit-testable; its semantics are cleared, so no screen reader finds it either. The values do not matter:
+ * every line of the head, the metrics and the chips is one line of a fixed line height.
  */
 @Composable
 internal fun WeatherHeightSample(
@@ -204,7 +206,12 @@ internal fun WeatherHeightSample(
     is24Hour: Boolean,
     modifier: Modifier = Modifier,
 ) = Box(modifier = modifier.clearAndSetSemantics {}) {
-    WeatherData(SampleWeatherSnapshot, asOf = null, temperatureUnit, speedUnit, is24Hour, onExpand = {})
+    val asOf =
+        stringResource(
+            R.string.weather_as_of,
+            asOfTimeLabel(SampleWeatherSnapshot.fetchedAt, is24Hour, LocalLocale.current.platformLocale),
+        )
+    WeatherData(SampleWeatherSnapshot, asOf, temperatureUnit, speedUnit, is24Hour, onExpand = {})
 }
 
 // The height sample's data: FORECAST_GLANCE_ROWS full rows of hours.

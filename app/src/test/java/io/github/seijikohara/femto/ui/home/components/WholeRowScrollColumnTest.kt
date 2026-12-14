@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -36,8 +39,9 @@ import kotlin.test.assertTrue
  * The scrolling column of the calendar and weather cards ([WholeRowScrollColumn]): its viewport ends on a row
  * boundary however it is measured, it reports a caller's minimum with the remainder blank below the viewport, it wraps
  * to its preferred rows when left to size itself, and its scrolling stops with the last row flush to the viewport's
- * bottom edge. Rows are 40 dp tall and 10 dp apart, so their bottom edges fall at 40, 90, 140, 190 and 240 dp; mdpi
- * makes a dp one pixel.
+ * bottom edge. A row that draws past its bottom edge (KeepWholeBottom) moves the boundary, not the rows below it.
+ * Rows are 40 dp tall and 10 dp apart, so their bottom edges fall at 40, 90, 140, 190 and 240 dp; mdpi makes a dp one
+ * pixel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -145,6 +149,43 @@ class WholeRowScrollColumnTest {
         assertEquals(50, state.offset)
     }
 
+    // Four 40 dp rows 10 dp apart. The second is a 30 dp layout under a 10 dp top padding that draws 60 dp down, so it
+    // reaches 70 dp below the row's top through the padding. Rows stack at 0, 50, 100 and 150 dp; the boundaries fall
+    // at 40, 120 (the overhang, not the row's own 90), 140 and 190 dp.
+    private fun setOverhangColumn(maxHeight: Dp) {
+        rule.setContent {
+            FemtoTheme {
+                Box {
+                    WholeRowScrollColumn(
+                        state = state,
+                        modifier = Modifier.heightIn(max = maxHeight).width(ColumnWidth).testTag(COLUMN_TAG),
+                        rowGap = RowGap,
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(RowHeight))
+                        OverhangingRow(Modifier.padding(top = 10.dp))
+                        Box(Modifier.fillMaxWidth().height(RowHeight).testTag(rowTag(2)))
+                        Box(Modifier.fillMaxWidth().height(RowHeight))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun `an overhang keeps the rows' stacking and moves the boundary to its bottom`() {
+        setOverhangColumn(maxHeight = 130.dp)
+        val thirdRowTop = rule.onNodeWithTag(rowTag(2), useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        assertEquals(listOf(120.dp, 100.dp), listOf(columnHeight(), thirdRowTop))
+    }
+
+    @Test
+    fun `the viewport never ends inside an overhang`() {
+        // The row's own bottom edge, 90 dp, fits the cap; its overhang does not.
+        setOverhangColumn(maxHeight = 115.dp)
+        assertEquals(40.dp, columnHeight())
+    }
+
     private companion object {
         const val COLUMN_TAG = "whole-row-column"
         const val ROW_COUNT = 5
@@ -161,3 +202,10 @@ class WholeRowScrollColumnTest {
         fun rowTag(index: Int) = "row-$index"
     }
 }
+
+// A 30 dp row that draws to 60 dp below its top and reports that bottom through KeepWholeBottom.
+@Composable
+private fun OverhangingRow(modifier: Modifier = Modifier) =
+    Layout(content = {}, modifier = modifier.fillMaxWidth()) { _, constraints ->
+        layout(constraints.maxWidth, 30, mapOf(KeepWholeBottom to 60)) {}
+    }

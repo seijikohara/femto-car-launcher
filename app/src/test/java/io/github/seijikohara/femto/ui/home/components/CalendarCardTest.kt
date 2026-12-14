@@ -2,9 +2,11 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
@@ -18,11 +20,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
  * The agenda calendar card: every day's events, no row for a free day, today's day number, a free day's no-events
- * line, the maximize tap on an event row, and the query-failed hint. The date-only card is `CalendarDateOnlyClickTest`;
+ * line, the gap between the events of a day, the maximize tap on an event row, and the query-failed hint. The date-only card is `CalendarDateOnlyClickTest`;
  * the goldens pin the agenda's pixels.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -91,6 +94,18 @@ class CalendarCardTest {
     fun shows_query_failed_message_when_the_provider_query_failed() {
         setCard(fakeCalendarSnapshot(queryFailed = true))
         rule.onNodeWithText(stringRes(R.string.calendar_query_failed)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the events of a day sit 3 dp apart whatever the date gutter beside the first one`() {
+        // The fixture's today carries two events, the first beside the day's gutter.
+        val events = fakeCalendarSnapshot().days[0].events
+        setCard(fakeCalendarSnapshot())
+        rule.waitForIdle()
+        val firstTitle = rule.onNodeWithText(events[0].title, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val secondTime = rule.onNodeWithText("14:00", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        // mdpi: a dp is one pixel, and the layout rounds to whole ones.
+        assertEquals(3.dp, secondTime.top - firstTitle.bottom)
     }
 
     private fun setCard(
