@@ -195,17 +195,20 @@ class WholeRowScrollColumnTest {
         assertEquals(40.dp, columnHeight())
     }
 
-    @Test
-    fun `the viewport may end inside a row's blank tail`() {
-        // A 40 dp row whose last 10 dp are blank, then 40 dp rows 10 dp apart: the first boundary falls at 30 dp,
-        // under the 35 dp cap, where the row's own bottom edge, 40 dp, does not.
+    // A 40 dp row whose last 10 dp lie below what it keeps whole, then a 40 dp row 10 dp below it: the first boundary
+    // falls at 30 dp and the first row's own bottom edge at 40 dp.
+    private fun setTailColumn(
+        modifier: Modifier,
+        preferredRows: Int = Int.MAX_VALUE,
+    ) {
         rule.setContent {
             FemtoTheme {
                 Box {
                     WholeRowScrollColumn(
                         state = state,
-                        modifier = Modifier.heightIn(max = 35.dp).width(ColumnWidth).testTag(COLUMN_TAG),
+                        modifier = modifier.width(ColumnWidth).testTag(COLUMN_TAG),
                         rowGap = RowGap,
+                        preferredRows = preferredRows,
                     ) {
                         KeepWholeRow(height = 40, keepWhole = 30)
                         Box(Modifier.fillMaxWidth().height(RowHeight))
@@ -214,7 +217,26 @@ class WholeRowScrollColumnTest {
             }
         }
         rule.waitForIdle()
-        assertEquals(30.dp, columnHeight())
+    }
+
+    @Test
+    fun `the viewport may end inside a row's tail where the aim does`() {
+        // The 35 dp cap fits the boundary, 30 dp, not the row's own bottom edge, 40 dp.
+        setTailColumn(Modifier.heightIn(max = 35.dp))
+        assertEquals(listOf(35.dp, 35), listOf(columnHeight(), state.viewportHeight))
+    }
+
+    @Test
+    fun `the viewport takes a row's whole tail where the aim has room for it`() {
+        // The 70 dp height fits the first row down to its own bottom edge, not the second row (90 dp).
+        setTailColumn(Modifier.height(70.dp))
+        assertEquals(listOf(70.dp, 40), listOf(columnHeight(), state.viewportHeight))
+    }
+
+    @Test
+    fun `a loosely measured column wraps its preferred rows with their tails`() {
+        setTailColumn(Modifier.heightIn(max = 1000.dp), preferredRows = 1)
+        assertEquals(listOf(40.dp, 40), listOf(columnHeight(), state.viewportHeight))
     }
 
     private companion object {

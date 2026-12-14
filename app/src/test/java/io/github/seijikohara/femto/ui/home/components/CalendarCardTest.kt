@@ -2,6 +2,10 @@ package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.testTag
@@ -16,7 +20,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
@@ -119,42 +125,45 @@ class CalendarCardTest {
     }
 
     @Test
-    fun `the agenda ends on the last day's marks, not on the blank below them`() {
-        // The fixture's last day (Wed 6, Holiday): the blank below the numeral's
-        // baseline may be clipped. Counting the line boxes' leading as part of the
-        // row dropped a whole day on cards that had room for its marks.
-        setCard(fakeCalendarSnapshot())
-        rule.waitForIdle()
-        val region = rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode()
-        val regionBottom = region.positionInRoot.y + region.size.height
+    fun `the last day stays on a card a pixel short of its line boxes`() {
+        // The fixture's last day (Wed 6, Holiday). Left to size itself, the card shows
+        // the day down to its line boxes; a pixel shorter, it cuts the blank below the
+        // numeral's baseline rather than drop the day, as counting the line boxes'
+        // leading as part of the row once did on cards that had room for its marks.
+        setCappedCard(fakeCalendarSnapshot())
+        val looseBottom = regionBottom()
         val numeral = rule.onNodeWithText("6", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(looseBottom >= numeral.positionInRoot.y + numeral.size.height)
+
+        cutCardByOnePixel()
+        val cutBottom = regionBottom()
         val title = rule.onNodeWithText("Holiday", useUnmergedTree = true).fetchSemanticsNode()
-        assertTrue(regionBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
-        assertTrue(regionBottom >= title.positionInRoot.y + title.getAlignmentLinePosition(LastBaseline))
-        // The numeral's digits end on its baseline; the blank below it is clipped. (The
-        // title keeps the deepest descent a script may need, its whole line box here.)
-        assertTrue(regionBottom < numeral.positionInRoot.y + numeral.size.height)
+        assertEquals(looseBottom - 1f, cutBottom)
+        assertTrue(cutBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
+        assertTrue(cutBottom >= title.positionInRoot.y + title.getAlignmentLinePosition(LastBaseline))
     }
 
     @Test
-    fun `today's first event ends the agenda on its marks, clipping the pill below the numeral`() {
+    fun `today's pill shows whole where the card has room and is cut below the numeral where it has not`() {
         // Today alone, with one event: its gutter's tinted pill reaches the gutter's
-        // inset below the numeral, past the event's marks. The pill may be clipped
-        // there, so a card one pill edge too short still shows the event.
+        // inset below the numeral's line box, past the event's marks. Left to size
+        // itself, the card shows the pill whole; a pixel shorter, it cuts the pill
+        // below the numeral rather than drop the event.
         val today = fakeCalendarSnapshot().days[0]
-        setCard(fakeCalendarSnapshot(days = listOf(today.copy(events = today.events.take(1)))))
-        rule.waitForIdle()
-        val region = rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode()
-        val regionBottom = region.positionInRoot.y + region.size.height
+        setCappedCard(fakeCalendarSnapshot(days = listOf(today.copy(events = today.events.take(1)))))
+        val looseBottom = regionBottom()
         // The gutter's "1", not the head's.
         val numeral = rule
             .onNode(
                 hasText("1") and hasAnyAncestor(ScrollRegion),
                 useUnmergedTree = true,
             ).fetchSemanticsNode()
-        assertTrue(regionBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
-        // The pill ends the gutter's inset below the numeral's line box.
-        assertTrue(regionBottom < numeral.positionInRoot.y + numeral.size.height)
+        assertTrue(looseBottom > numeral.positionInRoot.y + numeral.size.height)
+
+        cutCardByOnePixel()
+        val cutBottom = regionBottom()
+        assertEquals(looseBottom - 1f, cutBottom)
+        assertTrue(cutBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
     }
 
     @Test
@@ -188,8 +197,33 @@ class CalendarCardTest {
         }
     }
 
+    // The card under a height cap, none until cutCardByOnePixel sets one.
+    private var cap by mutableStateOf(Dp.Unspecified)
+
+    private fun setCappedCard(snapshot: CalendarSnapshot) {
+        rule.setContent {
+            FemtoTheme {
+                Box(Modifier.heightIn(max = cap).testTag(CAPPED_TAG)) {
+                    CalendarCard(snapshot = snapshot, is24Hour = true, onExpand = {})
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun cutCardByOnePixel() {
+        cap = rule.onNodeWithTag(CAPPED_TAG).getUnclippedBoundsInRoot().height - with(rule.density) { 1.toDp() }
+        rule.waitForIdle()
+    }
+
+    private fun regionBottom(): Float =
+        rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode().let { region ->
+            region.positionInRoot.y + region.size.height
+        }
+
     private companion object {
         val ScrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        const val CAPPED_TAG = "capped-card"
         const val LOADING_TAG = "loading-card"
         const val HEAD_TAG = "date-only-card"
     }

@@ -1,16 +1,27 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.height
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
@@ -131,22 +142,55 @@ class WeatherCardTest {
     }
 
     @Test
-    fun the_forecast_ends_on_the_last_glance_rows_temperatures_not_on_the_blank_below_them() {
+    fun the_forecast_keeps_its_last_glance_row_on_a_card_cut_down_to_that_rows_temperatures() {
         // A row's lowest marks are its temperatures, ASCII digits that sit on their
-        // baseline; the leading below it is blank, and counting it as part of the row
-        // dropped a whole row on cards that had room for its marks.
-        setCard(fakeWeatherSnapshot())
+        // baseline; the leading below it is blank. Left to size itself, the card shows
+        // its glance rows down to their line boxes; cut down to the last row's
+        // temperatures, it keeps that row, which counting the leading as part of the
+        // row once dropped on cards that had room for its marks.
+        rule.setContent {
+            FemtoTheme {
+                Box(Modifier.heightIn(max = cap).testTag(CAPPED_TAG)) {
+                    WeatherCard(
+                        snapshot = fakeWeatherSnapshot(),
+                        temperatureUnit = TemperatureUnit.CELSIUS,
+                        speedUnit = SpeedUnit.KILOMETERS_PER_HOUR,
+                        is24Hour = true,
+                        onExpand = {},
+                    )
+                }
+            }
+        }
         rule.waitForIdle()
-        val region = rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode()
-        val regionBottom = region.positionInRoot.y + region.size.height
-        val temperatureBaselines =
-            rule
-                .onAllNodes(Temperature, useUnmergedTree = true)
-                .fetchSemanticsNodes()
-                .filter { it.positionInRoot.y < regionBottom }
-                .map { it.positionInRoot.y + it.getAlignmentLinePosition(LastBaseline) }
-        assertEquals(temperatureBaselines.max(), regionBottom)
+        val looseBottom = regionBottom()
+        val looseBaselines = temperatureBaselinesAbove(looseBottom)
+        assertTrue(looseBottom > looseBaselines.max())
+
+        val blank = with(rule.density) { (looseBottom - looseBaselines.max()).toDp() }
+        cap = rule.onNodeWithTag(CAPPED_TAG).getUnclippedBoundsInRoot().height - blank
+        rule.waitForIdle()
+        val cutBottom = regionBottom()
+        assertEquals(
+            listOf(looseBaselines.max(), looseBaselines.size),
+            listOf(cutBottom, temperatureBaselinesAbove(cutBottom).size),
+        )
     }
+
+    // The card under a height cap, none until a test sets one.
+    private var cap by mutableStateOf(Dp.Unspecified)
+
+    private fun regionBottom(): Float =
+        rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode().let { region ->
+            region.positionInRoot.y + region.size.height
+        }
+
+    // The baselines of the forecast temperatures in rows that start above [bottom]: the rows the viewport shows.
+    private fun temperatureBaselinesAbove(bottom: Float): List<Float> =
+        rule
+            .onAllNodes(Temperature, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .filter { it.positionInRoot.y < bottom }
+            .map { it.positionInRoot.y + it.getAlignmentLinePosition(LastBaseline) }
 
     @Test
     fun the_forecast_exposes_one_scroll_range_and_one_working_scroll_action_and_a_tap_still_expands_the_card() {
@@ -188,6 +232,7 @@ class WeatherCardTest {
 
     private companion object {
         val ScrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        const val CAPPED_TAG = "capped-card"
 
         // The forecast chips' temperatures: the fixture's hours in the card's unit.
         val Temperature =

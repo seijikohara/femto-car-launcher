@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -121,7 +122,7 @@ internal fun rememberWholeRowScrollState(): WholeRowScrollState =
  * boundary, so a card never shows a row cut through its glyphs at rest.
  *
  * Every row is measured with an unbounded height. The column aims for the larger of the incoming minimum height and
- * the height of the first [preferredRows] rows, capped by the incoming maximum; the viewport is the largest row
+ * the height of the first [preferredRows] rows, capped by the incoming maximum; the viewport ends on the last row
  * boundary at or under that aim (0 when even the first row does not fit), and the column reports the larger of the
  * viewport and the incoming minimum. So a loosely measured column wraps to whole rows, and a column given a fixed
  * height fills it with as many whole rows as fit and leaves the rest, less than one row, blank below them.
@@ -132,11 +133,13 @@ internal fun rememberWholeRowScrollState(): WholeRowScrollState =
  * furthest any row so far must be kept whole to, its kept-whole bottom or, when it reports none, its own bottom edge.
  * A boundary that an overhang carries past the next row's top is no boundary: the viewport cannot end there without
  * cutting into that row. So at rest the viewport keeps every row above its bottom edge whole to what the row reports,
- * and reaches into no row it leaves out; it may clip a blank tail. A row that reports less than it draws is not
- * protected beyond what it reports.
+ * and reaches into no row it leaves out. Below the boundary it ends on, the viewport takes as much of that row's tail,
+ * down to the row's own bottom edge, as the aim leaves room for: a tail is clipped only where whole rows would not fit
+ * otherwise. A row that reports less than it draws is not protected beyond what it reports.
  *
- * At scroll offset 0 the viewport's bottom edge is a row boundary; a scrolled position may cut rows as any scroller
- * does, and the end of the scroll brings the last boundary flush to the viewport's bottom edge.
+ * At scroll offset 0 the viewport's bottom edge is a row boundary or inside the tail below it; a scrolled position may
+ * cut rows as any scroller does, and the end of the scroll brings the last row's bottom edge (or its kept-whole bottom,
+ * where that is lower) flush to the viewport's bottom edge.
  *
  * It scrolls itself rather than through `Modifier.verticalScroll`, which takes its viewport from the incoming
  * constraints and the content height, and cannot be told a viewport this layout decides in the same pass. The
@@ -196,19 +199,27 @@ private fun wholeRowMeasurePolicy(
     val rows = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
     // Each row's top edge in the content, the gaps between rows included: rows stack on their own heights.
     val tops = rows.runningFold(0) { top, row -> top + row.height + gapPx }.dropLast(1)
-    // Where the viewport may end below each row: the furthest the rows so far must be kept whole to, or null when an
-    // overhang carries that past the next row's top, where ending the viewport would cut into the next row.
-    val bottoms =
+    // Where the viewport may end below each row, from the furthest the rows so far must be kept whole to (first) down to
+    // the row's own bottom edge where that lies lower (last), or null when an overhang carries the kept-whole bottom past
+    // the next row's top, where ending the viewport would cut into the next row. Anywhere in the range keeps the rows
+    // whole and reaches into no later row, since the next row starts a gap below this one's bottom edge.
+    val ends =
         rows
             .mapIndexed { index, row ->
                 tops[index] + (row[KeepWholeBottom].takeIf { it != AlignmentLine.Unspecified } ?: row.height)
             }.runningReduce(::max)
-            .mapIndexed { index, bottom -> bottom.takeIf { index == rows.lastIndex || it <= tops[index + 1] } }
+            .mapIndexed { index, keepWhole ->
+                (keepWhole..max(keepWhole, tops[index] + rows[index].height)).takeIf {
+                    index == rows.lastIndex || keepWhole <= tops[index + 1]
+                }
+            }
     val preferredHeight =
-        bottoms.drop((preferredRows.coerceAtMost(bottoms.size) - 1).coerceAtLeast(0)).firstNotNullOfOrNull { it } ?: 0
+        ends.drop((preferredRows.coerceAtMost(ends.size) - 1).coerceAtLeast(0)).firstNotNullOfOrNull { it }?.last ?: 0
     val target = max(constraints.minHeight, preferredHeight).coerceAtMost(constraints.maxHeight)
-    val viewport = bottoms.lastOrNull { it != null && it <= target } ?: 0
-    state.updateBounds(viewport = viewport, contentHeight = bottoms.lastOrNull() ?: 0)
+    // The last row kept whole under the aim, with as much of its tail as the aim leaves room for: a row's blank tail,
+    // or the part of a mark below what the row keeps whole, is clipped only where the aim falls inside it.
+    val viewport = ends.lastOrNull { it != null && it.first <= target }?.let { min(it.last, target) } ?: 0
+    state.updateBounds(viewport = viewport, contentHeight = ends.lastOrNull()?.last ?: 0)
     val width =
         if (constraints.hasBoundedWidth) {
             constraints.maxWidth
