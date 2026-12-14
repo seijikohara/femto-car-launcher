@@ -537,12 +537,6 @@
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_pink">Pink</string>
     <string name="settings_subheader_map_color">Map color</string>
-    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
-    <string name="settings_speed_km" translatable="false">km/h</string>
-    <string name="settings_speed_mi" translatable="false">mph</string>
-    <!-- Not translated: a unit symbol, written the same in every language (as on the dashboard). -->
-    <string name="settings_temp_celsius" translatable="false">°C</string>
-    <string name="settings_temp_fahrenheit" translatable="false">°F</string>
     <string name="settings_clock_12">12-hour</string>
     <string name="settings_clock_24">24-hour</string>
     <string name="settings_group_clock_seconds">Show seconds</string>
