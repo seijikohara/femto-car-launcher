@@ -245,8 +245,9 @@ internal fun MusicCardLayout(
         // of the floating column, so it reports its natural height and the
         // calendar / weather row above it claims the freed space — the card no
         // longer stretches to an outer allocation and centres the pair within a
-        // dead band. No vertical arrangement bias is needed once there is no
-        // leftover height to distribute.
+        // dead band. Where the card is taller than this content (the wide
+        // portrait row, InfoCardRow), the content stays at the top, so its head
+        // shares a line with the cards beside it.
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact),
     ) {

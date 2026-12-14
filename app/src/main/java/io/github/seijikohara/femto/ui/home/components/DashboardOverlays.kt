@@ -324,6 +324,7 @@ internal fun DashboardOverlays(
                     calendarDateOnly = calendarDateOnly,
                     musicShowAlbum = musicShowAlbum,
                     musicShowArt = musicShowArt,
+                    rowMusicWidth = layout.landscapeCardWidth.takeIf { layout.bottomCards },
                 )
             }
         }

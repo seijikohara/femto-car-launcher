@@ -50,7 +50,8 @@ internal fun cardSideInset(
 // Whether the date-only calendar card wraps its head instead of taking the
 // calendar + weather pair's place. Only without the weather card: beside it the
 // calendar takes the pair's height, as the agenda card does, so the pair still
-// reads as one row with both heads on the shared hero line.
+// reads as one row with both heads on the shared hero line. The stacked cards only:
+// in the wide portrait row the music card stands beside it (InfoCardRow).
 internal fun calendarWrapsHead(
     panels: PanelVisibility,
     calendarDateOnly: Boolean,
@@ -82,6 +83,23 @@ internal val MarkerOverlayClearance: Dp = 20.dp
 internal const val FLOATING_CARD_WIDTH_FRACTION = 0.40f
 internal val FloatingCardWidthMin: Dp = 260.dp
 internal val FloatingCardWidthMax: Dp = 350.dp
+
+// The narrowest a calendar or weather card may be beside the music card in the wide
+// portrait row (infoCardsFitOneRow). The landscape pair cards run from about 106 dp
+// (a 260 dp column at the 24 dp margin) to about 163 dp (a 350 dp column at the 12 dp
+// margin), and the 853 × 512 dp reference head unit gives each about 158 dp: a row
+// card is never narrower than the pair the cards are designed around.
+internal val RowPairCardMinWidth: Dp = 160.dp
+
+// Whether the portrait band's info cards fit in one row: the music card at its
+// landscape width ([musicWidth], DashboardLayout.landscapeCardWidth) and two pair cards
+// of at least RowPairCardMinWidth, with a gap between each. Two pair cards even when
+// one is hidden, so hiding a card never turns the band over between its two forms.
+internal fun infoCardsFitOneRow(
+    bandWidth: Dp,
+    musicWidth: Dp,
+    cardGap: Dp,
+): Boolean = bandWidth >= musicWidth + RowPairCardMinWidth * 2 + cardGap * 2
 
 // Ceiling on the floating card cluster's height (right column and portrait band).
 // The cluster takes its height from its cards (FloatingCardColumn); the ceiling only
@@ -118,6 +136,10 @@ internal data class DashboardLayout(
     // What the landscape card column covers from its side edge: the marker's side
     // reserve and the speed readout's inset, so the two share one centre line.
     val cardFootprint: Dp get() = cardColumnFootprint(landscapeCards, floatingCardWidth, cardGap)
+
+    // The landscape cards' own width: the column less the one outer margin it holds on
+    // its card side. The wide portrait row gives the music card this width too.
+    val landscapeCardWidth: Dp get() = floatingCardWidth - outerPad
 
     // How far the clock and the map corner keep from the card side: the column's
     // footprint in landscape, the outer margin otherwise.

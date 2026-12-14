@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -29,10 +30,11 @@ internal data class PanelVisibility(
     val anyInfoPanel: Boolean get() = calendar || weather || music
 }
 
-// The floating info cards: the calendar+weather pair stacked over the music card,
-// hosted in the landscape right column or the portrait bottom band. Each card gets
-// the shared glass treatment so the map shows through. The column takes its height
-// from its cards, up to what its host allows.
+// The floating info cards, hosted in the landscape right column or the portrait bottom
+// band: the calendar+weather pair stacked over the music card, or, on a portrait band
+// wide enough for them (infoCardsFitOneRow), all three in one row (InfoCardRow). Each
+// card gets the shared glass treatment so the map shows through. The cards take their
+// height from their content, up to what their host allows.
 @Composable
 internal fun FloatingCardColumn(
     uiState: HomeUiState,
@@ -53,6 +55,10 @@ internal fun FloatingCardColumn(
     calendarDateOnly: Boolean = false,
     musicShowAlbum: Boolean = true,
     musicShowArt: Boolean = true,
+    // The music card's width in the one-row form, or null where the cards always
+    // stack (the landscape column). The portrait band passes the landscape card width
+    // (DashboardLayout.landscapeCardWidth), so the music card reads as it does there.
+    rowMusicWidth: Dp? = null,
 ) {
     val calendar: @Composable (Modifier) -> Unit = { cardModifier ->
         CalendarCard(
@@ -98,31 +104,56 @@ internal fun FloatingCardColumn(
             stationary = uiState.tripState.stationary,
         )
     }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(cardGap)) {
-        // Calendar + weather pair side by side so each keeps its designed height
-        // instead of stacking three full cards into a column too short for them; a
-        // single visible card takes the whole width. The pair is the only weighted
-        // child, without fill: it takes its own height, and shrinks only where the
-        // content-height music card below leaves it less. The one exception is a
-        // lone date-only calendar: nothing in it needs the pair's height, so it
-        // wraps its head.
-        if (calendarWrapsHead(panels, calendarDateOnly)) {
-            calendar(Modifier.fillMaxWidth())
-        } else if (panels.calendar || panels.weather) {
-            CalendarWeatherPair(
-                calendar = calendar.takeIf { panels.calendar },
-                weather = weather.takeIf { panels.weather },
-                weatherSample = {
-                    WeatherHeightSample(temperatureUnit = temperatureUnit, speedUnit = speedUnit, is24Hour = is24Hour)
-                },
-                gap = cardGap,
-                calendarTrailing = calendarTrailing,
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-            )
+    val weatherSample: @Composable () -> Unit = {
+        WeatherHeightSample(temperatureUnit = temperatureUnit, speedUnit = speedUnit, is24Hour = is24Hour)
+    }
+    val stacked: @Composable (Modifier) -> Unit = { columnModifier ->
+        Column(modifier = columnModifier, verticalArrangement = Arrangement.spacedBy(cardGap)) {
+            // Calendar + weather pair side by side so each keeps its designed height
+            // instead of stacking three full cards into a column too short for them; a
+            // single visible card takes the whole width. The pair is the only weighted
+            // child, without fill: it takes its own height, and shrinks only where the
+            // content-height music card below leaves it less. The one exception is a
+            // lone date-only calendar: nothing in it needs the pair's height, so it
+            // wraps its head.
+            if (calendarWrapsHead(panels, calendarDateOnly)) {
+                calendar(Modifier.fillMaxWidth())
+            } else if (panels.calendar || panels.weather) {
+                CalendarWeatherPair(
+                    calendar = calendar.takeIf { panels.calendar },
+                    weather = weather.takeIf { panels.weather },
+                    weatherSample = weatherSample,
+                    gap = cardGap,
+                    calendarTrailing = calendarTrailing,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                )
+            }
+            // The music card sizes to its own content height (no weight), so it never
+            // stretches past its content on a tall display.
+            if (panels.music) music(Modifier.fillMaxWidth())
         }
-        // The music card sizes to its own content height (no weight), so it never
-        // stretches past its content on a tall display.
-        if (panels.music) music(Modifier.fillMaxWidth())
+    }
+    // The row needs the music card and one card beside it; the band's real width,
+    // known only at measure time, decides whether they fit.
+    if (rowMusicWidth != null && panels.music && (panels.calendar || panels.weather)) {
+        BoxWithConstraints(modifier = modifier) {
+            if (infoCardsFitOneRow(bandWidth = maxWidth, musicWidth = rowMusicWidth, cardGap = cardGap)) {
+                InfoCardRow(
+                    calendar = calendar.takeIf { panels.calendar },
+                    weather = weather.takeIf { panels.weather },
+                    music = music,
+                    weatherSample = weatherSample,
+                    musicSample = { MusicHeightSample(showAlbum = musicShowAlbum) },
+                    musicWidth = rowMusicWidth,
+                    gap = cardGap,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                stacked(Modifier)
+            }
+        }
+    } else {
+        stacked(modifier)
     }
 }
 
@@ -137,6 +168,8 @@ internal fun FloatingCardColumn(
  *
  * The pair reads calendar-first, but [calendarTrailing] (a mirrored, LEFT-driver landscape cluster) trails the
  * calendar instead so it rides the clock-facing inner edge: the clock pairs with the calendar on both driver sides.
+ *
+ * [InfoCardRow] extends this method to the music card on a wide portrait band.
  */
 @Composable
 private fun CalendarWeatherPair(
@@ -200,5 +233,81 @@ private fun CalendarWeatherPair(
     layout(constraints.maxWidth, height) {
         placeables.firstOrNull()?.placeRelative(0, 0)
         placeables.getOrNull(1)?.placeRelative(placeables.first().width + gapPx, 0)
+    }
+}
+
+/**
+ * The calendar, weather and music cards in one row on a wide portrait band, in that order and as tall as each other,
+ * sized in one measure pass that extends [CalendarWeatherPair]'s method. The music card keeps [musicWidth]; the
+ * calendar and weather cards share the rest, the trailing one taking the odd pixel, and a lone one takes it all.
+ *
+ * Two samples, each measured at its card's width and never placed, give the heights the row starts from:
+ * [weatherSample] (a [WeatherHeightSample], only with the weather card) the weather card's glance height, and
+ * [musicSample] (a [MusicHeightSample]) the music card's height, which is the same in every music state. The music
+ * card needs a sample of its own because a measurable is measured once per pass: the card itself cannot be measured
+ * loose and then again at the row's height. The calendar is measured with the taller of the two as its minimum, so
+ * it is as tall as that or its own agenda, within the row's maximum; the weather and music cards then take the
+ * calendar's height exactly. Without the calendar, the weather card takes that minimum and the music card its
+ * height. A date-only calendar takes the row's height, as it does beside the weather card.
+ *
+ * Placed relative to the layout direction, so a right-to-left layout mirrors the row.
+ */
+@Composable
+private fun InfoCardRow(
+    calendar: (@Composable (Modifier) -> Unit)?,
+    weather: (@Composable (Modifier) -> Unit)?,
+    music: @Composable (Modifier) -> Unit,
+    weatherSample: @Composable () -> Unit,
+    musicSample: @Composable () -> Unit,
+    musicWidth: Dp,
+    gap: Dp,
+    modifier: Modifier = Modifier,
+) = Layout(
+    contents =
+        listOf(
+            { calendar?.invoke(Modifier) },
+            { weather?.invoke(Modifier) },
+            { music(Modifier) },
+            { if (weather != null) weatherSample() },
+            { musicSample() },
+        ),
+    modifier = modifier,
+) {
+    (calendarMeasurables, weatherMeasurables, musicMeasurables, weatherSampleMeasurables, musicSampleMeasurables),
+    constraints,
+    ->
+    val calendarCard = calendarMeasurables.singleOrNull()
+    val weatherCard = weatherMeasurables.singleOrNull()
+    val gapPx = gap.roundToPx()
+    val musicWidthPx = musicWidth.roundToPx()
+    val both = calendarCard != null && weatherCard != null
+    // What the music card and the gaps leave the calendar and weather cards.
+    val shared = (constraints.maxWidth - musicWidthPx - gapPx - if (both) gapPx else 0).coerceAtLeast(0)
+    val calendarWidth = if (both) shared / 2 else shared
+    val weatherWidth = shared - if (both) calendarWidth else 0
+    val floor =
+        maxOf(
+            weatherSampleMeasurables.singleOrNull()?.measure(Constraints.fixedWidth(weatherWidth))?.height ?: 0,
+            musicSampleMeasurables.single().measure(Constraints.fixedWidth(musicWidthPx)).height,
+        ).coerceAtMost(constraints.maxHeight)
+    // The card that sets the row's height: the calendar, or the weather card without it.
+    val leadPlaceable =
+        (calendarCard ?: weatherCard)?.measure(
+            Constraints(
+                minWidth = if (calendarCard != null) calendarWidth else weatherWidth,
+                maxWidth = if (calendarCard != null) calendarWidth else weatherWidth,
+                minHeight = floor,
+                maxHeight = constraints.maxHeight,
+            ),
+        )
+    val height = leadPlaceable?.height ?: floor
+    val weatherPlaceable =
+        if (calendarCard != null) weatherCard?.measure(Constraints.fixed(weatherWidth, height)) else leadPlaceable
+    val musicPlaceable = musicMeasurables.single().measure(Constraints.fixed(musicWidthPx, height))
+    val placeables = listOfNotNull(leadPlaceable.takeIf { calendarCard != null }, weatherPlaceable, musicPlaceable)
+    layout(constraints.maxWidth, height.coerceAtLeast(constraints.minHeight)) {
+        placeables
+            .zip(placeables.runningFold(0) { x, placeable -> x + placeable.width + gapPx })
+            .forEach { (placeable, x) -> placeable.placeRelative(x, 0) }
     }
 }

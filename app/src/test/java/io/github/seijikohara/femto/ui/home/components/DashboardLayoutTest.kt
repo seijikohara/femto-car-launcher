@@ -8,8 +8,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The two placement rules of [dashboardLayout] that no composed test pins directly: the right-hand safe area adds the
- * card column and a right dock, and the portrait card band stops growing at the cluster cap on tall panels. The
+ * The placement rules of [dashboardLayout] that no composed test pins directly: the right-hand safe area adds the
+ * card column and a right dock, the portrait card band stops growing at the cluster cap on tall panels, and the
+ * landscape card width and the one-row boundary ([infoCardsFitOneRow]) the wide portrait band takes from it. The
  * expected values are worked out by hand from the geometry: a 1280×720 panel takes the comfortable 24 dp margin, a
  * 350 dp card column (its 512 dp share clamped) and an 88 dp dock (64 dp thick plus the margin); a panel under 600 dp
  * wide or 560 dp tall takes the compact 12 dp margin and a 76 dp dock.
@@ -50,6 +51,26 @@ class DashboardLayoutTest {
             DpSize(412.dp, 915.dp) to 436.28f,
         ).forEach { (viewport, expected) ->
             assertEquals(viewport.toString(), expected, layoutAt(viewport).bottomCardBand.value, TOLERANCE)
+        }
+
+    @Test
+    fun info_cards_fit_one_row_from_the_music_card_two_minimum_pair_cards_and_two_gaps() =
+        // 296 + 2 × 160 + 2 × 24 = 664.
+        listOf(664.dp to true, 663.dp to false, 900.dp to true).forEach { (band, expected) ->
+            assertEquals(band.toString(), expected, infoCardsFitOneRow(band, musicWidth = 296.dp, cardGap = 24.dp))
+        }
+
+    @Test
+    fun landscape_card_width_is_the_column_less_its_one_margin() =
+        listOf(
+            // 40 % of 800 = 320, less the 24 dp margin.
+            DpSize(800.dp, 1280.dp) to 296f,
+            // Clamped at 350, less 24.
+            DpSize(1200.dp, 1920.dp) to 326f,
+            // Compact: clamped at 260, less 12.
+            DpSize(412.dp, 915.dp) to 248f,
+        ).forEach { (viewport, expected) ->
+            assertEquals(viewport.toString(), expected, layoutAt(viewport).landscapeCardWidth.value, TOLERANCE)
         }
 
     @Test
