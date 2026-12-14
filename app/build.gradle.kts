@@ -108,6 +108,10 @@ val releaseKeystorePath: String? = System.getenv("RELEASE_KEYSTORE_PATH")
 // test tasks, included only by generateCatalog (both below).
 val catalogCategory = "io.github.seijikohara.femto.catalog.CatalogGeneration"
 
+// JUnit category of the translation lock's writer: excluded from the unit test
+// tasks, included only by updateTranslationLock (both below).
+val translationLockCategory = "io.github.seijikohara.femto.i18n.TranslationLockRefresh"
+
 spotless {
     val ktlintVersion = libs.versions.ktlint.get()
     val composeRulesVersion = libs.versions.ktlintComposeRules.get()
@@ -284,7 +288,7 @@ android {
             // the full matrix (CatalogMatrix.kt); it belongs to the generateCatalog
             // task below, never to `test` / verifyRoborazziStableDebug.
             all {
-                it.useJUnit { excludeCategories(catalogCategory) }
+                it.useJUnit { excludeCategories(catalogCategory, translationLockCategory) }
                 // The contract tests read these sources as text: the map page, its
                 // build target, the region script and the website's settings page.
                 // As declared inputs, an edit to one of them alone re-runs the tests
@@ -300,6 +304,8 @@ android {
                         "../webmap/vite.config.ts",
                         "../scripts/update-shortbread-regions.mjs",
                         "../docs/src/content/pages/settings.mdx",
+                        // TranslationLockTest hashes the English source text as written.
+                        "src/main/res/values/strings.xml",
                     ).withPropertyName("contractSourcesOther")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
             }
@@ -472,4 +478,22 @@ tasks.register<Test>("generateCatalog") {
         outputDir.get().asFile.deleteRecursively()
         roborazziResultDir.get().asFile.deleteRecursively()
     }
+}
+
+// Rewrite the translation lock (src/test/resources/i18n/translation-sources.lock)
+// from the current English text, after every language folder carries it. The
+// writer is a JUnit test in the TranslationLockRefresh category, so the lock is
+// written by the same code TranslationLockTest checks it with; like
+// generateCatalog, the task borrows the debug unit-test classpath.
+tasks.register<Test>("updateTranslationLock") {
+    group = "verification"
+    description = "Record the English text of every translatable string in the translation lock"
+    val unitTest = tasks.named<Test>("testStableDebugUnitTest").get()
+    testClassesDirs = unitTest.testClassesDirs
+    classpath = unitTest.classpath
+    useJUnit { includeCategories(translationLockCategory) }
+    // The lock is a source file, not a build output: write it on every run, and
+    // never restore a run from the cache in its place.
+    outputs.upToDateWhen { false }
+    outputs.doNotCacheIf("the task writes a source file") { true }
 }
