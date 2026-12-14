@@ -66,7 +66,15 @@ When invoked manually, `$ARGUMENTS` overrides the default Gradle task. Default i
 
    Both must pass; `build` includes the dist link check that fails on a link missing the Pages base. CI runs the same two commands in the `docs-site` job.
 
-6. **Report** explicitly what was run and what passed:
+6. **Check co-changes** before opening a pull request, once the branch is committed:
+
+   ```bash
+   node scripts/check-co-changes.mjs
+   ```
+
+   It compares the branch with `origin/develop` against `.github/co-change-rules.json` (see `AGENTS.md#co-change`). On a failure, make the companion change it names, or, when that file truly needs no edit, add the trailer it prints with the real reason. CI runs the same script in the `co-changes` job.
+
+7. **Report** explicitly what was run and what passed:
 
    - "Ran `./gradlew spotlessCheck` — passed."
    - "Ran `./gradlew assembleStableDebug` — BUILD SUCCESSFUL."
@@ -74,9 +82,9 @@ When invoked manually, `$ARGUMENTS` overrides the default Gradle task. Default i
 
    Do not claim success generically; cite the commands.
 
-7. **On red, fix the root cause** per `AGENTS.md#no-suppress`, and do not skip hooks. If a Compose API is experimental, opt in at file level — never at module level.
+8. **On red, fix the root cause** per `AGENTS.md#no-suppress`, and do not skip hooks. If a Compose API is experimental, opt in at file level — never at module level.
 
-CI parity: `.github/workflows/ci.yml` runs the same four tasks (`spotlessCheck`, `lint`, `test`, `assembleStableDebug`), split across three parallel jobs (`static-checks`, `unit-tests`, `assemble`) for wall-clock speed, plus `lintNightlyRelease` alongside `lint` in CI only (the bare `lint` task covers the default variant, so this is the one check that compiles the nightly resource source set), plus `verifyRoborazziStableDebug` alongside `test` in CI only (screenshot verification against goldens recorded on the CI runner OS), plus the `docs-site` job (`pnpm run check` + `pnpm run build` under `docs/`), plus a one-entry `generateCatalog -Pfemto.catalog.filter=…` smoke render in the `unit-tests` leg (CI-only). If this step list changes, change `ci.yml` in the same commit.
+CI parity: `.github/workflows/ci.yml` runs the same four tasks (`spotlessCheck`, `lint`, `test`, `assembleStableDebug`), split across three parallel jobs (`static-checks`, `unit-tests`, `assemble`) for wall-clock speed, plus `lintNightlyRelease` alongside `lint` in CI only (the bare `lint` task covers the default variant, so this is the one check that compiles the nightly resource source set), plus `verifyRoborazziStableDebug` alongside `test` in CI only (screenshot verification against goldens recorded on the CI runner OS), plus the `docs-site` job (`pnpm run check` + `pnpm run build` under `docs/`), plus the `co-changes` job on pull requests (the rule-engine tests and `check-co-changes.mjs` against the pull request's base), plus a one-entry `generateCatalog -Pfemto.catalog.filter=…` smoke render in the `unit-tests` leg (CI-only). If this step list changes, change `ci.yml` in the same commit.
 
 ## Common failure modes and fixes
 
