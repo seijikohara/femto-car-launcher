@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
@@ -157,6 +158,11 @@ internal const val PROGRESS_SLOT = 4
 // Gap between the source eyebrow / title / artist / album lines — a little air
 // between the lines so the metadata block reads cleanly rather than cramped.
 private val MetaLineGap: Dp = 4.dp
+
+// The source icon's size, and the height of the slot its fallback glyph is centred in,
+// so the eyebrow row does not change height with whether the icon resolved.
+private val SourceIconSize: Dp = 14.dp
+private val SourceGlyphSize: Dp = 12.dp
 
 // A slot measured at its real size but drawn blank and cleared from
 // semantics, so the space reads as empty to the eye and to accessibility
@@ -381,18 +387,23 @@ private fun EyebrowLine(
                 .fillMaxWidth()
                 .expandOnClick(stringResource(R.string.music_expand_player_header), tap)
         } ?: Modifier
+    val eyebrowStyle = MaterialTheme.typography.eyebrow()
     Row(
         modifier = eyebrowTap,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SourceIcon(sourceIcon)
+        // Clamped to the style's line box, so a CJK app name (fallback line spacing,
+        // see singleLineBox) does not make this row taller than MusicHeightSample's,
+        // whose eyebrow is empty: the row's music card is measured at a fixed height.
         Text(
             text = source.uppercaseInResourceLanguage(),
-            style = MaterialTheme.typography.eyebrow(),
+            style = eyebrowStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.singleLineBox(eyebrowStyle),
         )
     }
 }
@@ -427,15 +438,19 @@ internal fun SourceIcon(
         Image(
             bitmap = icon,
             contentDescription = null,
-            modifier = modifier.size(14.dp).clip(MaterialTheme.shapes.extraSmall),
+            modifier = modifier.size(SourceIconSize).clip(MaterialTheme.shapes.extraSmall),
         )
     } else {
-        FemtoIcon(
-            imageVector = Lucide.Music,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.size(12.dp),
-        )
+        // The glyph draws smaller than an icon but takes the icon's height, so the
+        // eyebrow row is as tall with either: MusicHeightSample always shows the glyph.
+        Box(modifier = modifier.height(SourceIconSize), contentAlignment = Alignment.Center) {
+            FemtoIcon(
+                imageVector = Lucide.Music,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(SourceGlyphSize),
+            )
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.testfixtures
 
+import androidx.compose.ui.graphics.ImageBitmap
 import io.github.seijikohara.femto.data.music.NowPlaying
 import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
@@ -27,6 +28,7 @@ internal fun fakeNowPlaying(
     durationMs: Long = 281_000L,
     packageName: String = FAKE_MUSIC_PACKAGE,
     appLabel: String? = null,
+    sourceIcon: ImageBitmap? = null,
     canSeek: Boolean = false,
     canShuffle: Boolean = false,
     canRepeat: Boolean = false,
@@ -45,6 +47,7 @@ internal fun fakeNowPlaying(
         durationMs = durationMs,
         packageName = packageName,
         appLabel = appLabel,
+        sourceIcon = sourceIcon,
         canSeek = canSeek,
         canShuffle = canShuffle,
         canRepeat = canRepeat,
