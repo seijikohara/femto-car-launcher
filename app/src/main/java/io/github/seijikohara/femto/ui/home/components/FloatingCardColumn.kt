@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.HazeState
@@ -137,7 +138,14 @@ internal fun FloatingCardColumn(
     // known only at measure time, decides whether they fit.
     if (rowMusicWidth != null && panels.music && (panels.calendar || panels.weather)) {
         BoxWithConstraints(modifier = modifier) {
-            if (infoCardsFitOneRow(bandWidth = maxWidth, musicWidth = rowMusicWidth, cardGap = cardGap)) {
+            val fitsOneRow =
+                infoCardsFitOneRow(
+                    bandWidth = constraints.maxWidth,
+                    musicWidth = rowMusicWidth,
+                    cardGap = cardGap,
+                    density = LocalDensity.current,
+                )
+            if (fitsOneRow) {
                 InfoCardRow(
                     calendar = calendar.takeIf { panels.calendar },
                     weather = weather.takeIf { panels.weather },

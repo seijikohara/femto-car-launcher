@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.data.display.DockPosition
@@ -55,9 +56,17 @@ class DashboardLayoutTest {
 
     @Test
     fun info_cards_fit_one_row_from_the_music_card_two_minimum_pair_cards_and_two_gaps() =
-        // 296 + 2 × 160 + 2 × 24 = 664.
-        listOf(664.dp to true, 663.dp to false, 900.dp to true).forEach { (band, expected) ->
-            assertEquals(band.toString(), expected, infoCardsFitOneRow(band, musicWidth = 296.dp, cardGap = 24.dp))
+        // 296 + 2 × 160 + 2 × 24 = 664 px at one pixel per dp.
+        listOf(664 to true, 663 to false, 900 to true).forEach { (band, expected) ->
+            assertEquals(band.toString(), expected, fitsOneRow(band, density = 1f))
+        }
+
+    @Test
+    fun info_cards_fit_one_row_judges_in_the_pixels_the_row_is_split_in() =
+        // At 1.002 px per dp the music card is 297 px, the gaps 24 and the pair cards at least 161 (160 dp rounded
+        // up): 297 + 2 × 161 + 2 × 24 = 667. 666 px is 664.7 dp, but it would leave a pair card 160 px, under 160 dp.
+        listOf(666 to false, 667 to true).forEach { (band, expected) ->
+            assertEquals(band.toString(), expected, fitsOneRow(band, density = 1.002f))
         }
 
     @Test
@@ -75,6 +84,11 @@ class DashboardLayoutTest {
 
     @Test
     fun landscape_has_no_bottom_card_band() = assertEquals(0f, layoutAt(MAINSTREAM).bottomCardBand.value, TOLERANCE)
+
+    private fun fitsOneRow(
+        bandWidth: Int,
+        density: Float,
+    ) = infoCardsFitOneRow(bandWidth, musicWidth = 296.dp, cardGap = 24.dp, density = Density(density))
 
     private data class Case(
         val viewport: DpSize,

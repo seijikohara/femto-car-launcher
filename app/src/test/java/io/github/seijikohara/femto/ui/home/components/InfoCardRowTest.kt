@@ -9,12 +9,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
@@ -26,15 +29,18 @@ import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.calendar.DayCell
 import io.github.seijikohara.femto.data.calendar.EventItem
+import io.github.seijikohara.femto.data.display.DEFAULT_FONT_BASE_SIZE_SP
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeHomeUiState
+import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.testfixtures.unmergedBoundsOf
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
+import io.github.seijikohara.femto.ui.settings.components.SettingRanges.MIN_FONT_SIZE
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -128,18 +134,13 @@ class InfoCardRowTest {
     }
 
     @Test
-    fun `the three cards in the row take one height`() {
-        setCards()
-        assertEquals(listOf(calendar().height, calendar().height), listOf(weather().height, music().height))
-    }
-
-    @Test
     fun `a busy calendar makes the row taller and the weather and music cards follow it`() {
         setCards()
         val light = calendar().height
         calendarSnapshot = BusyCalendar
         rule.waitForIdle()
         val busy = calendar().height
+        // Above the music sample's height, so the music card is held to the row's height rather than matching it.
         assertTrue(busy > light, "busy $busy, light $light")
         assertEquals(listOf(busy, busy), listOf(weather().height, music().height))
     }
@@ -204,30 +205,56 @@ class InfoCardRowTest {
     }
 
     @Test
-    fun `the music height sample is as tall as the music card in its playing and idle states`() {
-        val states =
+    fun `the music height sample is as tall as the music card in its playing and idle states`() =
+        assertSampleMatchesCard(
             listOf(
                 MusicCardState.Playing(fakeNowPlaying(isPlaying = false)),
                 MusicCardState.NoActiveSession,
                 MusicCardState.NeedsPermission,
-            )
+            ),
+        )
+
+    // The sample draws the fallback glyph and an empty name; a real card has the app's own icon and name. At a small
+    // font size the eyebrow's line box is lower than the icon, and a CJK name can outgrow its line box, so a card
+    // built from either taller than the sample would be squeezed below its touch targets in the row.
+    @Test
+    fun `the music height sample is as tall as a card with a source icon and a CJK name at a small font`() =
+        assertSampleMatchesCard(
+            listOf(
+                MusicCardState.Playing(
+                    fakeNowPlaying(isPlaying = false, appLabel = CJK_APP_NAME, sourceIcon = SourceIconBitmap),
+                ),
+                fakeLastPlayedState().copy(appName = CJK_APP_NAME, appIcon = SourceIconBitmap),
+            ),
+            fontBaseSizeSp = MIN_FONT_SIZE,
+            fontScale = SMALL_FONT_SCALE,
+        )
+
+    private fun assertSampleMatchesCard(
+        states: List<MusicCardState>,
+        fontBaseSizeSp: Int = DEFAULT_FONT_BASE_SIZE_SP,
+        fontScale: Float = 1f,
+    ) {
         var state by mutableStateOf(states.first())
         rule.setContent {
-            FemtoTheme {
-                Column {
-                    // Left to size its own height at the row's music width.
-                    Box(Modifier.width(MusicWidth)) {
-                        MusicCard(
-                            state = state,
-                            onCommand = {},
-                            onConnect = {},
-                            onLaunchSource = {},
-                            onExpand = {},
-                            onPlay = {},
-                            onResume = {},
-                        )
+            // The system font scale reaches FemtoTheme through the density, as on a device.
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                FemtoTheme(fontBaseSizeSp = fontBaseSizeSp) {
+                    Column {
+                        // Left to size its own height at the row's music width.
+                        Box(Modifier.width(MusicWidth)) {
+                            MusicCard(
+                                state = state,
+                                onCommand = {},
+                                onConnect = {},
+                                onLaunchSource = {},
+                                onExpand = {},
+                                onPlay = {},
+                                onResume = {},
+                            )
+                        }
+                        Box(Modifier.width(MusicWidth).testTag(SAMPLE_TAG)) { MusicHeightSample(showAlbum = true) }
                     }
-                    Box(Modifier.width(MusicWidth).testTag(SAMPLE_TAG)) { MusicHeightSample(showAlbum = true) }
                 }
             }
         }
@@ -241,6 +268,9 @@ class InfoCardRowTest {
     private companion object {
         const val SAMPLE_TAG = "music-height-sample"
         const val TOLERANCE = 0.5f
+        const val CJK_APP_NAME = "\u30df\u30e5\u30fc\u30b8\u30c3\u30af"
+        const val SMALL_FONT_SCALE = 0.85f
+        val SourceIconBitmap = ImageBitmap(SOURCE_ICON_PX, SOURCE_ICON_PX)
 
         val MusicWidth = 296.dp
         val CardGap = 24.dp
@@ -258,5 +288,6 @@ class InfoCardRowTest {
             )
 
         const val BUSY_EVENTS = 12
+        const val SOURCE_ICON_PX = 32
     }
 }

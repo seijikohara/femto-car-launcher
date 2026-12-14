@@ -9,6 +9,7 @@ import io.github.seijikohara.femto.data.display.DockPosition
 import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.ui.home.DashboardSettings
 import io.github.seijikohara.femto.ui.theme.FemtoDimens
+import kotlin.math.ceil
 
 // The share of the map's width that [reserve] covers from one side edge, as the map
 // takes it (MapConfig.rightSafeFraction / leftSafeFraction). Not capped here: the map
@@ -95,11 +96,19 @@ internal val RowPairCardMinWidth: Dp = 160.dp
 // landscape width ([musicWidth], DashboardLayout.landscapeCardWidth) and two pair cards
 // of at least RowPairCardMinWidth, with a gap between each. Two pair cards even when
 // one is hidden, so hiding a card never turns the band over between its two forms.
+// Judged in pixels, with the rounding InfoCardRow splits the band by: summing dp and
+// rounding once could let a pair card come out a pixel under RowPairCardMinWidth. The
+// minimum rounds up for the same reason, so no pair card is ever under it.
 internal fun infoCardsFitOneRow(
-    bandWidth: Dp,
+    bandWidth: Int,
     musicWidth: Dp,
     cardGap: Dp,
-): Boolean = bandWidth >= musicWidth + RowPairCardMinWidth * 2 + cardGap * 2
+    density: Density,
+): Boolean =
+    with(density) {
+        bandWidth >=
+            musicWidth.roundToPx() + ceil(RowPairCardMinWidth.toPx()).toInt() * 2 + cardGap.roundToPx() * 2
+    }
 
 // Ceiling on the floating card cluster's height (right column and portrait band).
 // The cluster takes its height from its cards (FloatingCardColumn); the ceiling only
