@@ -103,6 +103,10 @@ This rule — SSOT and DRY (don't repeat yourself) — applies to **all** genera
 - **Test fixtures and helpers**: `.claude/rules/testing.md`.
 - New fact or rule: find its existing home before creating one.
 
+### Co-changes <a id="co-change"></a>
+
+Some edits are complete only together with an edit elsewhere, such as a declared permission and its audit-log entry, or a user-visible change and the docs that describe it. `.github/co-change-rules.json` is the SSOT for which files must change together and why. `scripts/check-co-changes.mjs` enforces those rules on every pull request (the `co-changes` job behind `Validate`) and before one (the [`verify-android-build`](.claude/skills/verify-android-build/SKILL.md) skill). When a rule fires and the companion file truly needs no edit, add the commit trailer the script prints, with the real reason; a trailer without a reason does not count, and a rule without a waiver key cannot be waived.
+
 ## Path-scoped rules index
 
 Every agent must read the matching rule file **before** editing files in its scope. Claude Code auto-loads the rule when a touched file matches the rule's `paths:` frontmatter (the glob SSOT; the scope column abbreviates it); agents without that mechanism read the rule file manually. When in doubt, read them all.

@@ -43,6 +43,8 @@ These findings are **Blocking**:
 
 Everything else in `AGENTS.md` and `.claude/rules/` is **Suggestion** severity.
 
+**Co-changes** (`AGENTS.md#co-change`): for a committed scope, run `node scripts/check-co-changes.mjs --base <base> --head <head>`; for an uncommitted one, compare the changed files with `.github/co-change-rules.json` by hand. The rules file is the SSOT for which files must change together. An unmet rule fails CI, so report it as **Blocking**, and so is a waiver trailer whose reason does not hold for the diff.
+
 ## How to report
 
 Group findings by severity:
