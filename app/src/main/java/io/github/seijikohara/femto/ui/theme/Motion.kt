@@ -217,6 +217,9 @@ internal object Motion {
      * every new key composes a new layer, and the region's scroll position does not carry over to it. Keyed on the kind
      * of content (a card's kind of state), the layer holding the region lives across refreshes and the region keeps its
      * position; a dissolve keyed on the data itself (a head that fades on a refresh) stops above the region instead.
+     *
+     * [propagateMinConstraints] hands the caller's minimum size on to the content (see [CrossDissolve]): the info
+     * cards pass it, so a card the dashboard sizes to its neighbour's height fills that height in every state.
      */
     @Composable
     fun <T> ContentCrossfade(
@@ -226,6 +229,7 @@ internal object Motion {
         tier: MotionTier = Motion.tier(MaterialTheme.motionScheme),
         contentAlignment: Alignment = Alignment.TopStart,
         contentKey: (T) -> Any? = { it },
+        propagateMinConstraints: Boolean = false,
         content: @Composable (T) -> Unit,
     ) = CrossDissolve(
         targetState = targetState,
@@ -234,6 +238,7 @@ internal object Motion {
         modifier = modifier,
         contentAlignment = contentAlignment,
         contentKey = contentKey,
+        propagateMinConstraints = propagateMinConstraints,
         content = content,
     )
 }

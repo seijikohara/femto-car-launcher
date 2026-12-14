@@ -1,0 +1,163 @@
+package io.github.seijikohara.femto.ui.home.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import io.github.seijikohara.femto.ui.theme.FemtoTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The scrolling column of the calendar and weather cards ([WholeRowScrollColumn]): its viewport ends on a row
+ * boundary however it is measured, it reports a caller's minimum with the remainder blank below the viewport, it wraps
+ * to its preferred rows when left to size itself, and its scrolling stops with the last row flush to the viewport's
+ * bottom edge. Rows are 40 dp tall and 10 dp apart, so their bottom edges fall at 40, 90, 140, 190 and 240 dp; mdpi
+ * makes a dp one pixel.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w400dp-h800dp-mdpi")
+class WholeRowScrollColumnTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val state = WholeRowScrollState()
+
+    private var rowCount by mutableIntStateOf(ROW_COUNT)
+
+    private fun setColumn(
+        modifier: Modifier,
+        preferredRows: Int = Int.MAX_VALUE,
+    ) {
+        rule.setContent {
+            FemtoTheme {
+                Box {
+                    WholeRowScrollColumn(
+                        state = state,
+                        modifier = modifier.width(ColumnWidth).testTag(COLUMN_TAG),
+                        rowGap = RowGap,
+                        preferredRows = preferredRows,
+                    ) {
+                        repeat(rowCount) { index ->
+                            Box(Modifier.fillMaxWidth().height(RowHeight).testTag(rowTag(index)))
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    // Scroll through the semantics action a screen reader uses.
+    private fun scrollBy(y: Float) {
+        rule.onNode(ScrollRegion).performSemanticsAction(SemanticsActions.ScrollBy) { action ->
+            assertTrue(action(0f, y))
+        }
+        rule.waitForIdle()
+    }
+
+    private fun columnHeight(): Dp = rule.onNodeWithTag(COLUMN_TAG).getUnclippedBoundsInRoot().height
+
+    @Test
+    fun `the viewport ends on the last row that fits whole`() {
+        // Row 3 ends at 140 dp and row 4 at 190 dp, past the 165 dp cap.
+        setColumn(Modifier.heightIn(max = 165.dp))
+        assertEquals(140.dp, columnHeight())
+    }
+
+    @Test
+    fun `the viewport is empty when even the first row does not fit`() {
+        setColumn(Modifier.heightIn(max = 30.dp))
+        assertEquals(0.dp, columnHeight())
+    }
+
+    @Test
+    fun `a fixed height is reported whole with the rows ending on a boundary inside it`() {
+        setColumn(Modifier.height(165.dp))
+        assertEquals(listOf(165.dp, 140), listOf(columnHeight(), state.viewportHeight))
+    }
+
+    @Test
+    fun `a loosely measured column wraps its preferred rows`() {
+        setColumn(Modifier.heightIn(max = 1000.dp), preferredRows = 2)
+        assertEquals(90.dp, columnHeight())
+    }
+
+    @Test
+    fun `a minimum taller than the preferred rows shows the whole rows inside it`() {
+        // The aim is the 150 dp minimum, whose last whole row ends at 140 dp.
+        setColumn(Modifier.heightIn(min = 150.dp, max = 1000.dp), preferredRows = 2)
+        assertEquals(listOf(150.dp, 140), listOf(columnHeight(), state.viewportHeight))
+    }
+
+    @Test
+    fun `a swipe up scrolls toward the last row and stops with it flush to the viewport`() {
+        setColumn(Modifier.heightIn(max = 165.dp))
+        repeat(SWIPES) { rule.onNodeWithTag(COLUMN_TAG).performTouchInput { swipeUp() } }
+        rule.waitForIdle()
+
+        val column = rule.onNodeWithTag(COLUMN_TAG).getUnclippedBoundsInRoot()
+        val lastRow = rule.onNodeWithTag(rowTag(ROW_COUNT - 1), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(listOf(100, column.bottom), listOf(state.offset, lastRow.bottom))
+    }
+
+    @Test
+    fun `the scroll-by action scrolls and clamps at both ends`() {
+        setColumn(Modifier.heightIn(max = 165.dp))
+        scrollBy(1000f)
+        val atEnd = state.offset
+        scrollBy(-1000f)
+        assertEquals(listOf(100, 0), listOf(atEnd, state.offset))
+    }
+
+    @Test
+    fun `the offset re-clamps when the rows shrink`() {
+        setColumn(Modifier.heightIn(max = 165.dp))
+        scrollBy(1000f)
+        // Four rows end at 190 dp: 50 dp past the 140 dp viewport.
+        rowCount = 4
+        rule.waitForIdle()
+        assertEquals(50, state.offset)
+    }
+
+    private companion object {
+        const val COLUMN_TAG = "whole-row-column"
+        const val ROW_COUNT = 5
+
+        // Enough full-length swipes to reach the end of a 100 dp scroll.
+        const val SWIPES = 3
+
+        val ColumnWidth = 200.dp
+        val RowHeight = 40.dp
+        val RowGap = 10.dp
+
+        val ScrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+
+        fun rowTag(index: Int) = "row-$index"
+    }
+}

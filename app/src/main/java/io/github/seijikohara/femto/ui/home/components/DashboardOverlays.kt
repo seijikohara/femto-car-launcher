@@ -4,7 +4,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -58,7 +57,7 @@ internal fun DashboardOverlays(
     // The placement DashboardScaffold builds from its viewport (dashboardLayout).
     layout: DashboardLayout,
     // The height the portrait band actually takes (DashboardLayout.bottomCardExtent),
-    // which the band reports back through onWrappedBandHeightChange while it wraps
+    // which the band reports back through onWrappedBandHeightChange as it wraps
     // its cards.
     bottomCardExtent: Dp,
     onWrappedBandHeightChange: (Int) -> Unit,
@@ -279,29 +278,22 @@ internal fun DashboardOverlays(
                             .testTag(DashboardTags.CARDS)
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .then(
-                                if (calendarWrapsHead(panels, calendarDateOnly)) {
-                                    // The band wraps its cards (bottom-aligned, up to
-                                    // the cap) and reports the height it takes.
-                                    Modifier
-                                        .heightIn(max = layout.bottomCardBand)
-                                        .onSizeChanged { onWrappedBandHeightChange(it.height) }
-                                } else {
-                                    Modifier.height(layout.bottomCardBand)
-                                },
-                            ).padding(horizontal = layout.outerPad, vertical = layout.outerPad)
+                            // The band wraps its cards (bottom-aligned, up to the
+                            // ceiling) and reports the height it takes.
+                            .heightIn(max = layout.bottomCardBand)
+                            .onSizeChanged { onWrappedBandHeightChange(it.height) }
+                            .padding(horizontal = layout.outerPad, vertical = layout.outerPad)
                             .infoCardsOverviewPart(overviewBounds, infoCardsAside)
                     } else {
-                        // Cards in a column on the driver's side, top-anchored and
-                        // height-capped so they pair with the clock and never stretch;
-                        // the map keeps the opposite side. Mirrors to the start edge on
-                        // a LEFT driver side.
+                        // Cards in a column on the driver's side, top-anchored so
+                        // they pair with the clock, as tall as their content up to
+                        // the ceiling and the screen; the map keeps the opposite
+                        // side. Mirrors to the start edge on a LEFT driver side.
                         Modifier
                             .testTag(DashboardTags.CARDS)
                             .align(if (mirror) Alignment.TopStart else Alignment.TopEnd)
                             .width(layout.floatingCardWidth)
                             .heightIn(max = CardClusterMaxHeight)
-                            .fillMaxHeight()
                             .padding(
                                 cardSideInset(
                                     mirror = mirror,

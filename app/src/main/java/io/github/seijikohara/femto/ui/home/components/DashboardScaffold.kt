@@ -166,8 +166,8 @@ internal fun DashboardScaffold(
 
     val density = LocalDensity.current
     // The wrapping portrait band's measured height (DashboardLayout.bottomCardExtent),
-    // reset when the band stops or starts wrapping.
-    var wrappedBandHeightPx by remember(layout.bandWrapsCards) { mutableIntStateOf(0) }
+    // reset when the cards move into or out of the band.
+    var wrappedBandHeightPx by remember(layout.bottomCards) { mutableIntStateOf(0) }
     val bottomCardExtent = layout.bottomCardExtent(with(density) { wrappedBandHeightPx.toDp() })
     val bottomSafeFraction =
         with(density) {

@@ -1,0 +1,198 @@
+package io.github.seijikohara.femto.ui.home.components
+
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.verticalScrollAxisRange
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * The scroll position of a [WholeRowScrollColumn]: how far its rows are scrolled up, in px. 0 shows the first rows
+ * with the viewport ending on a whole row; [maxOffset] brings the last row flush to the viewport's bottom edge.
+ *
+ * Its own state rather than `ScrollState`, because the column decides its viewport itself (see
+ * [WholeRowScrollColumn]); the consumption mirrors `ScrollState`'s, so a drag and a fling feel the same as in a
+ * `verticalScroll`.
+ */
+@Stable
+internal class WholeRowScrollState(
+    initialOffset: Int = 0,
+) : ScrollableState {
+    var offset: Int by mutableIntStateOf(initialOffset)
+        private set
+
+    var maxOffset: Int by mutableIntStateOf(0)
+        private set
+
+    // The snapped viewport's height: the rows draw inside it and never in the blank strip a caller-sized column
+    // leaves below it.
+    var viewportHeight: Int by mutableIntStateOf(0)
+        private set
+
+    // The sub-pixel remainder of the consumed deltas, as ScrollState keeps it, so slow drags still move.
+    private var accumulator = 0f
+
+    private val scrollableState =
+        ScrollableState { delta ->
+            val absolute = offset + delta + accumulator
+            val clamped = absolute.coerceIn(0f, maxOffset.toFloat())
+            val consumed = clamped - offset
+            val whole = consumed.roundToInt()
+            offset += whole
+            accumulator = consumed - whole
+            // The raw delta when nothing was clamped avoids handing back a float rounding error as overscroll.
+            if (absolute != clamped) consumed else delta
+        }
+
+    // Called from the column's measure. Re-clamps the offset when the content shrank (a refresh with fewer rows),
+    // without the measure observing the offset it does not depend on.
+    internal fun updateBounds(
+        viewport: Int,
+        contentHeight: Int,
+    ) {
+        viewportHeight = viewport
+        maxOffset = (contentHeight - viewport).coerceAtLeast(0)
+        Snapshot.withoutReadObservation { if (offset > maxOffset) offset = maxOffset }
+    }
+
+    override suspend fun scroll(
+        scrollPriority: MutatePriority,
+        block: suspend ScrollScope.() -> Unit,
+    ) = scrollableState.scroll(scrollPriority, block)
+
+    override fun dispatchRawDelta(delta: Float): Float = scrollableState.dispatchRawDelta(delta)
+
+    override val isScrollInProgress: Boolean get() = scrollableState.isScrollInProgress
+
+    override val canScrollForward: Boolean get() = offset < maxOffset
+
+    override val canScrollBackward: Boolean get() = offset > 0
+
+    companion object {
+        // Keeps the position across an activity recreation, as rememberScrollState does.
+        val Saver: Saver<WholeRowScrollState, Int> = Saver(save = { it.offset }, restore = { WholeRowScrollState(it) })
+    }
+}
+
+/** Remember a [WholeRowScrollState] that survives an activity recreation. */
+@Composable
+internal fun rememberWholeRowScrollState(): WholeRowScrollState =
+    rememberSaveable(saver = WholeRowScrollState.Saver) { WholeRowScrollState() }
+
+/**
+ * Stack [content]'s children (the rows) top to bottom, [rowGap] apart, in a scrolling viewport that ends on a row
+ * boundary, so a card never shows a row cut through its glyphs at rest.
+ *
+ * Every row is measured with an unbounded height. The column aims for the larger of the incoming minimum height and
+ * the height of the first [preferredRows] rows, capped by the incoming maximum; the viewport is the largest row
+ * boundary at or under that aim (0 when even the first row does not fit), and the column reports the larger of the
+ * viewport and the incoming minimum. So a loosely measured column wraps to whole rows, and a column given a fixed
+ * height fills it with as many whole rows as fit and leaves the rest, less than one row, blank below them.
+ *
+ * At scroll offset 0 the viewport's bottom edge is a whole row's; a scrolled position may cut rows as any scroller
+ * does, and the end of the scroll brings the last row flush to the viewport's bottom edge.
+ *
+ * It scrolls itself rather than through `Modifier.verticalScroll`, which takes its viewport from the incoming
+ * constraints and the content height, and cannot be told a viewport this layout decides in the same pass. The
+ * scrolling matches `verticalScroll`'s: [Modifier.scrollable] with the default fling and the platform overscroll
+ * effect, the rows clipped to the viewport, and the same scroll semantics (the vertical axis range and a scroll-by
+ * action), so TalkBack can still scroll the rows.
+ */
+@Composable
+internal fun WholeRowScrollColumn(
+    state: WholeRowScrollState,
+    modifier: Modifier = Modifier,
+    rowGap: Dp = 0.dp,
+    preferredRows: Int = Int.MAX_VALUE,
+    content: @Composable () -> Unit,
+) {
+    val overscroll = rememberOverscrollEffect()
+    val scope = rememberCoroutineScope()
+    // The finger moves with the content, so the drag direction is reversed against the offset, as verticalScroll
+    // has it.
+    val reverseDirection =
+        ScrollableDefaults.reverseDirection(
+            LocalLayoutDirection.current,
+            Orientation.Vertical,
+            reverseScrolling = false,
+        )
+    val measurePolicy = remember(state, rowGap, preferredRows) { wholeRowMeasurePolicy(state, rowGap, preferredRows) }
+    Layout(
+        content = content,
+        modifier =
+            modifier
+                .drawWithContent {
+                    clipRect(bottom = state.viewportHeight.toFloat()) { this@drawWithContent.drawContent() }
+                }.overscroll(overscroll)
+                .scrollable(
+                    state = state,
+                    orientation = Orientation.Vertical,
+                    overscrollEffect = overscroll,
+                    reverseDirection = reverseDirection,
+                ).semantics {
+                    verticalScrollAxisRange =
+                        ScrollAxisRange(value = { state.offset.toFloat() }, maxValue = { state.maxOffset.toFloat() })
+                    scrollBy { _, y ->
+                        scope.launch { state.animateScrollBy(y) }
+                        true
+                    }
+                },
+        measurePolicy = measurePolicy,
+    )
+}
+
+private fun wholeRowMeasurePolicy(
+    state: WholeRowScrollState,
+    rowGap: Dp,
+    preferredRows: Int,
+) = MeasurePolicy { measurables, constraints ->
+    val gapPx = rowGap.roundToPx()
+    val rows = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+    // Each row's bottom edge in the content, the gaps between rows included.
+    val bottoms = rows.runningFold(-gapPx) { bottom, row -> bottom + gapPx + row.height }.drop(1)
+    val preferredHeight = bottoms.getOrNull(preferredRows.coerceAtMost(bottoms.size) - 1) ?: 0
+    val target = max(constraints.minHeight, preferredHeight).coerceAtMost(constraints.maxHeight)
+    val viewport = bottoms.lastOrNull { it <= target } ?: 0
+    state.updateBounds(viewport = viewport, contentHeight = bottoms.lastOrNull() ?: 0)
+    val width =
+        if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            max(constraints.minWidth, rows.maxOfOrNull { it.width } ?: 0)
+        }
+    layout(width, max(viewport, constraints.minHeight)) {
+        // Read in placement only, so a scroll re-places the rows without measuring them again.
+        val offset = state.offset
+        rows.forEachIndexed { index, row -> row.placeRelative(0, bottoms[index] - row.height - offset) }
+    }
+}

@@ -11,14 +11,13 @@ import androidx.compose.ui.unit.dp
 /**
  * Vertical stack that places [content]'s children top to bottom, but drops any
  * trailing child whose full height would not fit inside the incoming height
- * constraint — the shared "clip on a whole-row boundary" primitive for the
- * calendar and weather cards. A `LazyColumn` (or a plain scrollable `Column`)
- * bounded by an ancestor's height cap still composes and lays out its next
- * item even when only a sliver of it is visible, which is how the calendar's
- * stray dash remnant, the weather's label-less trailing icon row, and the
- * Now Playing panel's half-cut queue row happened
- * (both cards share the same capped-height cluster; see
- * `CardClusterMaxHeight` in `DashboardLayout.kt`). This layout instead measures
+ * constraint: the "clip on a whole-row boundary" primitive for a list that does
+ * not scroll, the Now Playing panel's queue. (The dashboard's calendar and
+ * weather cards scroll their rows instead, in [WholeRowScrollColumn], whose
+ * viewport ends on a row boundary.) A `LazyColumn` (or a plain scrollable
+ * `Column`) bounded by an ancestor's height cap still composes and lays out its
+ * next item even when only a sliver of it is visible, which is how the Now
+ * Playing panel's half-cut queue row happened. This layout instead measures
  * every child against an unbounded height first, then accepts children in
  * order while the running total — each child's height plus the
  * [verticalGap] before it — still fits the available height; the first

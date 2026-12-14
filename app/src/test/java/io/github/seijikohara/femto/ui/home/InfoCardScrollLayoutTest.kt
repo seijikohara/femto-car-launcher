@@ -33,10 +33,10 @@ import kotlin.test.assertTrue
 
 /**
  * The weather forecast and the calendar agenda scroll inside the layer their card's state dissolve composes them in,
- * and that layer must hand the content the whole card, as the card did before the dissolve: the content fills the
- * card's surface, each scrolling region ends one card inset above the surface's bottom edge and spans its width inside
- * the inset, and the two cards of the top row keep one height. A layer that passed a smaller box or an unbounded height
- * would move the region off those edges. The rows each region shows are held by the dashboard goldens and the
+ * and that layer must hand the content the whole card, its minimum height included: the content fills the card's
+ * surface, each scrolling region ends one card inset above the surface's bottom edge and spans its width inside the
+ * inset, and the two cards of the pair keep one height. A layer that dropped the card's minimum or passed a smaller
+ * box would move the region off those edges. The rows each region shows are held by the dashboard goldens and the
  * screenshot catalog.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -74,7 +74,8 @@ class InfoCardScrollLayoutTest {
         cardTag: String,
         expandLabel: Int,
     ): CardParts {
-        val content = hasContentDescription(stringRes(expandLabel))
+        // Inside the card: the pair's weather height sample carries the same label, unplaced.
+        val content = hasContentDescription(stringRes(expandLabel)) and hasAnyAncestor(hasTestTag(cardTag))
         val region =
             SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyAncestor(content)
         return CardParts(bounds(hasTestTag(cardTag)), bounds(content), bounds(region))
