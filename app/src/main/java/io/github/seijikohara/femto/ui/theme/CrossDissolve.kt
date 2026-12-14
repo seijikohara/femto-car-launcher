@@ -60,6 +60,11 @@ import androidx.compose.ui.unit.IntSize
  * centres vertically stays at one height in both layers instead of the shorter
  * layer riding at the top.
  *
+ * [propagateMinConstraints] hands the incoming minimum size on to every layer's
+ * content, as `Box` does with the same flag: content that sizes itself from its
+ * constraints (a card that fills a height its caller fixed, a hint that centres
+ * in it) then sees the minimum its caller set, which the layers drop otherwise.
+ *
  * A leaving layer takes no pointer input: it consumes every tap within its
  * bounds, and every tap on a control of its own whose target overhangs them, so
  * a tap where the arriving layer has no control does nothing rather than act on
@@ -80,6 +85,7 @@ internal fun <T> CrossDissolve(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.TopStart,
     contentKey: (T) -> Any? = { it },
+    propagateMinConstraints: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
     val targetKey = contentKey(targetState)
@@ -107,6 +113,7 @@ internal fun <T> CrossDissolve(
                 if (currentlyVisible.size > 1) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         },
         contentAlignment = contentAlignment,
+        propagateMinConstraints = propagateMinConstraints,
     ) {
         for (layerKey in currentlyVisible) {
             key(layerKey) {
@@ -123,6 +130,7 @@ internal fun <T> CrossDissolve(
                             // source-over, or it would add into the live backdrop.
                             blendMode = if (currentlyVisible.size > 1) BlendMode.Plus else BlendMode.SrcOver
                         },
+                    propagateMinConstraints = propagateMinConstraints,
                 ) {
                     content(lastStates.getValue(layerKey))
                 }

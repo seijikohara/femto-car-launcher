@@ -1,10 +1,28 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.DashboardGeometries
@@ -18,11 +36,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
  * The agenda calendar card: every day's events, no row for a free day, today's day number, a free day's no-events
- * line, the maximize tap on an event row, and the query-failed hint. The date-only card is `CalendarDateOnlyClickTest`;
+ * line, the gap between the events of a day, the maximize tap on an event row, and the query-failed hint. The date-only card is `CalendarDateOnlyClickTest`;
  * the goldens pin the agenda's pixels.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -93,6 +112,82 @@ class CalendarCardTest {
         rule.onNodeWithText(stringRes(R.string.calendar_query_failed)).assertIsDisplayed()
     }
 
+    @Test
+    fun `the events of a day sit 3 dp apart whatever the date gutter beside the first one`() {
+        // The fixture's today carries two events, the first beside the day's gutter.
+        val events = fakeCalendarSnapshot().days[0].events
+        setCard(fakeCalendarSnapshot())
+        rule.waitForIdle()
+        val firstTitle = rule.onNodeWithText(events[0].title, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val secondTime = rule.onNodeWithText("14:00", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        // mdpi: a dp is one pixel, and the layout rounds to whole ones.
+        assertEquals(3.dp, secondTime.top - firstTitle.bottom)
+    }
+
+    @Test
+    fun `the last day stays on a card a pixel short of its line boxes`() {
+        // The fixture's last day (Wed 6, Holiday). Left to size itself, the card shows
+        // the day down to its line boxes; a pixel shorter, it cuts the blank below the
+        // numeral's baseline rather than drop the day, as counting the line boxes'
+        // leading as part of the row once did on cards that had room for its marks.
+        setCappedCard(fakeCalendarSnapshot())
+        val looseBottom = regionBottom()
+        val numeral = rule.onNodeWithText("6", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(looseBottom >= numeral.positionInRoot.y + numeral.size.height)
+
+        cutCardByOnePixel()
+        val cutBottom = regionBottom()
+        val title = rule.onNodeWithText("Holiday", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(looseBottom - 1f, cutBottom)
+        assertTrue(cutBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
+        assertTrue(cutBottom >= title.positionInRoot.y + title.getAlignmentLinePosition(LastBaseline))
+    }
+
+    @Test
+    fun `today's pill shows whole where the card has room and is cut below the numeral where it has not`() {
+        // Today alone, with one event: its gutter's tinted pill reaches the gutter's
+        // inset below the numeral's line box, past the event's marks. Left to size
+        // itself, the card shows the pill whole; a pixel shorter, it cuts the pill
+        // below the numeral rather than drop the event.
+        val today = fakeCalendarSnapshot().days[0]
+        setCappedCard(fakeCalendarSnapshot(days = listOf(today.copy(events = today.events.take(1)))))
+        val looseBottom = regionBottom()
+        // The gutter's "1", not the head's.
+        val numeral = rule
+            .onNode(
+                hasText("1") and hasAnyAncestor(ScrollRegion),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode()
+        assertTrue(looseBottom > numeral.positionInRoot.y + numeral.size.height)
+
+        cutCardByOnePixel()
+        val cutBottom = regionBottom()
+        assertEquals(looseBottom - 1f, cutBottom)
+        assertTrue(cutBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
+    }
+
+    @Test
+    fun `a loading card keeps the head's frame rather than collapsing`() {
+        // Left to size itself (the weather card off), the card at cold start is as
+        // tall as the head it shows once loaded, which the date-only card draws alone.
+        rule.setContent {
+            FemtoTheme {
+                Column {
+                    Box(Modifier.testTag(LOADING_TAG)) {
+                        CalendarCard(snapshot = null, is24Hour = true, onExpand = {})
+                    }
+                    Box(Modifier.testTag(HEAD_TAG)) {
+                        CalendarCard(snapshot = fakeCalendarSnapshot(), is24Hour = true, onExpand = {}, dateOnly = true)
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val loading = rule.onNodeWithTag(LOADING_TAG).getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        assertTrue(loading > 0.dp)
+        assertEquals(rule.onNodeWithTag(HEAD_TAG).getUnclippedBoundsInRoot().let { it.bottom - it.top }, loading)
+    }
+
     private fun setCard(
         snapshot: CalendarSnapshot,
         onExpand: () -> Unit = {},
@@ -100,5 +195,36 @@ class CalendarCardTest {
         FemtoTheme {
             CalendarCard(snapshot = snapshot, is24Hour = true, onExpand = onExpand)
         }
+    }
+
+    // The card under a height cap, none until cutCardByOnePixel sets one.
+    private var cap by mutableStateOf(Dp.Unspecified)
+
+    private fun setCappedCard(snapshot: CalendarSnapshot) {
+        rule.setContent {
+            FemtoTheme {
+                Box(Modifier.heightIn(max = cap).testTag(CAPPED_TAG)) {
+                    CalendarCard(snapshot = snapshot, is24Hour = true, onExpand = {})
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun cutCardByOnePixel() {
+        cap = rule.onNodeWithTag(CAPPED_TAG).getUnclippedBoundsInRoot().height - with(rule.density) { 1.toDp() }
+        rule.waitForIdle()
+    }
+
+    private fun regionBottom(): Float =
+        rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode().let { region ->
+            region.positionInRoot.y + region.size.height
+        }
+
+    private companion object {
+        val ScrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        const val CAPPED_TAG = "capped-card"
+        const val LOADING_TAG = "loading-card"
+        const val HEAD_TAG = "date-only-card"
     }
 }

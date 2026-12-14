@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -17,6 +19,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,6 +32,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
@@ -49,6 +57,7 @@ import io.github.seijikohara.femto.ui.theme.eyebrowTight
 import io.github.seijikohara.femto.ui.theme.glanceBody
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.glanceMetric
+import io.github.seijikohara.femto.ui.theme.lineBoxHeight
 import io.github.seijikohara.femto.ui.theme.rememberFirstFittingText
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import java.time.LocalDate
@@ -67,10 +76,11 @@ internal const val CALENDAR_MONTH_TAG = "calendar-month"
  *
  *  1. Head — big day number (neutral onSurface) + weekday + month label, always
  *     today. Fixed at the top of the card.
- *  2. Days — the coming days (today first), each row showing that day's full set
- *     of events, in a vertically scrollable region beneath the fixed head. Every
- *     visible day renders; overflow scrolls rather than being dropped, so the
- *     agenda never hides an entry behind the card's capped height. Days with no
+ *  2. Agenda — the coming days (today first), one row per event, in a
+ *     vertically scrollable region beneath the fixed head that ends on a whole
+ *     row ([WholeRowScrollColumn]). A day's date gutter leads its first row
+ *     only. Every event renders; overflow scrolls rather than being dropped, so
+ *     the agenda never hides an entry behind the card's height. Days with no
  *     events are omitted so the agenda spends every row on real entries; only
  *     today stays when free, carrying an explicit no-events line.
  *
@@ -102,14 +112,16 @@ internal fun CalendarCard(
         // The card dissolves when the kind of its content changes, and only then:
         // a refresh stays in the agenda layer, whose head dissolves on its own
         // and whose agenda keeps its scroll state.
+        // The caller's minimum reaches every state, so a card the dashboard sizes
+        // to the weather card's height fills it whatever it shows.
         Motion.ContentCrossfade(
             targetState = calendarCardContent(snapshot),
             label = "calendarCardState",
-            modifier = Modifier.fillMaxSize(),
             contentKey = { it::class },
+            propagateMinConstraints = true,
         ) { content ->
             when (content) {
-                CalendarCardContent.Loading -> Unit
+                CalendarCardContent.Loading -> LoadingFrame()
                 CalendarCardContent.Denied -> CenteredHint(stringResource(R.string.calendar_permission_denied))
                 CalendarCardContent.Failed -> CenteredHint(stringResource(R.string.calendar_query_failed))
                 is CalendarCardContent.Agenda -> CalendarContent(content.snapshot, is24Hour, onExpand)
@@ -133,8 +145,8 @@ private sealed interface CalendarCardContent {
 
 private fun calendarCardContent(snapshot: CalendarSnapshot?): CalendarCardContent =
     when {
-        // null is the loading frame: render nothing rather than a denial the
-        // user has not earned yet.
+        // null is the loading frame: a blank head (LoadingFrame) rather than a
+        // denial the user has not earned yet.
         snapshot == null -> CalendarCardContent.Loading
 
         // A non-null snapshot with access denied carries no real data, so show the
@@ -147,6 +159,22 @@ private fun calendarCardContent(snapshot: CalendarSnapshot?): CalendarCardConten
 
         else -> CalendarCardContent.Agenda(snapshot)
     }
+
+// The loading frame: the card's inset around a blank band the head's height
+// (Head is the day numeral's line box tall), so a card the dashboard leaves to
+// size itself keeps the head's frame at cold start rather than collapsing to
+// nothing, and the cards and the marker that follow its height do not jump; the
+// loaded card only grows by its agenda below the head. Blank rather than the
+// date, as the date arrives with the snapshot.
+@Composable
+private fun LoadingFrame() =
+    Spacer(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(FemtoDimens.CardPaddingCompact)
+                .height(lineBoxHeight(MaterialTheme.typography.dashboardHeroNumber())),
+    )
 
 // The date-only card: the head and nothing else. The head needs no calendar
 // access (the repository fills today / weekday / month from the clock alone), so
@@ -200,21 +228,36 @@ private fun CalendarContent(
         // wrap it, because its key, the kind, holds still through a refresh.
         FadingHead(snapshot)
     },
+    // Each row carries the gap above it (AgendaRow), as the gap differs
+    // between days and between the events of one day.
+    rowGap = 0.dp,
 ) {
     // Free days are dropped rather than rendered as placeholder rows: the glance
     // question is "what is coming up". Today is the one exception — it stays
     // visible even when free.
     val visibleDays = remember(snapshot) { snapshot.visibleDays }
-    // A plain scrollable Column, not a LazyColumn: the day list is short, and a
-    // plain Column coexists cleanly with the parent maximize click.
-    visibleDays.forEach { day ->
-        DayRow(
-            day = day,
-            locale = snapshot.locale,
-            isToday = day.date == snapshot.today,
-            is24Hour = is24Hour,
-            showColorBars = snapshot.multipleCalendarsVisible,
-        )
+    val titleDescentPx = rememberFontDescentPx(MaterialTheme.typography.glanceBody())
+    // One row per event, not per day, so the card can end on any event rather
+    // than only below a whole day; a free today is one row of its own.
+    visibleDays.forEachIndexed { dayIndex, day ->
+        day.events.ifEmpty { listOf(null) }.forEachIndexed { eventIndex, event ->
+            AgendaRow(
+                day = day,
+                event = event,
+                firstOfDay = eventIndex == 0,
+                topGap =
+                    when {
+                        eventIndex > 0 -> AgendaEventGap
+                        dayIndex > 0 -> FemtoDimens.CardSectionGapCompact
+                        else -> 0.dp
+                    },
+                locale = snapshot.locale,
+                isToday = day.date == snapshot.today,
+                is24Hour = is24Hour,
+                showColorBars = snapshot.multipleCalendarsVisible,
+                titleDescentPx = titleDescentPx,
+            )
+        }
     }
 }
 
@@ -324,78 +367,153 @@ private fun MonthLabel(
 // event time, so the two keep one rhythm down the card.
 private val AgendaLineHeight = 18.sp
 
-// One agenda row: a fixed-width date gutter on the left (today tinted primary) and
-// the day's events on the right — every event for the day, or a muted dash when the
-// day is free.
+// The date gutter's width, which the rows below a day's first keep empty so
+// every event lines up.
+private val AgendaGutterWidth = 28.dp
+
+// The gap between the events of one day; days are a section gap apart.
+private val AgendaEventGap = 3.dp
+
+// The gap between the date gutter and the event beside it.
+private val AgendaGutterGap = 10.dp
+
+// The gutter's inset above and below its labels: the edge of today's tinted
+// pill, and blank on the other days.
+private val AgendaGutterPadding = 2.dp
+
+// One agenda row: a fixed-width date gutter on the left (today tinted primary),
+// on the day's first row only, and one event on the right, or the no-events
+// line for a free today. [topGap] is the space above the row, inside it.
+//
+// The rows stack as the days did when each was one row of a gutter beside its
+// events: the events of a day 3 dp apart, the next day a section gap below the
+// taller of the gutter and the day's events. So on the first row of a day with
+// more events, the gutter overhangs the row (the next event follows the first
+// one, not the gutter); a day with one row holds its gutter inside the row, so
+// the next day starts below it. Either way the row reports the bottom of what
+// it draws (KeepWholeBottom), which the scrolling column keeps whole, and not
+// the blank of its line boxes below that: the gutter to its numeral's baseline,
+// as ASCII digits sit on it (today's tinted pill may be clipped below it, which
+// keeps a day's first event on a card one pill edge too short for the whole
+// pill); the event's last line to its baseline and the font's descent
+// ([titleDescentPx]), as a title in any script may reach below the baseline;
+// and the calendar colour bar, which spans the title's line box, in full.
 @Composable
-private fun DayRow(
+private fun AgendaRow(
     day: DayCell,
+    event: EventItem?,
+    firstOfDay: Boolean,
+    topGap: Dp,
     locale: Locale,
     isToday: Boolean,
     is24Hour: Boolean,
     showColorBars: Boolean,
-) = Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-    verticalAlignment = Alignment.Top,
+    titleDescentPx: Int,
+) = Layout(
+    contents =
+        listOf(
+            {
+                if (firstOfDay) {
+                    DayGutter(day = day, locale = locale, isToday = isToday)
+                } else {
+                    Spacer(modifier = Modifier.width(AgendaGutterWidth))
+                }
+            },
+            {
+                if (event == null) {
+                    // Only today can reach here (free days are filtered out upstream);
+                    // an explicit line beats a bare dash for the one row that stays.
+                    Text(
+                        text = stringResource(R.string.calendar_no_events),
+                        style = MaterialTheme.typography.glanceBody(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        maxLines = 1,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    EventRow(
+                        // Event times honour the user's 12/24-hour clock setting, matching
+                        // the dashboard clock rather than always printing 24-hour; "All
+                        // day" in the same slot marks the untimed events.
+                        time =
+                            event.time?.format(clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale))
+                                ?: stringResource(R.string.calendar_all_day),
+                        title = event.title,
+                        color = event.color,
+                        showColorBar = showColorBars,
+                    )
+                }
+            },
+        ),
+    modifier = Modifier.fillMaxWidth().padding(top = topGap),
+    measurePolicy =
+        agendaRowMeasurePolicy(
+            gutterOverhangs = firstOfDay && day.events.size > 1,
+            lineDescentPx = titleDescentPx.takeUnless { showColorBars && event != null },
+        ),
+)
+
+// The gutter at its own size, the line beside it in the width left after the
+// gutter and AgendaGutterGap, both top-aligned. The gutter is kept to its
+// numeral's baseline, or not at all when the row has none. [lineDescentPx] is how far the
+// line's last text may reach below its baseline, or null to keep the whole line.
+private fun agendaRowMeasurePolicy(
+    gutterOverhangs: Boolean,
+    lineDescentPx: Int?,
+) = MultiContentMeasurePolicy { (gutterMeasurables, lineMeasurables), constraints ->
+    val gutter = gutterMeasurables.single().measure(Constraints())
+    val lineStart = gutter.width + AgendaGutterGap.roundToPx()
+    val line =
+        lineMeasurables
+            .single()
+            .measure(Constraints(maxWidth = (constraints.maxWidth - lineStart).coerceAtLeast(0)))
+    val gutterBaseline = gutter[LastBaseline].takeIf { it != AlignmentLine.Unspecified }
+    val lineBaseline = line[LastBaseline].takeIf { it != AlignmentLine.Unspecified }
+    val gutterInk = gutterBaseline ?: 0
+    val lineInk = lineDescentPx?.let { descent -> lineBaseline?.plus(descent) } ?: line.height
+    val keepWhole = maxOf(gutterInk, lineInk)
+    layout(
+        width = constraints.maxWidth,
+        height = if (gutterOverhangs) line.height else maxOf(gutter.height, line.height),
+        alignmentLines = mapOf(KeepWholeBottom to keepWhole),
+    ) {
+        gutter.placeRelative(0, 0)
+        line.placeRelative(lineStart, 0)
+    }
+}
+
+// The weekday over the day numeral, today's on a faint tinted pill.
+@Composable
+private fun DayGutter(
+    day: DayCell,
+    locale: Locale,
+    isToday: Boolean,
+) = Column(
+    modifier =
+        Modifier
+            .width(AgendaGutterWidth)
+            .then(
+                // A faint pill behind today's gutter lifts it out of the agenda
+                // at a glance, beyond the primary text tint alone.
+                if (isToday) {
+                    Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                } else {
+                    Modifier
+                },
+            ).padding(vertical = AgendaGutterPadding),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(1.dp),
 ) {
-    val accent = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    Column(
-        modifier =
-            Modifier
-                .width(28.dp)
-                .then(
-                    // A faint pill behind today's gutter lifts it out of the agenda
-                    // at a glance, beyond the primary text tint alone.
-                    if (isToday) {
-                        Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                    } else {
-                        Modifier
-                    },
-                ).padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        DayGutterWeekday(day = day, locale = locale, isToday = isToday)
-        Text(
-            text = "${day.date.dayOfMonth}",
-            style = MaterialTheme.typography.glanceMetric(lineHeight = AgendaLineHeight),
-            color = accent,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
-    Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        if (day.events.isEmpty()) {
-            // Only today can reach here (free days are filtered out upstream);
-            // an explicit line beats a bare dash for the one row that stays.
-            Text(
-                text = stringResource(R.string.calendar_no_events),
-                style = MaterialTheme.typography.glanceBody(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                maxLines = 1,
-            )
-        } else {
-            day.events.forEach { event ->
-                EventRow(
-                    // Event times honour the user's 12/24-hour clock setting, matching
-                    // the dashboard clock rather than always printing 24-hour; "All
-                    // day" in the same slot marks the untimed events.
-                    time =
-                        event.time?.format(clockTimeFormatter(is24Hour, LocalLocale.current.platformLocale))
-                            ?: stringResource(R.string.calendar_all_day),
-                    title = event.title,
-                    color = event.color,
-                    showColorBar = showColorBars,
-                )
-            }
-        }
-    }
+    DayGutterWeekday(day = day, locale = locale, isToday = isToday)
+    Text(
+        text = "${day.date.dayOfMonth}",
+        style = MaterialTheme.typography.glanceMetric(lineHeight = AgendaLineHeight),
+        color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 // The time slot ("14:00" / "All day") states the event kind, so no kind glyph
@@ -438,11 +556,13 @@ private fun EventRow(
 // Shared centred hint for the no-data states (permission denied / provider
 // fault): one muted message in place of the agenda. A body-size message, centred
 // per line and inset by the card padding, so a message that wraps on a narrow
-// card stays centred and off the card edge.
+// card stays centred and off the card edge. It sizes to the message and centres
+// in any height the card is given beyond it, so a card left to size itself does
+// not take the whole row for one line.
 @Composable
 private fun CenteredHint(text: String) =
     Column(
-        modifier = Modifier.fillMaxSize().padding(FemtoDimens.CardPaddingCompact),
+        modifier = Modifier.fillMaxWidth().padding(FemtoDimens.CardPaddingCompact),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

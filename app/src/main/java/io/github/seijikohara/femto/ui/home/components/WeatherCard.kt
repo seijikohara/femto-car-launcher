@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -82,9 +82,11 @@ internal const val WEATHER_CARD_TAG = "weather-card"
  *  1. Head — big temperature + a hero per-condition glyph. Fixed at the top.
  *  2. Metrics — Feels / Wind / Humid row. Fixed below the head.
  *  3. Forecast — hourly chips in a 3-column grid, one [ForecastRow] per grid
- *     row, in a vertically scrollable region beneath the fixed head and metrics.
- *     Every hour renders; overflow scrolls rather than being dropped, so a taller
- *     card simply shows more hours before the region needs to scroll.
+ *     row, in a vertically scrollable region beneath the fixed head and metrics
+ *     that ends on a whole row ([WholeRowScrollColumn]). Every hour renders;
+ *     overflow scrolls rather than being dropped. Left to size itself, the card
+ *     shows [FORECAST_GLANCE_ROWS] rows; given a taller height, it shows as many
+ *     whole rows as fit.
  *
  * Typography and spacing originated in the `.weather-card` rules of the
  * retired dashboard-v2 design mockup — the same intentional relaxation of
@@ -106,7 +108,7 @@ internal fun WeatherCard(
     glassConfig = glassConfig,
     // glassChrome clips to the rounded shape (keeping the ripple inside) and
     // paints the frosted-glass backdrop over the map; the maximize tap lives on
-    // the whole populated card (see the Column modifier below).
+    // the whole populated card (ExpandableCardBody).
     modifier = modifier.testTag(WEATHER_CARD_TAG),
 ) {
     // The card dissolves between its data and its empty state, and only then: a
@@ -116,50 +118,111 @@ internal fun WeatherCard(
         targetState = snapshot,
         label = "weatherCardState",
         contentKey = { it != null },
+        // The caller's minimum reaches every state, so the card fills the height
+        // the dashboard gives it whatever it shows.
+        propagateMinConstraints = true,
     ) { shown ->
         if (shown != null) {
             // During a refresh outage the repository serves the same cached snapshot
             // (identical fetchedAt, conflated by the StateFlow), so the card ages it
             // locally: past WEATHER_STALE_THRESHOLD it surfaces an "as of HH:mm"
             // caption rather than presenting hours-old data as current.
-            val asOf =
-                if (rememberWeatherFresh(shown)) {
-                    null
-                } else {
-                    stringResource(
-                        R.string.weather_as_of,
-                        asOfTimeLabel(shown.fetchedAt, is24Hour, LocalLocale.current.platformLocale),
-                    )
-                }
+            val asOf = if (rememberWeatherFresh(shown)) null else asOfCaption(shown.fetchedAt, is24Hour)
             // In the data layer, which the card's dissolve keys on there being data,
             // not on the snapshot: a refresh keeps the user's forecast scroll
             // position, and only a pass through the empty state resets it.
-            ExpandableCardBody(
-                expandLabel = stringResource(R.string.weather_expand),
-                onExpand = onExpand,
-                head = {
-                    // Head and Metrics each dissolve independently on a data refresh
-                    // (keyed on the whole snapshot, so a genuinely new fetch — not a
-                    // per-frame value — drives the fade); kept as two separate Crossfade
-                    // nodes rather than one wrapping both. Keyed on the data, they stop
-                    // above the scrolling forecast, which they would otherwise recreate on
-                    // every refresh (see Motion.ContentCrossfade).
-                    Motion.ContentCrossfade(targetState = shown, label = "weatherHead") { current ->
-                        Head(current, temperatureUnit, asOf)
-                    }
-                    Motion.ContentCrossfade(targetState = shown, label = "weatherMetrics") { current ->
-                        Metrics(current, temperatureUnit, speedUnit)
-                    }
-                },
-            ) {
-                // The hourly forecast scrolls beneath the fixed hero.
-                ForecastGrid(shown.hourly, shown.sunrise, shown.sunset, temperatureUnit, is24Hour)
-            }
+            WeatherData(shown, asOf, temperatureUnit, speedUnit, is24Hour, onExpand)
         } else {
             EmptyState()
         }
     }
 }
+
+// How many forecast rows the card shows when left to size itself: the next 12
+// hours, a glance ahead. The rest of the day scrolls, and the full-screen panel
+// has the whole forecast.
+internal const val FORECAST_GLANCE_ROWS = 4
+
+// The data state's content: the head and metrics over the scrolling forecast.
+// The forecast's hour labels share one size fitted to a chip's width, which comes
+// from the card's width here: the forecast rows are the scrolling column's own
+// children, so no layout between them can measure it.
+@Composable
+private fun WeatherData(
+    snapshot: WeatherSnapshot,
+    asOf: String?,
+    temperatureUnit: TemperatureUnit,
+    speedUnit: SpeedUnit,
+    is24Hour: Boolean,
+    onExpand: () -> Unit,
+) = BoxWithConstraints(propagateMinConstraints = true) {
+    val bodyWidthPx = with(LocalDensity.current) { cardBodyWidthPx(constraints.maxWidth) }
+    ExpandableCardBody(
+        expandLabel = stringResource(R.string.weather_expand),
+        onExpand = onExpand,
+        head = {
+            // Head and Metrics each dissolve independently on a data refresh
+            // (keyed on the whole snapshot, so a genuinely new fetch — not a
+            // per-frame value — drives the fade); kept as two separate Crossfade
+            // nodes rather than one wrapping both. Keyed on the data, they stop
+            // above the scrolling forecast, which they would otherwise recreate on
+            // every refresh (see Motion.ContentCrossfade).
+            Motion.ContentCrossfade(targetState = snapshot, label = "weatherHead") { current ->
+                Head(current, temperatureUnit, asOf)
+            }
+            Motion.ContentCrossfade(targetState = snapshot, label = "weatherMetrics") { current ->
+                Metrics(current, temperatureUnit, speedUnit)
+            }
+        },
+        preferredRows = FORECAST_GLANCE_ROWS,
+    ) {
+        // The hourly forecast scrolls beneath the fixed hero.
+        ForecastRows(snapshot.hourly, snapshot.sunrise, snapshot.sunset, temperatureUnit, is24Hour, bodyWidthPx)
+    }
+}
+
+/**
+ * A measured-only sample of the weather card's data state at [FORECAST_GLANCE_ROWS] forecast rows: the same content
+ * the card draws for data ([WeatherData]: the inset, the head with its metrics, the gap and the rows), over a
+ * placeholder forecast of exactly that many rows. The head carries the stale "as of" caption, its tallest form, so the
+ * glance rows still fit whole once the data goes stale, and the card's height does not change when it does: a fresh
+ * head leaves that one line's height blank below the rows. The dashboard measures it at the weather card's width to
+ * learn the height the card takes at a glance, whatever state the card is in, and never places it, so it is neither
+ * drawn nor hit-testable; its semantics are cleared, so no screen reader finds it either. The values do not matter:
+ * every line of the head, the metrics and the chips is one line of a fixed line height.
+ */
+@Composable
+internal fun WeatherHeightSample(
+    temperatureUnit: TemperatureUnit,
+    speedUnit: SpeedUnit,
+    is24Hour: Boolean,
+    modifier: Modifier = Modifier,
+) = Box(modifier = modifier.clearAndSetSemantics {}) {
+    val asOf = asOfCaption(SampleWeatherSnapshot.fetchedAt, is24Hour)
+    WeatherData(SampleWeatherSnapshot, asOf, temperatureUnit, speedUnit, is24Hour, onExpand = {})
+}
+
+// The height sample's data: FORECAST_GLANCE_ROWS full rows of hours.
+private val SampleWeatherSnapshot =
+    WeatherSnapshot(
+        tempC = 20.0,
+        code = WeatherCode.CLEAR,
+        windMs = 0.0,
+        humidityPercent = 50,
+        uvIndex = null,
+        isDay = true,
+        sunrise = null,
+        sunset = null,
+        hourly =
+            List(FORECAST_GLANCE_ROWS * FORECAST_COLUMNS) { hour ->
+                HourlyForecast(LocalTime.of(SAMPLE_FIRST_HOUR + hour, 0), 20.0, WeatherCode.CLEAR)
+            },
+        daily = emptyList(),
+        fetchedAt = Instant.EPOCH,
+    )
+
+// Two-digit hours, the widest a 24-hour label gets.
+private const val SAMPLE_FIRST_HOUR = 10
 
 /**
  * Re-evaluate [snapshot] freshness on a tick so the card surfaces an "as of"
@@ -222,6 +285,15 @@ internal fun precipReading(
     val mm = snapshot.precipitationMm ?: return PrecipReading.Unknown
     return if (mm < precipitationDryThresholdMm(speedUnit)) PrecipReading.Dry else PrecipReading.Amount(mm)
 }
+
+// The stale data's caption, "as of" the fetch time: one home for the card and its
+// height sample, so the sample measures the caption the card draws.
+@Composable
+private fun asOfCaption(
+    fetchedAt: Instant,
+    is24Hour: Boolean,
+): String =
+    stringResource(R.string.weather_as_of, asOfTimeLabel(fetchedAt, is24Hour, LocalLocale.current.platformLocale))
 
 // "as of" needs minute precision, so it takes the clock's formatter rather than
 // the forecast's hour-only one.
@@ -404,40 +476,36 @@ private fun Metric(
 
 // The forecast lays its hours out three to a row (left-to-right, then
 // top-to-bottom). Three keeps the chips legible even on the narrow head-unit
-// card; the WeatherCard body's scrollable forecast region renders every row, so
-// the source hourly list is never pre-truncated here — a taller card simply
-// shows more rows before the region needs to scroll.
+// card; the card's scrolling forecast region holds every row, so the source
+// hourly list is never pre-truncated here: the card shows FORECAST_GLANCE_ROWS
+// at rest, or as many as a taller card fits, and the rest scrolls.
 private const val FORECAST_COLUMNS = 3
 
-// The forecast hours as [ForecastRow]s, with one size for every hour label in
-// the card. A chip gets a third of the narrow card, so the labels shrink, and
-// the widest decides: the 12-hour "午後10時" or "오후 10시" runs a figure wider
-// than "午後9時", and sized alone it would settle a step smaller than the hour
-// beside it (see rememberSharedFitStyle).
+// The forecast hours as [ForecastRow]s, each row one row of the card's scrolling
+// column, with one size for every hour label in the card. A chip gets a third of
+// the narrow card ([bodyWidthPx], the width the card body leaves its rows), so
+// the labels shrink, and the widest decides: the 12-hour "午後10時" or "오후 10시"
+// runs a figure wider than "午後9時", and sized alone it would settle a step
+// smaller than the hour beside it (see rememberSharedFitStyle).
 @Composable
-private fun ForecastGrid(
+private fun ForecastRows(
     hourly: List<HourlyForecast>,
     sunrise: LocalTime?,
     sunset: LocalTime?,
     temperatureUnit: TemperatureUnit,
     is24Hour: Boolean,
+    bodyWidthPx: Int,
 ) {
     val locale = LocalLocale.current.platformLocale
     val labels = remember(hourly, is24Hour, locale) { hourly.map { forecastHourLabel(it.time, is24Hour, locale) } }
     val baseStyle = MaterialTheme.typography.eyebrow(fontWeight = MaterialTheme.typography.normalWeight)
     val gapPx = with(LocalDensity.current) { FemtoDimens.ForecastChipGap.roundToPx() }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // A chip's width as the Row's weights hand it out, rounded down so the
-        // narrower of two neighbours still fits.
-        val chipWidthPx = (constraints.maxWidth - gapPx * (FORECAST_COLUMNS - 1)) / FORECAST_COLUMNS
-        val labelStyle = rememberSharedFitStyle(labels, baseStyle, chipWidthPx, ForecastLabelMinSize)
-        // The grid is one child of the card body's scrolling Column, so its rows
-        // keep that Column's rhythm between them.
-        Column(verticalArrangement = Arrangement.spacedBy(FemtoDimens.CardSectionGapCompact)) {
-            hourly.zip(labels).chunked(FORECAST_COLUMNS).forEach { rowHours ->
-                ForecastRow(rowHours, labelStyle, sunrise, sunset, temperatureUnit)
-            }
-        }
+    // A chip's width as the Row's weights hand it out, rounded down so the
+    // narrower of two neighbours still fits.
+    val chipWidthPx = (bodyWidthPx - gapPx * (FORECAST_COLUMNS - 1)) / FORECAST_COLUMNS
+    val labelStyle = rememberSharedFitStyle(labels, baseStyle, chipWidthPx, ForecastLabelMinSize)
+    hourly.zip(labels).chunked(FORECAST_COLUMNS).forEach { rowHours ->
+        ForecastRow(rowHours, labelStyle, sunrise, sunset, temperatureUnit)
     }
 }
 
@@ -457,7 +525,9 @@ private fun ForecastRow(
     temperatureUnit: TemperatureUnit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        // The row's lowest marks are the temperatures, ASCII digits on their
+        // baseline: the card may end there and clip the blank below them.
+        modifier = Modifier.fillMaxWidth().keepWholeToLastBaseline(),
         horizontalArrangement = Arrangement.spacedBy(FemtoDimens.ForecastChipGap),
     ) {
         rowHours.forEach { (hour, label) ->
@@ -498,7 +568,7 @@ private fun ForecastChip(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        // The shared size (ForecastGrid) as its own floor, so the label renders at
+        // The shared size (ForecastRows) as its own floor, so the label renders at
         // exactly that size; a label too wide there ellipsizes.
         FitText(
             text = label,
@@ -529,10 +599,11 @@ private fun ForecastChip(
     }
 }
 
+// Sizes to the glyph and centres in any height the card is given beyond it.
 @Composable
 private fun EmptyState() =
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
         // The cold-start window reads as an error when shown as text. Per the
