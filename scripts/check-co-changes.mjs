@@ -39,6 +39,9 @@ const HTTPS_HOST = /https:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
 // reference for the reader, not a request the app makes.
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*|<!--)/;
 
+// Escape every regular-expression metacharacter, so a literal can sit inside a pattern.
+const escapeRegExp = (literal) => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 // Translate a glob into an anchored regular expression over a repository-relative path.
 export const globToRegExp = (glob) => {
     let source = "";
@@ -240,7 +243,7 @@ const readChange = ({ base, head }) => {
     const hostKnown = (host, trigger) => {
         const key = `${host}\n${JSON.stringify(trigger)}`;
         if (!known.has(key)) {
-            const pattern = `https://${host.replace(/[.]/g, "\\.")}([^a-zA-Z0-9.-]|$)`;
+            const pattern = `https://${escapeRegExp(host)}([^a-zA-Z0-9.-]|$)`;
             const pathspecs = [
                 ...trigger.paths.map((glob) => `:(glob)${glob}`),
                 ...(trigger.exclude ?? []).map((glob) => `:(glob,exclude)${glob}`),
