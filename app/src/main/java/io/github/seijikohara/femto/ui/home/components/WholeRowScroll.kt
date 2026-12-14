@@ -130,7 +130,10 @@ internal fun rememberWholeRowScrollState(): WholeRowScrollState =
  * past it (the calendar's date gutter beside a day's first event), or above it when its tail is blank padding. The
  * rows still stack on their own heights, so an overhang never pushes the next row down; a row boundary is the
  * furthest any row so far must be kept whole to, its kept-whole bottom or, when it reports none, its own bottom edge.
- * So the viewport never cuts a drawn mark, though it may clip a blank tail.
+ * A boundary that an overhang carries past the next row's top is no boundary: the viewport cannot end there without
+ * cutting into that row. So at rest the viewport keeps every row above its bottom edge whole to what the row reports,
+ * and reaches into no row it leaves out; it may clip a blank tail. A row that reports less than it draws is not
+ * protected beyond what it reports.
  *
  * At scroll offset 0 the viewport's bottom edge is a row boundary; a scrolled position may cut rows as any scroller
  * does, and the end of the scroll brings the last boundary flush to the viewport's bottom edge.
@@ -193,15 +196,18 @@ private fun wholeRowMeasurePolicy(
     val rows = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
     // Each row's top edge in the content, the gaps between rows included: rows stack on their own heights.
     val tops = rows.runningFold(0) { top, row -> top + row.height + gapPx }.dropLast(1)
-    // Where the viewport may end below each row: the furthest the rows so far must be kept whole to.
+    // Where the viewport may end below each row: the furthest the rows so far must be kept whole to, or null when an
+    // overhang carries that past the next row's top, where ending the viewport would cut into the next row.
     val bottoms =
         rows
             .mapIndexed { index, row ->
                 tops[index] + (row[KeepWholeBottom].takeIf { it != AlignmentLine.Unspecified } ?: row.height)
             }.runningReduce(::max)
-    val preferredHeight = bottoms.getOrNull(preferredRows.coerceAtMost(bottoms.size) - 1) ?: 0
+            .mapIndexed { index, bottom -> bottom.takeIf { index == rows.lastIndex || it <= tops[index + 1] } }
+    val preferredHeight =
+        bottoms.drop((preferredRows.coerceAtMost(bottoms.size) - 1).coerceAtLeast(0)).firstNotNullOfOrNull { it } ?: 0
     val target = max(constraints.minHeight, preferredHeight).coerceAtMost(constraints.maxHeight)
-    val viewport = bottoms.lastOrNull { it <= target } ?: 0
+    val viewport = bottoms.lastOrNull { it != null && it <= target } ?: 0
     state.updateBounds(viewport = viewport, contentHeight = bottoms.lastOrNull() ?: 0)
     val width =
         if (constraints.hasBoundedWidth) {
@@ -236,9 +242,15 @@ internal fun Modifier.keepWholeToLastBaseline(): Modifier =
     }
 
 /**
- * Return how far, in px, the glyphs of [style]'s font may reach below a baseline: the font's descent, without the
- * leading a line height adds below it. A row that ends on a line of free text (a calendar event's title, in any
- * script) keeps that much below the line's baseline whole, and lets the rest of the line box be clipped.
+ * Return how far, in px, the glyphs of [style] may reach below a baseline: the deepest descent among the fonts a line
+ * in that style can draw with, without the leading a line height adds below it. A row that ends on a line of free
+ * text (a calendar event's title, in any script) keeps that much below the line's baseline whole, and lets the rest
+ * of the line box be clipped.
+ *
+ * The probe mixes scripts because a title in a script the style's font lacks is drawn by a fallback font, whose
+ * descent may be deeper than the primary font's (CJK and Thai fonts commonly are, and Thai and Arabic place marks
+ * below the line), and a line laid out with fallback line spacing takes the deepest descent of the fonts it uses.
+ * Measuring the primary font alone could clip such a title by a pixel or two.
  */
 @Composable
 internal fun rememberFontDescentPx(style: TextStyle): Int {
@@ -250,5 +262,6 @@ internal fun rememberFontDescentPx(style: TextStyle): Int {
     }
 }
 
-// Any text gives the font's metrics; a descender makes the probe read naturally.
-private const val DESCENT_PROBE = "g"
+// Latin descenders, then Japanese, Korean, Chinese, a Thai consonant with a
+// below-vowel, and Arabic: one glyph from each fallback a title commonly needs.
+private const val DESCENT_PROBE = "gjpqy \u3042 \uD55C \u4E2D \u0E01\u0E38 \u064A"

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -56,6 +57,7 @@ import io.github.seijikohara.femto.ui.theme.eyebrowTight
 import io.github.seijikohara.femto.ui.theme.glanceBody
 import io.github.seijikohara.femto.ui.theme.glanceCaption
 import io.github.seijikohara.femto.ui.theme.glanceMetric
+import io.github.seijikohara.femto.ui.theme.lineBoxHeight
 import io.github.seijikohara.femto.ui.theme.rememberFirstFittingText
 import io.github.seijikohara.femto.ui.theme.singleLineBox
 import java.time.LocalDate
@@ -119,7 +121,7 @@ internal fun CalendarCard(
             propagateMinConstraints = true,
         ) { content ->
             when (content) {
-                CalendarCardContent.Loading -> Unit
+                CalendarCardContent.Loading -> LoadingFrame()
                 CalendarCardContent.Denied -> CenteredHint(stringResource(R.string.calendar_permission_denied))
                 CalendarCardContent.Failed -> CenteredHint(stringResource(R.string.calendar_query_failed))
                 is CalendarCardContent.Agenda -> CalendarContent(content.snapshot, is24Hour, onExpand)
@@ -143,8 +145,8 @@ private sealed interface CalendarCardContent {
 
 private fun calendarCardContent(snapshot: CalendarSnapshot?): CalendarCardContent =
     when {
-        // null is the loading frame: render nothing rather than a denial the
-        // user has not earned yet.
+        // null is the loading frame: a blank head (LoadingFrame) rather than a
+        // denial the user has not earned yet.
         snapshot == null -> CalendarCardContent.Loading
 
         // A non-null snapshot with access denied carries no real data, so show the
@@ -157,6 +159,22 @@ private fun calendarCardContent(snapshot: CalendarSnapshot?): CalendarCardConten
 
         else -> CalendarCardContent.Agenda(snapshot)
     }
+
+// The loading frame: the card's inset around a blank band the head's height
+// (Head is the day numeral's line box tall), so a card the dashboard leaves to
+// size itself keeps the head's frame at cold start rather than collapsing to
+// nothing, and the cards and the marker that follow its height do not jump; the
+// loaded card only grows by its agenda below the head. Blank rather than the
+// date, as the date arrives with the snapshot.
+@Composable
+private fun LoadingFrame() =
+    Spacer(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(FemtoDimens.CardPaddingCompact)
+                .height(lineBoxHeight(MaterialTheme.typography.dashboardHeroNumber())),
+    )
 
 // The date-only card: the head and nothing else. The head needs no calendar
 // access (the repository fills today / weekday / month from the clock alone), so
@@ -374,11 +392,12 @@ private val AgendaGutterPadding = 2.dp
 // one, not the gutter); a day with one row holds its gutter inside the row, so
 // the next day starts below it. Either way the row reports the bottom of what
 // it draws (KeepWholeBottom), which the scrolling column keeps whole, and not
-// the blank of its line boxes below that: today's pill in full; another day's
-// numeral to its baseline, as ASCII digits sit on it; the event's last line to
-// its baseline and the font's descent ([titleDescentPx]), as a title in any
-// script may reach below the baseline; and the calendar colour bar, which spans
-// the title's line box, in full.
+// the blank of its line boxes below that: the gutter to its numeral's baseline,
+// as ASCII digits sit on it (today's tinted pill may be clipped below it, which
+// keeps a day's first event on a card one pill edge too short for the whole
+// pill); the event's last line to its baseline and the font's descent
+// ([titleDescentPx]), as a title in any script may reach below the baseline;
+// and the calendar colour bar, which spans the title's line box, in full.
 @Composable
 private fun AgendaRow(
     day: DayCell,
@@ -430,19 +449,16 @@ private fun AgendaRow(
     measurePolicy =
         agendaRowMeasurePolicy(
             gutterOverhangs = firstOfDay && day.events.size > 1,
-            pillDrawn = firstOfDay && isToday,
             lineDescentPx = titleDescentPx.takeUnless { showColorBars && event != null },
         ),
 )
 
 // The gutter at its own size, the line beside it in the width left after the
-// gutter and AgendaGutterGap, both top-aligned. [pillDrawn] keeps the whole
-// gutter (today's pill); otherwise the gutter is kept to its numeral's
-// baseline, or not at all when the row has none. [lineDescentPx] is how far the
+// gutter and AgendaGutterGap, both top-aligned. The gutter is kept to its
+// numeral's baseline, or not at all when the row has none. [lineDescentPx] is how far the
 // line's last text may reach below its baseline, or null to keep the whole line.
 private fun agendaRowMeasurePolicy(
     gutterOverhangs: Boolean,
-    pillDrawn: Boolean,
     lineDescentPx: Int?,
 ) = MultiContentMeasurePolicy { (gutterMeasurables, lineMeasurables), constraints ->
     val gutter = gutterMeasurables.single().measure(Constraints())
@@ -453,7 +469,7 @@ private fun agendaRowMeasurePolicy(
             .measure(Constraints(maxWidth = (constraints.maxWidth - lineStart).coerceAtLeast(0)))
     val gutterBaseline = gutter[LastBaseline].takeIf { it != AlignmentLine.Unspecified }
     val lineBaseline = line[LastBaseline].takeIf { it != AlignmentLine.Unspecified }
-    val gutterInk = if (pillDrawn) gutter.height else gutterBaseline ?: 0
+    val gutterInk = gutterBaseline ?: 0
     val lineInk = lineDescentPx?.let { descent -> lineBaseline?.plus(descent) } ?: line.height
     val keepWhole = maxOf(gutterInk, lineInk)
     layout(

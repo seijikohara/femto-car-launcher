@@ -127,15 +127,7 @@ internal fun WeatherCard(
             // (identical fetchedAt, conflated by the StateFlow), so the card ages it
             // locally: past WEATHER_STALE_THRESHOLD it surfaces an "as of HH:mm"
             // caption rather than presenting hours-old data as current.
-            val asOf =
-                if (rememberWeatherFresh(shown)) {
-                    null
-                } else {
-                    stringResource(
-                        R.string.weather_as_of,
-                        asOfTimeLabel(shown.fetchedAt, is24Hour, LocalLocale.current.platformLocale),
-                    )
-                }
+            val asOf = if (rememberWeatherFresh(shown)) null else asOfCaption(shown.fetchedAt, is24Hour)
             // In the data layer, which the card's dissolve keys on there being data,
             // not on the snapshot: a refresh keeps the user's forecast scroll
             // position, and only a pass through the empty state resets it.
@@ -206,11 +198,7 @@ internal fun WeatherHeightSample(
     is24Hour: Boolean,
     modifier: Modifier = Modifier,
 ) = Box(modifier = modifier.clearAndSetSemantics {}) {
-    val asOf =
-        stringResource(
-            R.string.weather_as_of,
-            asOfTimeLabel(SampleWeatherSnapshot.fetchedAt, is24Hour, LocalLocale.current.platformLocale),
-        )
+    val asOf = asOfCaption(SampleWeatherSnapshot.fetchedAt, is24Hour)
     WeatherData(SampleWeatherSnapshot, asOf, temperatureUnit, speedUnit, is24Hour, onExpand = {})
 }
 
@@ -297,6 +285,15 @@ internal fun precipReading(
     val mm = snapshot.precipitationMm ?: return PrecipReading.Unknown
     return if (mm < precipitationDryThresholdMm(speedUnit)) PrecipReading.Dry else PrecipReading.Amount(mm)
 }
+
+// The stale data's caption, "as of" the fetch time: one home for the card and its
+// height sample, so the sample measures the caption the card draws.
+@Composable
+private fun asOfCaption(
+    fetchedAt: Instant,
+    is24Hour: Boolean,
+): String =
+    stringResource(R.string.weather_as_of, asOfTimeLabel(fetchedAt, is24Hour, LocalLocale.current.platformLocale))
 
 // "as of" needs minute precision, so it takes the clock's formatter rather than
 // the forecast's hour-only one.

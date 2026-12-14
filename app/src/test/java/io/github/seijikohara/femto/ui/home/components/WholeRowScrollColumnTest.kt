@@ -152,7 +152,8 @@ class WholeRowScrollColumnTest {
 
     // Four 40 dp rows 10 dp apart. The second is a 30 dp layout under a 10 dp top padding that draws 60 dp down, so it
     // reaches 70 dp below the row's top through the padding. Rows stack at 0, 50, 100 and 150 dp; the boundaries fall
-    // at 40, 120 (the overhang, not the row's own 90), 140 and 190 dp.
+    // at 40, 140 and 190 dp: the overhang carries the second row's to 120 dp (not the row's own 90), inside the third
+    // row, which starts at 100 dp, so the second row ends no viewport.
     private fun setOverhangColumn(maxHeight: Dp) {
         rule.setContent {
             FemtoTheme {
@@ -174,10 +175,17 @@ class WholeRowScrollColumnTest {
     }
 
     @Test
-    fun `an overhang keeps the rows' stacking and moves the boundary to its bottom`() {
-        setOverhangColumn(maxHeight = 130.dp)
+    fun `an overhang keeps the rows' stacking and the boundary after it covers the overhang`() {
+        setOverhangColumn(maxHeight = 145.dp)
         val thirdRowTop = rule.onNodeWithTag(rowTag(2), useUnmergedTree = true).getUnclippedBoundsInRoot().top
-        assertEquals(listOf(120.dp, 100.dp), listOf(columnHeight(), thirdRowTop))
+        assertEquals(listOf(140.dp, 100.dp), listOf(columnHeight(), thirdRowTop))
+    }
+
+    @Test
+    fun `the viewport never ends inside the row an overhang reaches into`() {
+        // The overhang's bottom, 120 dp, fits the cap, but it lies inside the third row.
+        setOverhangColumn(maxHeight = 130.dp)
+        assertEquals(40.dp, columnHeight())
     }
 
     @Test

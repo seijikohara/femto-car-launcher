@@ -1,13 +1,16 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.weather.WeatherCode
 import io.github.seijikohara.femto.data.weather.WeatherSnapshot
@@ -143,6 +146,28 @@ class WeatherCardTest {
                 .filter { it.positionInRoot.y < regionBottom }
                 .map { it.positionInRoot.y + it.getAlignmentLinePosition(LastBaseline) }
         assertEquals(temperatureBaselines.max(), regionBottom)
+    }
+
+    @Test
+    fun the_forecast_exposes_one_scroll_range_and_one_working_scroll_action_and_a_tap_still_expands_the_card() {
+        // The forecast scrolls itself (WholeRowScrollColumn): its own semantics must be
+        // the only scroll range and scroll-by action, as verticalScroll's are, and the
+        // scrolling must not take the tap the card expands on.
+        var expanded = false
+        setCard(fakeWeatherSnapshot(), onExpand = { expanded = true })
+        rule.waitForIdle()
+        rule.onAllNodes(ScrollRegion, useUnmergedTree = true).assertCountEquals(1)
+        rule
+            .onAllNodes(
+                SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy),
+                useUnmergedTree = true,
+            ).assertCountEquals(1)
+        val region = rule.onNode(ScrollRegion, useUnmergedTree = true)
+        region.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> assertTrue(scrollBy(0f, 20f)) }
+        rule.waitForIdle()
+        assertEquals(20f, region.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value())
+        rule.onNodeWithText("18:00").performClickAndSettle(rule)
+        assertTrue(expanded)
     }
 
     private fun setCard(

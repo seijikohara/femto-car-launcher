@@ -56,9 +56,9 @@ import java.time.Clock
  * ```
  *
  * Landscape floats the cards in a right-hand column — the calendar and weather
- * share the top row side by side and grow to fill the column, the music card sits
- * below at its content height; portrait lays the same arrangement along the
- * bottom. The self-marker is offset to stay in the exposed map region — midway
+ * share the top row side by side, as tall as each other and as their content
+ * (within the column), the music card sits below at its content height; portrait
+ * lays the same arrangement along the bottom. The self-marker is offset to stay in the exposed map region — midway
  * between what covers the map from the left and the right edge (the cards, a side
  * dock: [MapConfig.leftSafeFraction], [MapConfig.rightSafeFraction]) and above the
  * bottom cards / speed overlay / dock ([MapConfig.bottomSafeFraction]) — rather

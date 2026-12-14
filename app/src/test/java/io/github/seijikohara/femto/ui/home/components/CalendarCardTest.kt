@@ -1,13 +1,20 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import io.github.seijikohara.femto.R
@@ -113,23 +120,63 @@ class CalendarCardTest {
 
     @Test
     fun `the agenda ends on the last day's marks, not on the blank below them`() {
-        // The fixture's last day (Wed 6, Holiday) is not today: its gutter draws no
-        // pill, so the blank below the numeral's and the title's baselines may be
-        // clipped. Counting the line boxes' leading as part of the row dropped a
-        // whole day on cards that had room for its marks.
+        // The fixture's last day (Wed 6, Holiday): the blank below the numeral's
+        // baseline may be clipped. Counting the line boxes' leading as part of the
+        // row dropped a whole day on cards that had room for its marks.
         setCard(fakeCalendarSnapshot())
         rule.waitForIdle()
         val region = rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode()
         val regionBottom = region.positionInRoot.y + region.size.height
-        listOf("6", "Holiday").forEach { text ->
-            val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
-            val top = node.positionInRoot.y
-            assertTrue(
-                regionBottom >= top + node.getAlignmentLinePosition(LastBaseline),
-                "$text cut above its baseline",
-            )
-            assertTrue(regionBottom < top + node.size.height, "$text kept with the blank below its marks")
+        val numeral = rule.onNodeWithText("6", useUnmergedTree = true).fetchSemanticsNode()
+        val title = rule.onNodeWithText("Holiday", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(regionBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
+        assertTrue(regionBottom >= title.positionInRoot.y + title.getAlignmentLinePosition(LastBaseline))
+        // The numeral's digits end on its baseline; the blank below it is clipped. (The
+        // title keeps the deepest descent a script may need, its whole line box here.)
+        assertTrue(regionBottom < numeral.positionInRoot.y + numeral.size.height)
+    }
+
+    @Test
+    fun `today's first event ends the agenda on its marks, clipping the pill below the numeral`() {
+        // Today alone, with one event: its gutter's tinted pill reaches the gutter's
+        // inset below the numeral, past the event's marks. The pill may be clipped
+        // there, so a card one pill edge too short still shows the event.
+        val today = fakeCalendarSnapshot().days[0]
+        setCard(fakeCalendarSnapshot(days = listOf(today.copy(events = today.events.take(1)))))
+        rule.waitForIdle()
+        val region = rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode()
+        val regionBottom = region.positionInRoot.y + region.size.height
+        // The gutter's "1", not the head's.
+        val numeral = rule
+            .onNode(
+                hasText("1") and hasAnyAncestor(ScrollRegion),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode()
+        assertTrue(regionBottom >= numeral.positionInRoot.y + numeral.getAlignmentLinePosition(LastBaseline))
+        // The pill ends the gutter's inset below the numeral's line box.
+        assertTrue(regionBottom < numeral.positionInRoot.y + numeral.size.height)
+    }
+
+    @Test
+    fun `a loading card keeps the head's frame rather than collapsing`() {
+        // Left to size itself (the weather card off), the card at cold start is as
+        // tall as the head it shows once loaded, which the date-only card draws alone.
+        rule.setContent {
+            FemtoTheme {
+                Column {
+                    Box(Modifier.testTag(LOADING_TAG)) {
+                        CalendarCard(snapshot = null, is24Hour = true, onExpand = {})
+                    }
+                    Box(Modifier.testTag(HEAD_TAG)) {
+                        CalendarCard(snapshot = fakeCalendarSnapshot(), is24Hour = true, onExpand = {}, dateOnly = true)
+                    }
+                }
+            }
         }
+        rule.waitForIdle()
+        val loading = rule.onNodeWithTag(LOADING_TAG).getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        assertTrue(loading > 0.dp)
+        assertEquals(rule.onNodeWithTag(HEAD_TAG).getUnclippedBoundsInRoot().let { it.bottom - it.top }, loading)
     }
 
     private fun setCard(
@@ -143,5 +190,7 @@ class CalendarCardTest {
 
     private companion object {
         val ScrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        const val LOADING_TAG = "loading-card"
+        const val HEAD_TAG = "date-only-card"
     }
 }
