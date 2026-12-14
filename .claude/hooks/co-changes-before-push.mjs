@@ -10,7 +10,7 @@
 // to the agent.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -43,12 +43,23 @@ const git = (cwd, ...args) => {
 
 const top = git(targetDirectory(), "rev-parse", "--show-toplevel");
 if (!top) process.exit(0);
-// Run the script only from this repository or one of its worktrees (they share one git common
-// directory): a push from any other checkout, such as a cloned fork, must not execute that
-// checkout's code.
-const commonDir = (cwd) => git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir");
-const projectCommonDir = commonDir(process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd());
-if (!projectCommonDir || commonDir(top) !== projectCommonDir) process.exit(0);
+// Run the script only from a worktree the project repository itself registers: a push from any
+// other checkout, such as a cloned fork or a directory whose .git file points into this
+// repository, must not execute that checkout's code. Each worktree runs its own copy because the
+// branch under test may change the rules or the script.
+const projectDirectory = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
+const canonical = (dir) => {
+    try {
+        return realpathSync(dir);
+    } catch {
+        return null;
+    }
+};
+const registered = (git(projectDirectory, "worktree", "list", "--porcelain") ?? "")
+    .split("\n")
+    .filter((line) => line.startsWith("worktree "))
+    .map((line) => canonical(line.slice("worktree ".length)));
+if (!registered.includes(canonical(top))) process.exit(0);
 const script = path.join(top, "scripts", "check-co-changes.mjs");
 if (!existsSync(script)) process.exit(0);
 
