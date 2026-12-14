@@ -1,5 +1,9 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +18,7 @@ import io.github.seijikohara.femto.testfixtures.stringRes
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.locale.asReading
+import io.github.seijikohara.femto.ui.locale.degreesLabel
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +30,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -121,6 +127,24 @@ class WeatherCardTest {
         assertTrue(expanded)
     }
 
+    @Test
+    fun the_forecast_ends_on_the_last_glance_rows_temperatures_not_on_the_blank_below_them() {
+        // A row's lowest marks are its temperatures, ASCII digits that sit on their
+        // baseline; the leading below it is blank, and counting it as part of the row
+        // dropped a whole row on cards that had room for its marks.
+        setCard(fakeWeatherSnapshot())
+        rule.waitForIdle()
+        val region = rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode()
+        val regionBottom = region.positionInRoot.y + region.size.height
+        val temperatureBaselines =
+            rule
+                .onAllNodes(Temperature, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .filter { it.positionInRoot.y < regionBottom }
+                .map { it.positionInRoot.y + it.getAlignmentLinePosition(LastBaseline) }
+        assertEquals(temperatureBaselines.max(), regionBottom)
+    }
+
     private fun setCard(
         snapshot: WeatherSnapshot,
         is24Hour: Boolean = true,
@@ -135,5 +159,20 @@ class WeatherCardTest {
                 onExpand = onExpand,
             )
         }
+    }
+
+    private companion object {
+        val ScrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+
+        // The forecast chips' temperatures: the fixture's hours in the card's unit.
+        val Temperature =
+            fakeWeatherSnapshot().hourly.map { TemperatureUnit.CELSIUS.degreesLabel(it.tempC) }.toSet().let { labels ->
+                SemanticsMatcher("is a forecast temperature") { node ->
+                    node.config
+                        .getOrNull(SemanticsProperties.Text)
+                        .orEmpty()
+                        .any { it.text in labels }
+                }
+            }
     }
 }

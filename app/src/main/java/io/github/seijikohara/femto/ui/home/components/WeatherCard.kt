@@ -528,7 +528,9 @@ private fun ForecastRow(
     temperatureUnit: TemperatureUnit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        // The row's lowest marks are the temperatures, ASCII digits on their
+        // baseline: the card may end there and clip the blank below them.
+        modifier = Modifier.fillMaxWidth().keepWholeToLastBaseline(),
         horizontalArrangement = Arrangement.spacedBy(FemtoDimens.ForecastChipGap),
     ) {
         rowHours.forEach { (hour, label) ->

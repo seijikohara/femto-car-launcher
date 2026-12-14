@@ -1,5 +1,8 @@
 package io.github.seijikohara.femto.ui.home.components
 
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -108,6 +111,27 @@ class CalendarCardTest {
         assertEquals(3.dp, secondTime.top - firstTitle.bottom)
     }
 
+    @Test
+    fun `the agenda ends on the last day's marks, not on the blank below them`() {
+        // The fixture's last day (Wed 6, Holiday) is not today: its gutter draws no
+        // pill, so the blank below the numeral's and the title's baselines may be
+        // clipped. Counting the line boxes' leading as part of the row dropped a
+        // whole day on cards that had room for its marks.
+        setCard(fakeCalendarSnapshot())
+        rule.waitForIdle()
+        val region = rule.onNode(ScrollRegion, useUnmergedTree = true).fetchSemanticsNode()
+        val regionBottom = region.positionInRoot.y + region.size.height
+        listOf("6", "Holiday").forEach { text ->
+            val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            val top = node.positionInRoot.y
+            assertTrue(
+                regionBottom >= top + node.getAlignmentLinePosition(LastBaseline),
+                "$text cut above its baseline",
+            )
+            assertTrue(regionBottom < top + node.size.height, "$text kept with the blank below its marks")
+        }
+    }
+
     private fun setCard(
         snapshot: CalendarSnapshot,
         onExpand: () -> Unit = {},
@@ -115,5 +139,9 @@ class CalendarCardTest {
         FemtoTheme {
             CalendarCard(snapshot = snapshot, is24Hour = true, onExpand = onExpand)
         }
+    }
+
+    private companion object {
+        val ScrollRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
     }
 }

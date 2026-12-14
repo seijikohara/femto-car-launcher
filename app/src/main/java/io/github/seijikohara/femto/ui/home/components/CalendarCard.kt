@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.platform.LocalLocale
@@ -216,6 +218,7 @@ private fun CalendarContent(
     // question is "what is coming up". Today is the one exception — it stays
     // visible even when free.
     val visibleDays = remember(snapshot) { snapshot.visibleDays }
+    val titleDescentPx = rememberFontDescentPx(MaterialTheme.typography.glanceBody())
     // One row per event, not per day, so the card can end on any event rather
     // than only below a whole day; a free today is one row of its own.
     visibleDays.forEachIndexed { dayIndex, day ->
@@ -234,6 +237,7 @@ private fun CalendarContent(
                 isToday = day.date == snapshot.today,
                 is24Hour = is24Hour,
                 showColorBars = snapshot.multipleCalendarsVisible,
+                titleDescentPx = titleDescentPx,
             )
         }
     }
@@ -369,8 +373,12 @@ private val AgendaGutterPadding = 2.dp
 // more events, the gutter overhangs the row (the next event follows the first
 // one, not the gutter); a day with one row holds its gutter inside the row, so
 // the next day starts below it. Either way the row reports the bottom of what
-// it draws (KeepWholeBottom), which the scrolling column keeps whole: today's
-// pill in full, but not another day's blank padding below its numeral.
+// it draws (KeepWholeBottom), which the scrolling column keeps whole, and not
+// the blank of its line boxes below that: today's pill in full; another day's
+// numeral to its baseline, as ASCII digits sit on it; the event's last line to
+// its baseline and the font's descent ([titleDescentPx]), as a title in any
+// script may reach below the baseline; and the calendar colour bar, which spans
+// the title's line box, in full.
 @Composable
 private fun AgendaRow(
     day: DayCell,
@@ -381,6 +389,7 @@ private fun AgendaRow(
     isToday: Boolean,
     is24Hour: Boolean,
     showColorBars: Boolean,
+    titleDescentPx: Int,
 ) = Layout(
     contents =
         listOf(
@@ -421,16 +430,20 @@ private fun AgendaRow(
     measurePolicy =
         agendaRowMeasurePolicy(
             gutterOverhangs = firstOfDay && day.events.size > 1,
-            gutterBlankTail = if (firstOfDay && !isToday) AgendaGutterPadding else 0.dp,
+            pillDrawn = firstOfDay && isToday,
+            lineDescentPx = titleDescentPx.takeUnless { showColorBars && event != null },
         ),
 )
 
 // The gutter at its own size, the line beside it in the width left after the
-// gutter and AgendaGutterGap, both top-aligned. [gutterBlankTail] is the blank
-// at the gutter's bottom, which is not kept whole.
+// gutter and AgendaGutterGap, both top-aligned. [pillDrawn] keeps the whole
+// gutter (today's pill); otherwise the gutter is kept to its numeral's
+// baseline, or not at all when the row has none. [lineDescentPx] is how far the
+// line's last text may reach below its baseline, or null to keep the whole line.
 private fun agendaRowMeasurePolicy(
     gutterOverhangs: Boolean,
-    gutterBlankTail: Dp,
+    pillDrawn: Boolean,
+    lineDescentPx: Int?,
 ) = MultiContentMeasurePolicy { (gutterMeasurables, lineMeasurables), constraints ->
     val gutter = gutterMeasurables.single().measure(Constraints())
     val lineStart = gutter.width + AgendaGutterGap.roundToPx()
@@ -438,7 +451,11 @@ private fun agendaRowMeasurePolicy(
         lineMeasurables
             .single()
             .measure(Constraints(maxWidth = (constraints.maxWidth - lineStart).coerceAtLeast(0)))
-    val keepWhole = maxOf(gutter.height - gutterBlankTail.roundToPx(), line.height)
+    val gutterBaseline = gutter[LastBaseline].takeIf { it != AlignmentLine.Unspecified }
+    val lineBaseline = line[LastBaseline].takeIf { it != AlignmentLine.Unspecified }
+    val gutterInk = if (pillDrawn) gutter.height else gutterBaseline ?: 0
+    val lineInk = lineDescentPx?.let { descent -> lineBaseline?.plus(descent) } ?: line.height
+    val keepWhole = maxOf(gutterInk, lineInk)
     layout(
         width = constraints.maxWidth,
         height = if (gutterOverhangs) line.height else maxOf(gutter.height, line.height),

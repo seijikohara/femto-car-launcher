@@ -24,15 +24,20 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.verticalScrollAxisRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -217,3 +222,33 @@ private fun wholeRowMeasurePolicy(
  * A row that reports none is kept whole to its own bottom edge.
  */
 internal val KeepWholeBottom = HorizontalAlignmentLine(merger = ::max)
+
+/**
+ * Report the row's last text baseline as its [KeepWholeBottom], for a row whose lowest drawn line is ASCII digits
+ * (the forecast's temperatures), which sit on the baseline: the blank of the line box below them may be clipped. A row
+ * with no baseline keeps its own bottom edge.
+ */
+internal fun Modifier.keepWholeToLastBaseline(): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val keepWhole = placeable[LastBaseline].takeIf { it != AlignmentLine.Unspecified } ?: placeable.height
+        layout(placeable.width, placeable.height, mapOf(KeepWholeBottom to keepWhole)) { placeable.place(0, 0) }
+    }
+
+/**
+ * Return how far, in px, the glyphs of [style]'s font may reach below a baseline: the font's descent, without the
+ * leading a line height adds below it. A row that ends on a line of free text (a calendar event's title, in any
+ * script) keeps that much below the line's baseline whole, and lets the rest of the line box be clipped.
+ */
+@Composable
+internal fun rememberFontDescentPx(style: TextStyle): Int {
+    val measurer = rememberTextMeasurer()
+    return remember(style, measurer) {
+        measurer.measure(DESCENT_PROBE, style.copy(lineHeight = TextUnit.Unspecified)).let { layout ->
+            layout.size.height - layout.lastBaseline.roundToInt()
+        }
+    }
+}
+
+// Any text gives the font's metrics; a descender makes the probe read naturally.
+private const val DESCENT_PROBE = "g"
