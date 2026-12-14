@@ -32,6 +32,16 @@ The system font by default, any Google Fonts family per slot (a Latin face plus 
 - Calendar, weather and music cards toggle individually, and the calendar card can show only the date, weekday and month; the music card's spectrum, album name and cover art each have a visibility switch, and the optional video window has its own switch and picture gate.
 - Speed, temperature and clock format default to Auto, which follows the system settings; **Settings → Units** sets each one explicitly. No single market is privileged: language, units and locale-specific behavior adapt per device.
 
+## Languages (nightly builds only)
+
+The launcher's text follows the device language. Besides English, it ships 15 translations: Arabic, Chinese (Simplified), Chinese (Traditional), French, German, Indonesian, Italian, Japanese, Korean, Portuguese, Russian, Spanish, Thai, Turkish and Vietnamese. A device language outside this list shows English. Android 13 can also set the launcher's language apart from the device language, under **Settings → System → Languages & input → App languages** or **Settings → Apps → Femto Car Launcher → Language**.
+
+- Arabic lays the dashboard out right to left. Media playback controls and their progress bar stay left to right, as playback controls do in every language.
+- Numbers use the digits 0–9 in every language.
+- Spoken turn prompts stay in English.
+
+The translations are machine translations that no native speaker has reviewed yet. If a phrase reads wrong, report it as [`CONTRIBUTING.md`](https://github.com/seijikohara/femto-car-launcher/blob/main/CONTRIBUTING.md) describes, and I will correct it.
+
 ## Vehicle motion
 
 The dashboard layout does not change with vehicle motion, and the launcher has no driving lockout. Responsibility for distraction stays with the driver. A few features gate themselves on motion instead:
