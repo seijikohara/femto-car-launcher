@@ -51,3 +51,11 @@ Three files, each BRouter's JSON for one short route exactly as its `FormatJson`
 **Provenance.** Output of the vendored BRouter (`brouter/README.md` names the version) with the shipped `car-vario.brf` and `lookups.dat` and the target speed the app passes, on the routing data tiles `E130_N30.rd5` and `W10_N35.rd5` from `brouter.de/brouter/segments4/` as fetched in November 2026, unmodified. The tiles are OpenStreetMap data: © OpenStreetMap contributors, available under the Open Database License.
 
 Regenerate only when the engine changes what it writes. No routing tile is committed, so no test can write these: run a search set up as `BRouterEngine` sets it up and save what `FormatJson(routingContext).format(track)` returns. The tests pin the rows above, so a regenerated file needs its expectations revisited.
+
+## `i18n/translation-sources.lock` — the English text the translations were made from
+
+One line per translatable piece of English source text in `src/main/res/values/strings.xml`, sorted by key: the key (`string/<name>`, `plurals/<name>/<quantity>`, `string-array/<name>/<index>`) and the first 8 hex digits of the SHA-256 of the text as the file writes it, with whitespace runs collapsed. `TranslationLockTest` fails when an English text no longer matches its hash, or when the lock and the translatable strings list different keys. Strings marked `translatable="false"` are not listed.
+
+**Provenance.** Written by `./gradlew :app:updateTranslationLock`, which runs `TranslationLockWriter`, never by hand. The first lock was written when every translation matched the English text.
+
+Refresh it only after the changed English text is translated in every language folder: the lock records that the translations caught up, and refreshing it before that hides the gap the test exists to catch.
