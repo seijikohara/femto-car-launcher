@@ -355,6 +355,10 @@ private val AgendaEventGap = 3.dp
 // The gap between the date gutter and the event beside it.
 private val AgendaGutterGap = 10.dp
 
+// The gutter's inset above and below its labels: the edge of today's tinted
+// pill, and blank on the other days.
+private val AgendaGutterPadding = 2.dp
+
 // One agenda row: a fixed-width date gutter on the left (today tinted primary),
 // on the day's first row only, and one event on the right, or the no-events
 // line for a free today. [topGap] is the space above the row, inside it.
@@ -363,9 +367,10 @@ private val AgendaGutterGap = 10.dp
 // events: the events of a day 3 dp apart, the next day a section gap below the
 // taller of the gutter and the day's events. So on the first row of a day with
 // more events, the gutter overhangs the row (the next event follows the first
-// one, not the gutter) and reports the bottom the scrolling column must keep
-// whole (KeepWholeBottom); a day with one row holds its gutter inside the row,
-// so the next day starts below it.
+// one, not the gutter); a day with one row holds its gutter inside the row, so
+// the next day starts below it. Either way the row reports the bottom of what
+// it draws (KeepWholeBottom), which the scrolling column keeps whole: today's
+// pill in full, but not another day's blank padding below its numeral.
 @Composable
 private fun AgendaRow(
     day: DayCell,
@@ -413,29 +418,36 @@ private fun AgendaRow(
             },
         ),
     modifier = Modifier.fillMaxWidth().padding(top = topGap),
-    measurePolicy = agendaRowMeasurePolicy(gutterOverhangs = firstOfDay && day.events.size > 1),
+    measurePolicy =
+        agendaRowMeasurePolicy(
+            gutterOverhangs = firstOfDay && day.events.size > 1,
+            gutterBlankTail = if (firstOfDay && !isToday) AgendaGutterPadding else 0.dp,
+        ),
 )
 
 // The gutter at its own size, the line beside it in the width left after the
-// gutter and AgendaGutterGap, both top-aligned.
-private fun agendaRowMeasurePolicy(gutterOverhangs: Boolean) =
-    MultiContentMeasurePolicy { (gutterMeasurables, lineMeasurables), constraints ->
-        val gutter = gutterMeasurables.single().measure(Constraints())
-        val lineStart = gutter.width + AgendaGutterGap.roundToPx()
-        val line =
-            lineMeasurables
-                .single()
-                .measure(Constraints(maxWidth = (constraints.maxWidth - lineStart).coerceAtLeast(0)))
-        val keepWhole = maxOf(gutter.height, line.height)
-        layout(
-            width = constraints.maxWidth,
-            height = if (gutterOverhangs) line.height else keepWhole,
-            alignmentLines = mapOf(KeepWholeBottom to keepWhole),
-        ) {
-            gutter.placeRelative(0, 0)
-            line.placeRelative(lineStart, 0)
-        }
+// gutter and AgendaGutterGap, both top-aligned. [gutterBlankTail] is the blank
+// at the gutter's bottom, which is not kept whole.
+private fun agendaRowMeasurePolicy(
+    gutterOverhangs: Boolean,
+    gutterBlankTail: Dp,
+) = MultiContentMeasurePolicy { (gutterMeasurables, lineMeasurables), constraints ->
+    val gutter = gutterMeasurables.single().measure(Constraints())
+    val lineStart = gutter.width + AgendaGutterGap.roundToPx()
+    val line =
+        lineMeasurables
+            .single()
+            .measure(Constraints(maxWidth = (constraints.maxWidth - lineStart).coerceAtLeast(0)))
+    val keepWhole = maxOf(gutter.height - gutterBlankTail.roundToPx(), line.height)
+    layout(
+        width = constraints.maxWidth,
+        height = if (gutterOverhangs) line.height else maxOf(gutter.height, line.height),
+        alignmentLines = mapOf(KeepWholeBottom to keepWhole),
+    ) {
+        gutter.placeRelative(0, 0)
+        line.placeRelative(lineStart, 0)
     }
+}
 
 // The weekday over the day numeral, today's on a faint tinted pill.
 @Composable
@@ -457,7 +469,7 @@ private fun DayGutter(
                 } else {
                     Modifier
                 },
-            ).padding(vertical = 2.dp),
+            ).padding(vertical = AgendaGutterPadding),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(1.dp),
 ) {

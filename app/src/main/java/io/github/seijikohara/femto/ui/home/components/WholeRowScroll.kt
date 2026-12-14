@@ -121,10 +121,11 @@ internal fun rememberWholeRowScrollState(): WholeRowScrollState =
  * viewport and the incoming minimum. So a loosely measured column wraps to whole rows, and a column given a fixed
  * height fills it with as many whole rows as fit and leaves the rest, less than one row, blank below them.
  *
- * A row may draw past its own bottom edge (the calendar's date gutter beside a day's first event) and report how far
- * it must be kept whole through [KeepWholeBottom]. The rows still stack on their own heights, so the overhang never
- * pushes the next row down; a row boundary is the furthest any row so far reaches, its own bottom edge or a kept-whole
- * bottom above it, so the viewport never ends inside an overhang.
+ * A row may report the bottom of what it draws through [KeepWholeBottom]: below its own bottom edge when it draws
+ * past it (the calendar's date gutter beside a day's first event), or above it when its tail is blank padding. The
+ * rows still stack on their own heights, so an overhang never pushes the next row down; a row boundary is the
+ * furthest any row so far must be kept whole to, its kept-whole bottom or, when it reports none, its own bottom edge.
+ * So the viewport never cuts a drawn mark, though it may clip a blank tail.
  *
  * At scroll offset 0 the viewport's bottom edge is a row boundary; a scrolled position may cut rows as any scroller
  * does, and the end of the scroll brings the last boundary flush to the viewport's bottom edge.
@@ -187,11 +188,11 @@ private fun wholeRowMeasurePolicy(
     val rows = measurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
     // Each row's top edge in the content, the gaps between rows included: rows stack on their own heights.
     val tops = rows.runningFold(0) { top, row -> top + row.height + gapPx }.dropLast(1)
-    // Where the viewport may end below each row: the furthest the rows so far reach, a kept-whole bottom included.
+    // Where the viewport may end below each row: the furthest the rows so far must be kept whole to.
     val bottoms =
         rows
             .mapIndexed { index, row ->
-                tops[index] + max(row.height, row[KeepWholeBottom].takeIf { it != AlignmentLine.Unspecified } ?: 0)
+                tops[index] + (row[KeepWholeBottom].takeIf { it != AlignmentLine.Unspecified } ?: row.height)
             }.runningReduce(::max)
     val preferredHeight = bottoms.getOrNull(preferredRows.coerceAtMost(bottoms.size) - 1) ?: 0
     val target = max(constraints.minHeight, preferredHeight).coerceAtMost(constraints.maxHeight)
@@ -211,7 +212,8 @@ private fun wholeRowMeasurePolicy(
 }
 
 /**
- * The bottom edge, from a row's top, that a [WholeRowScrollColumn] keeps whole when the row draws past its own height:
- * the column's viewport never ends above it. A row that reports none is kept whole to its own bottom edge.
+ * The bottom, from a row's top, of what the row draws: a [WholeRowScrollColumn] never ends its viewport above it. It
+ * may lie below the row's bottom edge (a mark that overhangs the row) or above it (a blank tail the viewport may clip).
+ * A row that reports none is kept whole to its own bottom edge.
  */
 internal val KeepWholeBottom = HorizontalAlignmentLine(merger = ::max)

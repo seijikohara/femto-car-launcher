@@ -39,7 +39,8 @@ import kotlin.test.assertTrue
  * The scrolling column of the calendar and weather cards ([WholeRowScrollColumn]): its viewport ends on a row
  * boundary however it is measured, it reports a caller's minimum with the remainder blank below the viewport, it wraps
  * to its preferred rows when left to size itself, and its scrolling stops with the last row flush to the viewport's
- * bottom edge. A row that draws past its bottom edge (KeepWholeBottom) moves the boundary, not the rows below it.
+ * bottom edge. A row's kept-whole bottom (KeepWholeBottom), below its bottom edge or above it, moves the boundary,
+ * not the rows below it.
  * Rows are 40 dp tall and 10 dp apart, so their bottom edges fall at 40, 90, 140, 190 and 240 dp; mdpi makes a dp one
  * pixel.
  */
@@ -162,7 +163,7 @@ class WholeRowScrollColumnTest {
                         rowGap = RowGap,
                     ) {
                         Box(Modifier.fillMaxWidth().height(RowHeight))
-                        OverhangingRow(Modifier.padding(top = 10.dp))
+                        KeepWholeRow(height = 30, keepWhole = 60, modifier = Modifier.padding(top = 10.dp))
                         Box(Modifier.fillMaxWidth().height(RowHeight).testTag(rowTag(2)))
                         Box(Modifier.fillMaxWidth().height(RowHeight))
                     }
@@ -186,6 +187,28 @@ class WholeRowScrollColumnTest {
         assertEquals(40.dp, columnHeight())
     }
 
+    @Test
+    fun `the viewport may end inside a row's blank tail`() {
+        // A 40 dp row whose last 10 dp are blank, then 40 dp rows 10 dp apart: the first boundary falls at 30 dp,
+        // under the 35 dp cap, where the row's own bottom edge, 40 dp, does not.
+        rule.setContent {
+            FemtoTheme {
+                Box {
+                    WholeRowScrollColumn(
+                        state = state,
+                        modifier = Modifier.heightIn(max = 35.dp).width(ColumnWidth).testTag(COLUMN_TAG),
+                        rowGap = RowGap,
+                    ) {
+                        KeepWholeRow(height = 40, keepWhole = 30)
+                        Box(Modifier.fillMaxWidth().height(RowHeight))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(30.dp, columnHeight())
+    }
+
     private companion object {
         const val COLUMN_TAG = "whole-row-column"
         const val ROW_COUNT = 5
@@ -203,9 +226,12 @@ class WholeRowScrollColumnTest {
     }
 }
 
-// A 30 dp row that draws to 60 dp below its top and reports that bottom through KeepWholeBottom.
+// A row [height] px tall that draws to [keepWhole] px below its top and reports that bottom through KeepWholeBottom.
 @Composable
-private fun OverhangingRow(modifier: Modifier = Modifier) =
-    Layout(content = {}, modifier = modifier.fillMaxWidth()) { _, constraints ->
-        layout(constraints.maxWidth, 30, mapOf(KeepWholeBottom to 60)) {}
-    }
+private fun KeepWholeRow(
+    height: Int,
+    keepWhole: Int,
+    modifier: Modifier = Modifier,
+) = Layout(content = {}, modifier = modifier.fillMaxWidth()) { _, constraints ->
+    layout(constraints.maxWidth, height, mapOf(KeepWholeBottom to keepWhole)) {}
+}
