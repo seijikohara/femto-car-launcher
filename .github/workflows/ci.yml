@@ -125,22 +125,66 @@ jobs:
           node scripts/build-standard-map-styles.mjs
           git diff --exit-code app/src/main/assets/map
 
+  # Files that must change together (.github/co-change-rules.json, enforced by
+  # scripts/check-co-changes.mjs; AGENTS.md#co-change). Pull requests only: a
+  # push to develop or main carries a squash whose own pull request was already
+  # checked, so the job is skipped there and Validate accepts the skip. The
+  # check itself also stands down for the release pull requests of
+  # .github/RELEASING.md, which carry changes already checked on their own pull
+  # requests: the promotion sync (sync/main-into-develop into develop) and the
+  # promotion (develop into main).
+  co-changes:
+    name: co-changes
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The branch head rather than the synthetic merge commit, so the
+          # commit log holds the branch's own messages and their waiver
+          # trailers. Full history finds the merge base with the base branch;
+          # the blob filter keeps that history to commits and trees, and git
+          # fetches the blobs a diff reads on demand.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: docs/.node-version
+
+      - name: Test the rule engine
+        run: node --test scripts/check-co-changes.test.mjs
+
+      - name: Check co-changes
+        if: >-
+          !(github.head_ref == 'sync/main-into-develop' && github.base_ref == 'develop') &&
+          !(github.head_ref == 'develop' && github.base_ref == 'main')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/check-co-changes.mjs --base "origin/$BASE_REF"
+
   # Single status check the branch ruleset requires by the name "Validate". It
   # stays stable regardless of how the matrix legs above are split or renamed, and
-  # fails if any leg — the Gradle matrix or the docs-site job — failed.
+  # fails if any leg — the Gradle matrix, the docs-site job or the co-change
+  # check — failed. The co-change job may also be skipped, which it is on pushes.
   validate:
     name: Validate
     runs-on: ubuntu-latest
-    needs: [checks, docs]
+    needs: [checks, docs, co-changes]
     if: always()
     steps:
       - name: Confirm all check groups passed
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
+          CO_CHANGES_RESULT: ${{ needs.co-changes.result }}
         run: |
-          if [ "$CHECKS_RESULT" != "success" ] || [ "$DOCS_RESULT" != "success" ]; then
-            echo "::error::A Validate check group failed (checks: $CHECKS_RESULT, docs: $DOCS_RESULT)."
+          if [ "$CHECKS_RESULT" != "success" ] || [ "$DOCS_RESULT" != "success" ] ||
+            { [ "$CO_CHANGES_RESULT" != "success" ] && [ "$CO_CHANGES_RESULT" != "skipped" ]; }; then
+            echo "::error::A Validate check group failed (checks: $CHECKS_RESULT, docs: $DOCS_RESULT, co-changes: $CO_CHANGES_RESULT)."
             exit 1
           fi
 

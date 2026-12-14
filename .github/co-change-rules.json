@@ -1,0 +1,59 @@
+{
+  "about": "Files that must change together. scripts/check-co-changes.mjs enforces these rules and documents the format in its header comment; AGENTS.md#co-change states the principle.",
+  "rules": [
+    {
+      "id": "permission-audit-log",
+      "reason": "Every declared permission has a justification in the audit log of .claude/rules/permissions.md, which is the audit-log SSOT. Adding or removing a <uses-permission> line without updating that table leaves the log out of sync with the APK.",
+      "when": [
+        {
+          "paths": ["**/AndroidManifest.xml"],
+          "lines": { "pattern": "<uses-permission", "side": "both" }
+        }
+      ],
+      "require": [".claude/rules/permissions.md"]
+    },
+    {
+      "id": "settings-reference",
+      "reason": "The settings reference page describes every Settings row, its choices and its default. A change to the Settings UI or its strings usually changes what the page must say.",
+      "when": [
+        { "paths": ["app/src/main/java/**/ui/settings/**"] },
+        {
+          "paths": ["app/src/main/res/values/strings.xml"],
+          "lines": { "pattern": "name=\"settings_", "side": "both" }
+        }
+      ],
+      "require": ["docs/src/content/pages/settings.mdx"],
+      "waiver": "Docs-Impact"
+    },
+    {
+      "id": "feature-docs",
+      "reason": "The website's feature guide describes what the app does. A change to user-visible behaviour (the UI, its English strings, the live map page or the manifest) needs the guide or the README to follow, unless the change is a refactor, a test or a build change that users cannot see.",
+      "when": [
+        {
+          "paths": [
+            "app/src/main/java/**/ui/**",
+            "app/src/main/res/values/strings.xml",
+            "webmap/src/**",
+            "app/src/main/AndroidManifest.xml"
+          ],
+          "exclude": ["webmap/src/**/*.test.ts", "webmap/src/testing/**"]
+        }
+      ],
+      "require": ["docs/src/content/**", "README.md"],
+      "waiver": "Docs-Impact"
+    },
+    {
+      "id": "privacy-hosts",
+      "reason": "PRIVACY.md lists every host the app contacts. An added line that names an https:// host the main sources did not name before may add a network destination that the policy must disclose.",
+      "when": [
+        {
+          "paths": ["app/src/main/**", "webmap/src/**"],
+          "exclude": ["webmap/src/**/*.test.ts", "webmap/src/testing/**"],
+          "newHosts": true
+        }
+      ],
+      "require": ["PRIVACY.md"],
+      "waiver": "Privacy-Impact"
+    }
+  ]
+}
