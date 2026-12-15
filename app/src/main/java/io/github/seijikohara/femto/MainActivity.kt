@@ -36,6 +36,7 @@ import io.github.seijikohara.femto.ui.home.components.toMapConfig
 import io.github.seijikohara.femto.ui.home.components.toPanelVisibility
 import io.github.seijikohara.femto.ui.host.LauncherSheetHost
 import io.github.seijikohara.femto.ui.host.LauncherSheetsState
+import io.github.seijikohara.femto.ui.host.StayHomeOnBack
 import io.github.seijikohara.femto.ui.host.SystemOrientationEffect
 import io.github.seijikohara.femto.ui.host.SystemWindowEffects
 import io.github.seijikohara.femto.ui.launch.ExternalIntents
@@ -118,6 +119,9 @@ class MainActivity :
         BackgroundRangingController(this, notificationLauncher, { dashboardRequestInFlight })
             .observeBackgroundRanging()
         setContent {
+            // First, so every handler the dashboard composes goes before it; above the
+            // settings gate below, so it also covers the splash.
+            StayHomeOnBack()
             // User display settings override the locale/system defaults; the theme
             // + font feed FemtoTheme, the units + clock feed the dashboard.
             // Null-initial (like `orientation` below) so the dashboard gate can wait

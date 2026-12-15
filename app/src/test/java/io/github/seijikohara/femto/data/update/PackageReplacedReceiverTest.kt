@@ -4,20 +4,18 @@ import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
-import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import io.github.seijikohara.femto.BuildConfig
 import io.github.seijikohara.femto.MainActivity
 import io.github.seijikohara.femto.R
+import io.github.seijikohara.femto.testfixtures.holdHomeRole
 import io.github.seijikohara.femto.testfixtures.receiveAndAwaitFinish
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadows.ShadowRoleManager
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -142,9 +140,6 @@ class PackageReplacedReceiverTest {
         val receiver = receivers.single { it.activityInfo.name == PackageReplacedReceiver::class.java.name }
         assertFalse(receiver.activityInfo.exported)
     }
-
-    private fun holdHomeRole() =
-        ShadowRoleManager.addRoleHolder(RoleManager.ROLE_HOME, app.packageName, Process.myUserHandle())
 
     // Delivered with a pending result, so the receiver's goAsync() work runs;
     // returns once it has finished the broadcast.
