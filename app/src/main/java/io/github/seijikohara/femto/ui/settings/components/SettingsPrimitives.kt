@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -45,7 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -56,6 +59,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +80,8 @@ import io.github.seijikohara.femto.ui.theme.FemtoIcon
 import io.github.seijikohara.femto.ui.theme.FitText
 import io.github.seijikohara.femto.ui.theme.MirroredIcons
 import io.github.seijikohara.femto.ui.theme.Motion
+import io.github.seijikohara.femto.ui.theme.rememberSharedFitStyle
+import java.text.BreakIterator
 import kotlin.math.roundToInt
 
 // The padding inside every settings segment, list item or custom: the list
@@ -89,6 +96,12 @@ private val SegmentContentSpacing = 8.dp
 // buttons; a longer list opens a radio dialog instead, since more than three
 // buttons no longer fit a phone-width row at the automotive tap-target size.
 private const val MAX_CONNECTED_CHOICES = 3
+
+// Narrower than Material 3's own side padding: three buttons share a phone's width, where that padding leaves too
+// little for one long word.
+private val ChoiceLabelPadding = 8.dp
+
+private const val MAX_CHOICE_LABEL_LINES = 3
 
 // The master-detail layout's right pane (wide) / detail view (narrow list-detail):
 // a header row (an optional back arrow for the narrow flow's return-to-list,
@@ -479,8 +492,10 @@ internal fun <T> ChoiceRow(
  * over a row of connected toggle buttons, one per option, the selected one
  * checked. Each button is a radio option to accessibility services, at least
  * [FemtoDimens.MinTouchTarget] tall; a tap on the selected option changes
- * nothing. A label too long for its button wraps to a second line and shrinks
- * toward the body floor rather than clipping.
+ * nothing. A label too long for its button wraps between words, onto up to
+ * [MAX_CHOICE_LABEL_LINES] lines; where one word alone is too wide, the row's
+ * labels shrink together toward the body floor until it fits. At the floor, a
+ * word still too wide is hyphenated where Android has the language's patterns.
  */
 @Composable
 internal fun <T> ConnectedChoiceRow(
@@ -493,36 +508,72 @@ internal fun <T> ConnectedChoiceRow(
     summary: String? = null,
 ) = SettingsSegment(shapes = shapes, modifier = modifier) {
     SegmentTitle(title = title, summary = summary)
-    Row(
-        // Equal heights, so a label that wraps grows every button in the row.
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        options.forEachIndexed { index, (value, label) ->
-            val checked = value == selected
-            ToggleButton(
-                checked = checked,
-                onCheckedChange = { nowChecked -> if (nowChecked) onSelect(value) },
-                shapes = connectedButtonShapes(index = index, count = options.size),
-                // The outer semantics replace the toggle button's checkbox role:
-                // the buttons are one exclusive choice, not independent toggles.
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = FemtoDimens.MinTouchTarget)
-                        .fillMaxHeight()
-                        .semantics {
-                            role = Role.RadioButton
-                            this.selected = checked
-                        },
-            ) {
-                FitText(
-                    text = label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 2,
-                    textAlign = TextAlign.Center,
-                )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // Whole pixels, as the row and the padding are laid out; a button's share rounds down to the narrowest one.
+        val labelWidthPx =
+            with(LocalDensity.current) {
+                val gaps = ButtonGroupDefaults.ConnectedSpaceBetween.roundToPx() * (options.size - 1)
+                (constraints.maxWidth - gaps) / options.size - ChoiceLabelPadding.roundToPx() * 2
             }
+        // FitText shrinks only once the lines run out, so it breaks a word in two sooner than it shrinks. Settle the
+        // size at which the widest word fits first.
+        val labelStyle =
+            rememberSharedFitStyle(
+                texts = unbreakableParts(options.map { it.second }),
+                // Lines of even length, so no last word wraps alone.
+                style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading),
+                maxWidthPx = labelWidthPx,
+            ).let { fitted ->
+                // At the floor the widest word may still be too wide, so it breaks at a syllable, with a hyphen. Only
+                // there: automatic hyphens also split words that would fit on the next line.
+                if (fitted.fontSize <= FemtoDimens.MinBodyTextSize) fitted.copy(hyphens = Hyphens.Auto) else fitted
+            }
+        Row(
+            // Equal heights, so a label that wraps grows every button in the row.
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            options.forEachIndexed { index, (value, label) ->
+                val checked = value == selected
+                ToggleButton(
+                    checked = checked,
+                    onCheckedChange = { nowChecked -> if (nowChecked) onSelect(value) },
+                    shapes = connectedButtonShapes(index = index, count = options.size),
+                    // The outer semantics replace the toggle button's checkbox role:
+                    // the buttons are one exclusive choice, not independent toggles.
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = FemtoDimens.MinTouchTarget)
+                            .fillMaxHeight()
+                            .semantics {
+                                role = Role.RadioButton
+                                this.selected = checked
+                            },
+                    contentPadding = PaddingValues(ChoiceLabelPadding),
+                ) {
+                    FitText(
+                        text = label,
+                        style = labelStyle,
+                        maxLines = MAX_CHOICE_LABEL_LINES,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// The pieces of [labels] a line cannot break inside, by the rules of the user's language.
+@Composable
+private fun unbreakableParts(labels: List<String>): List<String> {
+    val locale = LocalLocale.current.platformLocale
+    return remember(labels, locale) {
+        labels.flatMap { label ->
+            val breaks = BreakIterator.getLineInstance(locale).apply { setText(label) }
+            generateSequence(breaks.first()) { breaks.next().takeIf { it != BreakIterator.DONE } }
+                .zipWithNext { start, end -> label.substring(start, end).trim() }
+                .toList()
         }
     }
 }

@@ -519,7 +519,7 @@
     <string name="settings_group_location_quality">Genauigkeit</string>
     <string name="settings_location_quality_high">Hohe Genauigkeit</string>
     <string name="settings_location_quality_balanced">Ausgewogen</string>
-    <string name="settings_location_quality_low">Stromsparend</string>
+    <string name="settings_location_quality_low">Sparsam</string>
     <string name="settings_group_location_interval">Aktualisierungsintervall</string>
     <string name="settings_location_interval_desc">Wie oft Positionsupdates angefordert werden. Kürzer ist flüssiger; länger entlastet langsame Head-Units. Viele GNSS-Chips liefern ohnehin höchstens ein Update pro Sekunde.</string>
     <string name="settings_group_location_min_distance">Mindestabstand</string>
