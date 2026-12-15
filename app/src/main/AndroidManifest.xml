@@ -119,9 +119,16 @@
         </intent>
     </queries>
 
+    <!--
+      enableOnBackInvokedCallback: Android 16 turns the back preview on by itself
+      for this targetSdk; the attribute extends it to Android 14 and 15, where a
+      sheet or a search view then follows the gesture before it closes. Set here
+      and not per activity, because Android 13 reads it on the application only.
+    -->
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

@@ -25,5 +25,5 @@ internal fun OfflineRegionsSheet(
     heightFraction = FemtoDimens.SettingsSheetHeightFraction,
     modifier = modifier,
 ) {
-    OfflineRegionsRoute(onBack = onDismiss)
+    OfflineRegionsRoute()
 }

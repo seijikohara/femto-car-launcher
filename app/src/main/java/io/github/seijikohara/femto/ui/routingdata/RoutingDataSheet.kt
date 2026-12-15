@@ -24,5 +24,5 @@ internal fun RoutingDataSheet(
     heightFraction = FemtoDimens.SettingsSheetHeightFraction,
     modifier = modifier,
 ) {
-    RoutingDataRoute(onBack = onDismiss)
+    RoutingDataRoute()
 }

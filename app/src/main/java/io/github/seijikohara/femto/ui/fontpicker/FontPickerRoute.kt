@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.fontpicker
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,7 +28,6 @@ internal fun FontPickerRoute(
     // composed with and writes its text back, so a reset sent on open would be
     // overwritten by the old query. A rotation keeps the query.
     OnDismissal { viewModel.onAction(FontPickerAction.Search("")) }
-    BackHandler(onBack = onBack)
     FontPickerScreen(
         uiState = uiState,
         onAction = viewModel::onAction,
