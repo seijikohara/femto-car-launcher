@@ -17,6 +17,7 @@ import io.github.seijikohara.femto.data.fonts.FontSlot
 import io.github.seijikohara.femto.testfixtures.FakeDisplaySettingsStore
 import io.github.seijikohara.femto.testfixtures.FakeOfflineRegionsPort
 import io.github.seijikohara.femto.testfixtures.FakeRoutingDataPort
+import io.github.seijikohara.femto.testfixtures.MainLooperDrainRule
 import io.github.seijikohara.femto.testfixtures.RequestedWindowSizeRule
 import io.github.seijikohara.femto.testfixtures.fakeSettingsViewModel
 import io.github.seijikohara.femto.testfixtures.fontRepository
@@ -47,14 +48,18 @@ import kotlin.test.assertTrue
  */
 @RunWith(RobolectricTestRunner::class)
 class SheetBackGestureTest {
-    // The sheet opens its own window.
+    // The font picker's loading indicator still turns when its test ends.
     @get:Rule(order = 0)
+    val mainLooperDrain = MainLooperDrainRule()
+
+    // The sheet opens its own window.
+    @get:Rule(order = 1)
     val requestedWindowSizeRule = RequestedWindowSizeRule()
 
-    @get:Rule(order = 1)
+    @get:Rule(order = 2)
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @get:Rule(order = 2)
+    @get:Rule(order = 3)
     val tempFolder = TemporaryFolder()
 
     private var dismissals = 0
