@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -519,7 +520,8 @@ internal fun <T> ConnectedChoiceRow(
         val labelStyle =
             rememberSharedFitStyle(
                 texts = unbreakableParts(options.map { it.second }),
-                style = MaterialTheme.typography.bodyLarge,
+                // Lines of even length, so no last word wraps alone.
+                style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading),
                 maxWidthPx = labelWidthPx,
             ).let { fitted ->
                 // At the floor the widest word may still be too wide, so it breaks at a syllable, with a hyphen. Only
