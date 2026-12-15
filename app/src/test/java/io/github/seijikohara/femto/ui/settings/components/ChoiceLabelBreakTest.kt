@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import io.github.seijikohara.femto.data.display.MapBackend
+import io.github.seijikohara.femto.data.display.MapStyleSetting
 import io.github.seijikohara.femto.testfixtures.SettingsForCapture
 import io.github.seijikohara.femto.testfixtures.ShippedLanguage
 import io.github.seijikohara.femto.testfixtures.routingOfferedSettingsState
@@ -36,12 +38,12 @@ import kotlin.test.assertTrue
 internal class ChoiceLabelBreakTest(
     private val language: ShippedLanguage,
 ) {
-    // Outside the Compose rule: the qualifiers must be in place before it starts the host activity. Tall enough for a
-    // category to show all of its rows without a scroll.
+    // Outside the Compose rule: the qualifiers must be in place before it starts the host activity. A common phone's
+    // density, where the widths are no whole pixels, and tall enough for a category to show all of its rows.
     @get:Rule(order = 0)
     val qualifiers =
         object : ExternalResource() {
-            override fun before() = RuntimeEnvironment.setQualifiers("${language.qualifier}-w412dp-h4000dp-mdpi")
+            override fun before() = RuntimeEnvironment.setQualifiers("${language.qualifier}-w411dp-h3000dp-420dpi")
         }
 
     @get:Rule(order = 1)
@@ -49,10 +51,18 @@ internal class ChoiceLabelBreakTest(
 
     private var category by mutableStateOf(SettingsCategoryId.entries.first())
 
+    // Every choice a setting reveals is on screen: Google Maps' rendering, and the map's own light or dark.
+    private val uiState =
+        routingOfferedSettingsState().let { state ->
+            state.copy(
+                display = state.display.copy(mapBackend = MapBackend.GOOGLEMAPS, mapStyle = MapStyleSetting.LIGHT),
+            )
+        }
+
     @Test
     fun every_choice_label_breaks_between_words_only() {
         rule.setContent {
-            key(category) { SettingsForCapture(initialCategory = category, uiState = routingOfferedSettingsState()) }
+            key(category) { SettingsForCapture(initialCategory = category, uiState = uiState) }
         }
         val labels =
             SettingsCategoryId.entries.flatMap { shown ->

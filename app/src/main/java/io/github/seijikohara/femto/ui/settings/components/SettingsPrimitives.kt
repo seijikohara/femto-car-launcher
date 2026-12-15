@@ -493,8 +493,8 @@ internal fun <T> ChoiceRow(
  * [FemtoDimens.MinTouchTarget] tall; a tap on the selected option changes
  * nothing. A label too long for its button wraps between words, onto up to
  * [MAX_CHOICE_LABEL_LINES] lines; where one word alone is too wide, the row's
- * labels shrink together toward the body floor until it fits, and at the floor
- * a word still too wide is hyphenated.
+ * labels shrink together toward the body floor until it fits. At the floor, a
+ * word still too wide is hyphenated where Android has the language's patterns.
  */
 @Composable
 internal fun <T> ConnectedChoiceRow(
@@ -508,15 +508,19 @@ internal fun <T> ConnectedChoiceRow(
 ) = SettingsSegment(shapes = shapes, modifier = modifier) {
     SegmentTitle(title = title, summary = summary)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val gaps = ButtonGroupDefaults.ConnectedSpaceBetween * (options.size - 1)
-        val labelWidth = (maxWidth - gaps) / options.size - ChoiceLabelPadding * 2
+        // Whole pixels, as the row and the padding are laid out; a button's share rounds down to the narrowest one.
+        val labelWidthPx =
+            with(LocalDensity.current) {
+                val gaps = ButtonGroupDefaults.ConnectedSpaceBetween.roundToPx() * (options.size - 1)
+                (constraints.maxWidth - gaps) / options.size - ChoiceLabelPadding.roundToPx() * 2
+            }
         // FitText shrinks only once the lines run out, so it breaks a word in two sooner than it shrinks. Settle the
         // size at which the widest word fits first.
         val labelStyle =
             rememberSharedFitStyle(
                 texts = unbreakableParts(options.map { it.second }),
                 style = MaterialTheme.typography.bodyLarge,
-                maxWidthPx = with(LocalDensity.current) { labelWidth.toPx().toInt() },
+                maxWidthPx = labelWidthPx,
             ).let { fitted ->
                 // At the floor the widest word may still be too wide, so it breaks at a syllable, with a hyphen. Only
                 // there: automatic hyphens also split words that would fit on the next line.

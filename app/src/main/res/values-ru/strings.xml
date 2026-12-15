@@ -525,7 +525,7 @@
     <string name="settings_google_maps_terms">Условия Google Maps Platform</string>
     <string name="settings_google_maps_terms_summary">Прочитайте условия, на которых используется ваш ключ, включая ограничения на использование в автомобиле</string>
     <string name="settings_google_maps_rendering">Отрисовка</string>
-    <string name="settings_google_maps_rendering_auto">Автоматически</string>
+    <string name="settings_google_maps_rendering_auto">Авто</string>
     <string name="settings_google_maps_rendering_raster">Растр</string>
     <string name="settings_google_maps_rendering_vector">Вектор</string>
     <string name="settings_google_maps_rendering_note">«Вектор» добавляет поворот по курсу и наклон; «Растр» — плоская карта с севером вверху. «Автоматически» следует облачной конфигурации Map ID, а без Map ID отрисовывает растр. Для вектора Map ID не нужен, но на устройстве без WebGL вместо карты появится уведомление; в этом случае выберите «Растр» или «Автоматически».</string>
