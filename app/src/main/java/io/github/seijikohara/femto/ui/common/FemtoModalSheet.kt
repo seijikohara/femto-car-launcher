@@ -22,7 +22,9 @@ import androidx.compose.ui.unit.Dp
  *
  * [skipPartiallyExpanded] picks the rests of the sheet state (see
  * [rememberModalSheetState]); [sheetMaxWidth] keeps Material 3's width cap
- * unless a sheet needs the window's full width. The frame takes no sheet
+ * unless a sheet needs the window's full width. The sheet takes the system back
+ * itself, previewing the gesture before it closes, so content adds a
+ * `BackHandler` only for a step of its own. The frame takes no sheet
  * state of its own: [SheetState] is experimental, and a parameter of that
  * type would carry the opt-in to every sheet that calls the frame.
  */

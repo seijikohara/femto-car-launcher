@@ -1,6 +1,5 @@
 package io.github.seijikohara.femto.ui.routingdata
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -10,13 +9,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 /** Routing data entry point: binds [RoutingDataViewModel], whose factory is what first creates the tile store here. */
 @Composable
-internal fun RoutingDataRoute(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun RoutingDataRoute(modifier: Modifier = Modifier) {
     val viewModel: RoutingDataViewModel = viewModel(factory = RoutingDataViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    BackHandler(onBack = onBack)
     // The ViewModel belongs to the activity and outlives the sheet; an open confirmation ends with the sheet.
     DisposableEffect(viewModel) {
         onDispose { viewModel.onAction(RoutingDataAction.Closed) }

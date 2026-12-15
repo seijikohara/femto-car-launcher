@@ -13,14 +13,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
  * repository, and routes system back up the picker before it closes the sheet.
  */
 @Composable
-internal fun OfflineRegionsRoute(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun OfflineRegionsRoute(modifier: Modifier = Modifier) {
     val viewModel: OfflineRegionsViewModel = viewModel(factory = OfflineRegionsViewModelFactory)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    BackHandler(onBack = onBack)
-    // Registered after the handler above, so it takes back first while the picker shows: up a level, then the list.
+    // While the picker shows, back goes up a level, then to the list; the sheet takes it from there.
     BackHandler(enabled = uiState.picker != null) { viewModel.onAction(OfflineRegionsAction.Back) }
     // The ViewModel belongs to the activity and outlives the sheet; only the repository's state should, so the
     // picker, a pending offer and an open dialog end with the sheet.
