@@ -13,8 +13,8 @@ import io.github.seijikohara.femto.data.common.holdsHomeRole
 /**
  * Take the system back that nothing on the dashboard takes, while this app is
  * the default home app. Left to the platform, that back leaves the home screen:
- * Android 13 moves the launcher behind the app used before it, and Android 14
- * and later finish the activity and start it again, which rebuilds the map.
+ * Android 13 moves the launcher behind the app used before it, and Android 15
+ * finishes the activity and starts it again, which rebuilds the map.
  *
  * As a regular app the launcher leaves back to the platform, so the user can
  * return to their own home app.

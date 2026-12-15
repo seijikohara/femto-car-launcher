@@ -1,18 +1,15 @@
 package io.github.seijikohara.femto.ui.host
 
-import android.app.Application
-import android.app.role.RoleManager
-import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
-import androidx.test.core.app.ApplicationProvider
+import io.github.seijikohara.femto.testfixtures.dropHomeRole
+import io.github.seijikohara.femto.testfixtures.holdHomeRole
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowRoleManager
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -25,8 +22,6 @@ import kotlin.test.assertTrue
 class StayHomeOnBackTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
-
-    private val app: Application = ApplicationProvider.getApplicationContext()
 
     private val backIsTaken: Boolean
         get() = rule.runOnIdle { rule.activity.onBackPressedDispatcher.hasEnabledCallbacks() }
@@ -84,10 +79,4 @@ class StayHomeOnBackTest {
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         rule.waitForIdle()
     }
-
-    private fun holdHomeRole() =
-        ShadowRoleManager.addRoleHolder(RoleManager.ROLE_HOME, app.packageName, Process.myUserHandle())
-
-    private fun dropHomeRole() =
-        ShadowRoleManager.removeRoleHolder(RoleManager.ROLE_HOME, app.packageName, Process.myUserHandle())
 }
