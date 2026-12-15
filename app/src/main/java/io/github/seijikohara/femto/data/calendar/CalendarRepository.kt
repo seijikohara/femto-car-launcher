@@ -7,6 +7,7 @@ import android.provider.CalendarContract
 import android.util.Log
 import io.github.seijikohara.femto.data.clock.ClockTick
 import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
+import io.github.seijikohara.femto.data.common.localeFlow
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -60,33 +61,42 @@ internal class CalendarRepository(
     fun snapshotFlow(): Flow<CalendarSnapshot?> =
         combine(
             // The snapshot depends on the calendar date, the permission state,
-            // and the zone — not on the tick's minute. Keying the clock side on
-            // that triple drops the old once-a-minute full 30-day Instances
-            // scan (recurrence expansion included) while keeping the ≤1-minute
-            // pickup of a timezone change that the per-tick rebuild provided.
-            // [SystemPermissionSignals.refreshes] re-reads the key as well, so
-            // a runtime grant shows the events at once instead of at the next
-            // minute tick; onStart(Unit) lets the first tick through alone.
+            // the zone, and the locale — not on the tick's minute. Keying the
+            // clock side on those drops the old once-a-minute full 30-day
+            // Instances scan (recurrence expansion included) while keeping the
+            // ≤1-minute pickup of a timezone change that the per-tick rebuild
+            // provided. [SystemPermissionSignals.refreshes] re-reads the key as
+            // well, so a runtime grant shows the events at once instead of at
+            // the next minute tick; onStart(Unit) lets the first tick through
+            // alone.
             combine(
                 clockFlow,
+                context.localeFlow(localeProvider),
                 SystemPermissionSignals.refreshes.onStart { emit(Unit) },
-            ) { tick, _ -> Triple(tick.date, context.hasReadCalendarPermission(), zoneProvider()) }
+            ) { tick, locale, _ -> SnapshotKey(tick.date, context.hasReadCalendarPermission(), zoneProvider(), locale) }
                 .distinctUntilChanged(),
             calendarChangeFlow(context).onStart { emit(Unit) },
             hiddenCalendarIds,
-        ) { (date, granted, zone), _, hidden ->
+        ) { key, _, hidden ->
             // The build consumes the key's own values (not fresh provider
             // reads) so the snapshot always matches the key that produced it.
-            buildSnapshot(date, granted, zone, hidden)
+            buildSnapshot(key.date, key.granted, key.zone, key.locale, hidden)
         }.distinctUntilChanged().flowOn(ioDispatcher)
+
+    private data class SnapshotKey(
+        val date: LocalDate,
+        val granted: Boolean,
+        val zone: ZoneId,
+        val locale: Locale,
+    )
 
     private fun buildSnapshot(
         today: LocalDate,
         granted: Boolean,
         zone: ZoneId,
+        locale: Locale,
         hidden: Set<Long>,
     ): CalendarSnapshot {
-        val locale = localeProvider()
         // null marks a provider fault (see readWindow); the days still build
         // from the clock alone so the strip never disappears.
         val scan = if (granted) readWindow(today, zone, hidden) else WindowScan.Empty

@@ -101,6 +101,38 @@ class CalendarRepositoryTest {
             collectJob.cancel()
         }
 
+    // The repository outlives the activity that a language change recreates, so nothing else rebuilds the labels: they
+    // would keep the old language until the next day.
+    @Test
+    fun `a language change rebuilds the labels without waiting for the clock`() =
+        runTest {
+            var locale = Locale.ENGLISH
+            val snapshots = mutableListOf<CalendarSnapshot?>()
+            val collectJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    CalendarRepository(
+                        application,
+                        // One tick that never advances.
+                        clockFlow = flowOf(ClockTick(LocalTime.NOON, LocalDate.of(2026, 6, 3))),
+                        hiddenCalendarIds = flowOf(emptySet()),
+                        localeProvider = { locale },
+                        ioDispatcher = StandardTestDispatcher(testScheduler),
+                    ).snapshotFlow().collect { snapshots += it }
+                }
+            advanceUntilIdle()
+            assertEquals("Wednesday", assertNotNull(snapshots.last()).weekday)
+
+            locale = Locale.JAPANESE
+            application.onConfigurationChanged(application.resources.configuration)
+            advanceUntilIdle()
+
+            val changed = assertNotNull(snapshots.last())
+            assertEquals(Locale.JAPANESE, changed.locale)
+            assertEquals("水曜日", changed.weekday)
+            assertEquals("水", changed.days.first().weekdayLetter)
+            collectJob.cancel()
+        }
+
     @Test
     fun `keeps emitting when the calendar provider throws`() =
         runTest {
