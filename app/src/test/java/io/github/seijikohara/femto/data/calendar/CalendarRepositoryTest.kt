@@ -5,9 +5,11 @@ package io.github.seijikohara.femto.data.calendar
 import android.Manifest
 import android.app.Application
 import android.content.ContentProvider
+import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.os.Looper
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.test.core.app.ApplicationProvider
@@ -98,6 +100,39 @@ class CalendarRepositoryTest {
             val granted = assertNotNull(snapshots.last())
             assertTrue(granted.hasCalendarAccess)
             assertTrue(granted.days.any { it.events.isNotEmpty() })
+            collectJob.cancel()
+        }
+
+    // The repository outlives the activity that a language change recreates, so without the broadcast the labels would
+    // wait for the next minute tick.
+    @Test
+    fun `a language change rebuilds the labels without waiting for the clock`() =
+        runTest {
+            var locale = Locale.ENGLISH
+            val snapshots = mutableListOf<CalendarSnapshot?>()
+            val collectJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    CalendarRepository(
+                        application,
+                        // One tick that never advances.
+                        clockFlow = flowOf(ClockTick(LocalTime.NOON, LocalDate.of(2026, 6, 3))),
+                        hiddenCalendarIds = flowOf(emptySet()),
+                        localeProvider = { locale },
+                        ioDispatcher = StandardTestDispatcher(testScheduler),
+                    ).snapshotFlow().collect { snapshots += it }
+                }
+            advanceUntilIdle()
+            assertEquals("Wednesday", assertNotNull(snapshots.last()).weekday)
+
+            locale = Locale.JAPANESE
+            application.sendBroadcast(Intent(Intent.ACTION_LOCALE_CHANGED))
+            shadowOf(Looper.getMainLooper()).idle()
+            advanceUntilIdle()
+
+            val changed = assertNotNull(snapshots.last())
+            assertEquals(Locale.JAPANESE, changed.locale)
+            assertEquals("水曜日", changed.weekday)
+            assertEquals("水", changed.days.first().weekdayLetter)
             collectJob.cancel()
         }
 
