@@ -284,39 +284,44 @@ private fun MetricRow(
     avgSpeed: Int,
     sinceTimestamp: String?,
     onReset: () -> Unit,
-) = Row(
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    NowMetric(value = currentSpeed, unit = speedUnitLabel)
-    Separator()
-    SecondaryMetric(
-        key = stringResource(R.string.speed_metric_distance),
-        value = formatTripDistance(distance),
-        unit = distanceUnitLabel,
-        // Formatted through the same formatter as the live value so the locale's
-        // decimal separator is measured, not assumed.
-        widthSample = formatTripDistance(DISTANCE_WIDTH_SAMPLE),
-    )
-    Separator()
-    SecondaryMetric(
-        key = stringResource(R.string.speed_metric_avg),
-        value = "$avgSpeed",
-        unit = speedUnitLabel,
-        widthSample = THREE_DIGIT_WIDTH_SAMPLE,
-    )
-    Separator()
-    // The cell takes part in the readout's width vote, so it comes and goes by
-    // fading only: its room comes at once and goes only once it has faded, and
-    // the readout's width never moves during the fade.
-    Motion.PresenceOf(sinceTimestamp, fadeOnly = true) { SinceCell(timestamp = it) }
-    RowEndButton(
-        icon = Lucide.RotateCcw,
-        description = stringResource(R.string.speed_reset_trip),
-        reportedHeight = SeparatorHeight,
-        onClick = onReset,
-    )
-}
+) = MetricRowLayout(
+    speed = { NowMetric(value = currentSpeed, unit = speedUnitLabel) },
+    distance = {
+        Separator()
+        SecondaryMetric(
+            key = stringResource(R.string.speed_metric_distance),
+            value = formatTripDistance(distance),
+            unit = distanceUnitLabel,
+            // Formatted through the same formatter as the live value so the locale's
+            // decimal separator is measured, not assumed.
+            widthSample = formatTripDistance(DISTANCE_WIDTH_SAMPLE),
+        )
+    },
+    average = {
+        Separator()
+        SecondaryMetric(
+            key = stringResource(R.string.speed_metric_avg),
+            value = "$avgSpeed",
+            unit = speedUnitLabel,
+            widthSample = THREE_DIGIT_WIDTH_SAMPLE,
+        )
+    },
+    separator = { Separator() },
+    since = {
+        // The cell takes part in the readout's width vote, so it comes and goes by
+        // fading only: its room comes at once and goes only once it has faded, and
+        // the readout's width never moves during the fade.
+        Motion.PresenceOf(sinceTimestamp, fadeOnly = true) { SinceCell(timestamp = it) }
+    },
+    reset = {
+        RowEndButton(
+            icon = Lucide.RotateCcw,
+            description = stringResource(R.string.speed_reset_trip),
+            reportedHeight = SeparatorHeight,
+            onClick = onReset,
+        )
+    },
+)
 
 @Composable
 private fun NowMetric(
