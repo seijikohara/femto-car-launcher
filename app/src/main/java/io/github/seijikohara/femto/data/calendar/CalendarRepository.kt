@@ -2,12 +2,14 @@ package io.github.seijikohara.femto.data.calendar
 
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.Cursor
 import android.provider.CalendarContract
 import android.util.Log
 import io.github.seijikohara.femto.data.clock.ClockTick
+import io.github.seijikohara.femto.data.common.broadcastFlow
 import io.github.seijikohara.femto.data.common.hasReadCalendarPermission
-import io.github.seijikohara.femto.data.common.localeFlow
 import io.github.seijikohara.femto.data.system.SystemPermissionSignals
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -68,13 +70,16 @@ internal class CalendarRepository(
             // provided. [SystemPermissionSignals.refreshes] re-reads the key as
             // well, so a runtime grant shows the events at once instead of at
             // the next minute tick; onStart(Unit) lets the first tick through
-            // alone.
+            // alone. The locale broadcast, which the system sends for the
+            // device's language and for one picked for this app alone, does the
+            // same for the labels; it reports once when it registers.
             combine(
                 clockFlow,
-                context.localeFlow(localeProvider),
                 SystemPermissionSignals.refreshes.onStart { emit(Unit) },
-            ) { tick, locale, _ -> SnapshotKey(tick.date, context.hasReadCalendarPermission(), zoneProvider(), locale) }
-                .distinctUntilChanged(),
+                context.broadcastFlow(IntentFilter(Intent.ACTION_LOCALE_CHANGED)) { },
+            ) { tick, _, _ ->
+                SnapshotKey(tick.date, context.hasReadCalendarPermission(), zoneProvider(), localeProvider())
+            }.distinctUntilChanged(),
             calendarChangeFlow(context).onStart { emit(Unit) },
             hiddenCalendarIds,
         ) { key, _, hidden ->

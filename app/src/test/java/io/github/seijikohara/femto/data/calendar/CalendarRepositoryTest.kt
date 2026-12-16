@@ -5,9 +5,11 @@ package io.github.seijikohara.femto.data.calendar
 import android.Manifest
 import android.app.Application
 import android.content.ContentProvider
+import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.os.Looper
 import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.test.core.app.ApplicationProvider
@@ -101,8 +103,8 @@ class CalendarRepositoryTest {
             collectJob.cancel()
         }
 
-    // The repository outlives the activity that a language change recreates, so nothing else rebuilds the labels: they
-    // would keep the old language until the next day.
+    // The repository outlives the activity that a language change recreates, so without the broadcast the labels would
+    // wait for the next minute tick.
     @Test
     fun `a language change rebuilds the labels without waiting for the clock`() =
         runTest {
@@ -123,7 +125,8 @@ class CalendarRepositoryTest {
             assertEquals("Wednesday", assertNotNull(snapshots.last()).weekday)
 
             locale = Locale.JAPANESE
-            application.onConfigurationChanged(application.resources.configuration)
+            application.sendBroadcast(Intent(Intent.ACTION_LOCALE_CHANGED))
+            shadowOf(Looper.getMainLooper()).idle()
             advanceUntilIdle()
 
             val changed = assertNotNull(snapshots.last())
