@@ -1,6 +1,7 @@
 package io.github.seijikohara.femto.ui.home.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -73,7 +74,7 @@ private val MetricRowMeasurePolicy =
             shown.forEachIndexed { index, cell ->
                 cell.placeRelative(
                     x = startsWithoutGaps[index] + gaps * index / (shown.size - 1),
-                    y = (height - cell.height) / 2,
+                    y = Alignment.CenterVertically.align(cell.height, height),
                 )
             }
         }
