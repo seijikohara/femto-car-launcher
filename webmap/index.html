@@ -7,11 +7,16 @@
             content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
         />
         <style>
+            /* Transparent, not a fixed colour: until the map paints its first
+         frame, the page is all the WebView shows, and the host's themed
+         backdrop behind the transparent WebView must show through (see
+         createLiveMapWebView in LiveMapWebView.kt). Once drawn, the map
+         covers the page with its own background. */
             html,
             body {
                 margin: 0;
                 padding: 0;
-                background: #eaeaea;
+                background: transparent;
             }
             /* height:100% resolves to 0 inside an Android WebView (the container
          measures 0 px tall); fixed/inset fills the WebView viewport reliably
