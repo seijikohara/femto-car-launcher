@@ -20,6 +20,7 @@ import {
     followMotion,
     followOrientation,
     followPushMoves,
+    isStillFollowFix,
     LAYOUT_REFLOW_MS,
     markerTransitionStep,
     ORIENTATION_FLIP_MOTION,
@@ -190,8 +191,10 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
         // ends the ease where the user leaves it.
         overviewReturning: null as { camera: CameraView; untilMs: number } | null,
         // The follow ease in flight, and when it lands: a push for the same
-        // camera leaves it running (followPushMoves).
-        followEase: null as { target: CameraView; untilMs: number } | null,
+        // camera leaves it running (followPushMoves). Kept after it lands, with
+        // the fix it aimed at, so a parked vehicle's next fix that would not
+        // visibly move the camera starts no move (isStillFollowFix).
+        followEase: null as { target: CameraView; untilMs: number; fix: FollowFix } | null,
     };
 
     // Grey the chevron (and the detached-mode clone) when fixes stop arriving.
@@ -260,8 +263,8 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
 
     // Ease to the follow camera [target], remembered as the follow ease in
     // flight until it lands.
-    function easeFollow(target: CameraView, motion: CameraMotion): void {
-        state.followEase = { target, untilMs: Date.now() + motion.durationMs };
+    function easeFollow(fix: FollowFix, target: CameraView, motion: CameraMotion): void {
+        state.followEase = { target, untilMs: Date.now() + motion.durationMs, fix };
         map.easeTo({
             ...target,
             duration: motion.durationMs,
@@ -273,7 +276,7 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
     function easeHome(motion: CameraMotion): void {
         const fix = fixIntake.lastFix();
         if (!fix) return;
-        easeFollow(followTarget(fix), motion);
+        easeFollow(fix, followTarget(fix), motion);
     }
 
     // Every phase change goes through here, so the host hears exactly once
@@ -516,17 +519,23 @@ export function createFollowEngine(deps: FollowEngineDeps): FollowEngine {
             setChevronStyle(markerEl, "display", "block");
             const target = followTarget(fix);
             const running = state.followEase;
+            // A parked vehicle's fix that would not visibly move the camera
+            // starts no move, and the aimed fix stays, so slow drift still
+            // adds up to one (FOLLOW_STILL_PX). The chevron above is live all
+            // the same.
+            const still = reflowRemainingMs === 0 && isStillFollowFix(running?.fix ?? null, fix);
             if (motion === null) {
                 state.followEase = null;
                 map.jumpTo(target);
             } else if (
+                !still &&
                 followPushMoves(
                     running?.target ?? null,
                     running !== null && Date.now() < running.untilMs,
                     target,
                 )
             ) {
-                easeFollow(target, motion);
+                easeFollow(fix, target, motion);
             }
         },
         setFollow(follow): void {

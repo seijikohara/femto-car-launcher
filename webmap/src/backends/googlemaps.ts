@@ -68,6 +68,7 @@ import {
     followMotion,
     followOrientation,
     followPushMoves,
+    isStillFollowFix,
     LAYOUT_REFLOW_MS,
     linearEase,
     markerTransitionStep,
@@ -292,6 +293,10 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         // The camera the follow glide in flight aims at, kept while it runs
         // (followPushMoves); null after a detach or a snap.
         followAim: null as CameraPose | null,
+        // The fix the last follow glide aimed at, kept after it lands, so a
+        // parked vehicle's next fix that would not visibly move the camera
+        // starts no glide (isStillFollowFix); null after a detach or a snap.
+        followAimFix: null as FollowFix | null,
         // The generation the map shows (the last applied, see moveCam). The
         // invariant that lets the blend (lens-blend.ts) keep only two
         // endpoints: every glide target that carries a lensGen carries
@@ -881,8 +886,10 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const target = poseAt(spot);
         if (plan.motion === null) {
             state.followAim = null;
+            state.followAimFix = null;
             glide.jump(target);
         } else if (followPushMoves(state.followAim, glide.remainingMs() > 0, target)) {
+            state.followAimFix = fix;
             aimFollow(target, plan.motion);
         }
     }
@@ -956,6 +963,7 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
             state.spotShown = false;
             // The camera is the user's: no follow glide is left to keep.
             state.followAim = null;
+            state.followAimFix = null;
         }
     }
 
@@ -1139,6 +1147,16 @@ export async function init(reporter: PageReporter, pending: PendingBridgeCalls):
         const orientation = orientationFor(fix.heading);
         syncChevron(fix.tilt, orientation.chevronTurn);
         setChevronStyle(markerEl, "display", "block");
+        // A parked vehicle's fix that would not visibly move the camera
+        // starts no glide, and the aimed fix stays, so slow drift still adds
+        // up to one (FOLLOW_STILL_PX in camera.ts, as on the OSM map).
+        if (
+            motion !== null &&
+            reflowRemainingMs === 0 &&
+            isStillFollowFix(state.followAimFix, fix)
+        ) {
+            return;
+        }
         placeFollowCamera(fix, orientation.mapBearing, motion, reflowRemainingMs);
     };
 
