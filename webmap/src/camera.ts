@@ -249,6 +249,57 @@ export function isPaddingOnlyReflow(previous: ReflowFix | null, next: ReflowFix)
     );
 }
 
+// A parked vehicle still gets fixes (one per request interval, more from a
+// fast receiver), with a position that wanders by GNSS noise. Moving the
+// camera to each one keeps the map rendering continuously (every move lasts
+// until the next fix), which on a slow head unit (a pitched 3D map) costs more
+// than a full big core in the launcher plus the WebView GPU thread. A fix whose
+// camera would move by less than this many screen pixels from the camera the
+// follow last aimed at, with the same zoom, tilt, padding and (within
+// FOLLOW_STILL_BEARING_DEG) heading, starts no move (isStillFollowFix). 1.5 px
+// (about 1.2 m at zoom 16 in mid latitudes) sits above a 10 Hz receiver's
+// fix-to-fix jitter; the skipped fix is not aimed at, so slow drift still adds
+// up to a move. This complements followPushMoves, which only keeps a move in
+// flight: once a move has landed, a push of the same camera would start
+// another. The host holds the last moving bearing near standstill
+// (carriedBearing in MapPanel.kt), so a parked car's heading noise does not
+// defeat the gate.
+export const FOLLOW_STILL_PX = 1.5;
+export const FOLLOW_STILL_BEARING_DEG = 0.5;
+
+// Web Mercator ground resolution of 512-px tiles at zoom 0, metres per pixel
+// at the equator (MapLibre's tile size; Google's 256-px world at zoom z equals
+// this at z - 1, so the gate is stricter there, never looser).
+const EARTH_CIRCUMFERENCE_M = 40_075_016.686;
+const TILE_SIZE_PX = 512;
+
+// True when [next] would leave the follow camera visually where [aimed] put
+// it: see FOLLOW_STILL_PX. Any other change (zoom, tilt, padding, a real turn)
+// returns false so the push moves the camera as before; so does a null
+// [aimed] (nothing aimed at yet, or after a snap or a detach).
+export function isStillFollowFix(aimed: FollowFix | null, next: FollowFix): boolean {
+    if (!aimed) return false;
+    if (
+        aimed.zoom !== next.zoom ||
+        aimed.tilt !== next.tilt ||
+        aimed.markerPos !== next.markerPos ||
+        aimed.bottomSafe !== next.bottomSafe ||
+        aimed.rightSafe !== next.rightSafe ||
+        aimed.leftSafe !== next.leftSafe
+    ) {
+        return false;
+    }
+    const turn = Math.abs(((((next.heading - aimed.heading) % 360) + 540) % 360) - 180);
+    if (turn >= FOLLOW_STILL_BEARING_DEG) return false;
+    const latRad = (next.lat * Math.PI) / 180;
+    const metresPerPx =
+        (EARTH_CIRCUMFERENCE_M * Math.cos(latRad)) / (TILE_SIZE_PX * 2 ** next.zoom);
+    const metresPerDeg = EARTH_CIRCUMFERENCE_M / 360;
+    const dx = (next.lon - aimed.lon) * metresPerDeg * Math.cos(latRad);
+    const dy = (next.lat - aimed.lat) * metresPerDeg;
+    return Math.hypot(dx, dy) / metresPerPx < FOLLOW_STILL_PX;
+}
+
 // Fixed lockstep duration for a padding-only reflow, used by both backends'
 // follow machines: the marker's CSS transition and the camera ease both run
 // this long, so they land together. A reflow is driven by a dashboard layout

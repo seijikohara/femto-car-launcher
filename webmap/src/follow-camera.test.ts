@@ -265,6 +265,24 @@ describe("the OSM follow engine", () => {
         expect(page.map.eases.at(-1)?.center).toEqual([FIX.lon, FIX.lat + 1e-4]);
     });
 
+    it("keeps the camera still for a parked vehicle's unchanged fixes", () => {
+        const page = setup();
+        page.push(FIX);
+        vi.advanceTimersByTime(1_000);
+        page.push(FIX);
+        const moves = page.map.eases.length + page.map.jumps.length;
+        // Past the ease, with the same camera and with GPS noise under a pixel.
+        vi.advanceTimersByTime(1_000);
+        page.push(FIX);
+        vi.advanceTimersByTime(1_000);
+        page.push({ lat: FIX.lat + 1e-8, lon: FIX.lon });
+        expect(page.map.eases.length + page.map.jumps.length).toBe(moves);
+        // A real move still eases the camera.
+        vi.advanceTimersByTime(1_000);
+        page.push({ lat: FIX.lat + 1e-4, lon: FIX.lon });
+        expect(page.map.eases.length + page.map.jumps.length).toBe(moves + 1);
+    });
+
     it("zooms a detached map about the padded centre, where the chevron was", () => {
         // MapLibre keeps the camera padding the follow eases set, and a zoom
         // with no centre zooms about the padded centre: the Google page's

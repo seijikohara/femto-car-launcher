@@ -7,11 +7,14 @@ import {
     defaultEase,
     easeDurationMs,
     FOLLOW_MAX_ZOOM,
+    FOLLOW_STILL_PX,
+    type FollowFix,
     followMotion,
     followOrientation,
     followPushMoves,
     isPaddingOnlyReflow,
     isRealPosition,
+    isStillFollowFix,
     linearEase,
     markerTransitionStep,
     MAX_EASE_MS,
@@ -530,5 +533,53 @@ describe("overviewFit", () => {
 
     it("has nothing to fit without a point", () => {
         expect(fit(1024, 600, [])).toBeNull();
+    });
+});
+
+describe("isStillFollowFix", () => {
+    const base: FollowFix = {
+        lon: 139.767,
+        lat: 35.681,
+        heading: 0,
+        zoom: 16,
+        tilt: 55,
+        markerPos: 70,
+        bottomSafe: 0.1,
+        rightSafe: 0.428,
+        leftSafe: 0,
+    };
+    // Metres per screen pixel at the base fix (512-px tiles), and the latitude
+    // shift for a distance in metres.
+    const metresPerPx =
+        (40_075_016.686 * Math.cos((base.lat * Math.PI) / 180)) / (512 * 2 ** base.zoom);
+    const degLatPerMetre = 360 / 40_075_016.686;
+
+    it("is false without an aimed fix", () => {
+        expect(isStillFollowFix(null, base)).toBe(false);
+    });
+
+    it("treats the same fix as still", () => {
+        expect(isStillFollowFix(base, { ...base })).toBe(true);
+    });
+
+    it("treats GPS noise under the pixel threshold as still", () => {
+        const shift = metresPerPx * FOLLOW_STILL_PX * 0.5 * degLatPerMetre;
+        expect(isStillFollowFix(base, { ...base, lat: base.lat + shift })).toBe(true);
+    });
+
+    it("applies a move past the pixel threshold", () => {
+        const shift = metresPerPx * FOLLOW_STILL_PX * 2 * degLatPerMetre;
+        expect(isStillFollowFix(base, { ...base, lat: base.lat + shift })).toBe(false);
+    });
+
+    it("applies a turn, and measures it across north", () => {
+        expect(isStillFollowFix(base, { ...base, heading: 2 })).toBe(false);
+        expect(isStillFollowFix({ ...base, heading: 359.9 }, { ...base, heading: 0.1 })).toBe(true);
+    });
+
+    it("applies zoom, tilt and padding changes", () => {
+        expect(isStillFollowFix(base, { ...base, zoom: 17 })).toBe(false);
+        expect(isStillFollowFix(base, { ...base, tilt: 0 })).toBe(false);
+        expect(isStillFollowFix(base, { ...base, rightSafe: 0 })).toBe(false);
     });
 });
