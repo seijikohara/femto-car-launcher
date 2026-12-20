@@ -81,6 +81,7 @@ class CalendarWeatherPairTest {
                         onExpandNowPlaying = {},
                         onExpandCalendar = {},
                         onExpandWeather = {},
+                        onExpandInfo = {},
                         modifier = Modifier.width(ColumnWidth),
                     )
                     Box(Modifier.width(CardWidth).testTag(SAMPLE_TAG)) {

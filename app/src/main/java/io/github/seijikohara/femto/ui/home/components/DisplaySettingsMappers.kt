@@ -32,6 +32,8 @@ internal fun DisplaySettings.toPanelVisibility(): PanelVisibility =
         calendar = showCalendar,
         weather = showWeather,
         music = showMusic,
+        info = showInfo,
+        infoSlot = infoSlot,
     )
 
 /** Return the glass panels' look held in these display settings. */

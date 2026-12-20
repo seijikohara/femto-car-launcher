@@ -92,9 +92,10 @@ internal fun displaySettingsFacts(display: DisplaySettings): List<DiagnosticFact
             "${display.fontBaseSizeSp} sp / ${display.fontWeightStep} / ${display.fontLetterSpacingCentiEm}",
         ),
         entry(
-            "Panels (calendar / weather / music)",
-            "${display.showCalendar} / ${display.showWeather} / ${display.showMusic}",
+            "Panels (calendar / weather / music / info)",
+            "${display.showCalendar} / ${display.showWeather} / ${display.showMusic} / ${display.showInfo}",
         ),
+        entry("Info card slot", display.infoSlot.name),
         entry("Calendar date only", "${display.calendarDateOnly}"),
         entry("Music spectrum", "${display.musicSpectrum}"),
         entry("Music album / art", "${display.musicShowAlbum} / ${display.musicShowArt}"),

@@ -218,6 +218,30 @@
     <string name="panel_collapse">Collapse</string>
     <string name="calendar_expand">Open full-screen calendar</string>
     <string name="weather_expand">Open full-screen weather</string>
+    <string name="info_card_title">Info</string>
+    <string name="info_expand">Open full-screen info</string>
+    <string name="info_openings_status">Doors and lids: %1$s</string>
+    <string name="info_openings_closed">All closed</string>
+    <string name="info_opening_open">%1$s open</string>
+    <string name="info_opening_front_left">Front left door</string>
+    <string name="info_opening_front_right">Front right door</string>
+    <string name="info_opening_rear_left">Rear left door</string>
+    <string name="info_opening_rear_right">Rear right door</string>
+    <string name="info_opening_trunk">Trunk</string>
+    <string name="info_opening_hood">Hood</string>
+    <string name="info_opening_sunroof">Sunroof</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d s ago</string>
+    <string name="info_age_minutes">%1$d min ago</string>
+    <string name="info_age_hours">%1$d h ago</string>
+    <string name="info_empty">No info yet</string>
+    <plurals name="info_pending_count">
+        <item quantity="one">%1$d app waits for approval in Settings</item>
+        <item quantity="other">%1$d apps wait for approval in Settings</item>
+    </plurals>
 
     <!-- Music card -->
     <string name="music_connect_cta">Tap to connect a player</string>
@@ -763,6 +787,17 @@
     <string name="settings_panel_music_album_desc">Show the album name on the music card and the full-screen player.</string>
     <string name="settings_group_panel_music_art">Cover art</string>
     <string name="settings_panel_music_art_desc">Show the album artwork on the music card and the full-screen player.</string>
+    <string name="settings_group_panel_info">Info panel</string>
+    <string name="settings_panel_info_desc">Show values that other apps send, such as readings from a vehicle adapter.</string>
+    <string name="settings_panel_info_replaces_calendar">Shows in the calendar panel\'s place, which steps aside while it is on.</string>
+    <string name="settings_panel_info_replaces_weather">Shows in the weather panel\'s place, which steps aside while it is on.</string>
+    <string name="settings_group_panel_info_slot">Info panel place</string>
+    <string name="settings_info_slot_leading">Calendar\'s place</string>
+    <string name="settings_info_slot_trailing">Weather\'s place</string>
+    <string name="settings_info_sources">Info sources</string>
+    <string name="settings_info_source_pending">Waiting for your approval</string>
+    <string name="settings_info_source_allow">Allow</string>
+    <string name="settings_info_source_block">Block</string>
     <string name="settings_group_panel_video">Video window</string>
     <string name="settings_panel_video_desc">Play a video file from this device in a small window over the map.</string>
     <string name="settings_video_file">Video file</string>

@@ -70,6 +70,14 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!--
+        Guards the info panel provider's table methods (see the provider
+        below); signature level, so no other app can hold it.
+    -->
+    <permission
+        android:name="${applicationId}.permission.INFO_PANEL_TABLES"
+        android:protectionLevel="signature" />
+
+    <!--
         Package visibility: declare interest in every app that registers
         the LAUNCHER intent so LauncherApps.getActivityList() returns the
         full set on Android 11+. This is the privacy-respecting path
@@ -116,6 +124,16 @@
         -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!--
+            Find the apps that fill the info card and want to be asked to send
+            again (InfoPanelGraph), so the launcher can address each one
+            explicitly after it starts. Without this entry their receivers
+            stay invisible on Android 11+, and the card stays empty until each
+            app publishes on its own.
+        -->
+        <intent>
+            <action android:name="io.github.seijikohara.femto.action.INFO_PANEL_REFRESH" />
         </intent>
     </queries>
 
@@ -208,6 +226,25 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!--
+            The info panel API: other apps publish to the info card through its
+            call() methods. Exported without a permission on purpose; the
+            caller's package (which the platform supplies) and the driver's
+            approval in Settings authorize it (InfoPanelProvider). The path
+            permission closes the table methods (query, insert, update,
+            delete), which the provider does not serve, to every app but this
+            one; Android does not check it for call(), nor when an app looks
+            the provider up.
+        -->
+        <provider
+            android:name=".data.infopanel.InfoPanelProvider"
+            android:authorities="${applicationId}.infopanel"
+            android:exported="true">
+            <path-permission
+                android:pathPrefix="/"
+                android:permission="${applicationId}.permission.INFO_PANEL_TABLES" />
+        </provider>
 
         <service
             android:name=".TripTrackingService"

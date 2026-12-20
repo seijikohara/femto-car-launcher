@@ -10,7 +10,9 @@ import io.github.seijikohara.femto.testfixtures.RobolectricHaze
 import io.github.seijikohara.femto.testfixtures.ScreenshotCompareOptions
 import io.github.seijikohara.femto.testfixtures.fakeLastPlayedState
 import io.github.seijikohara.femto.testfixtures.goldenPath
+import io.github.seijikohara.femto.ui.home.components.PanelVisibility
 import io.github.seijikohara.femto.ui.home.components.PreviewDashboardSettings
+import io.github.seijikohara.femto.ui.home.components.sampleInfoSnapshot
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -250,6 +252,38 @@ class DashboardScreenshotTest {
     fun dashboard_phone_landscape_turn_card() =
         capture("phone-landscape-915x412-turn-card", uiState = DashboardFixtures.routeTurnState)
 
+    // The info card in the weather card's place beside the calendar, its default: the pair keeps its height, the info
+    // card's warnings first.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun dashboard_head_unit_info_beside_calendar() =
+        capture(
+            "head-unit-853x512-info",
+            uiState = DashboardFixtures.state.copy(info = sampleInfoSnapshot()),
+            panels = PanelVisibility(info = true),
+        )
+
+    // The same at night, for the dark theme's tones on the card.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun dashboard_head_unit_info_beside_calendar_dark() =
+        capture(
+            "head-unit-853x512-info-dark",
+            darkTheme = true,
+            uiState = DashboardFixtures.state.copy(info = sampleInfoSnapshot()),
+            panels = PanelVisibility(info = true),
+        )
+
+    // The info card alone in the pair (calendar and weather off) across the column's width.
+    @Test
+    @Config(qualifiers = DashboardGeometries.HEAD_UNIT_853X512)
+    fun dashboard_head_unit_info_alone() =
+        capture(
+            "head-unit-853x512-info-alone",
+            uiState = DashboardFixtures.state.copy(info = sampleInfoSnapshot()),
+            panels = PanelVisibility(calendar = false, weather = false, info = true),
+        )
+
     private fun capture(
         name: String,
         uiScale: UiScale = UiScale.MEDIUM,
@@ -257,6 +291,7 @@ class DashboardScreenshotTest {
         darkTheme: Boolean = false,
         uiState: HomeUiState = DashboardFixtures.state,
         is24Hour: Boolean = PreviewDashboardSettings.is24Hour,
+        panels: PanelVisibility = PreviewDashboardSettings.panels,
     ) {
         captureRoboImage(
             filePath = goldenPath("dashboard-$name"),
@@ -268,6 +303,7 @@ class DashboardScreenshotTest {
                 driverSide = driverSide,
                 uiState = uiState,
                 is24Hour = is24Hour,
+                panels = panels,
             )
         }
     }

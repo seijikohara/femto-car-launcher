@@ -1,0 +1,12 @@
+---
+import ArticleLayout from "@/layouts/ArticleLayout.astro";
+import InfoPanelApi, { frontmatter } from "@/content/pages/info-panel-api.mdx";
+---
+
+<ArticleLayout
+    title={frontmatter.title}
+    description={frontmatter.description}
+    eyebrow="For app developers"
+>
+    <InfoPanelApi />
+</ArticleLayout>

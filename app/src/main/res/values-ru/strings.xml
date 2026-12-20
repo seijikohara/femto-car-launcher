@@ -129,6 +129,34 @@
     <string name="panel_collapse">Свернуть</string>
     <string name="calendar_expand">Открыть календарь на весь экран</string>
     <string name="weather_expand">Открыть погоду на весь экран</string>
+    <string name="info_card_title">Инфо</string>
+    <string name="info_expand">Открыть инфо на весь экран</string>
+    <string name="info_openings_status">Двери и крышки: %1$s</string>
+    <string name="info_openings_closed">Всё закрыто</string>
+    <string name="info_opening_open">Открыто: %1$s</string>
+    <string name="info_opening_front_left">Передняя левая дверь</string>
+    <string name="info_opening_front_right">Передняя правая дверь</string>
+    <string name="info_opening_rear_left">Задняя левая дверь</string>
+    <string name="info_opening_rear_right">Задняя правая дверь</string>
+    <string name="info_opening_trunk">Багажник</string>
+    <string name="info_opening_hood">Капот</string>
+    <string name="info_opening_sunroof">Люк</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="one">Открыто: %1$d</item>
+        <item quantity="few">Открыто: %1$d</item>
+        <item quantity="many">Открыто: %1$d</item>
+        <item quantity="other">Открыто: %1$d</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d с назад</string>
+    <string name="info_age_minutes">%1$d мин назад</string>
+    <string name="info_age_hours">%1$d ч назад</string>
+    <string name="info_empty">Пока нет данных</string>
+    <plurals name="info_pending_count">
+        <item quantity="one">%1$d приложение ждёт разрешения в настройках</item>
+        <item quantity="few">%1$d приложения ждут разрешения в настройках</item>
+        <item quantity="many">%1$d приложений ждут разрешения в настройках</item>
+        <item quantity="other">%1$d приложения ждут разрешения в настройках</item>
+    </plurals>
 
     <string name="music_connect_cta">Нажмите, чтобы подключить плеер</string>
     <string name="music_connect_hint">Предоставьте доступ к уведомлениям, и ваша музыка появится здесь с управлением прямо с рабочего экрана.</string>
@@ -583,6 +611,17 @@
     <string name="settings_panel_music_album_desc">Показывать название альбома на карточке музыки и в полноэкранном плеере.</string>
     <string name="settings_group_panel_music_art">Обложка</string>
     <string name="settings_panel_music_art_desc">Показывать обложку альбома на карточке музыки и в полноэкранном плеере.</string>
+    <string name="settings_group_panel_info">Инфопанель</string>
+    <string name="settings_panel_info_desc">Показывать значения, которые присылают другие приложения, например показания адаптера автомобиля.</string>
+    <string name="settings_panel_info_replaces_calendar">Показывается на месте панели календаря, которая на это время скрывается.</string>
+    <string name="settings_panel_info_replaces_weather">Показывается на месте панели погоды, которая на это время скрывается.</string>
+    <string name="settings_group_panel_info_slot">Место инфопанели</string>
+    <string name="settings_info_slot_leading">Место календаря</string>
+    <string name="settings_info_slot_trailing">Место погоды</string>
+    <string name="settings_info_sources">Источники инфо</string>
+    <string name="settings_info_source_pending">Ожидает вашего разрешения</string>
+    <string name="settings_info_source_allow">Разрешить</string>
+    <string name="settings_info_source_block">Блокировать</string>
     <string name="settings_group_panel_video">Окно видео</string>
     <string name="settings_panel_video_desc">Воспроизводить видеофайл с этого устройства в небольшом окне поверх карты.</string>
     <string name="settings_video_file">Видеофайл</string>

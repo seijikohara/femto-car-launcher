@@ -4,6 +4,7 @@ import android.location.Location
 import androidx.compose.runtime.Immutable
 import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.geocoding.ShortAddress
+import io.github.seijikohara.femto.data.infopanel.InfoPanelSnapshot
 import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.routing.OnLinePoint
@@ -39,6 +40,8 @@ internal data class HomeUiState(
     // Whether this build and map backend offer routing (routingAvailableFlow):
     // a long press on the map then picks a destination.
     val routingAvailable: Boolean = false,
+    // What other apps published for the info card (InfoPanelGraph), approved sources only; empty while none has.
+    val info: InfoPanelSnapshot = InfoPanelSnapshot.Empty,
 ) {
     /** The fix, or null while the position is not known yet or there is no fix. */
     val location: Location?

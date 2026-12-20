@@ -1,0 +1,198 @@
+---
+title: Info panel API
+description: How another app on the device fills the dashboard's info card with its own values, text lines and vehicle openings.
+---
+
+The info card shows whatever other apps on the device publish to it: values from an OBD-II or vehicle-bus adapter, a charger's state, a tire-pressure or trailer sensor, a service reminder. The launcher does not interpret the data. An app sends finished text, and the launcher orders it by urgency, ages it and draws it in the dashboard's style. Nothing leaves the device, and nothing is stored: the panel holds the data in memory only.
+
+## Overview
+
+- **Transport**: `ContentResolver.call()` on the launcher's provider. There are no tables, only methods.
+- **Authority**: `io.github.seijikohara.femto.infopanel` for the stable build, `io.github.seijikohara.femto.nightly.infopanel` for the nightly build. Publish to whichever is installed, or to both.
+- **Identity**: the launcher identifies the source by the calling package name, which Android sets on the call and the caller cannot change. One app may send up to 4 independent groups by naming a `channel`.
+- **Approval**: an app's data shows only after the driver approves it under **Settings → Panels → Info sources**. Until then, calls succeed with the status `pending_approval` and the latest data is kept, so it appears as soon as the app is approved. An app that came preinstalled on the device's system image counts as approved, and the driver can still deny it. A denied app's calls return `denied` and nothing is kept.
+- **Refresh**: because nothing is stored, the launcher asks sources to send their state again when it starts and when the driver approves an app. It sends the broadcast `io.github.seijikohara.femto.action.INFO_PANEL_REFRESH` explicitly to each app that declares a receiver for it, with the extra `authority` naming the launcher that asks.
+
+No permission needs to be declared. The provider is open to every app, and the driver's approval is the authorization.
+
+## Methods
+
+Each call returns a `Bundle` with `status` (`ok`, `pending_approval`, `denied`, `rate_limited`, `too_many_sources` or `invalid`), `api_version` (the payload version the launcher reads, `1` today) and `approval` (`approved`, `pending` or `denied`). An `invalid` status carries a message for the developer in `error`, and `rate_limited` carries `retry_after_ms`.
+
+| Method | Extras | Effect |
+| --- | --- | --- |
+| `publish` | `payload`: a JSON string (below) | Sets the state of the source, or of the payload's `channel`. |
+| `remove` | `keys`: string array; `channel` (optional) | Removes the entries and lines with those keys. |
+| `clear` | `channel` (optional) | Removes one channel, or every channel of the app when `channel` is missing. |
+| `info` | none | Returns only `api_version` and `approval`. |
+
+## Payload
+
+```json
+{
+    "v": 1,
+    "channel": "engine",
+    "title": "Engine",
+    "ttl_ms": 10000,
+    "replace": true,
+    "entries": [
+        {
+            "key": "coolant",
+            "label": "Coolant",
+            "value": "88",
+            "unit": "°C",
+            "severity": "ok",
+            "order": 10
+        },
+        {
+            "key": "battery",
+            "label": "Battery",
+            "value": "11.6",
+            "unit": "V",
+            "severity": "warning",
+            "order": 20
+        }
+    ],
+    "lines": [
+        {
+            "key": "service",
+            "text": "Oil service in 900 km",
+            "severity": "info"
+        }
+    ],
+    "openings": {
+        "known": [
+            "front_left",
+            "front_right",
+            "rear_left",
+            "rear_right",
+            "trunk"
+        ],
+        "open": ["trunk"]
+    }
+}
+```
+
+| Field | Meaning | Limit |
+| --- | --- | --- |
+| `v` | Payload version. A newer version than the launcher reads is refused. | `1` |
+| `channel` | Optional group within the app; each channel is a separate section on the panel. | 32 characters, 4 per app |
+| `title` | Section title. Without it, the panel shows the app's name. | 32 characters |
+| `ttl_ms` | Default time to live of every item in the payload. | 1 000 to 3 600 000, default 30 000 |
+| `replace` | `true` (default): the payload is the whole state. `false`: entries and lines merge by `key`, and `openings` replaces the earlier openings only when present. |  |
+| `entries[]` | Labelled values: `key`, `label`, `value`, optional `unit`, `severity`, `order`, `ts_ms`, `ttl_ms`. | 32 entries; label 32, value 24, unit 8 characters |
+| `lines[]` | Free text lines: `key`, `text`, optional `severity`, `order`, `ts_ms`, `ttl_ms`. | 8 lines; text 120 characters |
+| `openings` | Doors and lids: `known` lists what the vehicle reports, `open` what is open now (a subset of `known`). Optional `severity` (default `warning` when anything is open, `ok` otherwise), `ts_ms`, `ttl_ms`. | `front_left`, `front_right`, `rear_left`, `rear_right`, `trunk`, `hood`, `sunroof` |
+
+- `value` is display text. Round and format the number in the source, in the user's language; the launcher only aligns it.
+- `severity` is one of `info` (default), `ok`, `warning` and `critical`. The panel lists the most urgent source first and colors `warning` and `critical` values. A value past its time to live no longer raises the alarm.
+- `order` sorts the items within a source, lowest first.
+- `ts_ms` is the wall-clock time in milliseconds when the value was measured, if older than the call. A time in the future counts as now.
+- Openings use physical positions (front left, not driver), so the same payload works in left- and right-hand-drive cars.
+- Text is one line: control characters are removed, and text still over its limit makes the call `invalid`. Unknown fields are ignored, so later versions can add fields.
+- The whole payload is at most 16 384 characters.
+
+## Freshness and limits
+
+- An item older than its time to live is drawn dimmed with its age. After ten times its time to live it is removed. Send again on every change, and at least once per time to live while the value holds.
+- Each app may call 5 times per second on average, with bursts of up to 10. A call over the budget returns `rate_limited` and changes nothing. The panel redraws at most twice per second however often sources send, so sending faster than a value changes only costs power.
+- The launcher holds at most 16 sources at once.
+
+## Example client
+
+A complete client in Kotlin. Copy it into your app and call `InfoPanelClient(context).publish(...)` whenever a value changes.
+
+```kotlin
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import org.json.JSONArray
+import org.json.JSONObject
+
+class InfoPanelClient(private val context: Context) {
+    private val authorities = listOf(
+        "io.github.seijikohara.femto.infopanel",
+        "io.github.seijikohara.femto.nightly.infopanel",
+    )
+
+    data class Entry(
+        val key: String,
+        val label: String,
+        val value: String,
+        val unit: String? = null,
+        val severity: String = "info",
+        val order: Int = 0,
+    )
+
+    /** Sends the whole state of [channel] to every installed launcher; returns each launcher's status. */
+    fun publish(
+        entries: List<Entry>,
+        lines: List<Pair<String, String>> = emptyList(),
+        openOpenings: Set<String>? = null,
+        knownOpenings: Set<String> = emptySet(),
+        channel: String = "",
+        title: String? = null,
+        ttlMs: Long = 10_000,
+    ): Map<String, String> {
+        val payload = JSONObject()
+            .put("v", 1)
+            .put("channel", channel)
+            .put("ttl_ms", ttlMs)
+            .put("entries", JSONArray(entries.map { e ->
+                JSONObject().put("key", e.key).put("label", e.label).put("value", e.value)
+                    .put("severity", e.severity).put("order", e.order)
+                    .apply { e.unit?.let { put("unit", it) } }
+            }))
+            .put("lines", JSONArray(lines.map { (key, text) -> JSONObject().put("key", key).put("text", text) }))
+        title?.let { payload.put("title", it) }
+        openOpenings?.let { open ->
+            payload.put("openings", JSONObject().put("known", JSONArray(knownOpenings)).put("open", JSONArray(open)))
+        }
+        return call("publish", Bundle().apply { putString("payload", payload.toString()) })
+    }
+
+    fun clear(channel: String? = null): Map<String, String> =
+        call("clear", Bundle().apply { channel?.let { putString("channel", it) } })
+
+    // A launcher that is not installed throws IllegalArgumentException ("Unknown authority") or returns null.
+    private fun call(method: String, extras: Bundle): Map<String, String> =
+        authorities.mapNotNull { authority ->
+            runCatching {
+                context.contentResolver.call(Uri.parse("content://$authority"), method, null, extras)
+            }.getOrNull()?.let { result ->
+                authority to (result.getString("status") ?: "unknown") +
+                    (result.getString("error")?.let { ": $it" } ?: "")
+            }
+        }.toMap()
+}
+
+/** Declared in the manifest with an intent filter for INFO_PANEL_REFRESH; sends the current state again. */
+class InfoPanelRefreshReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // Publish the current state here, e.g. from your app's repository.
+    }
+}
+```
+
+```xml
+<receiver android:name=".InfoPanelRefreshReceiver" android:exported="true">
+    <intent-filter>
+        <action android:name="io.github.seijikohara.femto.action.INFO_PANEL_REFRESH" />
+    </intent-filter>
+</receiver>
+```
+
+On Android 11 and later, the client also needs to see the launcher: add `<queries><package android:name="io.github.seijikohara.femto" /><package android:name="io.github.seijikohara.femto.nightly" /></queries>` to its manifest.
+
+## Try it from a computer
+
+With Android Debug Bridge (`adb`), the `content` tool can publish too. It splits its `--extra` bindings at every colon, so each colon inside the JSON is escaped as `\:`, here with `sed`:
+
+```sh
+PAYLOAD='{"v":1,"title":"Test","entries":[{"key":"t","label":"Coolant","value":"88","unit":"°C"}]}'
+adb shell "content call --uri content://io.github.seijikohara.femto.infopanel --method publish --extra 'payload:s:$(printf '%s' "$PAYLOAD" | sed 's/:/\\:/g')'"
+```
+
+The caller shows up under **Settings → Panels → Info sources** like any other app and needs the driver's approval once: after `adb root` it is `root`, a process with no app behind it, so it is never treated as preinstalled.

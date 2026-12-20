@@ -12,6 +12,7 @@ import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.FullscreenSetting
 import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.display.GoogleMapsRendering
+import io.github.seijikohara.femto.data.display.InfoCardSlot
 import io.github.seijikohara.femto.data.display.MAX_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapColorScheme
@@ -71,6 +72,8 @@ internal suspend fun DisplaySettingsStore.mutateAllAwayFromDefault(): DisplaySet
     setShowCalendar(false)
     setShowWeather(false)
     setShowMusic(false)
+    setShowInfo(true)
+    setInfoSlot(InfoCardSlot.LEADING)
     setCalendarDateOnly(true)
     setMusicSpectrum(true)
     setMusicShowAlbum(false)

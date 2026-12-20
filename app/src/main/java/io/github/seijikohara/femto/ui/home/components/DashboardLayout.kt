@@ -49,14 +49,15 @@ internal fun cardSideInset(
     }
 
 // Whether the date-only calendar card wraps its head instead of taking the
-// calendar + weather pair's place. Only without the weather card: beside it the
-// calendar takes the pair's height, as the agenda card does, so the pair still
-// reads as one row with both heads on the shared hero line. The stacked cards only:
-// in the wide portrait row the music card stands beside it (InfoCardRow).
+// calendar + weather pair's place, from the cards that show (PanelVisibility.resolved).
+// Only without a card beside it (the weather or the info card): beside one the calendar takes the pair's height, as the agenda
+// card does, so the pair still reads as one row with both heads on the shared hero
+// line. The stacked cards only: in the wide portrait row the music card stands
+// beside it (InfoCardRow).
 internal fun calendarWrapsHead(
     panels: PanelVisibility,
     calendarDateOnly: Boolean,
-): Boolean = calendarDateOnly && panels.calendar && !panels.weather
+): Boolean = calendarDateOnly && panels.calendar && !panels.weather && !panels.info
 
 // Below either breakpoint the dashboard switches to its compact spacing. The
 // thresholds are deliberately coarse: they separate small / short head units from

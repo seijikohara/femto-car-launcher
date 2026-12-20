@@ -23,6 +23,9 @@ import io.github.seijikohara.femto.data.dock.DockPreferences
 import io.github.seijikohara.femto.data.dock.DockSettingsStore
 import io.github.seijikohara.femto.data.fonts.FontPreferences
 import io.github.seijikohara.femto.data.fonts.FontSelectionStore
+import io.github.seijikohara.femto.data.infopanel.InfoPanelGraph
+import io.github.seijikohara.femto.data.infopanel.KnownInfoSource
+import io.github.seijikohara.femto.data.infopanel.SourceApproval
 import io.github.seijikohara.femto.data.location.LocationGraph
 import io.github.seijikohara.femto.data.location.LocationPreferences
 import io.github.seijikohara.femto.data.location.LocationSettingsStore
@@ -112,6 +115,21 @@ internal interface UpdaterPort {
     fun acknowledgeUpdatedTo()
 }
 
+/**
+ * Narrow port for the info card's sources Settings lists: every app the driver
+ * can decide about, and the decision. The factory binds it to
+ * [io.github.seijikohara.femto.data.infopanel.InfoPanelGraph]; tests substitute an
+ * in-memory fake.
+ */
+internal interface InfoSourcesPort {
+    val sources: Flow<List<KnownInfoSource>>
+
+    fun setApproval(
+        packageName: String,
+        approval: SourceApproval,
+    )
+}
+
 internal class SettingsViewModel(
     private val displayPreferences: DisplaySettingsStore,
     private val fontPreferences: FontSelectionStore,
@@ -141,6 +159,7 @@ internal class SettingsViewModel(
     // is offered; null means not asked, which leaves the Spoken prompts switch working. The factory's engines are
     // started for the question, so it never runs in a build without routing.
     private val speechAvailability: suspend () -> SpeechAvailability?,
+    private val infoSources: InfoSourcesPort,
 ) : ViewModel() {
     // VM-local export progress folded into the derived UiState below; every
     // other UiState field mirrors a persisted store, the updater's state aside.
@@ -305,9 +324,13 @@ internal class SettingsViewModel(
                     .catchAsDefault(TAG, "routing data", null)
                     .onEach { if (it != null) askSpeechOnce() },
                 navigation,
-                ::Triple,
+                // Seeded with none like the routing data: the labels come from the package manager.
+                infoSources.sources
+                    .onStart { emit(emptyList()) }
+                    .catchAsDefault(TAG, "info sources", emptyList()),
+                ::SectionRows,
             ),
-        ) { state, export, statusVisible, update, (videoRows, routing, navigationRows) ->
+        ) { state, export, statusVisible, update, (videoRows, routing, navigationRows, sources) ->
             state.copy(
                 trackExport = export,
                 dockStatusVisible = statusVisible,
@@ -316,6 +339,7 @@ internal class SettingsViewModel(
                 navigation = navigationRows,
                 offlineRegionsAvailable = offlineRegionsAvailable,
                 routingData = routing,
+                infoSources = sources,
             )
         }.stateIn(
             viewModelScope,
@@ -473,6 +497,18 @@ internal class SettingsViewModel(
 
                 is SettingsAction.SetShowMusic -> {
                     displayPreferences.setShowMusic(action.value)
+                }
+
+                is SettingsAction.SetShowInfo -> {
+                    displayPreferences.setShowInfo(action.value)
+                }
+
+                is SettingsAction.SetInfoSlot -> {
+                    displayPreferences.setInfoSlot(action.value)
+                }
+
+                is SettingsAction.SetInfoSourceApproval -> {
+                    infoSources.setApproval(action.packageName, action.approval)
                 }
 
                 is SettingsAction.SetCalendarDateOnly -> {
@@ -860,9 +896,33 @@ internal val SettingsViewModelFactory: ViewModelProvider.Factory =
                 // Reached only where the Navigation category is offered, so a build without routing never creates the
                 // speaker.
                 speechAvailability = { TurnSpeaker.get(application).availability() },
+                infoSources = infoSourcesPort(application),
             )
         }
     }
+
+// The process's info panel, the one the provider fills: its sources and the
+// driver's decision, applied to the held data at once.
+private fun infoSourcesPort(application: Application): InfoSourcesPort =
+    object : InfoSourcesPort {
+        private val graph get() = InfoPanelGraph.get(application)
+
+        override val sources: Flow<List<KnownInfoSource>> = graph.knownSources()
+
+        override fun setApproval(
+            packageName: String,
+            approval: SourceApproval,
+        ) = graph.setApproval(packageName, approval)
+    }
+
+// The rows the second stage of uiState folds in, beside the store state; a
+// typed holder, as Kotlin's typed combine takes at most five flows.
+private data class SectionRows(
+    val video: VideoSettingsUi,
+    val routing: RoutingDataSummary?,
+    val navigation: NavigationSettingsUi,
+    val infoSources: List<KnownInfoSource>,
+)
 
 // Collected through UpdateRepository.observe, so even a sheet restored before
 // the dashboard's first subscription resolves the updater off the main

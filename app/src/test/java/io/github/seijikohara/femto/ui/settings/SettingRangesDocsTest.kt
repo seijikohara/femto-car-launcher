@@ -10,6 +10,7 @@ import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.FullscreenSetting
 import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.display.GoogleMapsRendering
+import io.github.seijikohara.femto.data.display.InfoCardSlot
 import io.github.seijikohara.femto.data.display.MAX_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MIN_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MapBackend
@@ -150,6 +151,8 @@ class SettingRangesDocsTest {
             "Date only" to display.calendarDateOnly.onOff,
             "Weather panel" to display.showWeather.onOff,
             "Music panel" to display.showMusic.onOff,
+            "Info panel" to display.showInfo.onOff,
+            "Info panel place" to display.infoSlot.shownAs(InfoCardSlot.TRAILING to "Weather's place"),
             "Music spectrum" to display.musicSpectrum.onOff,
             "Album name" to display.musicShowAlbum.onOff,
             "Cover art" to display.musicShowArt.onOff,

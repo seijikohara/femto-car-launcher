@@ -97,7 +97,9 @@ internal fun DashboardScaffold(
 ) = BoxWithConstraints(modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
     // Rebuilt from the constraints on every pass, so it never outlives the viewport
     // or the settings it was built from.
-    val layout = dashboardLayout(DpSize(maxWidth, maxHeight), settings)
+    // The cards that show: the info card, while on, in place of the card in its slot.
+    val panels = settings.panels.resolved()
+    val layout = dashboardLayout(DpSize(maxWidth, maxHeight), settings.copy(panels = panels))
 
     // Shared Haze state: the map registers as the blur source, every glass overlay
     // (chrome, the floating cards, and the dock) samples it. Each overlay redraws the
@@ -143,6 +145,10 @@ internal fun DashboardScaffold(
     val hasWeather = uiState.weather != null
     LaunchedEffect(hasWeather) {
         if (!hasWeather) panelsState.close(DashboardPanel.WEATHER)
+    }
+    // The info panel shows its empty state too, so only the card leaving closes it.
+    LaunchedEffect(panels.info) {
+        if (!panels.info) panelsState.close(DashboardPanel.INFO)
     }
     // The video panel stands in for the window, so it goes when the window
     // does (turned off in Settings, or closed).
@@ -268,7 +274,7 @@ internal fun DashboardScaffold(
         showClockSeconds = settings.showClockSeconds,
         speedUnit = settings.speedUnit,
         temperatureUnit = settings.temperatureUnit,
-        panels = settings.panels,
+        panels = panels,
         glassConfig = settings.glass,
         layout = layout,
         bottomCardExtent = bottomCardExtent,

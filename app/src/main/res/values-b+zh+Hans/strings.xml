@@ -120,6 +120,28 @@
     <string name="panel_collapse">收起</string>
     <string name="calendar_expand">打开全屏日历</string>
     <string name="weather_expand">打开全屏天气</string>
+    <string name="info_card_title">信息</string>
+    <string name="info_expand">打开全屏信息</string>
+    <string name="info_openings_status">车门和盖板：%1$s</string>
+    <string name="info_openings_closed">全部关闭</string>
+    <string name="info_opening_open">已打开：%1$s</string>
+    <string name="info_opening_front_left">左前门</string>
+    <string name="info_opening_front_right">右前门</string>
+    <string name="info_opening_rear_left">左后门</string>
+    <string name="info_opening_rear_right">右后门</string>
+    <string name="info_opening_trunk">后备箱</string>
+    <string name="info_opening_hood">引擎盖</string>
+    <string name="info_opening_sunroof">天窗</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="other">%1$d 处已打开</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d 秒前</string>
+    <string name="info_age_minutes">%1$d 分钟前</string>
+    <string name="info_age_hours">%1$d 小时前</string>
+    <string name="info_empty">暂无信息</string>
+    <plurals name="info_pending_count">
+        <item quantity="other">%1$d 个应用正在设置中等待批准</item>
+    </plurals>
     <string name="music_connect_cta">点按以连接播放器</string>
     <string name="music_connect_hint">授予通知使用权后，您的音乐会显示在这里，并可在仪表板上控制。</string>
     <string name="music_nothing_playing">未在播放</string>
@@ -559,6 +581,17 @@
     <string name="settings_panel_music_album_desc">在音乐卡片和全屏播放器上显示专辑名称。</string>
     <string name="settings_group_panel_music_art">封面</string>
     <string name="settings_panel_music_art_desc">在音乐卡片和全屏播放器上显示专辑封面。</string>
+    <string name="settings_group_panel_info">信息面板</string>
+    <string name="settings_panel_info_desc">显示其他应用发送的数值，例如车辆适配器的读数。</string>
+    <string name="settings_panel_info_replaces_calendar">显示在日历面板的位置，期间日历面板会隐藏。</string>
+    <string name="settings_panel_info_replaces_weather">显示在天气面板的位置，期间天气面板会隐藏。</string>
+    <string name="settings_group_panel_info_slot">信息面板位置</string>
+    <string name="settings_info_slot_leading">日历的位置</string>
+    <string name="settings_info_slot_trailing">天气的位置</string>
+    <string name="settings_info_sources">信息来源</string>
+    <string name="settings_info_source_pending">等待您的批准</string>
+    <string name="settings_info_source_allow">允许</string>
+    <string name="settings_info_source_block">阻止</string>
     <string name="settings_group_panel_video">视频窗口</string>
     <string name="settings_panel_video_desc">在地图上方的小窗口中播放此设备上的视频文件。</string>
     <string name="settings_video_file">视频文件</string>

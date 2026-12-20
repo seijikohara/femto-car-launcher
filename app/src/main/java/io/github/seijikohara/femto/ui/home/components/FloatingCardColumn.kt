@@ -8,9 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import dev.chrisbanes.haze.HazeState
+import io.github.seijikohara.femto.data.display.InfoCardSlot
 import io.github.seijikohara.femto.ui.common.GlassConfig
 import io.github.seijikohara.femto.ui.home.HomeAction
 import io.github.seijikohara.femto.ui.home.HomeUiState
@@ -20,15 +22,28 @@ import kotlinx.coroutines.flow.StateFlow
 
 // Which info cards the dashboard renders. Each defaults to visible; hiding one
 // lets the remaining cards reflow, and hiding all leaves the bare full-screen map.
-// Sourced from DisplaySettings and threaded down like MapConfig.
+// Sourced from DisplaySettings and threaded down like MapConfig. The info card
+// (InfoCard) defaults to hidden here, so every caller that does not ask for it lays
+// out as before (DisplaySettings, too, has it off until the driver turns it on); it takes the [infoSlot] place of the
+// calendar + weather pair, and [resolved] steps the card there aside.
 internal data class PanelVisibility(
     val calendar: Boolean = true,
     val weather: Boolean = true,
     val music: Boolean = true,
+    val info: Boolean = false,
+    val infoSlot: InfoCardSlot = InfoCardSlot.TRAILING,
 ) {
     // True while at least one info card is shown. When false the floating card
     // overlay is dropped entirely so the map shows uncovered.
-    val anyInfoPanel: Boolean get() = calendar || weather || music
+    val anyInfoPanel: Boolean get() = calendar || weather || music || info
+
+    // The cards that show: the info card, while on, in place of the card in its slot.
+    fun resolved(): PanelVisibility =
+        when {
+            !info -> this
+            infoSlot == InfoCardSlot.LEADING -> copy(calendar = false)
+            else -> copy(weather = false)
+        }
 }
 
 // The floating info cards, hosted in the landscape right column or the portrait bottom
@@ -36,6 +51,12 @@ internal data class PanelVisibility(
 // wide enough for them (infoCardsFitOneRow), all three in one row (InfoCardRow). Each
 // card gets the shared glass treatment so the map shows through. The cards take their
 // height from their content, up to what their host allows.
+//
+// The info card takes one place of the pair (PanelVisibility.infoSlot): the leading
+// one, the calendar's, or the trailing one, the weather card's. It is measured in that
+// place as the card it stands in for: leading beside the weather card, against the
+// weather card's glance height; trailing beside the calendar, as a height sample of its
+// own (InfoHeightSample) that the calendar takes as its minimum.
 @Composable
 internal fun FloatingCardColumn(
     uiState: HomeUiState,
@@ -51,6 +72,7 @@ internal fun FloatingCardColumn(
     onExpandNowPlaying: () -> Unit,
     onExpandCalendar: () -> Unit,
     onExpandWeather: () -> Unit,
+    onExpandInfo: () -> Unit,
     modifier: Modifier = Modifier,
     spectrum: StateFlow<FloatArray?>? = null,
     calendarDateOnly: Boolean = false,
@@ -105,9 +127,39 @@ internal fun FloatingCardColumn(
             stationary = uiState.tripState.stationary,
         )
     }
+    val info: @Composable (Modifier) -> Unit = { cardModifier ->
+        InfoCard(
+            snapshot = uiState.info,
+            onExpand = onExpandInfo,
+            hazeState = hazeState,
+            glassConfig = glassConfig,
+            modifier = cardModifier.testTag(INFO_CARD_TAG),
+        )
+    }
     val weatherSample: @Composable () -> Unit = {
         WeatherHeightSample(temperatureUnit = temperatureUnit, speedUnit = speedUnit, is24Hour = is24Hour)
     }
+    val infoSample: @Composable () -> Unit = { InfoHeightSample(snapshot = uiState.info) }
+    val shown = panels.resolved()
+    val infoLeads = shown.info && shown.infoSlot == InfoCardSlot.LEADING
+    val pairLeading =
+        when {
+            infoLeads -> info
+            shown.calendar -> calendar
+            else -> null
+        }
+    val pairTrailing =
+        when {
+            shown.info && !infoLeads -> info
+            shown.weather -> weather
+            else -> null
+        }
+    val pairSample =
+        when {
+            shown.weather -> weatherSample
+            pairTrailing != null -> infoSample
+            else -> null
+        }
     val stacked: @Composable (Modifier) -> Unit = { columnModifier ->
         Column(modifier = columnModifier, verticalArrangement = Arrangement.spacedBy(cardGap)) {
             // Calendar + weather pair side by side so each keeps its designed height
@@ -117,26 +169,29 @@ internal fun FloatingCardColumn(
             // content-height music card below leaves it less. The one exception is a
             // lone date-only calendar: nothing in it needs the pair's height, so it
             // wraps its head.
-            if (calendarWrapsHead(panels, calendarDateOnly)) {
-                calendar(Modifier.fillMaxWidth())
-            } else if (panels.calendar || panels.weather) {
+            val pair: @Composable (Modifier) -> Unit = { pairModifier ->
                 CalendarWeatherPair(
-                    calendar = calendar.takeIf { panels.calendar },
-                    weather = weather.takeIf { panels.weather },
-                    weatherSample = weatherSample,
+                    calendar = pairLeading,
+                    weather = pairTrailing,
+                    weatherSample = pairSample ?: {},
                     gap = cardGap,
                     calendarTrailing = calendarTrailing,
-                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    modifier = pairModifier,
                 )
+            }
+            if (calendarWrapsHead(shown, calendarDateOnly)) {
+                calendar(Modifier.fillMaxWidth())
+            } else if (pairLeading != null || pairTrailing != null) {
+                pair(Modifier.fillMaxWidth().weight(1f, fill = false))
             }
             // The music card sizes to its own content height (no weight), so it never
             // stretches past its content on a tall display.
-            if (panels.music) music(Modifier.fillMaxWidth())
+            if (shown.music) music(Modifier.fillMaxWidth())
         }
     }
     // The row needs the music card and one card beside it; the band's real width,
     // known only at measure time, decides whether they fit.
-    if (rowMusicWidth != null && panels.music && (panels.calendar || panels.weather)) {
+    if (rowMusicWidth != null && shown.music && (pairLeading != null || pairTrailing != null)) {
         BoxWithConstraints(modifier = modifier) {
             val fitsOneRow =
                 infoCardsFitOneRow(
@@ -147,10 +202,10 @@ internal fun FloatingCardColumn(
                 )
             if (fitsOneRow) {
                 InfoCardRow(
-                    calendar = calendar.takeIf { panels.calendar },
-                    weather = weather.takeIf { panels.weather },
+                    calendar = pairLeading,
+                    weather = pairTrailing,
                     music = music,
-                    weatherSample = weatherSample,
+                    weatherSample = pairSample ?: {},
                     musicSample = { MusicHeightSample(showAlbum = musicShowAlbum) },
                     musicWidth = rowMusicWidth,
                     gap = cardGap,
@@ -166,7 +221,9 @@ internal fun FloatingCardColumn(
 }
 
 /**
- * The calendar and weather cards side by side, as tall as each other, sized in one measure pass. [weatherSample] (a
+ * The calendar and weather cards side by side, as tall as each other, sized in one measure pass. The info card takes
+ * either place by the same rules (see FloatingCardColumn): as [calendar] it is measured against the weather card's
+ * glance height, and as [weather] its [weatherSample] is the info card measured once more. [weatherSample] (a
  * [WeatherHeightSample], measured at the weather card's width and never placed) gives the height the weather card
  * takes at a glance; the calendar is measured with that height as its minimum, so it is as tall as the taller of
  * that and its own agenda, within the pair's maximum; the weather card then takes the calendar's height exactly. So

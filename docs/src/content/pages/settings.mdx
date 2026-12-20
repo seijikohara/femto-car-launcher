@@ -195,9 +195,13 @@ This category exists only in nightly builds, and only while the map provider is 
 | **Music spectrum** | Shows a spectrum of the playing audio behind the playback controls. It uses the microphone permission: switching it on asks Android for that permission first. | On or off | Off |
 | **Album name** | Shows the album name on the music card and in the full-screen player. | On or off | On |
 | **Cover art** | Shows the album artwork on the music card and in the full-screen player. | On or off | On |
+| **Info panel** | Shows the info card, which other apps on the device fill. It takes the place **Info panel place** names; the card there steps aside while the info card is on, and the row says so. Until an app you allowed has sent something, the card reads "No info yet" and counts the apps waiting for your approval. | On or off | Off |
+| **Info panel place** | Chooses which place of the calendar and weather pair the info card takes: the calendar's or the weather card's. The row is shown only while **Info panel** is on. | Calendar's place, Weather's place | Weather's place |
 | **Video window** | Plays a video file from the device in a small window over the map. | On or off | Off |
 | **Video file** | Picks the file the video window plays, with the system file picker. The row shows the file's name or "No file picked". The row is shown only while **Video window** is on. | A file | No file picked |
 | **Hide the picture while driving** | With the switch on, the picture shows only once GPS has read the vehicle as stopped for a few seconds. It stays hidden while the vehicle moves and while there is no live GPS reading. The audio keeps playing. With the switch off, the picture always shows. Turning it off asks first, with a warning about the rules where you drive. The row is shown only while **Video window** is on. | On or off | On |
+
+While **Info panel** is on, the group **Info sources** under the Panels rows lists every app that has sent the info card something, by its name, with the apps waiting for your decision first. Each one offers **Allow** and **Block**: an app's items show only once it is allowed, and blocking an app drops what it sent. Apps that came preinstalled on the device start out allowed. The [info panel API](/info-panel-api/) describes how an app sends its data.
 
 ## Updates
 

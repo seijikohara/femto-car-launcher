@@ -12,6 +12,7 @@ import io.github.seijikohara.femto.data.update.UpdateSettingsStore
 import io.github.seijikohara.femto.data.video.VideoSettingsStore
 import io.github.seijikohara.femto.data.video.VideoSourceGrants
 import io.github.seijikohara.femto.data.voice.SpeechAvailability
+import io.github.seijikohara.femto.ui.settings.InfoSourcesPort
 import io.github.seijikohara.femto.ui.settings.RoutingDataSummary
 import io.github.seijikohara.femto.ui.settings.SettingsViewModel
 import io.github.seijikohara.femto.ui.settings.TrackLogPort
@@ -43,6 +44,7 @@ internal fun fakeSettingsViewModel(
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     routingData: Flow<RoutingDataSummary?> = flowOf(null),
     speechAvailability: suspend () -> SpeechAvailability? = { null },
+    infoSources: InfoSourcesPort = FakeInfoSourcesPort(),
 ): SettingsViewModel =
     SettingsViewModel(
         displayPreferences = displayPreferences,
@@ -62,4 +64,5 @@ internal fun fakeSettingsViewModel(
         ioDispatcher = ioDispatcher,
         routingData = routingData,
         speechAvailability = speechAvailability,
+        infoSources = infoSources,
     )

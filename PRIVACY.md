@@ -20,9 +20,10 @@ Femto Car Launcher ("the app") is an Android home launcher. This policy explains
 | **Connected Bluetooth devices** | Show in the status icons whether a Bluetooth device is connected | No |
 | **Media playback metadata** | Show the now-playing card, and offer to resume the last track after the app restarts | No — the app, title, and artist of the last track are stored on the device only, and excluded from backup (see "Backup") |
 | **Video files you pick** | Play a file in the dashboard's video window | No — the file is read where it is, and only a reference to it is stored, excluded from backup (see "Backup") |
+| **Data other apps send to the info card** (values, text lines, open doors) | Show it on the dashboard's info card | No — held in memory only; which apps you allow or block is kept with the app settings |
 | **App settings** | Remember your preferences | Device backup only (see "Backup") |
 
-The app holds calendar and voice data, and music data other than the last played track described below, only in memory while it runs. The app writes none of that data to disk and sends none of it over the network; for voice input, see the speech-recognizer note below. The app sends location coordinates to the third-party services listed below to render the map, the address, and the weather.
+The app holds calendar and voice data, what other apps send to the info card, and music data other than the last played track described below, only in memory while it runs. The app writes none of that data to disk and sends none of it over the network; for voice input, see the speech-recognizer note below. The app sends location coordinates to the third-party services listed below to render the map, the address, and the weather.
 
 The app also writes weather responses, and responses from a self-hosted geocoding host if you configure one, to a small, size-capped on-device HTTP cache. An entry can persist there across restarts until the cache fills and the oldest entries are evicted, or until you clear the app's cache or data. The cache is never backed up. Weather request URLs round your coordinates to about four decimal places; geocoding request URLs carry the exact fix.
 

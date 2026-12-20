@@ -91,6 +91,7 @@ internal fun DashboardForCapture(
     uiState: HomeUiState = DashboardFixtures.state,
     dockPosition: DockPosition = DockPosition.BOTTOM,
     is24Hour: Boolean = PreviewDashboardSettings.is24Hour,
+    panels: PanelVisibility = PreviewDashboardSettings.panels,
 ) = RobolectricHaze {
     FemtoTheme(uiScale = uiScale, darkTheme = darkTheme) {
         TestDashboard(
@@ -100,6 +101,7 @@ internal fun DashboardForCapture(
             driverSide = driverSide,
             clock = DashboardFixtures.fixedClock,
             mapSurface = { _, config -> MapBackdrop(darkTheme = darkTheme, mapConfig = config) },
+            panels = panels,
         )
     }
 }
