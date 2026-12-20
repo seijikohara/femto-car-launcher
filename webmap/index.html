@@ -87,7 +87,13 @@
                 background: var(--marker-color, #3367d6);
                 border: 1.5px solid var(--marker-color, #3367d6);
                 box-sizing: border-box;
-                animation: marker-ripple 2.8s linear infinite;
+                /* Three pulses, not infinite: a never-ending animation keeps the
+         WebView producing a frame every vsync, and the launcher redrawing
+         the map and every glass panel that blurs it, even with the vehicle
+         parked. Every time the ripple is shown again (the chevron
+         reappears, the fix returns after .stale) the animation restarts,
+         so it pulses whenever the position comes back. */
+                animation: marker-ripple 2.8s linear 3 forwards;
             }
             @keyframes marker-ripple {
                 0% {
