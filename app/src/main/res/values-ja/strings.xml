@@ -120,6 +120,28 @@
     <string name="panel_collapse">閉じる</string>
     <string name="calendar_expand">カレンダーを全画面で開く</string>
     <string name="weather_expand">天気を全画面で開く</string>
+    <string name="info_card_title">情報</string>
+    <string name="info_expand">情報を全画面で開く</string>
+    <string name="info_openings_status">ドアと開口部: %1$s</string>
+    <string name="info_openings_closed">すべて閉まっています</string>
+    <string name="info_opening_open">開いています: %1$s</string>
+    <string name="info_opening_front_left">左前ドア</string>
+    <string name="info_opening_front_right">右前ドア</string>
+    <string name="info_opening_rear_left">左後ドア</string>
+    <string name="info_opening_rear_right">右後ドア</string>
+    <string name="info_opening_trunk">トランク</string>
+    <string name="info_opening_hood">ボンネット</string>
+    <string name="info_opening_sunroof">サンルーフ</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="other">%1$d か所が開いています</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d 秒前</string>
+    <string name="info_age_minutes">%1$d 分前</string>
+    <string name="info_age_hours">%1$d 時間前</string>
+    <string name="info_empty">まだ情報はありません</string>
+    <plurals name="info_pending_count">
+        <item quantity="other">%1$d 個のアプリが設定で承認を待っています</item>
+    </plurals>
     <string name="music_connect_cta">タップしてプレーヤーに接続</string>
     <string name="music_connect_hint">通知へのアクセスを許可すると、ここに音楽が表示され、ダッシュボードから操作できます。</string>
     <string name="music_nothing_playing">再生していません</string>
@@ -559,6 +581,17 @@
     <string name="settings_panel_music_album_desc">音楽カードと全画面プレーヤーにアルバム名を表示します。</string>
     <string name="settings_group_panel_music_art">カバーアート</string>
     <string name="settings_panel_music_art_desc">音楽カードと全画面プレーヤーにアルバムのアートワークを表示します。</string>
+    <string name="settings_group_panel_info">情報パネル</string>
+    <string name="settings_panel_info_desc">他のアプリが送る値（車両アダプターの計測値など）を表示します。</string>
+    <string name="settings_panel_info_replaces_calendar">カレンダーパネルの位置に表示され、その間カレンダーパネルは隠れます。</string>
+    <string name="settings_panel_info_replaces_weather">天気パネルの位置に表示され、その間天気パネルは隠れます。</string>
+    <string name="settings_group_panel_info_slot">情報パネルの位置</string>
+    <string name="settings_info_slot_leading">カレンダー</string>
+    <string name="settings_info_slot_trailing">天気</string>
+    <string name="settings_info_sources">情報ソース</string>
+    <string name="settings_info_source_pending">承認待ち</string>
+    <string name="settings_info_source_allow">許可</string>
+    <string name="settings_info_source_block">ブロック</string>
     <string name="settings_group_panel_video">動画ウィンドウ</string>
     <string name="settings_panel_video_desc">このデバイスの動画ファイルを地図の上の小さなウィンドウで再生します。</string>
     <string name="settings_video_file">動画ファイル</string>

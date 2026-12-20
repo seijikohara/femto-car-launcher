@@ -120,6 +120,28 @@
     <string name="panel_collapse">접기</string>
     <string name="calendar_expand">전체 화면 캘린더 열기</string>
     <string name="weather_expand">전체 화면 날씨 열기</string>
+    <string name="info_card_title">정보</string>
+    <string name="info_expand">전체 화면 정보 열기</string>
+    <string name="info_openings_status">도어 및 덮개: %1$s</string>
+    <string name="info_openings_closed">모두 닫힘</string>
+    <string name="info_opening_open">열림: %1$s</string>
+    <string name="info_opening_front_left">앞 왼쪽 도어</string>
+    <string name="info_opening_front_right">앞 오른쪽 도어</string>
+    <string name="info_opening_rear_left">뒤 왼쪽 도어</string>
+    <string name="info_opening_rear_right">뒤 오른쪽 도어</string>
+    <string name="info_opening_trunk">트렁크</string>
+    <string name="info_opening_hood">후드</string>
+    <string name="info_opening_sunroof">선루프</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="other">%1$d개 열림</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d초 전</string>
+    <string name="info_age_minutes">%1$d분 전</string>
+    <string name="info_age_hours">%1$d시간 전</string>
+    <string name="info_empty">아직 정보 없음</string>
+    <plurals name="info_pending_count">
+        <item quantity="other">앱 %1$d개가 설정에서 승인을 기다리는 중</item>
+    </plurals>
     <string name="music_connect_cta">탭하여 플레이어 연결</string>
     <string name="music_connect_hint">알림 액세스를 허용하면 여기에 음악이 표시되고 대시보드에서 제어할 수 있습니다.</string>
     <string name="music_nothing_playing">재생 중인 항목 없음</string>
@@ -559,6 +581,17 @@
     <string name="settings_panel_music_album_desc">음악 카드와 전체 화면 플레이어에 앨범 이름을 표시합니다.</string>
     <string name="settings_group_panel_music_art">커버 아트</string>
     <string name="settings_panel_music_art_desc">음악 카드와 전체 화면 플레이어에 앨범 아트워크를 표시합니다.</string>
+    <string name="settings_group_panel_info">정보 패널</string>
+    <string name="settings_panel_info_desc">다른 앱이 보내는 값(예: 차량 어댑터의 측정값)을 표시합니다.</string>
+    <string name="settings_panel_info_replaces_calendar">캘린더 패널 자리에 표시되며, 그동안 캘린더 패널은 숨겨집니다.</string>
+    <string name="settings_panel_info_replaces_weather">날씨 패널 자리에 표시되며, 그동안 날씨 패널은 숨겨집니다.</string>
+    <string name="settings_group_panel_info_slot">정보 패널 위치</string>
+    <string name="settings_info_slot_leading">캘린더 자리</string>
+    <string name="settings_info_slot_trailing">날씨 자리</string>
+    <string name="settings_info_sources">정보 소스</string>
+    <string name="settings_info_source_pending">승인 대기 중</string>
+    <string name="settings_info_source_allow">허용</string>
+    <string name="settings_info_source_block">차단</string>
     <string name="settings_group_panel_video">동영상 창</string>
     <string name="settings_panel_video_desc">이 기기의 동영상 파일을 지도 위 작은 창에서 재생합니다.</string>
     <string name="settings_video_file">동영상 파일</string>

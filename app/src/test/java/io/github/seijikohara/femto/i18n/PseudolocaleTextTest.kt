@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.seijikohara.femto.data.apps.DrawerIconSize
 import io.github.seijikohara.femto.data.apps.DrawerLayout
+import io.github.seijikohara.femto.data.infopanel.InfoPanelSnapshot
+import io.github.seijikohara.femto.data.infopanel.SourceApproval
 import io.github.seijikohara.femto.data.music.QueueEntry
 import io.github.seijikohara.femto.data.music.RepeatMode
 import io.github.seijikohara.femto.testfixtures.DashboardFixtures
@@ -21,6 +23,7 @@ import io.github.seijikohara.femto.testfixtures.endIdle
 import io.github.seijikohara.femto.testfixtures.fakeAppEntry
 import io.github.seijikohara.femto.testfixtures.fakeCalendarSnapshot
 import io.github.seijikohara.femto.testfixtures.fakeDiagnosticSections
+import io.github.seijikohara.femto.testfixtures.fakeKnownInfoSource
 import io.github.seijikohara.femto.testfixtures.fakeNowPlaying
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.routingOfferedSettingsState
@@ -32,14 +35,18 @@ import io.github.seijikohara.femto.ui.drawer.AppsPanel
 import io.github.seijikohara.femto.ui.drawer.AppsPanelUiState
 import io.github.seijikohara.femto.ui.drawer.DrawerOptions
 import io.github.seijikohara.femto.ui.home.components.CalendarPanel
+import io.github.seijikohara.femto.ui.home.components.InfoCard
+import io.github.seijikohara.femto.ui.home.components.InfoPanel
 import io.github.seijikohara.femto.ui.home.components.NowPlayingPanel
 import io.github.seijikohara.femto.ui.home.components.TripListItem
 import io.github.seijikohara.femto.ui.home.components.TripPanel
 import io.github.seijikohara.femto.ui.home.components.WeatherPanel
 import io.github.seijikohara.femto.ui.home.components.rememberTripScenePalette
+import io.github.seijikohara.femto.ui.home.components.sampleInfoSnapshot
 import io.github.seijikohara.femto.ui.locale.SpeedUnit
 import io.github.seijikohara.femto.ui.locale.TemperatureUnit
 import io.github.seijikohara.femto.ui.settings.SettingsCategoryId
+import io.github.seijikohara.femto.ui.settings.SettingsUiState
 import io.github.seijikohara.femto.ui.theme.FemtoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -236,6 +243,41 @@ internal class PseudolocaleTextTest(
             DiagnosticsScreen(uiState = fixtureData, onAction = {}, onBack = {}, modifier = Modifier.fillMaxSize())
     }
 
+    private object Info : Surface("info panel") {
+        override val fixtureData by lazy { sampleInfoSnapshot() }
+
+        @Composable
+        override fun Content() = InfoPanel(snapshot = fixtureData, onClose = {}, modifier = Modifier.fillMaxSize())
+    }
+
+    // The empty card, with apps waiting for approval, so the count draws.
+    private object InfoEmpty : Surface("info card empty") {
+        override val fixtureData by lazy { InfoPanelSnapshot(nowMs = 0, sources = emptyList(), pendingApps = 2) }
+
+        @Composable
+        override fun Content() = InfoCard(snapshot = fixtureData, onExpand = {})
+    }
+
+    // The Panels category with an app waiting for approval and one allowed, so the info sources' rows draw.
+    private object InfoSources : Surface("settings info sources") {
+        override val fixtureData by lazy {
+            SettingsUiState.Initial.copy(
+                infoSources =
+                    listOf(
+                        fakeKnownInfoSource(),
+                        fakeKnownInfoSource(
+                            packageName = "com.example.charger",
+                            label = "Charger",
+                            approval = SourceApproval.APPROVED,
+                        ),
+                    ),
+            )
+        }
+
+        @Composable
+        override fun Content() = SettingsForCapture(initialCategory = SettingsCategoryId.PANELS, uiState = fixtureData)
+    }
+
     // Every category from the state that offers routing, the one state that lists all of them.
     private class Settings(
         private val category: SettingsCategoryId,
@@ -251,7 +293,18 @@ internal class PseudolocaleTextTest(
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun cases(): List<Array<Any>> =
             (
-                listOf(Dashboard, Weather, Calendar, Apps, MusicPlayer, Trip, Diagnostics) +
+                listOf(
+                    Dashboard,
+                    Weather,
+                    Calendar,
+                    Info,
+                    InfoEmpty,
+                    Apps,
+                    MusicPlayer,
+                    Trip,
+                    Diagnostics,
+                    InfoSources,
+                ) +
                     SettingsCategoryId.entries.map(::Settings)
             ).map { arrayOf<Any>(it) }
     }

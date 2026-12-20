@@ -97,6 +97,7 @@ class InfoCardRowTest {
                         onExpandNowPlaying = {},
                         onExpandCalendar = {},
                         onExpandWeather = {},
+                        onExpandInfo = {},
                         modifier = Modifier.width(bandWidth).heightIn(max = BandMaxHeight),
                         calendarDateOnly = calendarDateOnly,
                         rowMusicWidth = MusicWidth,

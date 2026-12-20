@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.location.Location
 import app.cash.turbine.test
+import io.github.seijikohara.femto.data.infopanel.InfoPanelSnapshot
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.music.MusicCommand
 import io.github.seijikohara.femto.data.music.SPECTRUM_BAND_COUNT
@@ -24,6 +25,7 @@ import io.github.seijikohara.femto.testfixtures.fakeTripState
 import io.github.seijikohara.femto.testfixtures.fakeWeatherSnapshot
 import io.github.seijikohara.femto.testfixtures.homeViewModel
 import io.github.seijikohara.femto.testfixtures.stubViewModel
+import io.github.seijikohara.femto.ui.home.components.sampleInfoSnapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -94,6 +96,7 @@ class HomeViewModelTest {
             val calendar = fakeCalendarSnapshot()
             val systemStatus = fakeSystemStatus()
             val tripState = fakeTripState()
+            val info = sampleInfoSnapshot()
             val viewModel =
                 homeViewModel(
                     locationFlow = flowOf(location),
@@ -101,6 +104,7 @@ class HomeViewModelTest {
                     weatherFlow = flowOf(weather),
                     musicStateFlow = flowOf(musicState),
                     calendarFlow = flowOf(calendar),
+                    infoPanelFlow = flowOf(info),
                     systemStatusFlow = flowOf(systemStatus),
                     tripStateFlow = flowOf(tripState),
                 )
@@ -113,6 +117,7 @@ class HomeViewModelTest {
                 assertEquals(calendar, state.calendar)
                 assertEquals(systemStatus, state.systemStatus)
                 assertEquals(tripState, state.tripState)
+                assertEquals(info, state.info)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -184,6 +189,21 @@ class HomeViewModelTest {
             backgroundScope.launch { viewModel.uiState.collect {} }
             runCurrent()
             assertEquals(MusicCardState.NeedsPermission, viewModel.uiState.value.musicState)
+        }
+
+    @Test
+    fun `a throwing info panel source leaves the card empty and the rest of the dashboard running`() =
+        runTest {
+            val calendar = fakeCalendarSnapshot()
+            val viewModel =
+                homeViewModel(
+                    calendarFlow = flowOf(calendar),
+                    infoPanelFlow = flow { throw IllegalStateException("info panel broke") },
+                )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(InfoPanelSnapshot.Empty, viewModel.uiState.value.info)
+            assertEquals(calendar, viewModel.uiState.value.calendar)
         }
 
     // The location reading the dashboard settles on for [locationFlow], with location [granted] or not.

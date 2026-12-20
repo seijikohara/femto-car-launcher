@@ -11,11 +11,11 @@ import androidx.compose.runtime.setValue
 import io.github.seijikohara.femto.data.places.PlaceTarget
 
 /**
- * The dashboard's seven maximize panels. The saved state stores the open one
+ * The dashboard's eight maximize panels. The saved state stores the open one
  * by its constant's name ([DashboardPanelsState.Saver]), so a constant's name
  * must not change; the order may.
  */
-internal enum class DashboardPanel { NOW_PLAYING, CALENDAR, WEATHER, TRIP, VIDEO, APPS, DESTINATION }
+internal enum class DashboardPanel { NOW_PLAYING, CALENDAR, WEATHER, INFO, TRIP, VIDEO, APPS, DESTINATION }
 
 /**
  * Hold which maximize panel is [open], at most one, and the map point a long

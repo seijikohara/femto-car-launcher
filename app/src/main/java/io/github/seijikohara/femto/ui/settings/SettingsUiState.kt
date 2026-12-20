@@ -12,6 +12,7 @@ import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.FullscreenSetting
 import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.display.GoogleMapsRendering
+import io.github.seijikohara.femto.data.display.InfoCardSlot
 import io.github.seijikohara.femto.data.display.MapBackend
 import io.github.seijikohara.femto.data.display.MapColorScheme
 import io.github.seijikohara.femto.data.display.MapStyleSetting
@@ -22,6 +23,8 @@ import io.github.seijikohara.femto.data.display.SpeedUnitSetting
 import io.github.seijikohara.femto.data.display.TemperatureUnitSetting
 import io.github.seijikohara.femto.data.display.ThemeMode
 import io.github.seijikohara.femto.data.display.UiScale
+import io.github.seijikohara.femto.data.infopanel.KnownInfoSource
+import io.github.seijikohara.femto.data.infopanel.SourceApproval
 import io.github.seijikohara.femto.data.location.LocationQualitySetting
 import io.github.seijikohara.femto.data.location.LocationSettings
 import io.github.seijikohara.femto.data.location.TrackRetentionSetting
@@ -76,6 +79,10 @@ internal data class SettingsUiState(
     // routing (routingAvailableFlow), else null and the Routing data row stays
     // hidden; defaulted on the field like updates.
     val routingData: RoutingDataSummary? = null,
+    // The apps that sent the info card something or were decided about before
+    // (InfoPanelGraph.knownSources), waiting ones first; defaulted on the field like
+    // updates.
+    val infoSources: List<KnownInfoSource> = emptyList(),
 ) {
     companion object {
         // Seeded from the persistence defaults so the default values live in one
@@ -292,6 +299,20 @@ internal sealed interface SettingsAction {
 
     data class SetShowMusic(
         val value: Boolean,
+    ) : SettingsAction
+
+    data class SetShowInfo(
+        val value: Boolean,
+    ) : SettingsAction
+
+    data class SetInfoSlot(
+        val value: InfoCardSlot,
+    ) : SettingsAction
+
+    /** The driver's decision about an app that fills the info card: allowed or blocked. */
+    data class SetInfoSourceApproval(
+        val packageName: String,
+        val approval: SourceApproval,
     ) : SettingsAction
 
     data class SetCalendarDateOnly(

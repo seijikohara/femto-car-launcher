@@ -1,6 +1,6 @@
 ---
 title: Glanceable panels
-summary: Weather, calendar, now playing, an optional video window, the clock and a status cluster, as floating cards sized for viewing distance. The weather, calendar, now-playing and video cards each open a full-screen panel or player.
+summary: Weather, calendar, now playing, an info card other apps fill, an optional video window, the clock and a status cluster, as floating cards sized for viewing distance. The weather, calendar, now-playing, info and video cards each open a full-screen panel or player.
 order: 3
 ---
 
@@ -26,6 +26,14 @@ Until the launcher has notification access, the card reads **Tap to connect a pl
 
 While no app is playing or paused, for example after the head unit starts, the card shows the track that played last, with its app's name and a play button. The play button asks that app to resume the track; if it does not start, the launcher presses the play media key, and if still nothing plays and the dashboard is on screen, it opens the app. A tap elsewhere on the card opens the app. The launcher keeps the track's app, title and artist on the device only, outside backup. It forgets them when you turn off notification access, at the latest the next time the dashboard is shown, and drops a track whose app is uninstalled the next time the dashboard is opened, or when the play button is pressed.
 
+## Info
+
+The info card shows what other apps on the device send it: values from a vehicle adapter, a charger's state, a sensor reading or a reminder, each with its own label and unit, plus short text lines and a top view of the vehicle with any open doors, trunk, hood or sunroof drawn in the warning colour. The launcher only arranges what it is sent: the items that need attention come first and take the warning or error colour, and a value that has not been updated in time is dimmed with its age, then removed. Until an app you allowed has sent something, the card reads **No info yet** and counts the apps waiting for your approval. A tap opens a full-screen panel with every app's items in their own section.
+
+An app's items show only after you allow the app under **Settings → Panels → Info sources**, which lists every app that has sent something, with those waiting for your decision first. Apps that came preinstalled on the device are allowed from the start, and you can block any of them there. Nothing the card shows is stored or leaves the device. How an app sends its data is described in the [info panel API](/info-panel-api/).
+
+The info card is off until you switch on **Settings → Panels → Info panel**. It takes the weather card's place, or the calendar's with **Settings → Panels → Info panel place**; the card there steps aside while the info card is on. With the other card switched off too, the info card takes the whole width.
+
 ## Video window
 
 An optional small 16:9 window over the map, on the side away from the cards, plays a video file you pick from the device or attached USB storage with the system file picker. A tap opens a full-screen player, which also picks another file or closes the window. **Settings → Panels → Video file**, which appears once **Video window** is on, also picks the file and names the one in use. Playing the video pauses other media, and the audio keeps playing while the launcher is off screen.
@@ -44,4 +52,4 @@ Wi-Fi and cellular signal, Bluetooth state, GPS reception with the number of sat
 
 ## Missing permissions and data
 
-When a permission is denied or a data source is unavailable, the affected panel renders a reduced state instead of an error screen. You can switch off the calendar, weather and music cards in **Settings → Panels**, and the map takes the space they leave. The video window stays off until you switch it on there.
+When a permission is denied or a data source is unavailable, the affected panel renders a reduced state instead of an error screen. You can switch off the calendar, weather, music and info cards in **Settings → Panels**, and the map takes the space they leave. The video window stays off until you switch it on there.

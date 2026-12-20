@@ -11,6 +11,7 @@ import io.github.seijikohara.femto.data.calendar.CalendarSnapshot
 import io.github.seijikohara.femto.data.display.DisplaySettingsStore
 import io.github.seijikohara.femto.data.dock.DockSettingsStore
 import io.github.seijikohara.femto.data.geocoding.ShortAddress
+import io.github.seijikohara.femto.data.infopanel.InfoPanelSnapshot
 import io.github.seijikohara.femto.data.location.TripState
 import io.github.seijikohara.femto.data.music.MusicCardState
 import io.github.seijikohara.femto.data.music.MusicCommand
@@ -80,6 +81,7 @@ internal fun homeViewModel(
     weatherFlow: Flow<WeatherSnapshot?> = flowOf(fakeWeatherSnapshot()),
     musicStateFlow: Flow<MusicCardState> = flowOf(MusicCardState.Playing(fakeNowPlaying())),
     calendarFlow: Flow<CalendarSnapshot?> = flowOf(fakeCalendarSnapshot()),
+    infoPanelFlow: Flow<InfoPanelSnapshot> = flowOf(InfoPanelSnapshot.Empty),
     systemStatusFlow: Flow<SystemStatus> = flowOf(fakeSystemStatus()),
     tripStateFlow: Flow<TripState> = flowOf(fakeTripState()),
     locationGranted: () -> Boolean = { true },
@@ -122,6 +124,7 @@ internal fun homeViewModel(
         weatherFlow = weatherFlow,
         musicStateFlow = musicStateFlow,
         calendarFlow = calendarFlow,
+        infoPanelFlow = infoPanelFlow,
         systemStatusFlow = systemStatusFlow,
         tripStateFlow = tripStateFlow,
         locationGranted = locationGranted,

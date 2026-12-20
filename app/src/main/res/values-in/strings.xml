@@ -120,6 +120,28 @@
     <string name="panel_collapse">Ciutkan</string>
     <string name="calendar_expand">Buka kalender layar penuh</string>
     <string name="weather_expand">Buka cuaca layar penuh</string>
+    <string name="info_card_title">Info</string>
+    <string name="info_expand">Buka info layar penuh</string>
+    <string name="info_openings_status">Pintu dan tutup: %1$s</string>
+    <string name="info_openings_closed">Semua tertutup</string>
+    <string name="info_opening_open">Terbuka: %1$s</string>
+    <string name="info_opening_front_left">Pintu depan kiri</string>
+    <string name="info_opening_front_right">Pintu depan kanan</string>
+    <string name="info_opening_rear_left">Pintu belakang kiri</string>
+    <string name="info_opening_rear_right">Pintu belakang kanan</string>
+    <string name="info_opening_trunk">Bagasi</string>
+    <string name="info_opening_hood">Kap mesin</string>
+    <string name="info_opening_sunroof">Sunroof</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="other">%1$d terbuka</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d dtk lalu</string>
+    <string name="info_age_minutes">%1$d mnt lalu</string>
+    <string name="info_age_hours">%1$d jam lalu</string>
+    <string name="info_empty">Belum ada info</string>
+    <plurals name="info_pending_count">
+        <item quantity="other">%1$d aplikasi menunggu persetujuan di Setelan</item>
+    </plurals>
     <string name="music_connect_cta">Ketuk untuk menghubungkan pemutar</string>
     <string name="music_connect_hint">Berikan akses notifikasi, lalu musik Anda akan muncul di sini dan dapat dikontrol dari dasbor.</string>
     <string name="music_nothing_playing">Tidak ada yang diputar</string>
@@ -559,6 +581,17 @@
     <string name="settings_panel_music_album_desc">Tampilkan nama album di kartu musik dan pemutar layar penuh.</string>
     <string name="settings_group_panel_music_art">Sampul album</string>
     <string name="settings_panel_music_art_desc">Tampilkan gambar sampul album di kartu musik dan pemutar layar penuh.</string>
+    <string name="settings_group_panel_info">Panel info</string>
+    <string name="settings_panel_info_desc">Tampilkan nilai yang dikirim aplikasi lain, seperti pembacaan dari adaptor kendaraan.</string>
+    <string name="settings_panel_info_replaces_calendar">Tampil di tempat panel kalender, yang disembunyikan selama itu.</string>
+    <string name="settings_panel_info_replaces_weather">Tampil di tempat panel cuaca, yang disembunyikan selama itu.</string>
+    <string name="settings_group_panel_info_slot">Posisi panel info</string>
+    <string name="settings_info_slot_leading">Tempat kalender</string>
+    <string name="settings_info_slot_trailing">Tempat cuaca</string>
+    <string name="settings_info_sources">Sumber info</string>
+    <string name="settings_info_source_pending">Menunggu persetujuan Anda</string>
+    <string name="settings_info_source_allow">Izinkan</string>
+    <string name="settings_info_source_block">Blokir</string>
     <string name="settings_group_panel_video">Jendela video</string>
     <string name="settings_panel_video_desc">Putar file video dari perangkat ini di jendela kecil di atas peta.</string>
     <string name="settings_video_file">File video</string>

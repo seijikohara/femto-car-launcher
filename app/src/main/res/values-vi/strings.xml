@@ -120,6 +120,28 @@
     <string name="panel_collapse">Thu gọn</string>
     <string name="calendar_expand">Mở lịch toàn màn hình</string>
     <string name="weather_expand">Mở thời tiết toàn màn hình</string>
+    <string name="info_card_title">Thông tin</string>
+    <string name="info_expand">Mở thông tin toàn màn hình</string>
+    <string name="info_openings_status">Cửa và nắp: %1$s</string>
+    <string name="info_openings_closed">Tất cả đã đóng</string>
+    <string name="info_opening_open">Đang mở: %1$s</string>
+    <string name="info_opening_front_left">Cửa trước bên trái</string>
+    <string name="info_opening_front_right">Cửa trước bên phải</string>
+    <string name="info_opening_rear_left">Cửa sau bên trái</string>
+    <string name="info_opening_rear_right">Cửa sau bên phải</string>
+    <string name="info_opening_trunk">Cốp sau</string>
+    <string name="info_opening_hood">Nắp capo</string>
+    <string name="info_opening_sunroof">Cửa sổ trời</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="other">%1$d đang mở</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d giây trước</string>
+    <string name="info_age_minutes">%1$d phút trước</string>
+    <string name="info_age_hours">%1$d giờ trước</string>
+    <string name="info_empty">Chưa có thông tin</string>
+    <plurals name="info_pending_count">
+        <item quantity="other">%1$d ứng dụng đang chờ phê duyệt trong Cài đặt</item>
+    </plurals>
     <string name="music_connect_cta">Nhấn để kết nối trình phát</string>
     <string name="music_connect_hint">Cấp quyền truy cập thông báo để nhạc của bạn hiện ở đây và điều khiển được từ màn hình chính.</string>
     <string name="music_nothing_playing">Không phát gì</string>
@@ -559,6 +581,17 @@
     <string name="settings_panel_music_album_desc">Hiện tên album trên thẻ nhạc và trình phát toàn màn hình.</string>
     <string name="settings_group_panel_music_art">Ảnh bìa</string>
     <string name="settings_panel_music_art_desc">Hiện ảnh bìa album trên thẻ nhạc và trình phát toàn màn hình.</string>
+    <string name="settings_group_panel_info">Bảng thông tin</string>
+    <string name="settings_panel_info_desc">Hiện các giá trị mà ứng dụng khác gửi đến, chẳng hạn số đo từ bộ chuyển đổi của xe.</string>
+    <string name="settings_panel_info_replaces_calendar">Hiện ở chỗ của bảng lịch, bảng này được ẩn trong lúc đó.</string>
+    <string name="settings_panel_info_replaces_weather">Hiện ở chỗ của bảng thời tiết, bảng này được ẩn trong lúc đó.</string>
+    <string name="settings_group_panel_info_slot">Vị trí bảng thông tin</string>
+    <string name="settings_info_slot_leading">Chỗ của lịch</string>
+    <string name="settings_info_slot_trailing">Chỗ của thời tiết</string>
+    <string name="settings_info_sources">Nguồn thông tin</string>
+    <string name="settings_info_source_pending">Đang chờ bạn phê duyệt</string>
+    <string name="settings_info_source_allow">Cho phép</string>
+    <string name="settings_info_source_block">Chặn</string>
     <string name="settings_group_panel_video">Cửa sổ video</string>
     <string name="settings_panel_video_desc">Phát một tệp video trên thiết bị này trong một cửa sổ nhỏ trên bản đồ.</string>
     <string name="settings_video_file">Tệp video</string>

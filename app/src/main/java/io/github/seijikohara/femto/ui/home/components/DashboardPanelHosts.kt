@@ -24,7 +24,7 @@ import io.github.seijikohara.femto.ui.video.VideoHost
 import io.github.seijikohara.femto.ui.video.VideoUiState
 import kotlinx.coroutines.flow.StateFlow
 
-// The dashboard's seven maximize panels, each filling the overlay box inside
+// The dashboard's eight maximize panels, each filling the overlay box inside
 // outerPad. DashboardOverlays calls this after its inner outside-tap catcher,
 // so the panels draw over the catcher and every other overlay.
 @Composable
@@ -43,6 +43,8 @@ internal fun DashboardPanelHosts(
     onCloseCalendar: () -> Unit,
     weatherExpanded: Boolean,
     onCloseWeather: () -> Unit,
+    infoExpanded: Boolean,
+    onCloseInfo: () -> Unit,
     tripExpanded: Boolean,
     onCloseTrip: () -> Unit,
     video: VideoHost,
@@ -139,6 +141,21 @@ internal fun DashboardPanelHosts(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+    }
+
+    // Like the apps panel it needs no "has data" gate: with nothing sent, the
+    // panel shows the card's empty state.
+    Motion.Presence(
+        visible = infoExpanded,
+        modifier = Modifier.fillMaxSize().padding(outerPad),
+    ) {
+        InfoPanel(
+            snapshot = uiState.info,
+            onClose = onCloseInfo,
+            hazeState = hazeState,
+            glassConfig = glassConfig,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 
     Motion.Presence(

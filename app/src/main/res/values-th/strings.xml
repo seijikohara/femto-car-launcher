@@ -120,6 +120,28 @@
     <string name="panel_collapse">ยุบ</string>
     <string name="calendar_expand">เปิดปฏิทินแบบเต็มหน้าจอ</string>
     <string name="weather_expand">เปิดสภาพอากาศแบบเต็มหน้าจอ</string>
+    <string name="info_card_title">ข้อมูล</string>
+    <string name="info_expand">เปิดข้อมูลแบบเต็มหน้าจอ</string>
+    <string name="info_openings_status">ประตูและฝา: %1$s</string>
+    <string name="info_openings_closed">ปิดทั้งหมด</string>
+    <string name="info_opening_open">เปิดอยู่: %1$s</string>
+    <string name="info_opening_front_left">ประตูหน้าซ้าย</string>
+    <string name="info_opening_front_right">ประตูหน้าขวา</string>
+    <string name="info_opening_rear_left">ประตูหลังซ้าย</string>
+    <string name="info_opening_rear_right">ประตูหลังขวา</string>
+    <string name="info_opening_trunk">ฝากระโปรงหลัง</string>
+    <string name="info_opening_hood">ฝากระโปรงหน้า</string>
+    <string name="info_opening_sunroof">ซันรูฟ</string>
+    <plurals name="info_openings_open_count">
+        <item quantity="other">เปิดอยู่ %1$d</item>
+    </plurals>
+    <string name="info_age_seconds">%1$d วินาทีที่แล้ว</string>
+    <string name="info_age_minutes">%1$d นาทีที่แล้ว</string>
+    <string name="info_age_hours">%1$d ชม. ที่แล้ว</string>
+    <string name="info_empty">ยังไม่มีข้อมูล</string>
+    <plurals name="info_pending_count">
+        <item quantity="other">มี %1$d แอปรอการอนุมัติในการตั้งค่า</item>
+    </plurals>
     <string name="music_connect_cta">แตะเพื่อเชื่อมต่อเพลเยอร์</string>
     <string name="music_connect_hint">อนุญาตสิทธิ์เข้าถึงการแจ้งเตือน แล้วเพลงของคุณจะปรากฏที่นี่และควบคุมได้จากแดชบอร์ด</string>
     <string name="music_nothing_playing">ไม่มีอะไรเล่นอยู่</string>
@@ -559,6 +581,17 @@
     <string name="settings_panel_music_album_desc">แสดงชื่ออัลบั้มบนการ์ดเพลงและเพลเยอร์แบบเต็มหน้าจอ</string>
     <string name="settings_group_panel_music_art">ภาพปก</string>
     <string name="settings_panel_music_art_desc">แสดงภาพปกอัลบั้มบนการ์ดเพลงและเพลเยอร์แบบเต็มหน้าจอ</string>
+    <string name="settings_group_panel_info">แผงข้อมูล</string>
+    <string name="settings_panel_info_desc">แสดงค่าที่แอปอื่นส่งมา เช่น ค่าที่อ่านได้จากอะแดปเตอร์ของรถ</string>
+    <string name="settings_panel_info_replaces_calendar">แสดงแทนที่แผงปฏิทิน ซึ่งจะถูกซ่อนไว้ระหว่างนั้น</string>
+    <string name="settings_panel_info_replaces_weather">แสดงแทนที่แผงสภาพอากาศ ซึ่งจะถูกซ่อนไว้ระหว่างนั้น</string>
+    <string name="settings_group_panel_info_slot">ตำแหน่งแผงข้อมูล</string>
+    <string name="settings_info_slot_leading">ตำแหน่งปฏิทิน</string>
+    <string name="settings_info_slot_trailing">ตำแหน่งสภาพอากาศ</string>
+    <string name="settings_info_sources">แหล่งข้อมูล</string>
+    <string name="settings_info_source_pending">รอการอนุมัติจากคุณ</string>
+    <string name="settings_info_source_allow">อนุญาต</string>
+    <string name="settings_info_source_block">บล็อก</string>
     <string name="settings_group_panel_video">หน้าต่างวิดีโอ</string>
     <string name="settings_panel_video_desc">เล่นไฟล์วิดีโอจากอุปกรณ์นี้ในหน้าต่างเล็กๆ บนแผนที่</string>
     <string name="settings_video_file">ไฟล์วิดีโอ</string>

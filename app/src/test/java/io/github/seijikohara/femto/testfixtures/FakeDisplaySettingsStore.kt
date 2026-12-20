@@ -13,6 +13,7 @@ import io.github.seijikohara.femto.data.display.DriverSide
 import io.github.seijikohara.femto.data.display.FullscreenSetting
 import io.github.seijikohara.femto.data.display.GoogleMapType
 import io.github.seijikohara.femto.data.display.GoogleMapsRendering
+import io.github.seijikohara.femto.data.display.InfoCardSlot
 import io.github.seijikohara.femto.data.display.MAX_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MIN_MAP_ZOOM
 import io.github.seijikohara.femto.data.display.MapBackend
@@ -125,6 +126,10 @@ internal class FakeDisplaySettingsStore(
     override suspend fun setShowWeather(value: Boolean) = state.update { it.copy(showWeather = value) }
 
     override suspend fun setShowMusic(value: Boolean) = state.update { it.copy(showMusic = value) }
+
+    override suspend fun setShowInfo(value: Boolean) = state.update { it.copy(showInfo = value) }
+
+    override suspend fun setInfoSlot(value: InfoCardSlot) = state.update { it.copy(infoSlot = value) }
 
     override suspend fun setCalendarDateOnly(value: Boolean) = state.update { it.copy(calendarDateOnly = value) }
 
@@ -314,6 +319,14 @@ internal class FakeDisplaySettingsStore(
 
             DisplayPreferences.SHOW_MUSIC_KEY -> {
                 copy(showMusic = default.showMusic)
+            }
+
+            DisplayPreferences.SHOW_INFO_KEY -> {
+                copy(showInfo = default.showInfo)
+            }
+
+            DisplayPreferences.INFO_SLOT_KEY -> {
+                copy(infoSlot = default.infoSlot)
             }
 
             DisplayPreferences.CALENDAR_DATE_ONLY_KEY -> {

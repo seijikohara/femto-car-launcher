@@ -1,5 +1,6 @@
 package io.github.seijikohara.femto.ui.settings.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,10 @@ import com.composables.icons.lucide.FolderOpen
 import com.composables.icons.lucide.Lucide
 import io.github.seijikohara.femto.R
 import io.github.seijikohara.femto.data.calendar.CalendarInfo
+import io.github.seijikohara.femto.data.display.DisplaySettings
+import io.github.seijikohara.femto.data.display.InfoCardSlot
+import io.github.seijikohara.femto.data.infopanel.KnownInfoSource
+import io.github.seijikohara.femto.data.infopanel.SourceApproval
 import io.github.seijikohara.femto.ui.common.DialogButton
 import io.github.seijikohara.femto.ui.common.DialogFullscreenEffect
 import io.github.seijikohara.femto.ui.common.MessageDialog
@@ -134,6 +139,28 @@ internal fun PanelsSection(
         }
         item { shapes ->
             SwitchRow(
+                title = stringResource(R.string.settings_group_panel_info),
+                checked = uiState.display.showInfo,
+                onCheckedChange = { onAction(SettingsAction.SetShowInfo(it)) },
+                shapes = shapes,
+                summary = stringResource(infoSummary(uiState.display)),
+            )
+        }
+        animatedItem(visible = uiState.display.showInfo) { shapes ->
+            ChoiceRow(
+                title = stringResource(R.string.settings_group_panel_info_slot),
+                options =
+                    listOf(
+                        InfoCardSlot.LEADING to stringResource(R.string.settings_info_slot_leading),
+                        InfoCardSlot.TRAILING to stringResource(R.string.settings_info_slot_trailing),
+                    ),
+                selected = uiState.display.infoSlot,
+                onSelect = { onAction(SettingsAction.SetInfoSlot(it)) },
+                shapes = shapes,
+            )
+        }
+        item { shapes ->
+            SwitchRow(
                 title = stringResource(R.string.settings_group_panel_video),
                 checked = uiState.video.windowEnabled,
                 onCheckedChange = { onAction(SettingsAction.SetVideoWindow(it)) },
@@ -162,6 +189,62 @@ internal fun PanelsSection(
                 onAction = onAction,
                 shapes = shapes,
             )
+        }
+    }
+    // Each app that sent the info card something, or that the driver decided about
+    // before. One waiting for a decision shows nothing on the card until it is
+    // allowed, so it is listed first and says so.
+    if (uiState.display.showInfo && uiState.infoSources.isNotEmpty()) {
+        InfoSourcesGroup(sources = uiState.infoSources, onAction = onAction)
+    }
+}
+
+// The info card's row says so while the card in its place steps aside for it (PanelVisibility.resolved).
+@StringRes
+private fun infoSummary(display: DisplaySettings): Int =
+    when {
+        display.infoSlot == InfoCardSlot.LEADING && display.showCalendar -> {
+            R.string.settings_panel_info_replaces_calendar
+        }
+
+        display.infoSlot == InfoCardSlot.TRAILING && display.showWeather -> {
+            R.string.settings_panel_info_replaces_weather
+        }
+
+        else -> {
+            R.string.settings_panel_info_desc
+        }
+    }
+
+@Composable
+private fun InfoSourcesGroup(
+    sources: List<KnownInfoSource>,
+    onAction: (SettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options =
+        listOf(
+            SourceApproval.APPROVED to stringResource(R.string.settings_info_source_allow),
+            SourceApproval.DENIED to stringResource(R.string.settings_info_source_block),
+        )
+    SettingsGroup(modifier = modifier, header = stringResource(R.string.settings_info_sources)) {
+        sources.forEach { source ->
+            item(key = source.packageName) { shapes ->
+                // A waiting app matches neither option, so neither button is checked.
+                ConnectedChoiceRow(
+                    title = source.label,
+                    options = options,
+                    selected = source.approval,
+                    onSelect = { onAction(SettingsAction.SetInfoSourceApproval(source.packageName, it)) },
+                    shapes = shapes,
+                    summary =
+                        if (source.approval == SourceApproval.PENDING) {
+                            stringResource(R.string.settings_info_source_pending)
+                        } else {
+                            source.packageName
+                        },
+                )
+            }
         }
     }
 }
