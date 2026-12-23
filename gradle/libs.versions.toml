@@ -1,6 +1,6 @@
 [versions]
 aboutLibraries = "15.3.0"
-activity = "1.13.0"
+activity = "1.13.1"
 agp = "9.5.3"
 androidxTestCore = "1.7.0"
 cmake = "3.22.1"
