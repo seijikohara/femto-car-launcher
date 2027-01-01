@@ -129,6 +129,19 @@ class MainActivity :
             val display by displayPreferences.settings.collectAsStateWithLifecycle(
                 initialValue = null,
             )
+            val context = LocalContext.current
+Button(
+    onClick = {
+        val intent = context.packageManager.getLaunchIntentForPackage(
+            "com.andrerinas.headunitrevived"
+        )
+        if (intent != null) {
+            context.startActivity(intent)
+        }
+    }
+) {
+    Text("Open Headunit")
+}
             // The resolved Google Fonts faces (or system default) drive the theme;
             // they swap in reactively when a freshly chosen family finishes downloading.
             val resolvedFonts by fontRepository.resolved.collectAsStateWithLifecycle()
